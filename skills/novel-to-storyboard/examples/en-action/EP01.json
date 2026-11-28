@@ -3,8 +3,7 @@
   "source_title": "第一章〈鐵盒〉開頭的追逐",
   "changes": [
     "刪減：小滿撞翻一疊塑膠凳的一句沒有拍",
-    "改動：原文「退進人群」改成退進攤車之間的暗處，避免生成人群",
-    "改動：掙脫與袖子撕裂不拍過程，用撕裂聲與鐵盒落地的結果帶過"
+    "改動：EP01-006 的掙脫與袖子撕裂，原本照原文拍成兩人拉扯的中景；選定的 Gemini Omni 1.2 Flash 生成測試兩次都做壞（兩人的手臂纏成一團、袖子憑空斷開），tool_limits.fast_motion 改成 false，這一鏡才換成不拍過程：撕裂聲加鐵盒落地的結果，下一鏡用兩人的姿勢交代是她掙脫的"
   ],
   "plan": [
     {
@@ -21,7 +20,7 @@
         "她撈回鐵盒，發現盒蓋凹了"
       ],
       "peak": "兩個人同時盯著鐵盒",
-      "blocking": "小滿從巷口往巷子深處跑，雨衣男從後面追上，在兩排攤車之間抓住她：男人在巷口那一側，小滿在深處那一側，軸線沿著巷子。鐵盒掉在兩人之間，滾進深處那一側的攤車底下。哨聲從巷口外傳來，男人往攤車之間的暗處退走",
+      "blocking": "小滿從巷口往巷子深處跑，雨衣男從後面追上，在兩排攤車之間抓住她：男人在巷口那一側，小滿在深處那一側，軸線沿著巷子。鐵盒掉在兩人之間，滾進深處那一側的攤車底下。哨聲從巷口外傳來，男人從兩台攤車之間的空隙退進隔壁走道的人群",
       "mood": "濕、擠，霓虹色對深藍的陰影；節奏先急後停，高點是全場最安靜的地方"
     }
   ],
@@ -131,11 +130,11 @@
       ],
       "frame": "the girl is small in the middle of the frame, the two rows of carts lead the eye toward her",
       "end": "the girl with the short black bob is farther down the lane and smaller in the frame",
-      "motion": "the girl with the short black bob jogs away from the camera down the lane at a steady pace, her hood bouncing on her back",
+      "motion": "the girl with the short black bob runs away from the camera down the lane, her hood bouncing on her back and her sneakers splashing through the shallow puddles",
       "refs": [
-        "EP01-001 的尾幀圖"
+        "EP01-001 的最後一幀"
       ],
-      "risk": "奔跑：背影全景、只拍兩秒，寫成穩定的小跑；腿部變形就縮短到 1.5 秒，或改用 002 那種腳步插入鏡頭",
+      "risk": "奔跑：fast_motion 是 false，跑步只拍背影全景、只拍兩秒，不拍正面與側面；腿部變形就縮短到 1.5 秒，或改用 002 那種腳步插入鏡頭",
       "continuity": "小滿雙手抱著鐵盒；和 001 同機位，背景沿用 001 結束時的畫面"
     },
     {
@@ -169,7 +168,7 @@
       ],
       "frame": "the girl's head in the upper right third of the frame, open space behind her on the left for the hand to enter",
       "end": "the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right",
-      "motion": "the girl with the short black bob takes one more step toward frame right, shoulders rising with her breath, her eyes flicking toward the edge of the frame; the hand in the green sleeve reaches steadily closer to her hood",
+      "motion": "the girl with the short black bob takes one more step toward frame right, shoulders rising with her breath, her eyes flicking toward the edge of the frame; the hand in the green sleeve reaches closer to her hood",
       "risk": "肢體接觸：這一鏡停在抓到之前，下一鏡直接切到抓住之後，不拍接觸的瞬間",
       "continuity": "運動方向：左到右。軸線：男人在畫面左、小滿在畫面右"
     },
@@ -229,7 +228,7 @@
       "frame": "the gap under the cart in the right half of the frame",
       "end": "{P01} lies flat on the wet asphalt in the shadow under the cart",
       "motion": "{P01} drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it",
-      "risk": "掙脫與撕裂是高風險動作，不拍過程：用撕裂聲加鐵盒落地的結果帶過",
+      "risk": "掙脫與撕裂：拉扯的中景測試兩次都做壞（見 changes），改成不拍過程，用撕裂聲加鐵盒落地的結果帶過；誰掙脫的，由下一鏡兩人的姿勢交代",
       "continuity": "從這一鏡之後小滿換成 C01-b（右袖從肩線裂開）；鐵盒在攤車底下"
     },
     {
@@ -313,26 +312,28 @@
       "camera": "固定",
       "link": "切",
       "transition": "聲音先入",
-      "action": "雨衣男朝哨聲的方向看了一眼，退進攤車之間的暗處",
+      "action": "雨衣男朝哨聲的方向看了一眼，從攤車之間的空隙退進隔壁走道的人群",
       "line": null,
-      "sound": "the whistle again, closer",
+      "sound": "the whistle again, closer, over the murmur of the crowd in the next aisle",
       "cast": [
         {
           "char": "C02-a",
           "facing": "半側朝左",
-          "pos": "standing in the centre of the frame between two carts",
+          "pos": "standing in the centre of the frame in the gap between two carts",
           "gaze": "head turned toward frame left, toward the sound",
           "hands": "both hands lowered at his sides",
           "face": "jaw tight"
         }
       ],
-      "bg": "the dark gap between two food carts behind him, a canvas awning above",
-      "light": "warm bulb light on his front, deep shadow in the gap behind him",
-      "frame": "the dark gap fills the centre of the frame behind him",
-      "end": "the tall man in the green raincoat is two steps back inside the dark gap, only the outline of the raincoat catching the light",
-      "motion": "the tall man in the green raincoat glances toward frame left, then takes two unhurried steps backward into the dark gap between the carts, the light sliding off his raincoat",
-      "risk": "原文是退進人群，人群是高風險，改成退進暗處；只退兩步，幅度小",
-      "continuity": "男人離場"
+      "bg": "the narrow gap between two food carts behind him, opening onto the brighter main aisle of the market, a canvas awning above",
+      "extras": "a few shoppers under umbrellas passing along the brighter aisle beyond the gap, out of focus",
+      "ambient": "rain falls steadily through the light of the bulbs, the shoppers beyond the gap drift past under their umbrellas",
+      "light": "warm bulb light from frame left on his front, the main aisle beyond the gap glowing brighter behind him",
+      "frame": "the gap between the carts fills the centre of the frame behind him, the blurred aisle at its far end",
+      "end": "the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light",
+      "motion": "the tall man in the green raincoat glances toward frame left, then backs away through the gap between the carts and into the shoppers passing in the aisle beyond, the light sliding off his raincoat",
+      "risk": "人群：路人只當虛化的背景，寫在 extras，不拍清楚的臉；做壞了（路人長得一樣、和男人糊成一團）就改成只拍他的背影退進幾把傘之間的局部",
+      "continuity": "男人離場，退進隔壁走道的人群；之後巷子裡只剩小滿"
     },
     {
       "id": "EP01-010",
@@ -360,6 +361,7 @@
         }
       ],
       "bg": "a cart wheel and wet asphalt beside her, blurred warm bulbs far behind",
+      "light": "warm bulb light falling from above onto her face and the tin, a red glow from an off-frame neon sign wavering in the puddle around her knees",
       "frame": "her face in the upper middle of the frame, the tin just below it",
       "end": "the framing is wider: the girl with the short black bob is small in the frame, kneeling alone in the puddle between the carts, the empty lane stretching behind her",
       "motion": "the girl with the short black bob runs her right thumb once along the dent in the lid, blinks, and lets out a breath that lowers her shoulders; rain drips from the edge of the awning beside her",

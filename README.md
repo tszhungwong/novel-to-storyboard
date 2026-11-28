@@ -48,7 +48,7 @@ codex plugin add novel-to-storyboard@novel-to-storyboard
 
 **claude.ai**
 
-可以上傳整個 plugin。聊天裡不支援 hook 和代理：技能照常可用，審查改由技能自己照三份要點走。
+在 Customize > Plugins > Add > Upload plugin 上傳整個 plugin（把這個資料夾壓成 zip）。聊天只載入技能，hook 和代理會被略過，審查改由技能自己照三份要點走。另外兩個技能用 `../novel-to-storyboard/` 讀核心技能的檔案，官方文件沒有說聊天裡技能之間的相對路徑讀得到：三個技能要一起上傳，讀不到時從 `novel-to-storyboard` 開始。在 Customize > Skills 單獨上傳技能時，只有 `skills/novel-to-storyboard` 能自己用。
 
 ## 資料夾結構
 
@@ -69,6 +69,18 @@ evals/                評測案例（claude plugin eval 讀這裡）
 
 其他兩個技能共用核心技能的腳本與參考文件，用相對路徑 `../novel-to-storyboard/` 指過去，所以三個技能要一起安裝。
 
+## 評測
+
+`evals/` 的案例用 `claude plugin eval` 手動跑，不在 CI 裡：每一次都是真的呼叫模型、算你的用量，評分也是模型評的（預設 haiku）。案例要寫檔、跑腳本，Bash、Write、Edit 要另外授權，沒授權的工具在評測裡直接被拿掉：
+
+```
+claude plugin eval . --allow-tools Bash Write Edit
+```
+
+- 目標（`.`）放在 `--allow-tools` 前面，放後面會被當成工具名稱。
+- 預設每個案例跑三次，另外跑一組不裝 plugin 的對照。只看一個案例：`claude plugin eval . --case <案例名稱> --runs 1 --ablation none --allow-tools Bash Write Edit`。
+- 授權了 Bash，每個指令都在沙箱裡跑：Windows 要在 WSL2 裡跑（原生 Windows 沒有沙箱，每一次都會被拒絕），Linux 先裝 `bubblewrap` 與 `socat`。
+
 ## 自己跑檢查腳本
 
 ```
@@ -79,10 +91,12 @@ node skills/novel-to-storyboard/scripts/build_storyboard.mjs <bible.json> [<EPxx
 
 ```
 node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/bible.json skills/novel-to-storyboard/examples/EP01.json
+node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/multi-scene/bible.json skills/novel-to-storyboard/examples/multi-scene/EP01.json
+node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/multi-scene/bible.json skills/novel-to-storyboard/examples/multi-scene/EP02.json
 node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/outline-to-episodes/examples/bible.json skills/outline-to-episodes/examples/series.json
 ```
 
-`creature-fx`、`en-action`、`live-action` 三個範例照第一行的寫法跑。
+`creature-fx`、`en-action`、`live-action` 三個範例照第一行的寫法跑。`multi-scene` 有兩集，EP01、EP02 都要跑，產到同一個 `out/`。
 
 ## 測試
 
@@ -92,12 +106,18 @@ node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/outline-to-e
 node --test
 ```
 
-`tests/` 裡有九份：
+`tests/` 裡有十五份：
 
 - `csv-records.test.mjs`：重跑時 CSV 手填紀錄的保留、備份、已移除檔（包含寫到一半失敗時紀錄不丟、不重複），以及集數和檔名的檢查。寫入失敗用環境變數 `STORYBOARD_TEST_FAIL_FILES` 模擬，只給測試用。
 - `prompt-assembly.test.mjs`：提示詞怎麼組合（參考圖指稱、表情、尾幀的做法、嘴型、環境動態、聲音、運鏡、負面詞⋯）。
 - `check-messages.test.mjs`：腳本的每一個檢查（錯誤、警告、提示）各觸發一次。一筆是一個範例加上要改的欄位與預期的訊息。
 - `script-checks.test.mjs`：其他檢查與產出（打錯的欄位與值、寫壞的 JSON、字幕時間⋯）。
+- `input-checks.test.mjs`：寫錯的輸入不會讓腳本當掉（打錯的編號、`line.who` 寫成名字、不是 UTF-8 的檔案、分集表的清單寫成字串），`false` 關掉的欄位，工具名的簡體寫法，`video_suffix` 的工具參數與小數畫幅。
+- `people-prompts.test.mjs`：人物的提示詞：頭像保留髮型、表情延續句和台詞與嘴唇不打架、原形的 `kind`、原生音訊誰不開口、看不到那一側的記號、四視圖與表情組圖的寫法、造型變體改了頭髮。
+- `space-light.test.mjs`：同一個空間的場景定稿圖與機位背景圖、臨時演員 `extras`、看不到的光源、光的畫面方向、背景圖的景深字眼、道具圖不重複描述。
+- `refs-t2v.test.mjs`：參考圖的指稱（混合模式標在哪裡、局部入鏡、影子的輪廓參照、`refs` 去重）、文字生影片（t2v）的做法、結束狀態的參考圖。
+- `workflow-checks.test.mjs`：分集表的 `source_type`、一場一場寫的途中不叫人補鏡頭、usage 說明。
+- `prompt-interactions.test.mjs`：上面幾項之間的交互：t2v 的表情子句、眼睛按人判斷、拉遠露出的人、驗收重點、影片的參考圖寫法（`video_ref_mode`）等。
 - `hook.test.mjs`：自動檢查的 hook：只檢查改到的那一集、改了 bible.json 時連帶檢查最近改過的幾集、沒問題時不出聲、同樣的錯誤只列一次、時間上限、Codex 的 apply_patch。
 - `docs-sync.test.mjs`：`references/fields.md` 的欄位與用詞表和腳本認得的一致；只改了一邊會失敗。
 - `examples.test.mjs`：每個範例重新產生一次，和 repo 裡的 `out/` 比對。改了腳本卻沒重跑範例，這裡會失敗：照上一節的指令重跑，再把 `out/` 一起提交。

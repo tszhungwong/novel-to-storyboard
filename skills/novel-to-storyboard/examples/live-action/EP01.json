@@ -36,6 +36,10 @@
         "zh": "挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化",
         "en": "the high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus"
       },
+      "extras": {
+        "zh": "背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化",
+        "en": "guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus"
+      },
       "light": {
         "zh": "水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗",
         "en": "soft warm light from the crystal chandeliers above, the far end of the hall a little darker"
@@ -134,60 +138,49 @@
       "motion": {
         "zh": "栗色大波浪長髮的年輕女子把下巴再抬高一點，視線上下打量，手中的杯子輕輕晃了一下",
         "en": "the young woman with long chestnut waves lifts her chin a little higher and looks the other woman up and down; the glass in her hand tilts slightly"
-      },
-      "bg": {
-        "zh": "挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，幾位端著酒杯的賓客散站在桌邊，背景虛化",
-        "en": "the high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, a few guests holding glasses standing among the tables, softly out of focus"
       }
     },
     {
       "id": "EP01-002",
       "scene": "S01",
       "beat": "1.1",
+      "setup": "S01-A",
       "source": "停在她面前一步遠",
       "duration": 2.5,
       "size": "全景",
-      "type": "雙人",
+      "type": "過肩",
       "lens": "廣角",
       "camera": "固定",
       "link": "切",
-      "action": "兩人在門口對峙，背景的賓客轉頭看",
+      "action": "許曼說完，兩人相隔一步對峙，附近幾個賓客轉頭看過來",
       "line": null,
       "cast": [
         {
           "char": "C01-a",
-          "facing": "側面朝右",
+          "facing": "背面",
           "pos": {
-            "zh": "站在畫面左側，剛走進敞開的木門",
-            "en": "standing on the left of the frame, just inside the open wooden doors"
+            "zh": "畫面左側前景，略虛",
+            "en": "in the left foreground, slightly soft"
           },
-          "gaze": {
-            "zh": "平視對面的女子",
-            "en": "looking levelly at the woman opposite"
-          },
-          "hands": {
-            "zh": "雙手自然垂在身側",
-            "en": "both hands relaxed at her sides"
-          },
-          "face": {
-            "zh": "眼神平穩，下顎放鬆，嘴唇閉著",
-            "en": "steady gaze, relaxed jaw, lips closed"
+          "partial": {
+            "zh": "背對鏡頭的黑色及肩直髮的高瘦女子，只露出後腦與穿白色西裝外套的肩背",
+            "en": "the tall slim woman with straight shoulder-length black hair, seen from behind, only the back of her head and the shoulders of her white suit jacket visible"
           }
         },
         {
           "char": "C02-a",
-          "facing": "側面朝左",
+          "facing": "半側朝左",
           "pos": {
-            "zh": "站在畫面右側，攔在她面前一步遠",
-            "en": "standing on the right of the frame, blocking her way a step away"
+            "zh": "站在畫面右側中景，從頭到腳入鏡，攔在前景女子面前一步遠",
+            "en": "standing in the right midground, head to toe in frame, blocking the way a step in front of the foreground woman"
           },
           "gaze": {
-            "zh": "盯著對面的女子",
-            "en": "staring at the woman opposite"
+            "zh": "盯著前景的女子",
+            "en": "staring at the woman in the foreground"
           },
           "hands": {
-            "zh": "右手端著{P01}，左手垂在身側",
-            "en": "right hand holding {P01}, left hand at her side"
+            "zh": "右手端著{P01}停在胸前，左手扠在腰上",
+            "en": "right hand holding {P01} at chest height, left hand on her hip"
           },
           "face": {
             "zh": "一邊嘴角上揚，眼睛微微瞇起",
@@ -195,22 +188,19 @@
           }
         }
       ],
-      "bg": {
-        "zh": "敞開的雙開木門與挑高的宴會廳入口，背景裡虛化的賓客轉頭看過來",
-        "en": "the open double wooden doors and the high-ceilinged hall entrance, blurred guests in the background turning to look"
-      },
       "frame": {
-        "zh": "兩人在畫面中段，頭部在上三分之一",
-        "en": "both women in the middle band of the frame, heads in the upper third"
+        "zh": "前景女子的背影佔畫面左側，對面的女子從頭到腳入鏡，在畫面右側中段",
+        "en": "the foreground woman's back takes up the left side of the frame, the other woman head to toe in the right middle of the frame"
       },
       "end": {
-        "zh": "兩人相隔一步對峙，背景的賓客都看向她們",
-        "en": "the two women face each other a step apart, the guests behind them all watching"
+        "zh": "附近的幾個賓客轉頭看著她們，栗色大波浪長髮的年輕女子把重心換到了一隻腳上",
+        "en": "a few guests nearby have turned to watch the two women; the young woman with long chestnut waves has shifted her weight onto one hip"
       },
       "motion": {
-        "zh": "栗色大波浪長髮的年輕女子把重心移到前腳，上身往前逼近一點；黑色及肩直髮的高瘦女子站在原地，垂在身側的手指輕輕收了一下；背景的賓客慢慢轉頭看過來",
-        "en": "the young woman with long chestnut waves shifts her weight onto her front foot and leans in a little; the tall slim woman with straight shoulder-length black hair holds her ground, the fingers at her sides curling slightly; guests in the background slowly turn to look"
-      }
+        "zh": "栗色大波浪長髮的年輕女子把重心換到一隻腳上，手中的杯子輕輕晃了晃；黑色及肩直髮的高瘦女子站著沒動；背景裡附近的幾個賓客停下交談，轉頭看過來",
+        "en": "the young woman with long chestnut waves shifts her weight onto one hip and the glass in her hand sways a little; the tall slim woman with straight shoulder-length black hair stands still; a few guests nearby in the background stop talking and turn to look"
+      },
+      "continuity": "接在 001 那句話之後：兩人已經相隔一步站定，這一鏡沒有走位，只有附近的賓客開始注意到門口；軸線同 001，沈知意在左前景、許曼在右側中景"
     },
     {
       "id": "EP01-003",
@@ -335,11 +325,7 @@
         "en": "the young woman with long chestnut waves flicks her wrist, the corner of her mouth jerking up, and throws the champagne at the tall slim woman with straight shoulder-length black hair; it hits the woman in the foreground and splashes past her shoulder; the tall slim woman's shoulders give a small jolt and she stands her ground"
       },
       "risk": "液體潑出去、又要落在人身上，動作快。工具做不好時拆成兩鏡：只拍杯子與手腕一甩，再切到 005 西裝上的濕痕",
-      "continuity": "軸線同 001：沈知意在左前景、許曼在右；潑出去的酒落在沈知意的前襟，下一鏡的插入拍到",
-      "bg": {
-        "zh": "挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，幾位端著酒杯的賓客散站在桌邊，背景虛化",
-        "en": "the high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, a few guests holding glasses standing among the tables, softly out of focus"
-      }
+      "continuity": "軸線同 001：沈知意在左前景、許曼在右；潑出去的酒落在沈知意的前襟，下一鏡的插入拍到"
     },
     {
       "id": "EP01-005",
@@ -370,6 +356,10 @@
       "bg": {
         "zh": "虛化的暖黃光斑",
         "en": "blurred warm bokeh"
+      },
+      "light": {
+        "zh": "暖黃的光從上方斜照在翻領上，濕透的布料泛著細碎的反光",
+        "en": "warm light falling at an angle from above onto the lapel, the soaked fabric catching small glints"
       },
       "end": {
         "zh": "濕痕從翻領往下擴到胸前",
@@ -430,6 +420,10 @@
       "scene": "S01",
       "beat": "1.3",
       "setup": "S01-A",
+      "extras": {
+        "zh": "背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化",
+        "en": "guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus"
+      },
       "source": "「經理，把她趕出去」",
       "duration": 3,
       "size": "中景",
@@ -513,10 +507,6 @@
         "zh": "栗色大波浪長髮的年輕女子頭也不回，下巴揚起，嘴角掛著得意的笑，左手在腰邊往身後的宴會廳一擺；戴細框眼鏡的灰髮中年男子從背景快步走近，栗色大波浪長髮的年輕女子往後讓了半步",
         "en": "without turning around, the young woman with long chestnut waves lifts her chin with a smug smile and sweeps her left hand back toward the hall at waist level; the grey-haired middle-aged man in thin-framed glasses walks briskly forward from the background and the young woman steps half a pace back to let him pass"
       },
-      "bg": {
-        "zh": "挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，幾位端著酒杯的賓客散站在桌邊，背景虛化",
-        "en": "the high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, a few guests holding glasses standing among the tables, softly out of focus"
-      },
       "continuity": "許曼的空杯從 004 甩完之後一直舉在胸前，008 在後景也舉著，010 停在半空"
     },
     {
@@ -524,6 +514,10 @@
       "scene": "S01",
       "beat": "1.4",
       "setup": "S01-A",
+      "extras": {
+        "zh": "背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化",
+        "en": "guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus"
+      },
       "source": "在沈知意面前停下，彎腰：「沈董，您到了」",
       "duration": 3,
       "size": "中景",
@@ -595,10 +589,6 @@
       "motion": {
         "zh": "戴細框眼鏡的灰髮中年男子站定，臉朝前景的女子，眼神放低，頭部保持穩定，停一拍之後上半身彎下鞠躬",
         "en": "the grey-haired middle-aged man in thin-framed glasses stands still facing the woman in the foreground, eyes lowered, head steady, then after a beat bows from the waist"
-      },
-      "bg": {
-        "zh": "挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，幾位端著酒杯的賓客散站在桌邊，背景虛化",
-        "en": "the high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, a few guests holding glasses standing among the tables, softly out of focus"
       }
     },
     {
@@ -657,6 +647,10 @@
       "scene": "S01",
       "beat": "1.5",
       "setup": "S01-A",
+      "extras": {
+        "zh": "背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化",
+        "en": "guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus"
+      },
       "source": "許曼手上的空杯子停在半空",
       "duration": 3,
       "size": "近景",
@@ -695,10 +689,6 @@
       "motion": {
         "zh": "栗色大波浪長髮的年輕女子臉上的笑一點一點垮下來，舉著杯子的手停在半空，忘了放下",
         "en": "the smile slowly drains from the face of the young woman with long chestnut waves; the hand holding the glass stays frozen in mid-air"
-      },
-      "bg": {
-        "zh": "挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，幾位端著酒杯的賓客散站在桌邊，背景虛化",
-        "en": "the high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, a few guests holding glasses standing among the tables, softly out of focus"
       }
     }
   ]

@@ -177,11 +177,12 @@ test('混合模式：外貌照寫，再標上參照第幾張；文字模式不�
   assert.match(text, /二十五歲左右的男性/);
 });
 
-test('refs 加的表情組圖接在那個人的表情後面，前一鏡的畫面寫成構圖與光線參照', (t) => {
+test('refs 加的表情組圖接在那個人的表情後面，前一鏡的畫面寫成參照（取景不同時只借背景與光線）', (t) => {
   const r = run(t, { editEp: (e) => { shot(e, 'EP01-005').refs = ['C01 表情組圖', 'EP01-004 的首幀圖']; } });
   const p = promptOf(r.file('EP01-storyboard.md'), 'EP01-005', '首幀圖像提示詞');
   assert.match(p, /眼眶微紅，嘴唇自然閉合（表情參照圖\d）/);
-  assert.match(p, /構圖與光線參照圖\d/);
+  // 004 是單人的中全景，005 是雙人的過肩近景
+  assert.match(p, /背景與光線參照圖\d，人物的位置與動作照文字/);
 });
 
 test('表情：中景以內沒寫 face 警告；寫情緒詞提示；中景以內表情排在位置前面', (t) => {
@@ -239,15 +240,16 @@ test('表情延續：motion 只寫視線與身體時帶上首幀的表情；寫�
 });
 
 test('環境的動態：場景的 ambient 進每一鏡，插入與特寫不套用，機位與鏡頭可以覆寫或關掉', (t) => {
-  const r = run(t, { example: 'creature-fx' });
+  // 範例的 006 自己覆寫了 ambient（背景只看得到大門）；這裡拿掉它，看場景的 ambient 會不會進來
+  const r = run(t, { example: 'creature-fx', editEp: (e) => { delete shot(e, 'EP01-006').ambient; } });
   const md = r.file('EP01-storyboard.md');
-  assert.match(promptOf(md, 'EP01-005', '影片提示詞'), /窗外的雨絲斜斜落下，吊燈的竹燈罩輕輕晃動/);
+  assert.match(promptOf(md, 'EP01-006', '影片提示詞'), /窗外的雨絲斜斜落下，吊燈的竹燈罩輕輕晃動/);
   assert.doesNotMatch(promptOf(md, 'EP01-001', '影片提示詞'), /雨絲/); // 特寫的插入鏡頭
   assert.match(promptOf(md, 'EP01-004', '影片提示詞'), /門外的雨絲斜斜落下/); // 這一鏡覆寫
   assert.doesNotMatch(promptOf(md, 'EP01-004', '影片提示詞'), /窗外的雨絲/);
   assert.doesNotMatch(promptOf(md, 'EP01-007', '影片提示詞'), /雨絲/); // 這一鏡填 false
   // 首幀不受影響
-  assert.doesNotMatch(promptOf(md, 'EP01-005', '首幀圖像提示詞'), /雨絲斜斜落下/);
+  assert.doesNotMatch(promptOf(md, 'EP01-006', '首幀圖像提示詞'), /雨絲斜斜落下/);
   // 主範例：朝玄關拍的機位填了 false
   const m = run(t);
   assert.match(promptOf(m.file('EP01-storyboard.md'), 'EP01-005', '影片提示詞'), /窗簾被微風輕輕帶動/);
@@ -293,12 +295,13 @@ test('音訊與影片的短指令：預設擋配樂與自動切鏡，填空字�
   assert.doesNotMatch(p, /不要背景音樂|單一連續鏡頭/);
   const own = run(t, { example: 'creature-fx', editBible: (b) => { b.project.audio_suffix = '不要字幕'; b.project.video_suffix = '畫面穩定'; } });
   assert.match(own.checks, /project\.audio_suffix：audio_suffix 沒有擋掉配樂/);
-  assert.match(own.checks, /project\.video_suffix：可靈 會自己把一段影片切成好幾個鏡頭/);
+  assert.match(own.checks, /project\.video_suffix：可靈 4\.0 會自己把一段影片切成好幾個鏡頭/);
 });
 
 test('video_suffix 的 {ar} 換成畫幅、{dur} 換成建議生成秒數', (t) => {
   const r = run(t, { editBible: (b) => { b.project.video_suffix = '--ar {ar} --duration {dur}'; } });
-  assert.match(promptOf(r.file('EP01-storyboard.md'), 'EP01-002', '影片提示詞'), /--ar 9:16 --duration \d+。$/);
+  // 「--」開頭的是工具參數：原樣接在最後，不補句號
+  assert.match(promptOf(r.file('EP01-storyboard.md'), 'EP01-002', '影片提示詞'), /一致。 --ar 9:16 --duration \d+$/);
   assert.doesNotMatch(r.checks, /沒換掉的/);
 });
 
