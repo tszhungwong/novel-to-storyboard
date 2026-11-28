@@ -7,6 +7,8 @@
  *   - assets.csv            母圖、場景定稿圖、道具圖、特效參考圖的提示詞
  *   - <集數>-storyboard.md  精簡表、導演表、每鏡可直接複製的提示詞、檢查結果
  *   - <集數>-shots.csv      同樣內容的試算表版本（含生成狀態與驗收欄，Excel 可直接開）
+ *   - <集數>-animatic.csv   動態分鏡的時間線（首幀排上剪輯軟體用）
+ *   - <集數>.srt            臨時字幕（台詞與旁白，配臨時配音用）
  *   - <集數>-assets.csv     這一集的機位背景圖提示詞（分鏡檔有 setups 時）
  *   - series.md             分集表（輸入是大綱時，整季每一集演什麼）
  *
@@ -32,7 +34,7 @@ function usage(code) {
   node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>]
 
   只給 bible.json：產出 settings.md 與 assets.csv
-  再給分鏡檔　　：另外產出 <集數>-storyboard.md、<集數>-shots.csv 與檢查結果
+  再給分鏡檔　　：另外產出 <集數>-storyboard.md、<集數>-shots.csv、<集數>-animatic.csv、<集數>.srt 與檢查結果
   再給分集表　　：另外產出 series.md 與檢查結果
   再給分集劇本　：只檢查台詞長度與說話者，結果印在畫面上，不寫檔案`);
   process.exit(code);
@@ -47,21 +49,69 @@ for (let i = 0; i < argv.length; i++) {
 }
 if (files.length < 1 || files.length > 2) usage(2);
 
-function readJson(p) {
+/**
+ * 讀成文字。不是 UTF-8（記事本或 Excel 在中文 Windows 上另存的 Big5、GBK，或「Unicode」的 UTF-16），
+ * 或裡面有亂碼字元 U+FFFD 時，回傳 problem 說明：亂碼會原樣進提示詞，要先另存成 UTF-8。
+ */
+function decodeFile(p) {
+  const buf = fs.readFileSync(p);
+  if ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)) {
+    return { problem: '這個檔案是 UTF-16（記事本的「Unicode」），不是 UTF-8；用記事本或 VS Code 另存成「UTF-8」再跑一次' };
+  }
+  const text = new TextDecoder('utf-8').decode(buf).replace(/^\uFEFF/, '');
+  const bad = text.split('\n').map((x, i) => (x.includes('\uFFFD') ? i + 1 : 0)).filter(Boolean);
+  if (!bad.length) return { text };
+  const at = `第 ${bad.slice(0, 5).join('、')}${bad.length > 5 ? '⋯' : ''} 行`;
   try {
-    return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, ''));
+    new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    return { problem: `${at}有亂碼字元「\uFFFD」：檔案曾經用錯的編碼打開又存檔，那幾個字已經不見了；把它們改回正確的文字再跑一次` };
+  } catch {
+    // 不是 UTF-8：把讀不出來的那幾行用 Big5、GBK 解解看，常用字（的、，、。）比較多的那一種就是原本的編碼
+    const rows = [];
+    for (let i = 0, from = 0; i <= buf.length; i++) {
+      if (i === buf.length || buf[i] === 0x0a) { rows.push(buf.subarray(from, i)); from = i + 1; }
+    }
+    const raw = Buffer.concat(bad.map((n) => rows[n - 1] || Buffer.alloc(0)));
+    const score = (enc) => {
+      try { return (new TextDecoder(enc).decode(raw).match(/[的是不了在有，。、「」：]/g) || []).length; } catch { return 0; }
+    };
+    const guess = [['big5', 'Big5（繁體中文 Windows 的預設）'], ['gbk', 'GBK（簡體中文 Windows 的預設）']].map(([e, n]) => [score(e), n]).sort((a, b) => b[0] - a[0]);
+    const enc = guess[0][0] > guess[1][0] ? `，看起來是 ${guess[0][1]}` : '';
+    return { problem: `不是 UTF-8 編碼（${at}讀出來是亂碼）${enc}；用記事本或 VS Code 另存成「UTF-8」再跑一次` };
+  }
+}
+function readJson(p) {
+  let d;
+  try {
+    d = decodeFile(p);
+  } catch (e) {
+    console.error(`讀不到檔案：${p}\n${e.message}`);
+    process.exit(2);
+  }
+  if (d.problem) {
+    console.error(`編碼不對：${p}\n${d.problem}`);
+    process.exit(2);
+  }
+  try {
+    return JSON.parse(d.text);
   } catch (e) {
     console.error(`讀不到檔案，或內容不是合法的 JSON：${p}\n${e.message}`);
     process.exit(2);
   }
 }
 function readText(p) {
+  let d;
   try {
-    return fs.readFileSync(p, 'utf8').replace(/^﻿/, '');
+    d = decodeFile(p);
   } catch (e) {
     console.error(`讀不到檔案：${p}\n${e.message}`);
     process.exit(2);
   }
+  if (d.problem) {
+    console.error(`編碼不對：${p}\n${d.problem}`);
+    process.exit(2);
+  }
+  return d.text;
 }
 const bible = readJson(files[0]);
 // 第二個檔案可以是分鏡檔（有 shots）、分集表（有 episodes）或分集劇本（.md）
@@ -73,10 +123,15 @@ const ep = secondJson && !series ? secondJson : null;
 // 拆某一集時，bible.json 旁邊有分集表就讀進來，把這一集的鉤子、爽點、卡點列在分鏡表最上面
 let seriesForEp = null;
 let seriesReadError = '';
+let seriesEncoding = '';
 if (ep) {
   const sp = path.join(path.dirname(path.resolve(files[0])), 'series.json');
   if (fs.existsSync(sp)) {
-    try { seriesForEp = JSON.parse(fs.readFileSync(sp, 'utf8').replace(/^﻿/, '')); } catch (e) { seriesReadError = e.message; }
+    try {
+      const d = decodeFile(sp);
+      if (d.problem) seriesEncoding = d.problem;
+      else seriesForEp = JSON.parse(d.text);
+    } catch (e) { seriesReadError = e.message; }
   }
 }
 // 這一集的集數：沒填 episode 時先用檔名開頭的 EPxx（缺 episode 的錯誤在檢查分鏡時報）
@@ -128,6 +183,10 @@ for (const c of bible.characters || []) normList(c, 'variants', c.id || '角色'
 if (isObj(secondJson) && !series) {
   for (const k of ['shots', 'plan', 'setups']) normList(secondJson, k, '分鏡檔');
   for (const s of secondJson.shots || []) normList(s, 'cast', s.id || '鏡頭', 'char');
+}
+if (series) {
+  normList(series, 'episodes', '分集表', 'episode');
+  normList(series, 'acts', '分集表');
 }
 
 // ---------- 專案參數 ----------
@@ -190,7 +249,8 @@ if (P.prompt_langs != null) {
   if (unknown.length) warn('project.prompt_langs', `prompt_langs 只認得 zh 與 en，「${unknown.join('、')}」這次略過`);
 }
 if (!langs.length) langs = ['zh', 'en'];
-const USE_LAST = P.use_last_frame !== false;
+// 文字生影片（全能參考）沒有首幀圖可以接，也就沒有尾幀：use_last_frame 不管填什麼都不用，end 寫進影片提示詞
+const USE_LAST = P.use_last_frame !== false && MODE !== 't2v';
 const NATIVE_AUDIO = P.audio_plan === '原生音訊';
 // 原生音效：環境音與音效由影片工具一起生成，台詞之後另外配、另外對口型（短劇常見的做法）
 const NATIVE_SFX = P.audio_plan === '原生音效';
@@ -212,15 +272,45 @@ const RATE = Number(P.speech_rate) > 0 ? Number(P.speech_rate) : 4.5; // 中文�
 // - 文字：只寫文字、不標編號，給不能在提示詞裡用編號指稱參考圖的工具（Midjourney）
 const REF_MODES = ['混合', '參考圖', '文字'];
 const RM = REF_MODES.includes(P.ref_mode) ? P.ref_mode : '混合';
-const REF_MODE = RM === '參考圖';
-const REF_NUM = RM !== '文字'; // 提示詞裡有編號：參考圖要照分鏡表列的順序上傳
+// 文字生影片的影片提示詞給影片工具，指稱的寫法可以和圖像工具不同（Seedream 的「图1」、Seedance 全能參考的「@图片1」）：
+// video_ref_mode、video_ref_syntax，沒填就和 ref_mode、ref_syntax 一樣。圖生影片的影片提示詞不指稱參考圖，用不到
+const VRM = MODE === 't2v' && REF_MODES.includes(P.video_ref_mode) ? P.video_ref_mode : RM;
+const VIDEO_SYNTAX = MODE === 't2v' && P.video_ref_syntax != null ? P.video_ref_syntax : P.ref_syntax;
+// 正在寫的提示詞用哪一種指稱：平常是圖像工具的，寫文字生影片的影片提示詞時換成影片工具的（asVideoRefs）
+let REF_MODE = RM === '參考圖';
+let REF_NUM = RM !== '文字'; // 提示詞裡有編號：參考圖要照分鏡表列的順序上傳
+let REF_SYNTAX = P.ref_syntax;
+// 分鏡表與表格的參考圖清單要不要編號：首幀或影片其中一種提示詞有編號就要
+const LIST_NUM = RM !== '文字' || VRM !== '文字';
+function asVideoRefs(fn) {
+  const keep = [REF_MODE, REF_NUM, REF_SYNTAX];
+  [REF_MODE, REF_NUM, REF_SYNTAX] = [VRM === '參考圖', VRM !== '文字', VIDEO_SYNTAX];
+  try { return fn(); } finally { [REF_MODE, REF_NUM, REF_SYNTAX] = keep; }
+}
 const REF_MAX = Number(P.ref_max) > 0 ? Number(P.ref_max) : 0; // 工具一次最多能掛幾張參考圖
 // 寫在提示詞最後的工具參數：Midjourney 的畫幅、版本、負面詞都寫在提示詞裡（--ar 9:16 --no text）
-const IMAGE_SUFFIX = String(P.image_suffix ?? "").trim().replace(/\{ar\}/g, P.aspect || '16:9'); // 每一鏡的首幀、尾幀與機位背景圖；{ar} 換成影片畫幅
-const ASSET_SUFFIX = String(P.asset_suffix ?? "").trim(); // 角色設定圖、場景定稿圖、道具圖等資產
+/**
+ * {ar} 代入的畫幅。Midjourney 的 --ar 只收整數（官方文件：用 139:100，不要寫 1.39:1），
+ * 所以 2.39:1 這種小數比例換成整數比例 239:100；給人看的畫幅照原樣寫。
+ */
+function intRatio(ar) {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(String(ar));
+  if (!m || !/\./.test(m[0])) return String(ar).trim();
+  const f = 10 ** Math.max(...[m[1], m[2]].map((x) => (x.split('.')[1] || '').length));
+  const a = Math.round(Number(m[1]) * f);
+  const b = Math.round(Number(m[2]) * f);
+  const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+  const g = gcd(a, b) || 1;
+  return `${a / g}:${b / g}`;
+}
+const AR_PARAM = intRatio(P.aspect || '16:9');
+// 填 false 等於沒填：false 這個字不進提示詞
+const sfxText = (v) => (v == null || v === false ? '' : String(v).trim());
+const IMAGE_SUFFIX = sfxText(P.image_suffix).replace(/\{ar\}/g, AR_PARAM); // 每一鏡的首幀、尾幀與機位背景圖；{ar} 換成影片畫幅
+const ASSET_SUFFIX = sfxText(P.asset_suffix); // 角色設定圖、場景定稿圖、道具圖等資產
 const withSuffix = (p, sfx) => (sfx && p ? `${p.trim()} ${sfx}` : p);
 // 會自己把一段影片切成好幾個鏡頭的工具（可靈的多鏡頭、Gemini Omni）：沒填 video_suffix 時預設寫「單一連續鏡頭」
-const AUTO_CUT = /可靈|kling|omni/i.test(String(P.video_tool || ''));
+const AUTO_CUT = /可靈|可灵|kling|keling|omni/i.test(String(P.video_tool || ''));
 const VIDEO_SUFFIX = P.video_suffix ?? (AUTO_CUT ? { zh: '單一連續鏡頭，中間不切換鏡頭', en: 'a single continuous shot with no scene cuts' } : '');
 // 工具會生成聲音時，沒填 audio_suffix 就預設擋掉字幕與配樂：配樂一鏡各生一段接不起來，剪接時再統一鋪
 const AUDIO_SUFFIX = P.audio_suffix ?? (NATIVE_SOUND ? { zh: '不要字幕，不要背景音樂', en: 'no subtitles, no background music' } : '');
@@ -249,8 +339,15 @@ const SHORT_EP = !!EP_LEN && EP_LEN[1] <= 120; // 兩分鐘以內的短集不用
 if (P.ref_mode != null && !REF_MODES.includes(P.ref_mode)) {
   hint('project.ref_mode', `ref_mode 請填「混合」「參考圖」或「文字」；目前的「${P.ref_mode}」當成「混合」處理`);
 }
+if (P.video_ref_mode != null && !REF_MODES.includes(P.video_ref_mode)) {
+  hint('project.video_ref_mode', `video_ref_mode 請填「混合」「參考圖」或「文字」；目前的「${P.video_ref_mode}」當成和 ref_mode 一樣（${RM}）`);
+}
+if (MODE !== 't2v' && (P.video_ref_mode != null || P.video_ref_syntax != null)) {
+  hint('project', 'video_ref_mode、video_ref_syntax 只給文字生影片（video_mode 是 t2v）的影片提示詞用；圖生影片的影片提示詞不指稱參考圖，這兩欄用不到');
+}
 if (P.ref_max != null && !REF_MAX) hint('project.ref_max', 'ref_max 要是大於 0 的整數（工具一次最多能掛幾張參考圖）；目前不檢查張數');
 if (seriesReadError) hint('series.json', `bible.json 旁邊的 series.json 不是合法的 JSON，分鏡表不會列出這一集的鉤子與卡點：${seriesReadError}`);
+if (seriesEncoding) hint('series.json', `bible.json 旁邊的 series.json ${seriesEncoding}；這次分鏡表不會列出這一集的鉤子與卡點`);
 if (FORMAT && !FORMATS.includes(FORMAT)) hint('project.format', `format 請填 ${FORMATS.join('、')} 其中一個；目前的「${P.format}」只顯示在設定表，不影響其他檢查`);
 if (P.medium && !MEDIUMS.includes(String(P.medium).trim())) {
   hint('project.medium', `medium 請填 ${MEDIUMS.join('、')} 其中一個；目前的「${P.medium}」當成非寫實處理（資產圖用插畫式的設定圖，不是真人定妝照）`);
@@ -275,11 +372,12 @@ const T = {
     sep: '，',
     stop: '。',
     cam: (c) => (/^鏡頭/.test(c) ? c : `鏡頭${c}`),
-    // 各家工具都以雙引號辨識台詞；語氣用敘述帶出（可靈、Seedance、Google 的官方範例都是這樣寫）
-    // 聲線（voice）每一鏡都一樣，原生音訊才不會一鏡一個聲音；語氣（tone）是這一句的
+    // 各家工具都以雙引號辨識台詞（可靈、Seedance、Google 的官方範例都是這樣寫），說話的人與說法寫在引號前面
+    // 聲線（voice）每一鏡都一樣，原生音訊才不會一鏡一個聲音；語氣（tone）是這一句的。
+    // 兩者分開標：聲線常帶逗號（「二十多歲的女聲，音色偏低」），黏在一起分不出哪段是聲音、哪段是這一句怎麼說
     says: (who, text, lang, tone, voice) => {
-      const how = [voice, tone ? `${tone}的語氣` : ''].filter(Boolean).join('、');
-      return `${who}${how ? `以${how}` : ''}${lang ? `用${lang}` : ''}說：“${text}”`;
+      const how = [voice ? `聲線：${voice}` : '', tone ? `語氣：${tone}` : ''].filter(Boolean).join('；');
+      return `${who}${how ? `（${how}）` : ''}${lang ? `用${lang}` : ''}說：“${text}”`;
     },
     sound: (s) => `聲音：${s}`,
     lastFrame: (end, cam) =>
@@ -296,23 +394,35 @@ const T = {
     // 沒有原生音訊時，不讓工具自己開口：後配口型的口型之後另外做，旁白與畫外音的鏡頭畫面裡的人不說話
     lipsDub: (who) => `${who}的嘴唇保持閉合、嘴不動（口型之後另外做）`,
     lipsShut: (n) => (n > 1 ? '畫面裡的人嘴唇自然閉合，沒有人說話' : '人物嘴唇自然閉合，沒有說話'),
+    // 原生音訊：工具連人聲一起生成，畫面裡沒說這句話的人要寫明不開口，否則它會自己編台詞或讓每個人都動嘴
+    quiet: (n) => (n > 1 ? '畫面裡的人都沒有說話' : '畫面裡的人沒有說話'),
+    quietOthers: (who) => `除了${who}，畫面裡的其他人沒有說話`,
+    // 背景有臨時演員（extras）時只點名入鏡的角色：賓客、路人可以有交談聲
+    quietNamed: (who) => (who.length > 1 ? `${who.slice(0, -1).join('、')}和${who[who.length - 1]}都沒有說話` : `${who[0]}沒有說話`),
     // 影片提示詞：表情延續、特效的光跟著動、一致性提醒、原生音效不要人聲
     faceHold: (who, face) => `${who}的表情維持首幀的樣子：${face}`,
     fxGlow: '照在周圍的光也跟著明暗晃動',
-    keep: (people) => (people ? '除了上面寫到的變化，人物的長相、服裝與背景都和首幀一致' : '除了上面寫到的變化，畫面裡的東西與背景都和首幀一致'),
+    // 入鏡的是什麼（keepKind）：人（true 也算）、只有手、只有其他身體局部、沒有人
+    keep: (what) => `除了上面寫到的變化，${{ hands: '手的形狀、衣袖與畫面裡的其他東西', part: '入鏡的身體局部、衣著與畫面裡的其他東西' }[what] || (what ? '人物的長相、服裝與背景' : '畫面裡的東西與背景')}都和首幀一致`,
     noVoice: '沒有人聲對白',
     reuse: (id) => `沿用 ${id} 的最後一幀當首幀，不另外生成。`,
     sheet: (pose) => `角色設定圖，同一角色的${pose}，純淺灰背景，均勻柔光`,
-    pose: '正面、四分之三側面、側面、背面全身四視圖，自然站姿，表情平靜',
-    poseScale: '正面、四分之三側面、側面、背面全身四視圖，旁邊站著一個灰色的成年人剪影作為比例參考',
+    // 四視圖同一比例、頭頂與腳底對齊、不帶透視：工具才能拿它量出每個角度的比例，不會一張大一張小
+    pose: '正面、四分之三側面、側面、背面全身四視圖，四個視角同一比例、頭頂與腳底對齊，正交視角不帶透視，自然站姿，表情平靜',
+    poseScale: '正面、四分之三側面、側面、背面全身四視圖，四個視角同一比例、頭頂與腳底對齊，正交視角不帶透視，旁邊站著一個灰色的成年人剪影作為比例參考',
     face: '同一角色的頭部特寫，正面與四分之三側面並排，表情平靜，純淺灰背景，均勻柔光',
     group: (n, pose) => `群體角色設定圖，${n} 個人一組，${pose || `${n} 人並排站立的正面全身圖，另附其中一人的側面與背面全身圖，自然站姿，表情平靜`}，純淺灰背景，均勻柔光`,
-    propEdit: (baseId, change) => `以 ${baseId} 的道具圖為底圖做圖像編輯，大小、材質與角度保持不變，改成：${change}`,
+    // 道具的狀態：只改狀態寫到的部位。diff 是看得出來時改了哪一段（「沒有拆開」→「封口翻起」）
+    propEdit: (baseId, change, diff) => `以 ${baseId} 的道具圖為底圖做圖像編輯，${diff ? `只把「${diff[0]}」改成「${diff[1]}」` : '只改下面這句寫到的部位'}，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：${change}`,
+    // 同一個空間換了時段：拿第一個場景的定稿圖改，格局與陳設才對得上
+    sceneEdit: (baseId, change, extra) => `以 ${baseId} 的場景定稿圖為底圖做圖像編輯，空間格局、門窗、家具、陳設與取景都保持不變，只把光線與時間改成：${change}${extra ? `。陳設的變化：${extra}` : ''}`,
+    plateRef: (id) => `與 ${id} 場景定稿圖是同一個空間：拿它當參考圖，牆面、門窗、家具與陳設的樣子和材質都照它，只換成這個機位看到的方向與取景`,
     fx: '特效參考圖，單獨呈現，置於畫面中央，純黑背景',
-    variantEdit: (baseId, change, hair) => `以 ${baseId} 的角色設定圖為底圖做圖像編輯，${hair ? '臉與體型' : '臉、髮型與體型'}保持不變，造型改成：${change}`,
-    faces: (expr) => `同一角色的半身表情組圖，相同角度，表情依序是：${expr}，純淺灰背景，均勻柔光`,
+    variantEdit: (baseId, change, keepHair = true) => `以 ${baseId} 的角色設定圖為底圖做圖像編輯，${keepHair ? '臉、髮型與體型' : '臉與體型'}保持不變，造型改成：${change}`,
+    // 組圖寫明幾格、怎麼排（g：gridOf），工具才不會少畫一格或排成一長條
+    faces: (expr, g) => `同一角色的半身表情組圖，${g ? `${g.text}，` : ''}相同角度，表情${g ? g.order : ''}依序是：${expr}，純淺灰背景，均勻柔光`,
     expr: '平靜、微笑、難過、生氣',
-    states: (expr) => `同一角色的狀態組圖，相同角度，依序是：${expr}，純淺灰背景，均勻柔光`,
+    states: (expr, g) => `同一角色的狀態組圖，${g ? `${g.text}，` : ''}相同角度，${g ? g.order : ''}依序是：${expr}，純淺灰背景，均勻柔光`,
     master: '純場景空鏡，全景，平視',
     prop: '單一物件，置於畫面中央，純淺灰背景，均勻柔光',
     plate: '純背景空景，取景比這個機位的鏡頭略寬，前後景都清楚',
@@ -321,14 +431,22 @@ const T = {
     refWho: (t, tag) => `${t}中的${tag}`,
     refTag: (t) => `（${t}）`,
     refPart: (t) => `（顏色與質感參照${t}）`,
+    refShape: (t) => `（輪廓參照${t}）`, // 影子、剪影：沒有顏色與質感，只借設定圖的輪廓
     refFace: (t) => `（臉部參照${t}）`,
     refBg: (t, bg) => `背景參照${t}${bg ? `：${bg}` : ''}`,
+    // 沒有機位、這一鏡自己寫了背景：場景定稿圖是另一個取景，只借色調與材質
+    refTone: (t) => `（色調與材質參照${t}）`,
     // 混合模式：文字照寫，後面標上參照哪一張
     refSee: (t) => `（參照${t}）`,
     refBgTag: (t) => `（背景參照${t}）`,
     refExpr: (t) => `（表情參照${t}）`,
     refFrame: (t) => `構圖與光線參照${t}`,
+    // 前一鏡的景別或人數不一樣：只借背景與光線，人照這一鏡的文字
+    refFrameBg: (t, people) => `背景與光線參照${t}${people ? '，人物的位置與動作照文字' : ''}`,
     refExtra: (t, label) => `另外參照${t}（${label}）`,
+    // 尾幀另外掛了狀態圖時，底圖也要有編號
+    firstImg: '這一鏡的首幀圖',
+    firstImgRef: (t) => `${t}（這一鏡的首幀圖）`,
   },
   en: {
     name: 'English',
@@ -336,7 +454,10 @@ const T = {
     stop: '. ',
     cam: (c) => c,
     // voice 寫成名詞短語（a low, gravelly male voice），tone 寫說法（quietly、flatly）
-    says: (who, text, lang, tone, voice) => `${who} says${lang ? ` in ${lang}` : ''}${voice ? `, in ${voice.replace(/^in\s+/i, '')}` : ''}${tone ? `, ${tone}` : ''}: "${text}"`,
+    says: (who, text, lang, tone, voice) => {
+      const how = [voice ? `voice: ${voice.replace(/^in\s+/i, '')}` : '', tone ? `tone: ${tone}` : ''].filter(Boolean).join('; ');
+      return `${who} says${lang ? ` in ${lang}` : ''}${how ? ` (${how})` : ''}: "${text}"`;
+    },
     sound: (s) => `Audio: ${s}`,
     lastFrame: (end, cam) =>
       `Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: ${end}${cam ? `. Adjust the framing for the camera move (${cam})` : ''}`,
@@ -350,22 +471,27 @@ const T = {
     endsWith: (end) => `at the end, ${end}`,
     lipsDub: (who) => `the lips of ${who} stay closed and still (lip sync is added later)`,
     lipsShut: (n) => (n > 1 ? 'everyone in frame keeps their lips closed, no one speaks' : 'lips stay closed, not speaking'),
+    quiet: (n) => (n > 1 ? 'no one in frame is speaking' : 'the person in frame is not speaking'),
+    quietOthers: (who) => `no one in frame speaks except ${who}`,
+    quietNamed: (who) => (who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]} are not speaking` : `${who[0]} is not speaking`),
     faceHold: (who, face) => `${who} holds the expression from the first frame: ${face}`,
     fxGlow: 'the light it casts flickers along with it',
-    keep: (people) => (people ? 'apart from the changes described, faces, outfits and the background stay as in the first frame' : 'apart from the changes described, objects and the background stay as in the first frame'),
+    keep: (what) => `apart from the changes described, ${{ hands: 'the hands, sleeves and everything else in frame', part: 'the visible body parts, clothing and everything else in frame' }[what] || (what ? 'faces, outfits and the background' : 'objects and the background')} stay as in the first frame`,
     noVoice: 'no dialogue or voices',
     reuse: (id) => `Use the last frame of ${id} as the first frame.`,
     sheet: (pose) => `character reference sheet, the same character shown as ${pose}, plain light grey background, soft even lighting`,
-    pose: 'front, three-quarter, side and back full-body views, natural standing pose, calm expression',
-    poseScale: 'front, three-quarter, side and back full-body views, with a plain grey adult human silhouette standing beside it for scale',
+    pose: 'front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, natural standing pose, calm expression',
+    poseScale: 'front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, with a plain grey adult human silhouette standing beside it for scale',
     face: 'head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting',
     group: (n, pose) => `group character sheet of ${n} people, ${pose || `the ${n} of them standing side by side in a front full-body view, plus side and back full-body views of one of them, natural standing pose, calm expression`}, plain light grey background, soft even lighting`,
-    propEdit: (baseId, change) => `Edit the ${baseId} prop image: keep the size, materials and angle unchanged; change it to: ${change}`,
+    propEdit: (baseId, change, diff) => `Edit the ${baseId} prop image: ${diff ? `change only "${diff[0]}" to "${diff[1]}"` : 'change only the parts this description mentions'} and keep everything else (size, shape, materials, colours and angle) unchanged. Result: ${change}`,
+    sceneEdit: (baseId, change, extra) => `Edit the ${baseId} scene master image: keep the layout, doors and windows, furniture, fittings and framing unchanged; change only the light and time of day to: ${change}${extra ? `. Changes to the fittings: ${extra}` : ''}`,
+    plateRef: (id) => `the same space as the ${id} scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position`,
     fx: 'visual effect reference, shown on its own, centred in frame, plain black background',
-    variantEdit: (baseId, change, hair) => `Edit the ${baseId} character reference sheet: keep the face${hair ? ' and build' : ', hairstyle and build'} unchanged; change the look to: ${change}`,
-    faces: (expr) => `expression sheet of the same character, bust view, same angle, expressions in order: ${expr}, plain light grey background, soft even lighting`,
+    variantEdit: (baseId, change, keepHair = true) => `Edit the ${baseId} character reference sheet: keep the ${keepHair ? 'face, hairstyle and build' : 'face and build'} unchanged; change the look to: ${change}`,
+    faces: (expr, g) => `expression sheet of the same character, bust view, ${g ? `${g.text}, ` : ''}same angle, expressions in order${g ? ` ${g.order}` : ''}: ${expr}, plain light grey background, soft even lighting`,
     expr: 'calm, smiling, sad, angry',
-    states: (expr) => `state sheet of the same character, same angle, in order: ${expr}, plain light grey background, soft even lighting`,
+    states: (expr, g) => `state sheet of the same character, ${g ? `${g.text}, ` : ''}same angle, in order${g ? ` ${g.order}` : ''}: ${expr}, plain light grey background, soft even lighting`,
     master: 'scenery only, unoccupied, wide shot, eye level',
     prop: 'a single object centred in frame, plain light grey background, soft even lighting',
     plate: 'empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus',
@@ -373,41 +499,47 @@ const T = {
     refWho: (t, tag) => `${tag} from ${t}`,
     refTag: (t) => ` (${t})`,
     refPart: (t) => ` (colours and textures as in ${t})`,
+    refShape: (t) => ` (silhouette as in ${t})`,
     refFace: (t) => ` (face as in ${t})`,
     refBg: (t, bg) => `background as in ${t}${bg ? `: ${bg}` : ''}`,
+    refTone: (t) => ` (colour palette and materials as in ${t})`,
     refSee: (t) => ` (as in ${t})`,
     refBgTag: (t) => ` (background as in ${t})`,
     refExpr: (t) => ` (expression as in ${t})`,
     refFrame: (t) => `composition and lighting as in ${t}`,
+    refFrameBg: (t, people) => `background and lighting as in ${t}${people ? ', with the people placed and moving as described here' : ''}`,
     refExtra: (t, label) => `also see ${t} (${label})`,
+    firstImg: 'the first-frame image of this shot',
+    firstImgRef: (t) => `${t} (the first-frame image of this shot)`,
   },
 };
 // 真人寫實：資產圖是攝影棚的定妝照與實景照片，不是插畫的設定圖；否則寫實的鏡頭會掛著一張插畫當參考
 if (PHOTO) {
   Object.assign(T.zh, {
     sheet: (pose, person = true) => `${person ? '角色定妝照，同一位演員的' : '角色參考照，同一角色的'}${pose}，純灰色攝影棚背景，柔和均勻的棚拍光`,
-    pose: '正面、四分之三側面、側面、背面全身照，自然站姿，表情平靜',
-    poseScale: '正面、四分之三側面、側面、背面全身照，旁邊站著一個灰色的成年人剪影作為比例參考',
+    // 照片沒有「正交」：用長焦、平視、同一個距離拍，四張的比例才對得上
+    pose: '正面、四分之三側面、側面、背面全身照，四張同一比例、頭頂與腳底對齊，長焦鏡頭平視拍攝、沒有透視變形，自然站姿，表情平靜',
+    poseScale: '正面、四分之三側面、側面、背面全身照，四張同一比例、頭頂與腳底對齊，長焦鏡頭平視拍攝、沒有透視變形，旁邊站著一個灰色的成年人剪影作為比例參考',
     face: '同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光',
     group: (n, pose) => `群體定妝照，${n} 位演員一組，${pose || `${n} 人並排站立的正面全身照，另附其中一人的側面與背面全身照，自然站姿`}，純灰色攝影棚背景，柔和均勻的棚拍光`,
-    propEdit: (baseId, change) => `以 ${baseId} 的道具照為底圖做圖像編輯，大小、材質與角度保持不變，改成：${change}`,
-    variantEdit: (baseId, change, hair) => `以 ${baseId} 的定妝照為底圖做圖像編輯，${hair ? '臉與體型' : '臉、髮型與體型'}保持不變，造型改成：${change}`,
-    faces: (expr) => `同一位演員的胸像表情測試照，相同角度，表情依序是：${expr}，純灰色攝影棚背景，柔和均勻的棚拍光`,
-    states: (expr) => `同一角色的狀態參考照，相同角度，依序是：${expr}，純灰色攝影棚背景，柔和均勻的棚拍光`,
+    propEdit: (baseId, change, diff) => `以 ${baseId} 的道具照為底圖做圖像編輯，${diff ? `只把「${diff[0]}」改成「${diff[1]}」` : '只改下面這句寫到的部位'}，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：${change}`,
+    variantEdit: (baseId, change, keepHair = true) => `以 ${baseId} 的定妝照為底圖做圖像編輯，${keepHair ? '臉、髮型與體型' : '臉與體型'}保持不變，造型改成：${change}`,
+    faces: (expr, g) => `同一位演員的胸像表情測試照，${g ? `${g.text}，` : ''}相同角度，表情${g ? g.order : ''}依序是：${expr}，純灰色攝影棚背景，柔和均勻的棚拍光`,
+    states: (expr, g) => `同一角色的狀態參考照，${g ? `${g.text}，` : ''}相同角度，${g ? g.order : ''}依序是：${expr}，純灰色攝影棚背景，柔和均勻的棚拍光`,
     master: '實景勘景照，純場景空鏡，全景，平視',
     prop: '單一物件的靜物攝影，置於畫面中央，純灰色背景，柔和均勻的光',
     plate: '純背景空景照片，取景比這個機位的鏡頭略寬，前後景都清楚',
   });
   Object.assign(T.en, {
     sheet: (pose, person = true) => `${person ? 'costume and makeup test photos of the same actor' : 'reference photos of the same character'}, ${pose}, plain grey studio backdrop, soft even studio lighting`,
-    pose: 'front, three-quarter, side and back full-body photos, natural standing pose, neutral expression',
-    poseScale: 'front, three-quarter, side and back full-body photos, with a plain grey adult human silhouette standing beside it for scale',
+    pose: 'front, three-quarter, side and back full-body photos at the same scale, tops of the heads and soles of the feet aligned, shot at eye level with a long lens so there is no perspective distortion, natural standing pose, neutral expression',
+    poseScale: 'front, three-quarter, side and back full-body photos at the same scale, tops of the heads and soles of the feet aligned, shot at eye level with a long lens so there is no perspective distortion, with a plain grey adult human silhouette standing beside it for scale',
     face: 'headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting',
     group: (n, pose) => `group costume test photos of ${n} actors, ${pose || `the ${n} of them standing side by side in a front full-body shot, plus side and back full-body photos of one of them, natural standing pose`}, plain grey studio backdrop, soft even studio lighting`,
-    propEdit: (baseId, change) => `Edit the ${baseId} prop photo: keep the size, materials and angle unchanged; change it to: ${change}`,
-    variantEdit: (baseId, change, hair) => `Edit the ${baseId} costume test photos: keep the face${hair ? ' and build' : ', hairstyle and build'} unchanged; change the look to: ${change}`,
-    faces: (expr) => `expression test photos of the same actor, head and shoulders, same angle, expressions in order: ${expr}, plain grey studio backdrop, soft even studio lighting`,
-    states: (expr) => `state reference photos of the same character, same angle, in order: ${expr}, plain grey studio backdrop, soft even studio lighting`,
+    propEdit: (baseId, change, diff) => `Edit the ${baseId} prop photo: ${diff ? `change only "${diff[0]}" to "${diff[1]}"` : 'change only the parts this description mentions'} and keep everything else (size, shape, materials, colours and angle) unchanged. Result: ${change}`,
+    variantEdit: (baseId, change, keepHair = true) => `Edit the ${baseId} costume test photos: keep the ${keepHair ? 'face, hairstyle and build' : 'face and build'} unchanged; change the look to: ${change}`,
+    faces: (expr, g) => `expression test photos of the same actor, head and shoulders, ${g ? `${g.text}, ` : ''}same angle, expressions in order${g ? ` ${g.order}` : ''}: ${expr}, plain grey studio backdrop, soft even studio lighting`,
+    states: (expr, g) => `state reference photos of the same character, ${g ? `${g.text}, ` : ''}same angle, in order${g ? ` ${g.order}` : ''}: ${expr}, plain grey studio backdrop, soft even studio lighting`,
     master: 'location scouting photo, scenery only, unoccupied, wide shot, eye level',
     prop: 'still-life photo of a single object centred in frame, plain grey background, soft even lighting',
     plate: 'empty background plate photo, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus',
@@ -577,10 +709,14 @@ for (const f of Array.isArray(bible.effects) ? bible.effects : []) {
 const defOf = (id) => (id[0] === 'F' ? fxDefs.get(id) : propDefs.get(id));
 const hasState = (d, st) => !!d && !!d.states && typeof d.states === 'object' && d.states[st] != null;
 
+/** 欄位填 false（整個欄位，或某個語言）表示關掉：當成空字串，false 這個字不進提示詞。 */
 function rawPick(v, l) {
-  if (v == null) return '';
+  if (v == null || v === false) return '';
   if (typeof v === 'string') return v.trim();
-  if (typeof v === 'object') return String(v[l] ?? v.zh ?? v.en ?? '').trim();
+  if (typeof v === 'object') {
+    const x = v[l] ?? v.zh ?? v.en;
+    return x == null || x === false ? '' : String(x).trim();
+  }
   return String(v);
 }
 /**
@@ -631,7 +767,7 @@ const isStill = (s) => renderOf(s) !== '影片';
 /** 有沒有完整入鏡的人物（不是背影、前景虛焦或只露一部分）。 */
 const hasFullCast = (shot) => (shot.cast || []).some((e) => !e.partial);
 /** 有完整入鏡、而且是人的身體（人或半人）的角色。 */
-const hasBodyCast = (shot) => (shot.cast || []).some((e) => !e.partial && ['人', '半人'].includes(kindOf(chars.get(e.char)?.c || {})));
+const hasBodyCast = (shot) => (shot.cast || []).some((e) => !e.partial && isPerson(e));
 /** 「平視」配上眼睛高度以外的機位高度：提示詞裡的 eye-level 會被讀成眼睛的高度，和「貼近地面」打架，所以不寫。 */
 const levelWithHeight = (angle, height) => angle === '平視' && !!height && height !== '眼睛高度';
 /** 景別＋取景範圍＋鏡頭類型＋角度＋構圖，組成提示詞裡的「怎麼拍」那一段。 */
@@ -688,6 +824,10 @@ const SLOW_RE = /緩慢|慢慢|緩緩|慢速|\bslow(ly)?\b/i;
 const MUSIC_RE = /配樂|背景音樂|BGM|\b(background music|score|soundtrack)\b/i;
 // 場景裡一直在動的東西：天氣、火、霓虹、水、人群。只寫在時間與光線裡，影片裡就是凍住的
 const AMBIENT_RE = /雨|雪|(?<!屏)風(?!格)|霧|煙|燭|爐火|火光|篝火|霓虹|瀑布|海浪|浪花|河水|溪水|人群|車流|\b(rain\w*|snow\w*|wind(?!ows?)\w*|fog\w*|mist\w*|smoke|candle\w*|fire\w*|neon|waves?|river|stream|crowds?|traffic)\b/i;
+// ambient 寫到背景的人（賓客、路人、人群）：影片裡要有人在動，首幀卻要先有這些人（extras），否則相鄰鏡頭一下空、一下滿
+const EXTRAS_RE = /賓客|客人|人群|人潮|路人|行人|群眾|觀眾|顧客|食客|乘客|旅客|同事|(?<![沒無])有人|人來人往|\b(people|crowds?|passers?-?by|pedestrians?|guests?|customers?|onlookers?|diners?|patrons?|commuters?|shoppers?|bystanders?|someone|somebody)\b/i;
+// 負面詞擋掉背景的人：和 extras 衝突，工具會把臨時演員擦掉，或讓他們忽有忽無
+const NEG_PEOPLE_RE = /多餘的?(人|路人)|多出(來的)?人|路人|行人|人群|背景(裡的)?人|其他人|陌生人|\b(extra (people|persons?|figures?|characters?)|additional (people|persons?|figures?)|crowds?|bystanders?|passers?-?by|background (people|figures|characters))\b/i;
 // 連戲備註寫了道具被收走或拿出來：這個變化要拍到，或寫進 motion、end，只寫在備註裡生成時不會發生
 const PROP_MOVE_RE = /收走|收起|收進|拿走|拿起|拿出|抽出|放回|放下|塞進|不見了|畫面外|\b(off[- ]screen|pocket(s|ed)?|put away|picks? up|taken away)\b/i;
 // 暖光配上以冷色為主的 palette：同一句提示詞裡會打架
@@ -722,7 +862,8 @@ const HUE_RE = /[暖冷](色|調|光|[黃橘紅棕藍白灰青])|偏[青藍橘�
 // 人與人身上的東西：寫進場景或機位的描述，會跑進沒有人物的場景定稿圖與機位背景圖
 // 用身體部位說位置（「頭頂一線夜空」「腰部高度」）：沒有人的場景圖裡，工具可能把它讀成人的頭頂、腰
 const BODY_POS_RE = /頭頂|腰部|齊腰|及腰高/;
-const PERSON_RE = /臉|人物|人影|他的|她的|頭髮|肩膀|眼睛|身上|身後|身前|女子|男子|女人|男人|老人|少女|少年|孩子|\b(face|faces|his|her|hair|shoulders?|eyes|figure|person|people|man|woman|girl|boy)\b/i;
+// 「人的」只認寫到人身上的用法（「打亮門框與人的正面」）：「驚人的」「宜人的」「無人的」不算
+const PERSON_RE = /臉|人物|人影|他的|她的|頭髮|肩膀|眼睛|身上|身後|身前|女子|男子|女人|男人|老人|少女|少年|孩子|(?<=^|[與和及跟在把讓從向對，、\s])人的|人的(?:正面|側面|側臉|背|身|肩|頭|手|眼|影子|輪廓|半邊|上半身)|\b(face|faces|his|her|hair|shoulders?|eyes|figure|person|people|man|woman|girl|boy)\b/i;
 // 字面上有人、其實是地方或東西的詞：男子宿舍、洗臉台、老人院、hair dryer
 const PERSON_OK_RE = /(男子|女子)(宿舍|學校|學院|中學|高中|監獄|浴室|廁所|更衣室|會館|會所)|洗臉[台檯盆]?|臉盆|老人(院|中心|之家|會)|少年(宮|院|隊)|\bhair[- ]?(dryers?|salons?|dresser'?s?)\b/gi;
 // motion 裡寫到臉上的變化：眉、眼、嘴、笑、表情
@@ -742,6 +883,34 @@ function faceCue(v, re = MOTION_FACE_RE) {
     return re.test(txt);
   });
 }
+// 背對鏡頭的局部入鏡：背影、只露後腦或後背
+const BACK_RE = /後腦|背影|背對|後背|背部|\b(back of (his|her|their|the) head|from behind|back to the camera|(his|her|their) back\b)/i;
+// 背對鏡頭時看不到的部位：臉、五官、表情、前襟
+const UNSEEN_RE = /臉|眼|嘴|唇|眉|鼻|下巴|表情|神情|淚|笑|前襟|胸前|胸口|前胸|\b(face|eyes?|mouth|lips?|brows?|nose|chin|expression|tears?|smil\w*|chest|front of (his|her|their|the) \w+)\b/i;
+/**
+ * motion、end 寫到這個人看不到的部位：從他的短稱（或名字）往後讀到句號、分號或下一個人的短稱為止。
+ * 「潑向〔她的短稱〕，酒液在白色西裝前襟上濺開」算她的前襟；短稱裡的字（「戴細框眼鏡的男子」的「眼」）不算。
+ */
+function unseenCue(h, vals) {
+  for (const l of langs) {
+    const own = [...new Set([tagOf(h.c, h.v, l), pick(h.c.tag, l), h.c.name].filter(Boolean))].map((t) => String(t).toLowerCase());
+    const others = charList.flatMap(({ c, vs }) => [pick(c.tag, l), c.name, ...vs.map((x) => pick(x.tag, l))])
+      .filter(Boolean).map((t) => String(t).toLowerCase()).filter((t) => !own.includes(t));
+    for (const v of vals) {
+      for (const seg of pick(v, l).toLowerCase().split(/[。；;]|\.\s/)) {
+        for (const t of own) {
+          for (let at = seg.indexOf(t); at >= 0; at = seg.indexOf(t, at + t.length)) {
+            const rest = seg.slice(at + t.length);
+            const stop = Math.min(rest.length, ...others.map((o) => rest.indexOf(o)).filter((k) => k >= 0));
+            const m = UNSEEN_RE.exec(rest.slice(0, stop).replace(/眼鏡|glasses/g, ''));
+            if (m) return m[0];
+          }
+        }
+      }
+    }
+  }
+  return '';
+}
 // 41：說話的人臉沒朝鏡頭、嘴被擋住：後配口型時對不上嘴型
 const TURNED_RE = /回頭|轉頭|轉身|低頭|垂下頭|鞠躬|彎腰|背對|埋頭|\b(turn(s|ing|ed)? (away|around|back)|bow(s|ing|ed)?|looks? down|head down|back to)\b/i;
 // 42：end 寫的是和首幀一樣的狀態，尾幀和首幀就一樣
@@ -751,8 +920,23 @@ const SEQ_RE = /先[^。；;]{1,16}再|然後|接著|隨後|動了一下|\b(then
 // 44：光源的名詞。機位看不到它，光卻寫成從它照過來，工具會把它畫進背景
 const LIGHT_SOURCES = ['窗', '門', '吊燈', '檯燈', '壁燈', '路燈', '燈籠', '燭', '爐', '螢幕', '電視', '招牌', '霓虹', '天窗', 'window', 'door', 'lamp', 'chandelier', 'candle', 'fireplace', 'screen', 'neon', 'streetlight', 'lantern'];
 const sourcesIn = (text) => LIGHT_SOURCES.filter((w) => (/^[a-z]/.test(w) ? new RegExp(`\\b${w}`, 'i').test(text) : text.includes(w)));
+// ambient 裡要看得見才動得起來的東西（窗外的雨絲、晃動的燈罩）。只寫燈的光（「吊燈的光在杯子上閃動」）不算：光可以從畫面外來
+const AMBIENT_THINGS = [
+  { name: '窗', re: /窗|簾|屋簷|\b(windows?|curtains?|eaves)\b/i, bg: /窗|簾|\b(windows?|curtains?)\b/i },
+  { name: '燈', re: /燈(?!的?光)|燭(?!的?光)|\b(lamps?|lanterns?|candles?|chandeliers?)\b(?!'s (?:light|glow)| (?:light|glow))/i, bg: /燈|燭|\b(lamps?|lanterns?|candles?|chandeliers?)\b/i },
+  { name: '霓虹招牌', re: /霓虹(?!的?(?:倒影|光|燈光))|招牌|\bneon\b(?! (?:reflections?|light|glow))/i, bg: /霓虹|招牌|\b(neon|signs?)\b/i },
+  { name: '樹', re: /樹|\b(trees?|branches)\b/i, bg: /樹|\b(trees?|branches|foliage)\b/i },
+];
+const ambientThings = (text) => AMBIENT_THINGS.filter((g) => g.re.test(text || ''));
+// 光從畫面哪一邊來：寫在機位的 desc（給人看）卻沒寫進 light，提示詞裡就沒有方向，近景臉上的主光左右隨機
+const LIGHT_WORD_RE = /光|照[亮進過在射下來]|\b(light\w*|lit|sun\w*|glow\w*)\b/i;
+const SIDE_RE = /[左右]|\b(left|right)\b/i;
+/** 寫到光、又寫了左右的那一句；沒有就回傳空字串。 */
+const lightSide = (text) => String(text || '').split(/[，,。.；;：:（）()]/).map((c) => c.trim()).find((c) => LIGHT_WORD_RE.test(c) && SIDE_RE.test(c)) || '';
 // 手不在畫面裡的寫法：這種鏡頭不用驗收手指
 const NO_HANDS_RE = /不在畫面|看不到|看不見|畫面外|out of (the )?frame|not visible|below the frame|out of shot/i;
+// 手上拿著東西：道具編號，或拿、握、端、捏這類動詞（握拳不算）
+const HOLD_RE = /\{P|拿|握(?!拳|成拳|緊拳)|端|捏|提著|抓|捧|拎|攥|夾著|舉著|\b(hold\w*|grip\w*|clutch\w*|carr(?:y|ies|ying)|pinch\w*|grasp\w*|cradl\w*)\b/i;
 
 /** 檢查一段提示詞片段：語言是否齊全、有沒有指代、未知道具或要求可讀文字。 */
 function checkFrag(where, v, required = false) {
@@ -814,8 +998,8 @@ function mentionsCharacter(vals) {
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
 const EP_KEYS = ['episode', 'source_title', 'changes', 'plan', 'setups', 'shots'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood'];
-const SETUP_KEYS = ['id', 'scene', 'desc', 'bg', 'light', 'detail', 'ambient', 'ambient_sound'];
-const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'light', 'palette', 'frame', 'end', 'last_frame', 'motion', 'refs', 'negative', 'risk', 'continuity', 'post', 'cut'];
+const SETUP_KEYS = ['id', 'scene', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
+const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'motion', 'refs', 'negative', 'risk', 'continuity', 'post', 'cut'];
 const CAST_KEYS = ['char', 'facing', 'pos', 'gaze', 'hands', 'face', 'partial'];
 /** 不認得的欄位。名稱以 _ 開頭的當成給人看的備註，不檢查。 */
 function checkKeys(where, obj, known, level = 'shot') {
@@ -857,6 +1041,7 @@ if (langs.some((l) => /頭身|heads?[- ]tall/i.test(pick(P.style_lock, l)))) {
   if (skin) warn('project.style_lock', `風格鎖定句寫到了「${skin}」；它會加到道具圖和沒有人的背景圖，寫到皮膚或臉可能多出一個人。膚質寫在角色的 detail，風格鎖定句只留媒材、質感、顆粒與飽和度`);
 }
 checkFrag('project.ref_syntax', P.ref_syntax);
+checkFrag('project.video_ref_syntax', P.video_ref_syntax);
 checkFrag('project.negative_global', P.negative_global);
 if (NO_NEGATIVE && langs.some((l) => pick(P.negative_global, l))) {
   warn('project.negative_global', '選定的工具沒有負面詞欄位（tool_limits.negative 是 false），通用負面詞用不到；清空它，要避開的東西改寫成正面描述（「空蕩的街道」，不寫「沒有人」）');
@@ -865,7 +1050,7 @@ if (NO_NEGATIVE && langs.some((l) => pick(P.negative_global, l))) {
 checkFrag('project.negative_video', P.negative_video);
 if (NO_NEGATIVE && langs.some((l) => pick(P.negative_video, l))) {
   warn('project.negative_video', '選定的工具沒有負面詞欄位（tool_limits.negative 是 false），影片負面詞用不到；清空它，要避開的東西改寫成正面描述（「畫面穩定，臉和手的形狀前後一致」）');
-} else if (!NO_NEGATIVE && langs.some((l) => pick(P.negative_global, l)) && !langs.some((l) => pick(P.negative_video, l))) {
+} else if (!NO_NEGATIVE && P.negative_video !== false && langs.some((l) => pick(P.negative_global, l)) && !langs.some((l) => pick(P.negative_video, l))) {
   hint('project.negative_video', '填了通用負面詞，還沒有影片專用的；影片有自己的毛病（閃爍、畫面抖動、臉部變形、肢體扭曲、人物變臉），寫在 negative_video，只會加到影片的負面詞');
 }
 checkFrag('project.speech_lang', P.speech_lang);
@@ -923,16 +1108,21 @@ for (const f of fxDefs.values()) {
 const KINDS = ['人', '半人', '動物', '器物', '異獸'];
 const NONHUMAN = new Set(['動物', '器物', '異獸']);
 const kindOf = (c) => (KINDS.includes(c.kind) ? c.kind : '人');
+// 形態的類型：半人的原形是一隻狐狸，取景、手、嘴唇、表情都要照狐狸處理。形態填了 kind 就用它，否則跟著角色
+const kindOfForm = (c, v) => (KINDS.includes(v?.kind) ? v.kind : kindOf(c));
+const PERSON_KINDS = new Set(['人', '半人']);
 // 形態（造型變體）可以有自己的 look 與 tag：人形與原形長得完全不一樣
 const lookOf = (c, v, l) => pick(v?.look, l) || pick(c.look, l);
 const tagOf = (c, v, l) => pick(v?.tag, l) || pick(c.tag, l);
 // 聲線：形態可以有自己的（狐妖的原形和人形聲音不同），沒有就用角色的
 const voiceOf = (c, v, l) => pick(v?.voice, l) || pick(c.voice, l);
+// 身高：形態自己的 stature → 角色的。有自己 look、或類型和角色不同的形態（半人的原形是異獸）不帶角色的身高，那是另一個身體
+const statureOf = (c, v, l) => pick(v?.stature, l) || (pick(v?.look, l) || kindOfForm(c, v) !== kindOf(c) ? '' : pick(c.stature, l));
 // 群體角色：一個編號代表一群長得差不多的人（「兩個蒙面黑衣人」），group 是人數。設定圖要畫成一群，不是「同一角色」
 const groupOf = (c) => (Number.isInteger(Number(c.group)) && Number(c.group) >= 2 ? Number(c.group) : 0);
 const PLURAL_RE = /^(兩|二|三|四|五|六|七|八|九|十|幾|數)(個|名|位)|^一(群|隊|排|夥)|^(two|three|four|five|six|several|a (group|pair|crowd|gang) of)\b/i;
 // 頭像：人與半人的臉部特寫參考。全身設定圖裡臉太小，近景以內的鏡頭靠這一張
-const hasFace = (c, v) => ['人', '半人'].includes(kindOf(c)) && !groupOf(c) && !rawPick(v?.look, langs[0]);
+const hasFace = (c, v) => PERSON_KINDS.has(kindOfForm(c, v)) && !groupOf(c) && !rawPick(v?.look, langs[0]);
 
 const chars = new Map(); // 角色編號或造型變體編號 -> { c, v }
 const charList = [];
@@ -950,14 +1140,16 @@ for (const c of bible.characters || []) {
     if (!v.id) { err(c.id, '有造型變體缺少 id'); continue; }
     if (v.id !== c.id && chars.has(v.id)) err(v.id, '造型變體編號重複');
     chars.set(v.id, { c, v });
+    if (v.kind != null && !KINDS.includes(v.kind)) hint(v.id, `kind「${v.kind}」不在分類裡（${KINDS.join('、')}），這個形態照角色的「${kind}」處理`);
     // 人與半人一定要寫服裝；動物、器物、異獸，或有自己 look 的形態，可以沒有
-    checkFrag(`${v.id}.outfit`, v.outfit, !v.look && !NONHUMAN.has(kind));
+    checkFrag(`${v.id}.outfit`, v.outfit, !v.look && !NONHUMAN.has(kindOfForm(c, v)));
     checkFrag(`${v.id}.outfit_top`, v.outfit_top);
     checkFrag(`${v.id}.state`, v.state);
     checkFrag(`${v.id}.sheet`, v.sheet);
     checkFrag(`${v.id}.look`, v.look);
     checkFrag(`${v.id}.tag`, v.tag);
     checkFrag(`${v.id}.voice`, v.voice);
+    checkFrag(`${v.id}.stature`, v.stature);
     checkFrag(`${v.id}.detail`, v.detail);
     if (v.look && !v.tag) warn(v.id, '這個形態有自己的 look，卻沒有自己的 tag；影片提示詞會用第一個形態的短稱指它，指到的樣子不對');
   }
@@ -977,13 +1169,27 @@ for (const c of bible.characters || []) {
     hint(c.id, `${kind}角色沒有寫 expressions，預設的「平靜、微笑、難過、生氣」不適用，所以不產出表情組圖；寫成這個角色會用到的狀態（耳朵往後貼、尾巴膨起、燈光變亮），或設 minor`);
   }
 }
+// look 以「一隻」「一頭」「a cat」開頭，看起來不是人，kind 卻沒填：腳本照人處理，
+// 鏡頭會要它的手和眉眼嘴，取景寫「胸部以上入鏡」，表情組圖畫成人的半身
+// 「一頭蓬亂的短髮」「一隻眼睛蒙著眼罩」「一把年紀」是人
+const NOT_HUMAN_LOOK_RE = /^\s*(?!一頭[^，,。；;]{0,8}?髮|[一兩]隻眼|一把年紀)(?:一|兩|三|幾)(?:隻|只|頭|條|匹|尾|把|盞|座|台|顆)|^\s*(?:an?|one)\s+(?:(?!with\b|and\b|in\b|of\b|holding\b|wearing\b)[\w'-]+\s+){0,3}?(?:cat|kitten|dog|puppy|fox|wolf|bird|crow|raven|owl|horse|snake|serpent|dragon|tiger|lion|bear|rabbit|mouse|rat|animal|creature|beast|monster|fish|deer|teapot|lantern|puppet|doll)s?\b/i;
+for (const { c, vs } of charList) {
+  const forms = [...(c.kind == null ? [{ v: null, id: c.id }] : []), ...vs.filter((v) => v.look && v.kind == null && PERSON_KINDS.has(kindOf(c))).map((v) => ({ v, id: v.id }))];
+  for (const { v, id } of forms) {
+    const m = langs.map((l) => NOT_HUMAN_LOOK_RE.exec(pick((v || c).look, l))?.[0].trim()).find(Boolean);
+    if (!m) continue;
+    hint(id, `${v ? '這個形態有自己的 look，' : ''}look 以「${m}」開頭，看起來不是人，卻沒有填 kind，${v ? `照角色的「${kindOf(c)}」處理` : '腳本當成「人」'}：鏡頭會要它的手和眉眼嘴，取景寫「胸部以上入鏡」${v ? '' : '，表情組圖畫成人的半身'}。${v ? '在這個形態填 kind（動物或異獸）' : '填 kind（動物、異獸、器物或半人）'}，見 references/creatures-and-effects.md`);
+  }
+}
 // 身高寫成相對的（比某某高一個頭）：設定圖和沒有那個人的鏡頭也會寫到他，工具可能多畫一個人
-for (const { c } of charList) {
-  for (const l of langs) {
-    const st = pick(c.stature, l);
-    if (!st) continue;
-    const other = charList.map((x) => x.c).filter((o) => o.id !== c.id).flatMap((o) => [tagOf(o, null, l), ...(o.variants || []).map((v) => pick(v.tag, l))]).find((t) => t && st.includes(t));
-    if (other) { warn(`${c.id}.stature`, `身高提到了「${other}」；角色設定圖和沒有那個人的鏡頭也會寫到他，工具可能多畫一個人。只寫絕對身高（「身高約一百八十公分」），同框時腳本會把每個人的身高一起寫進去`); break; }
+for (const { c, vs } of charList) {
+  for (const [id, x] of [[c.id, c], ...vs.filter((v) => v.stature).map((v) => [v.id, v])]) {
+    for (const l of langs) {
+      const st = pick(x.stature, l);
+      if (!st) continue;
+      const other = charList.map((y) => y.c).filter((o) => o.id !== c.id).flatMap((o) => [tagOf(o, null, l), ...(o.variants || []).map((v) => pick(v.tag, l))]).find((t) => t && st.includes(t));
+      if (other) { warn(`${id}.stature`, `身高提到了「${other}」；角色設定圖和沒有那個人的鏡頭也會寫到他，工具可能多畫一個人。只寫絕對身高（「身高約一百八十公分」），同框時腳本會把每個人的身高一起寫進去`); break; }
+    }
   }
 }
 // 不同角色用了同一個短稱：影片提示詞與參考圖模式都靠短稱分辨人，兩個人會被當成同一個
@@ -1014,16 +1220,17 @@ for (const s of bible.scenes || []) {
   checkFrag(`${s.id}.ambient_sound`, s.ambient_sound);
   // 環境的動態：時間、天氣、光源寫在首幀裡，影片提示詞卻沒寫它們在動，生成出來雨停在半空、燭火凍住
   const filmed = (Array.isArray(ep?.shots) ? ep.shots : []).some((x) => x && x.scene === s.id && !isStill(x));
-  if (filmed && !s.ambient) {
+  // 填 false 是刻意關掉，不算沒寫
+  if (filmed && s.ambient !== false && !langs.some((l) => pick(s.ambient, l))) {
     const moving = langs.map((l) => AMBIENT_RE.exec(joinC([pick(s.time, l), pick(s.light, l), pick(s.space, l)], l))?.[0]).find(Boolean);
     if (moving) hint(`${s.id}.ambient`, `場景寫了「${moving}」，卻沒有 ambient；影片提示詞不會寫它在動，生成出來會凍住，背景像一張貼圖。寫一句這個場景一直在動的東西（「窗外的雨絲斜斜落下，竹燈罩輕輕晃動」），會接在這個場景每一鏡的影片提示詞裡（插入鏡頭與特寫除外）`);
   }
-  if (filmed && NATIVE_SOUND && !s.ambient_sound) {
+  if (filmed && NATIVE_SOUND && s.ambient_sound !== false && !langs.some((l) => pick(s.ambient_sound, l))) {
     hint(`${s.id}.ambient_sound`, '影片工具會生成聲音，場景卻沒寫 ambient_sound（一直都在的環境聲，例如「細雨打在屋簷上，遠處偶爾有車聲」）；每一鏡要自己在 sound 重寫，漏寫的那一鏡環境聲就斷了');
   }
   for (const k of ['space', 'light']) {
     const hit = mentionsPerson(s[k]);
-    if (hit) warn(`${s.id}.${k}`, `場景的 ${k} 寫到了人（「${hit}」）；它會進到沒有人物的場景定稿圖，也會進每一鏡。人身上的光寫在各鏡的 light，人在哪裡寫在 pos`);
+    if (hit) warn(`${s.id}.${k}`, `場景的 ${k} 寫到了人（「${hit}」）；它會進到沒有人物的場景定稿圖，也會進每一鏡。人身上的光寫在各鏡的 light，人在哪裡寫在 pos，背景的路人與賓客寫在機位或鏡頭的 extras`);
   }
   {
     const w = langs.map((l) => [s.space, s.light, s.detail].map((v) => BODY_POS_RE.exec(pick(v, l))?.[0]).find(Boolean)).find(Boolean);
@@ -1036,6 +1243,23 @@ for (const s of bible.scenes || []) {
   }
   if (langs.some((l) => SCREEN_RE.test(pick(s.space, l)))) {
     warn(`${s.id}.space`, '場景描述用了「畫面左／右」；換個角度拍就會錯，請改寫成空間關係（例如「窗在沙發對面」），畫面位置留給每一鏡的 pos');
+  }
+}
+// 同一個空間：space 一字不差的場景（同一地點換了時段，S01 傍晚、S02 深夜）。
+// 後面的場景定稿圖拿第一個的定稿圖改光線與時間，日戲和夜戲的格局、窗型、家具才對得上
+const spaceKey = (s) => rawPick(s.space, langs[0]).replace(/\s+/g, ' ').replace(/[，,。.；;\s]+$/u, '');
+const sameSpaceBase = new Map(); // 場景編號 → 同一個空間裡排第一的場景
+{
+  const first = new Map();
+  for (const s of scenes.values()) {
+    const k = spaceKey(s);
+    if (!k) continue;
+    if (first.has(k)) { sameSpaceBase.set(s.id, first.get(k)); continue; }
+    // 開頭一樣、後面不一樣：多半是同一個地方，但腳本認不出來
+    const head = k.split(/[，,]/)[0];
+    const near = head.length >= 4 && [...first.values()].find((o) => spaceKey(o).split(/[，,]/)[0] === head);
+    if (near) hint(`${s.id}.space`, `space 的開頭和 ${near.id} 一樣（「${head}」），後面卻不一樣。同一個地方換了時段的話，space 要一字不差，腳本才會拿 ${near.id} 的場景定稿圖改光線與時間，兩張的格局與陳設才對得上；是不同的地方就不用管`);
+    first.set(k, s);
   }
 }
 
@@ -1051,6 +1275,7 @@ for (const u of (ep && Array.isArray(ep.setups) ? ep.setups : [])) {
   checkFrag(`${u.id}.bg`, u.bg, true);
   checkFrag(`${u.id}.light`, u.light);
   checkFrag(`${u.id}.detail`, u.detail);
+  if (u.extras !== false) checkFrag(`${u.id}.extras`, u.extras);
   if (u.ambient !== false) checkFrag(`${u.id}.ambient`, u.ambient);
   if (u.ambient_sound !== false) checkFrag(`${u.id}.ambient_sound`, u.ambient_sound);
   if (!u.light && scenes.has(u.scene)) {
@@ -1058,9 +1283,16 @@ for (const u of (ep && Array.isArray(ep.setups) ? ep.setups : [])) {
     const unseen = langs.flatMap((l) => sourcesIn(pick(sc.light, l)).filter((w) => !new RegExp(w, 'i').test(`${pick(u.bg, l)} ${pick(u.detail, l)}`)));
     if (unseen.length) hint(u.id, `這個機位的背景看不到「${[...new Set(unseen)].join('、')}」，用的卻是場景的光（「${zhOf(sc.light)}」）；機位背景圖和這個機位的鏡頭都會照這句畫，工具可能在背景補出它。替這個機位寫自己的 light：只寫看得到的光，或寫成光從畫面外照進來`);
   }
+  // 光從畫面哪一邊來只寫在 desc：desc 不進提示詞，近景臉上的主光左右隨機，相鄰鏡頭不連戲
+  {
+    const side = langs.map((l) => lightSide(pick(u.desc, l))).find(Boolean);
+    if (side && !langs.some((l) => SIDE_RE.test(pick(u.light, l)))) {
+      hint(u.id, `desc 寫了光從畫面哪一邊來（「${side}」），light 卻沒有寫方向；desc 只給人看，不進提示詞，臉上的主光會左右隨機，相鄰鏡頭接不上。把方向寫進這個機位的 light（「下午的陽光從畫面右側的落地窗斜照進來」），反打的機位寫相反的一邊`);
+    }
+  }
   for (const k of ['bg', 'light', 'detail']) {
     const hit = mentionsPerson(u[k]);
-    if (hit) warn(`${u.id}.${k}`, `機位的 ${k} 寫到了人（「${hit}」）；它會進到沒有人物的機位背景圖。機位只寫從這個位置看到的空間與光，人身上的光寫在各鏡的 light`);
+    if (hit) warn(`${u.id}.${k}`, `機位的 ${k} 寫到了人（「${hit}」）；它會進到沒有人物的機位背景圖。機位只寫從這個位置看到的空間與光，人身上的光寫在各鏡的 light，背景的路人與賓客寫在 extras`);
     const w = langs.map((l) => BODY_POS_RE.exec(pick(u[k], l))?.[0]).find(Boolean);
     if (w && !hit) hint(`${u.id}.${k}`, `機位的 ${k} 用「${w}」說位置；機位背景圖沒有人，工具可能讀成人的${w}而多畫一個人。改寫成「上方」「天花板」「離地約一公尺」`);
   }
@@ -1076,11 +1308,70 @@ const isPartialText = (e) => e.partial && e.partial !== true;
 const bodyShown = (entry, shot) => chars.has(entry.char) && (!entry.partial || (SIZE_RANK[spec(shot).size] ?? Infinity) <= SIZE_RANK['中全景']);
 const showStature = (shot) => (shot.cast || []).filter((e) => bodyShown(e, shot)).length >= 2
   && (SIZE_RANK[spec(shot).size] ?? Infinity) <= SIZE_RANK['中景'];
+/** 片段拆成子句（中文的逗號、頓號、分號；英文的逗號、分號）。 */
+const clausesOf = (text, l) => String(text || '').split(l === 'en' ? /\s*[,;]\s*/ : /[，、；]/).map((x) => x.trim()).filter(Boolean);
+// 臉和頭上的部位：記號寫在這裡、又分左右時，朝向會讓它看不到
+const SIDE_PART_RE = /耳|頰|臉|眉|眼|鬢|額|太陽穴|下巴|顎|頸|脖|嘴角|唇|鼻|\b(ears?|cheeks?|face|brows?|eyebrows?|eyes?|temples?|jaw|chin|neck|lips?|nose|mouth)\b/i;
+/**
+ * 這一鏡看不到的記號（marks 的子句）：臉朝畫面右（半側或正側）時看到的是右側，左邊的記號在另一側；朝左相反；
+ * 背對鏡頭時臉上的記號都看不到。寫進提示詞，工具會把它畫到看得見的那一側，鏡頭之間左右亂跳。
+ */
+const BACK_PART_RE = /後頸|後腦|背|肩胛|\b(nape|back of (?:his|her|their|the) (?:neck|head)|shoulder ?blades?|(?:his|her|their|the) back)\b/i;
+function hiddenMarks(c, entry, l) {
+  const f = zhOf(entry.facing);
+  const dir = FACINGS[f]?.dir;
+  if (!dir && f !== '背面') return [];
+  const far = dir === '右' ? '左' : '右';
+  const sideOf = (x) => {
+    const left = l === 'en' ? /\bleft\b/i.test(x) : x.includes('左');
+    const right = l === 'en' ? /\bright\b/i.test(x) : x.includes('右');
+    return left && !right ? '左' : right && !left ? '右' : '';
+  };
+  // 背對鏡頭只拿掉臉前方的記號；後頸、後腦、背上、肩胛的記號正好看得到
+  return clausesOf(pick(c.marks, l), l).filter((x) => SIDE_PART_RE.test(x) && (dir ? sideOf(x) === far : !BACK_PART_RE.test(x)));
+}
+/** 這一鏡寫進提示詞的記號：看不到的那一側拿掉。 */
+function marksFor(c, entry, l) {
+  const all = pick(c.marks, l);
+  const hidden = hiddenMarks(c, entry, l);
+  return hidden.length ? clausesOf(all, l).filter((x) => !hidden.includes(x)).join(T[l].sep) : all;
+}
+/**
+ * 參照編號標在哪裡（混合模式的外貌、局部入鏡的片段）：第一個說出「是誰、是什麼」的子句後面。
+ * 標在第一個逗號後面，遇到「二十五歲左右，戴著細框眼鏡的男性」「a tall, thin man」會像只在說前半；標在最後又像只在說最後一句。
+ * 規則：用逗號切開，前面只有年齡、身材或形容詞的片段（「二十五歲左右」「身材高大」「a tall」）併進下一段，最多看三段；
+ * 英文的主體後面直接接 in、with 這類介系詞時（「a large hand in a raincoat sleeve」），標在介系詞前面。
+ */
+const ZH_LEAD_RE = /(歲|左右|上下|出頭)$|^(身材|個子|身形|體型)/;
+const EN_LEAD_RE = /^(?:(?:a|an|the)\s+)?(?:\S+\s+)?(?:tall|short|thin|slim|slender|lean|stocky|plump|heavyset|wiry|small|little|big|large|huge|giant|tiny|old|young|elderly|pale|dark|fair|sleek|frail|stout|burly|petite|gaunt|lanky|muscular|chubby|skinny|middle-aged|handsome|pretty|beautiful|weathered|black|white|grey|gray|brown|red|blond|blonde|[a-z]+-(?:haired|eyed|skinned|shouldered|aged|built|faced))$/i;
+const EN_HEAD_RE = /^((?:a|an|the|one|two|three|four|five|six|several|some|\d+)\s.*?)(?=\s(?:in|with|wearing|holding|gripping|carrying|reaching|on|at|from|under|behind|beside|near|by|against)\s)/i;
+const clauses = (text, l) => String(text || '').split(l === 'en' ? /,\s*/ : '，');
+function subjectEnd(parts, l) {
+  const lead = l === 'en' ? EN_LEAD_RE : ZH_LEAD_RE;
+  let k = 0;
+  while (k < Math.min(parts.length, 3) - 1 && lead.test(parts[k].trim())) k++;
+  return lead.test(parts[k].trim()) ? 0 : k;
+}
+function refAfterSubject(text, l, tag) {
+  const parts = clauses(text, l);
+  if (tag) {
+    const k = subjectEnd(parts, l);
+    const m = l === 'en' ? EN_HEAD_RE.exec(parts[k]) : null;
+    parts[k] = m ? `${m[1]}${tag}${parts[k].slice(m[1].length)}` : parts[k] + tag;
+  }
+  return parts.join(T[l].sep);
+}
+// 局部入鏡的是影子或剪影：沒有顏色與質感可以借，只借輪廓
+const SHADOW_RE = /影子|剪影|黑影|silhouette|shadow/i;
+const isShadow = (entry) => langs.some((l) => {
+  const parts = clauses(strip(pick(entry.partial, l)), l);
+  return SHADOW_RE.test(parts.slice(0, subjectEnd(parts, l) + 1).join(' '));
+});
 /**
  * 一個入鏡角色：外貌與造型 ＋ 走位。
  * 參考圖模式（tok 有這個造型的設定圖）：外貌改成「圖1中的＋短稱」，長相交給參考圖，文字不再重複，免得兩邊互相拉扯。
  */
-function subject(entry, shot, l, withBlocking = true, tok = null) {
+function subject(entry, shot, l, withBlocking = true, tok = null, fit = null) {
   const hit = chars.get(entry.char);
   if (!hit) return '';
   const { c, v } = hit;
@@ -1088,22 +1379,25 @@ function subject(entry, shot, l, withBlocking = true, tok = null) {
   const outfit = UPPER_BODY.has(spec(shot).size) && pick(v.outfit_top, l) ? pick(v.outfit_top, l) : pick(v.outfit, l);
   const t = tok && tok.get(v.id);
   // 兩個人以上同框、而且看得到身體時才寫身高，生成工具才不會把所有人畫得一樣高
-  const tall = bodyShown(entry, shot) && showStature(shot) ? pick(c.stature, l) : '';
+  const tall = bodyShown(entry, shot) && showStature(shot) ? statureOf(c, v, l) : '';
   let base;
-  // 只入鏡一部分：直接寫看得到的那一部分。參考圖只借顏色與質感，免得工具照整張設定圖畫出整個人
+  // 只入鏡一部分：直接寫看得到的那一部分。參考圖只借顏色與質感（影子、剪影只借輪廓），免得工具照整張設定圖畫出整個人；
+  // 編號標在第一個子句後面，不黏在片段最後的道具上
   const ft = tok && !entry.partial ? tok.get(`face:${c.id}`) : null;
-  if (isPartialText(entry)) base = [markHead(strip(pick(entry.partial, l, tok)), t ? T[l].refPart(t) : '', l), tall];
+  if (isPartialText(entry)) base = [refAfterSubject(strip(pick(entry.partial, l, tok)), l, t ? (isShadow(entry) ? T[l].refShape(t) : T[l].refPart(t)) : ''), tall];
   else if (t && REF_MODE) base = [T[l].refWho(t, tagOf(c, v, l) || lookOf(c, v, l)) + (ft ? T[l].refFace(ft) : ''), tall];
   else if (entry.partial === true) base = [tagOf(c, v, l) + (t ? T[l].refSee(t) : ''), tall, outfit]; // 背影、前景虛焦：不寫臉部細節與狀態
   else {
-    // 混合模式：參照標在外貌的第一句後面（「五十歲左右的男性（參照圖2），國字臉⋯」），一看就知道整個人對應哪一張，不會像只在說最後那一句
-    const mark = (t ? T[l].refSee(t) : '') + (ft ? T[l].refFace(ft) : '');
-    base = [markHead(strip(lookOf(c, v, l)), mark, l), tall, outfit, pick(v.state, l), pick(c.marks, l)];
+    // 混合模式：參照標在外貌說出是誰的那一句後面（「五十歲左右的男性（參照圖2），國字臉⋯」），一看就知道整個人對應哪一張，不會像只在說最後那一句
+    base = [refAfterSubject(strip(lookOf(c, v, l)), l, (t ? T[l].refSee(t) : '') + (ft ? T[l].refFace(ft) : '')), tall, outfit, pick(v.state, l), marksFor(c, entry, l)];
   }
   const facing = isPartialText(entry) ? '' : (FACINGS[zhOf(entry.facing)]?.[l] || pick(entry.facing, l));
   // 表情：有表情組圖的指稱就接在後面；中景以內看得清楚臉，表情提前到朝向後面，排在最後容易被工具忽略
   const et = tok && !entry.partial ? tok.get(`expr:${c.id}`) : null;
-  const face = joinC([strip(pick(entry.face, l, tok)) + (et ? T[l].refExpr(et) : '')], l);
+  // 文字生影片的影片提示詞（fit）：和嘴唇那一句、motion 寫的眼睛變化打架的子句拿掉（faceFit）
+  const own = strip(pick(entry.face, l, tok));
+  const fitted = fit ? faceFit(entry, own, l, fit.mp, fit.eyes) : own;
+  const face = fit && !fitted ? '' : joinC([fitted + (et ? T[l].refExpr(et) : '')], l);
   const faceFirst = UPPER_BODY.has(spec(shot).size);
   const block = withBlocking
     ? (faceFirst
@@ -1112,35 +1406,46 @@ function subject(entry, shot, l, withBlocking = true, tok = null) {
     : [];
   return joinC([...base, ...block], l);
 }
-/**
- * 把參照標（「（參照圖2）」「（顏色與質感參照圖3）」）放在第一句後面，整個人、整片布料對應哪一張圖一看就知道。
- * 放在整段最後，讀起來像只在說最後那樣東西（片段以道具結尾時，就像在說那件道具）。
- * 英文的第一句是「名詞 with 修飾語」時標在 with 前面：修飾語裡可能有逗號（with flawless, perfect features），從逗號切會把片語切斷。
- */
-function markHead(text, mark, l) {
-  if (!text) return mark;
-  const parts = text.split(l === 'en' ? /,\s*/ : '，');
-  const w = l === 'en' ? parts[0].search(/\swith\s/i) : -1;
-  parts[0] = w > 0 ? parts[0].slice(0, w) + mark + parts[0].slice(w) : parts[0] + mark;
-  return parts.join(T[l].sep);
-}
 const setupOf = (shot) => (shot.setup ? setups.get(shot.setup) : null) || {};
-/** 光線：這一鏡的 light → 機位的 light → 場景的光線；場景的時間與天氣（time）不管光有沒有覆寫都接在後面，熄了燈還是深夜、還在下雨。 */
-const lightOf = (shot, sc, l) => joinC([pick(shot.light, l) || pick(setupOf(shot).light, l) || pick(sc.light, l), pick(sc.time, l)], l);
+/** 這一鏡有機位背景圖可以掛（機位編號在 setups 裡）；沒有就掛場景定稿圖。 */
+const hasPlate = (shot) => !!(shot.setup && setups.has(shot.setup));
+/**
+ * 光線：這一鏡的 light → 機位的 light → 場景的光線；場景的時間與天氣（time）不管光有沒有覆寫都接在後面，熄了燈還是深夜、還在下雨。
+ * 插入、特寫、大特寫看不到環境：場景的光只帶第一句（主光），「門外的走廊較暗」這類遠處的描述不帶，工具才不會為了它把取景拉遠。
+ */
+const sceneLight = (shot, sc, l) => (isTight(shot) ? strip(keyLight(pick(sc.light, l))) : pick(sc.light, l));
+const lightOf = (shot, sc, l) => joinC([pick(shot.light, l) || pick(setupOf(shot).light, l) || sceneLight(shot, sc, l), pick(sc.time, l)], l);
 /** 色彩：這一鏡的 palette → 場景的 palette。冷暖與主色放這裡，不放風格鎖定句。 */
 const paletteOf = (shot, sc, l) => pick(shot.palette, l) || pick(sc.palette, l);
 /** 背景：這一鏡的 bg → 機位的 bg → 整段場景描述（只適合全景以上）。參考圖模式下註明參照哪一張背景圖。 */
 function bgOf(shot, sc, l, tok = null) {
-  const b = pick(shot.bg, l, tok) || pick(setupOf(shot).bg, l, tok) || pick(sc.space, l, tok);
+  const own = pick(shot.bg, l, tok);
+  const b = own || pick(setupOf(shot).bg, l, tok) || pick(sc.space, l, tok);
   if (!tok || !tok.has('bg')) return b;
+  // 沒有機位、這一鏡自己寫了 bg：掛的是場景定稿圖，那是另一個取景的全景，照抄它的構圖會在反打、近景背後補出不該有的牆。只借色調與材質
+  if (own && !hasPlate(shot)) return strip(b) + T[l].refTone(tok.get('bg'));
   return REF_MODE ? T[l].refBg(tok.get('bg'), strip(b)) : strip(b) + T[l].refBgTag(tok.get('bg'));
+}
+/**
+ * 背景的臨時演員（賓客、路人、人群）：這一鏡的 extras → 機位的 extras；填 false 表示這裡沒有。
+ * 只進首幀（文字生影片時進影片提示詞），不進機位背景圖與場景定稿圖：背景圖要能給沒有路人的鏡頭共用。
+ */
+function extrasOf(shot, l, tok = null) {
+  for (const o of [shot, setupOf(shot)]) {
+    if (o.extras === false) return '';
+    const v = pick(o.extras, l, tok);
+    if (v) return v;
+  }
+  return '';
 }
 // 這一鏡的特效（shot.fx）：後製的特效不進提示詞，只列在備註裡
 const fxIn = (shot) => (Array.isArray(shot.fx) ? shot.fx : []).map((e) => ({ e, d: fxDefs.get(e?.id) })).filter((x) => x.d);
 const fxGen = (shot) => fxIn(shot).filter((x) => !isPost(x.d));
+/** 特效參考圖的指稱鍵：有登記的狀態用那個狀態的圖（F02:半開），和道具一樣；同一個特效的兩個狀態是兩張圖。 */
+const fxKey = (e, d) => (e.state && hasState(d, e.state) ? `${d.id}:${e.state}` : d.id);
 /** 特效的樣子：外觀（或那個狀態的外觀）＋ 在畫面哪裡。 */
 const fxLooks = (shot, l, tok = null) => fxGen(shot).map(({ e, d }) => joinC([
-  strip(looksOf(d, e.state, l)) + (tok && tok.has(d.id) ? T[l].refTag(tok.get(d.id)) : ''),
+  strip(looksOf(d, e.state, l)) + (tok && tok.has(fxKey(e, d)) ? T[l].refTag(tok.get(fxKey(e, d))) : ''),
   pick(e.pos, l, tok),
 ], l));
 /**
@@ -1180,37 +1485,194 @@ const isTight = (shot) => spec(shot).type === '插入' || ['特寫', '大特寫'
 const ambientOf = (shot, l) => layered(shot, 'ambient', l, !isTight(shot));
 /** 這一鏡聽得到的聲音：一直都在的環境聲＋這一鏡自己的音效。 */
 const soundOf = (shot, l) => joinC([layered(shot, 'ambient_sound', l), pick(shot.sound, l)], l);
-const isPerson = (e) => ['人', '半人'].includes(kindOf(chars.get(e.char)?.c || {}));
+/** 人或半人的身體：看這一鏡入鏡的形態（半人的原形是動物時不算）。編號不在設定檔裡的不算。 */
+const isPerson = (e) => { const h = chars.get(e.char); return !!h && PERSON_KINDS.has(kindOfForm(h.c, h.v)); };
+// 表情延續句裡和這一鏡其他句子打架的子句：
+// 嘴唇的樣子（原生音訊說話的人要開口；後配口型與不說話的人另有一句要嘴唇閉合），以及 motion、end 寫了變化的眼睛
+const MOUTH_PART_RE = /唇|嘴(?!角)|齒|牙|\b(mouth|lips?|teeth)\b/i;
+const MOUTH_CORNER_RE = /嘴角|\bcorners? of (?:his|her|their|the) mouth\b/gi; // 嘴角上揚是笑，不是嘴唇開合
+const LIPS_OPEN_RE = /張|開|露出|咧|\b(parted|open\w*|agape|gaping|bared)\b/i;
+const EYE_PART_RE = /眼(?!鏡)|睛|瞳|眸|睫|\b(eyes?|eyelids?|lashes|pupils?|gaze|stare|staring)\b/i;
+// motion、end 寫到眼睛本身的變化（睜眼、閉眼、眼眶紅了、眼神暗下來）；眨眼、抬眼、眼神放低、「看了一眼」只是視線，眼睛的樣子沒有變
+// 「閉」前面是關、封、倒、密時是門窗或店，不是眼睛（「身後的門慢慢關閉」）
+const EYE_CHANGE_RE = /睜|(?<![關封倒密])閉(?!嘴|唇|合|上嘴)|眼(?:睛|皮|眶|角|圈)?[^，。；;、]{0,4}?(?:紅|濕|泛|湧|含淚|垂下|半闔|合上|張大|撐大)|眼神[^，。；;、]{0,3}(?:暗|亮|冷|軟|空|變|沉|狠|銳|柔)|\b(?:open\w*|clos\w*|shut\w*|narrow\w*|widen\w*|squeez\w*)\b[^,.;]{0,24}\beyes?\b|\beyes?\b[^,.;]{0,24}\b(?:open\w*|clos\w*|shut\w*|narrow\w*|widen\w*|well\w*|water\w*|fill\w*)/i;
+const NOT_EYE_CHANGE_RE = /眨[^，。,.；;眼]{0,4}眼(?:睛)?|[看瞥瞄望掃瞧][^，。,.；;]{0,8}?一眼|\bblink\w*(?: (?:his|her|their) eyes)?/gi;
+const eyeChange = (s) => EYE_CHANGE_RE.test(s.replace(/眼鏡|glasses/g, '').replace(NOT_EYE_CHANGE_RE, ''));
+/**
+ * motion、end 寫了誰的眼睛變化（角色編號的 Set）：每一段歸給前面最近寫到的那個人（短稱或名字），
+ * 跨句延續，英文的「…at 〔她的短稱〕; the tall slim woman shuts her eyes」也算她的。
+ * 開頭還沒寫到任何人的那一段算每個人的（'*'）。
+ */
+function eyeChangers(shot) {
+  const out = new Set();
+  for (const l of langs) {
+    const names = charList.flatMap(({ c, vs }) => [pick(c.tag, l), c.name, ...vs.map((x) => pick(x.tag, l))]
+      .filter(Boolean).map((t) => [String(t).toLowerCase(), c.id]))
+      .sort((a, b) => b[0].length - a[0].length);
+    for (const v of [shot.motion, shot.end]) {
+      const txt = pick(v, l).toLowerCase();
+      const hits = [];
+      for (const [t, id] of names) {
+        for (let at = txt.indexOf(t); at >= 0; at = txt.indexOf(t, at + t.length)) {
+          if (!hits.some((h) => at < h.end && at + t.length > h.at)) hits.push({ at, end: at + t.length, id });
+        }
+      }
+      hits.sort((a, b) => a.at - b.at);
+      if (eyeChange(txt.slice(0, hits.length ? hits[0].at : txt.length))) out.add('*');
+      hits.forEach((h, k) => { if (eyeChange(txt.slice(h.end, k + 1 < hits.length ? hits[k + 1].at : txt.length))) out.add(h.id); });
+    }
+  }
+  return out;
+}
+/**
+ * 表情（face）裡和這一鏡其他句子打架的子句拿掉：說話的人的嘴唇（原生音訊要開口）、要閉嘴的人張開的嘴、
+ * motion 或 end 寫了這個人的眼睛變化時的眼睛。圖生影片的表情延續句與文字生影片的影片提示詞共用；首幀圖照舊寫完整的 face。
+ */
+function faceFit(e, text, l, mp, eyes) {
+  const parts = clausesOf(text, l);
+  const id = chars.get(e.char)?.c.id;
+  const eyed = eyes.has('*') || eyes.has(id);
+  const keep = parts.filter((x) => {
+    const lips = x.replace(MOUTH_CORNER_RE, '');
+    if (eyed && EYE_PART_RE.test(x)) return false;
+    if (mp.talking.includes(e) && MOUTH_PART_RE.test(lips)) return false;
+    return !(mp.closed.includes(e) && MOUTH_PART_RE.test(lips) && LIPS_OPEN_RE.test(lips));
+  });
+  return keep.length === parts.length ? text : keep.join(T[l].sep);
+}
 /**
  * 表情延續：表情只畫在首幀上，影片提示詞只寫身體的動作時，工具常讓臉凍住，或慢慢變回沒有表情。
  * 中景以內看得清楚臉，motion 與 end 都沒寫表情本身的變化（眨眼、吞嚥、視線移動不算）時，帶上首幀的表情。
+ * 和這一鏡其他句子打架的子句不延續（faceFit）。
  */
 function faceHolds(shot, l) {
   const sp = spec(shot);
   if ((SIZE_RANK[sp.size] ?? -1) < SIZE_RANK['中景'] || sp.type === '插入') return [];
   if (faceCue(shot.motion, EXPR_RE) || faceCue(shot.end, EXPR_RE)) return [];
+  const eyes = eyeChangers(shot);
+  const mp = mouthPlan(shot);
   return (shot.cast || [])
     .filter((e) => !e.partial && e.face && zhOf(e.facing) !== '背面' && isPerson(e))
     .map((e) => {
       const h = chars.get(e.char);
-      return T[l].faceHold(tagOf(h.c, h.v, l) || h.c.name, strip(pick(e.face, l)));
-    });
+      const face = faceFit(e, strip(pick(e.face, l)), l, mp, eyes);
+      return face ? T[l].faceHold(tagOf(h.c, h.v, l) || h.c.name, face) : '';
+    })
+    .filter(Boolean);
+}
+// 只有局部入鏡時，一致性提醒照看得到的東西寫：手、影子不是「人物的長相」
+const IMAGE_ONLY_RE = /影子|人影|剪影|倒影|\b(shadows?|silhouettes?|reflections?)\b/i;
+const HAND_PART_RE = /手|掌|指|腕|臂|\b(hands?|palms?|fingers?|wrists?|arms?)\b/i;
+/** 一致性提醒要提到什麼：完整入鏡或背影的人（people）、只有手（hands）、只有其他的身體局部（part）、沒有人（''）。 */
+function keepKind(shot) {
+  const ps = (shot.cast || []).filter(isPerson);
+  if (ps.some((e) => !isPartialText(e))) return 'people';
+  const parts = ps.map((e) => langs.map((l) => pick(e.partial, l)).join(' ')).filter((x) => !IMAGE_ONLY_RE.test(x));
+  if (!parts.length) return '';
+  return parts.some((x) => HAND_PART_RE.test(x)) ? 'hands' : 'part';
 }
 /** 一致性提醒：圖生影片時，工具越往後越容易改掉長相、服裝與背景。project.consistency_line 填 false 關掉。 */
-const keepLine = (shot, l) => (P.consistency_line === false ? '' : T[l].keep((shot.cast || []).some(isPerson)));
+const keepLine = (shot, l) => (P.consistency_line === false ? '' : T[l].keep(keepKind(shot)));
 /** video_suffix 的 {ar} 換成畫幅、{dur} 換成這一鏡的建議生成秒數（沒填工具秒數就用成片秒數）。 */
 const videoSuffix = (shot, l) => pick(VIDEO_SUFFIX, l)
-  .replace(/\{ar\}/g, P.aspect || '16:9')
+  .replace(/\{ar\}/g, AR_PARAM)
   .replace(/\{dur\}/g, () => String(genLength(Number(shot.duration) || 0) || shot.duration || ''));
+/**
+ * video_suffix 從「--」開始的部分是工具參數（--ar 9:16 --duration 5）：不補標點、不改大寫，
+ * 放在聲音後面原樣附加，和 image_suffix 一樣；前面的文字（單一連續鏡頭）照樣是一句。
+ */
+function videoSuffixParts(shot, l) {
+  const s = videoSuffix(shot, l);
+  const at = s.search(/(^|\s)--[A-Za-z]/);
+  return at < 0 ? { text: s, param: '' } : { text: s.slice(0, at).trim(), param: s.slice(at).trim() };
+}
 
 /**
- * 這一鏡要掛哪些參考圖、依什麼順序：角色的造型設定圖 → 背景（機位背景圖，沒有機位就用場景定稿圖）→ 道具圖 → 特效參考圖 → refs 裡額外寫的。
- * key 是提示詞裡要代換的東西（造型編號、'bg'、道具或特效編號），label 是資產名稱。
+ * 片段裡的 {P01}、{P01:空}、{F02:半開} 指向哪一張圖：{ key, label }。
+ * 有登記的狀態有自己的圖（道具由原圖改出來；特效每個狀態一張）；後製的特效、有分狀態卻沒寫狀態的特效沒有圖可以掛，回傳 null。
+ */
+function refOfToken(id, raw) {
+  const st = String(raw || '').trim();
+  if (id[0] === 'P') {
+    if (!propDefs.has(id)) return null;
+    return st && hasState(propDefs.get(id), st) ? { key: `${id}:${st}`, label: `${id} 道具圖・${st}` } : { key: id, label: `${id} 道具圖` };
+  }
+  const d = fxDefs.get(id);
+  if (!d || isPost(d)) return null;
+  if (st && hasState(d, st)) return { key: `${id}:${st}`, label: `${id} 特效參考圖・${st}` };
+  return d.states && typeof d.states === 'object' && Object.keys(d.states).length ? null : { key: id, label: `${id} 特效參考圖` };
+}
+/**
+ * end 寫到、首幀的參考圖裡沒有的道具圖與狀態圖（{P01:空}、{F02:半開}）：結束時的樣子要參照它。
+ * 它不放進首幀（首幀畫的是開始的樣子）；圖生影片列在尾幀底下，文字生影片排在這一鏡參考圖的最後。
+ */
+function endRefPlan(s, have) {
+  const out = [];
+  if (isStill(s)) return out;
+  for (const m of rawPick(s.end, langs[0]).matchAll(PROP_RE)) {
+    const r = refOfToken(m[1], m[2]);
+    if (r && !have.some((x) => x.key === r.key) && !out.some((x) => x.key === r.key)) out.push(r);
+  }
+  // 拉遠、搖移露出來的人：照他的設定圖畫，不然擴出來的那一塊會是另一個人
+  for (const { v, hit } of revealedChars(s)) {
+    const r = { key: v.id, label: `${v.id} 設定圖`, hit };
+    if (!have.some((x) => x.key === r.key) && !out.some((x) => x.key === r.key)) out.push(r);
+  }
+  return out;
+}
+/**
+ * 拉遠、搖移會露出首幀以外的地方：end 寫到、這一鏡 cast 裡沒有的角色。
+ * 回傳 [{ v: 用哪個造型（這一集前面最後一次入鏡的造型，沒有就用第一個）, hit: { 語言: end 裡寫到他的那幾個字 } }]。
+ */
+function revealedChars(s) {
+  const cam = parseCam(s);
+  if (cam.custom || !(END_WIDEN.has(cam.base) || END_SHIFT[cam.base])) return [];
+  const inCast = new Set((s.cast || []).map((e) => chars.get(e.char)?.c.id).filter(Boolean));
+  const list = ep && Array.isArray(ep.shots) ? ep.shots.filter(Boolean) : [];
+  const at = list.indexOf(s);
+  const out = [];
+  for (const { c, vs } of charList) {
+    if (inCast.has(c.id) || !vs.length) continue;
+    const hit = {};
+    for (const l of langs) {
+      const end = pick(s.end, l).toLowerCase();
+      const name = [pick(c.tag, l), c.name, ...vs.map((v) => pick(v.tag, l))].filter(Boolean).map(String).find((x) => end.includes(x.toLowerCase()));
+      if (name) hit[l] = name;
+    }
+    if (!Object.keys(hit).length) continue;
+    let v = vs[0];
+    for (let k = (at < 0 ? list.length : at) - 1; k >= 0; k--) {
+      const e = (list[k].cast || []).find((x) => chars.get(x.char)?.c.id === c.id);
+      if (e) { v = chars.get(e.char).v; break; }
+    }
+    out.push({ v, hit });
+  }
+  return out;
+}
+/** end 裡露出來的人後面標上參考圖編號（「周經理（參照圖3）」）。tok 是 key → 「圖3」。 */
+function markRevealed(text, refs, tok, l) {
+  if (!tok) return text;
+  for (const r of refs) {
+    const name = r.hit?.[l];
+    const n = name && tok.get(r.key);
+    if (!n) continue;
+    const i = text.toLowerCase().indexOf(name.toLowerCase());
+    if (i >= 0) text = text.slice(0, i + name.length) + T[l].refSee(n) + text.slice(i + name.length);
+  }
+  return text;
+}
+/**
+ * 這一鏡要掛哪些參考圖、依什麼順序：角色的造型設定圖 → 背景（機位背景圖，沒有機位就用場景定稿圖）→ 道具圖 → 特效參考圖 → refs 裡額外寫的
+ * （→ 文字生影片時，end 才用到的狀態圖）。
+ * key 是提示詞裡要代換的東西（造型編號、'bg'、道具或特效編號），label 是資產名稱。清單上的每一張都要在提示詞裡被指到。
  */
 function refPlan(s) {
   const out = [];
-  const seen = new Set();
-  const add = (key, label) => { if (!seen.has(label)) { seen.add(label); out.push({ key, label }); } };
+  // 同一張圖只掛一次：圖名一樣，或指向同一個東西（「C01 頭像」和「C01-a 頭像」都是 C01 的頭像）
+  const add = (key, label, end = false) => {
+    if (out.some((r) => r.label === label || (!key.startsWith('extra:') && r.key === key))) return;
+    out.push({ key, label, end });
+  };
   // 近景以內臉夠大，再掛這個角色的頭像：全身設定圖裡的臉太小，撐不起特寫
   const close = CLOSE.has(spec(s).size) && spec(s).type !== '插入';
   for (const e of s.cast || []) {
@@ -1221,38 +1683,64 @@ function refPlan(s) {
   }
   if (s.setup && setups.has(s.setup)) add('bg', `${s.setup} 機位背景圖`);
   else if (scenes.has(s.scene)) add('bg', `${s.scene} 場景定稿圖`);
-  const frags = [s.props, s.bg, s.frame, ...(s.cast || []).flatMap((e) => [e.pos, e.gaze, e.hands, e.face, isPartialText(e) ? e.partial : null])];
+  const frags = [s.props, s.bg, ...(s.cast || []).flatMap((e) => [e.pos, e.gaze, e.hands, e.face, isPartialText(e) ? e.partial : null])];
   for (const f of frags) {
     for (const m of rawPick(f, langs[0]).matchAll(PROP_RE)) {
-      if (m[1][0] !== 'P' || !propDefs.has(m[1])) continue;
-      const st = (m[2] || '').trim();
       // 有登記的狀態有自己的道具圖（由原圖改出來的）
-      if (st && hasState(propDefs.get(m[1]), st)) add(`${m[1]}:${st}`, `${m[1]} 道具圖・${st}`);
-      else add(m[1], `${m[1]} 道具圖`);
+      const r = m[1][0] === 'P' ? refOfToken(m[1], m[2]) : null;
+      if (r) add(r.key, r.label);
     }
   }
-  for (const { e, d } of fxGen(s)) add(d.id, `${d.id} 特效參考圖${e.state ? `・${e.state}` : ''}`);
-  for (const r of userRefs(s)) add(userRefKey(r, s), r);
+  // frame 是構圖說明，裡面的道具不代入編號：只在 frame 出現的道具照「另外參照」寫
+  for (const m of rawPick(s.frame, langs[0]).matchAll(PROP_RE)) {
+    const r = m[1][0] === 'P' ? refOfToken(m[1], m[2]) : null;
+    if (r && !out.some((x) => x.key === r.key)) add(`extra:${r.label}`, r.label);
+  }
+  for (const { e, d } of fxGen(s)) add(fxKey(e, d), `${d.id} 特效參考圖${e.state ? `・${e.state}` : ''}`);
+  const end = endRefPlan(s, out);
+  for (const r of userRefs(s)) {
+    let key = userRefKey(r, s);
+    if (end.some((x) => x.key === key || x.label === r)) continue; // 結束時才用到的圖，不放進首幀
+    // 指不到的照「另外參照」寫：第二張前一鏡的畫面、這一鏡的片段沒有用到的道具或特效
+    if ((key === 'frame' && out.some((x) => x.key === 'frame')) || (/^[PF]/.test(key) && !out.some((x) => x.key === key))) key = `extra:${r}`;
+    add(key, r);
+  }
+  // 文字生影片沒有尾幀：結束時的狀態圖排在最後，影片提示詞的「結束時」指向它
+  if (MODE === 't2v') for (const x of end) add(x.key, x.label, true);
   return out;
 }
-/** refs 裡使用者自己寫的圖要怎麼在提示詞裡指稱。 */
+/** 圖生影片的 end 另外要參照的圖（尾幀底下列出）；文字生影片已經併進 refPlan。 */
+const endRefs = (s) => (MODE === 't2v' ? [] : endRefPlan(s, refPlan(s)));
+/**
+ * refs 裡使用者自己寫的圖要怎麼在提示詞裡指稱。只有提示詞裡真的會用到的才給鍵：
+ * 頭像要那個人正面入鏡（不是背影、局部），表情組圖還要寫了 face；設定圖要是這一鏡的造型。其他的照「另外參照」寫。
+ */
 function userRefKey(label, s) {
+  const cast = (s.cast || []).filter((e) => chars.has(e.char));
   const m = /^(C\d+)(?:-[0-9A-Za-z]+)?\s*(表情組圖|頭像)/.exec(label);
-  const inShot = m && (s.cast || []).some((e) => chars.get(e.char)?.c.id === m[1]);
-  if (m && inShot) return `${m[2] === '頭像' ? 'face' : 'expr'}:${m[1]}`;
+  if (m) {
+    const e = cast.find((x) => chars.get(x.char).c.id === m[1] && !x.partial);
+    if (e && (m[2] === '頭像' || langs.some((l) => pick(e.face, l)))) return `${m[2] === '頭像' ? 'face' : 'expr'}:${m[1]}`;
+  }
   const v = /^(C\d+-[0-9A-Za-z]+)\s*設定圖/.exec(label);
-  if (v && chars.has(v[1])) return v[1];
+  if (v && cast.some((e) => chars.get(e.char).v.id === v[1])) return v[1];
+  // 道具圖與特效參考圖：和腳本列的同一張就不重複，end 用到的放到結束時
+  const pf = /^([PF][0-9A-Za-z_-]*)\s*(?:道具圖|道具照|特效參考圖)(?:\s*[・·]\s*(.+))?$/.exec(label.trim());
+  const r = pf && (!pf[2] || hasState(defOf(pf[1]), pf[2].trim())) ? refOfToken(pf[1], pf[2]) : null;
+  if (r) return r.key;
   if (/首幀|尾幀|最後一幀|last frame|first frame/i.test(label)) return 'frame';
   return `extra:${label}`;
 }
+/** refs 寫成一個字串時當成一筆（檢查時會提示要寫成清單）。 */
+const refsOf = (s) => (Array.isArray(s.refs) ? s.refs : typeof s.refs === 'string' && s.refs.trim() ? [s.refs.trim()] : []).map(String);
 /** refs 裡使用者自己寫的圖。有機位時，場景定稿圖由機位背景圖取代，不重複掛。 */
 function userRefs(s) {
-  const plate = s.setup && setups.has(s.setup);
-  return (Array.isArray(s.refs) ? s.refs : []).map(String).filter((r) => !(plate && r === `${s.scene} 場景定稿圖`));
+  const plate = hasPlate(s);
+  return refsOf(s).filter((r) => !(plate && r === `${s.scene} 場景定稿圖`));
 }
-/** 第 n 張參考圖在提示詞裡怎麼稱呼：照 ref_syntax（例如 "@图片{n}"），沒填就是「圖1」「image 1」。 */
+/** 第 n 張參考圖在提示詞裡怎麼稱呼：照 ref_syntax（文字生影片的影片提示詞照 video_ref_syntax，例如 "@图片{n}"），沒填就是「圖1」「image 1」。 */
 function refToken(n, l) {
-  const pat = pick(P.ref_syntax, l) || T[l].refDefault;
+  const pat = pick(REF_SYNTAX, l) || T[l].refDefault;
   return pat.includes('{n}') ? pat.replace(/\{n\}/g, String(n)) : `${pat}${n}`;
 }
 /** 參考圖的指稱表：key → 「圖2」。文字模式回傳 null，提示詞不標編號。 */
@@ -1267,9 +1755,38 @@ function refTokens(s, l) {
  * 參考圖模式要照這個順序上傳，文字模式是一份不要漏掛的清單。
  */
 function refLabels(s) {
-  if (!REF_NUM && s.link === '接續') return (Array.isArray(s.refs) ? s.refs : []).map(String); // 首幀沿用上一鏡，不另外生成
-  return refPlan(s).map((r) => r.label);
+  if (!REF_NUM && reusesLast(s)) return refsOf(s); // 首幀沿用上一鏡，不另外生成
+  return refPlan(s).map((r) => (r.end ? `${r.label}（結束時的樣子，只有影片用）` : r.label));
 }
+/**
+ * 「接續」的首幀沿用上一鏡的最後一幀，不另外生成，也不列參考圖。
+ * 文字生影片沒有首幀可以接：接續的鏡頭照樣寫首幀提示詞、列參考圖，影片提示詞把人與場景寫完整。
+ */
+const reusesLast = (s) => s.link === '接續' && MODE === 'i2v';
+/** 尾幀的參考圖（給人看）：第 1 張是這一鏡的首幀圖（圖像編輯的底圖），接著是 end 寫到的狀態圖。沒有狀態圖就不列。 */
+function tailRefLabels(s) {
+  const er = endRefs(s);
+  return er.length && hasEndFrame(s) ? [T.zh.firstImg, ...er.map((r) => r.label)] : [];
+}
+/** 入鏡的人數（含背影與局部入鏡）。 */
+const castCount = (s) => (s.cast || []).filter((e) => chars.has(e.char)).length;
+/** 完整入鏡幾個人、背影或局部入鏡幾個：「一個人加一隻伸進來的手」和「兩個人」不是同一種取景。 */
+const castShape = (s) => { const c = (s.cast || []).filter((e) => chars.has(e.char)); return `${c.filter((e) => !e.partial).length}+${c.filter((e) => e.partial).length}`; };
+/** 兩鏡的取景一樣：景別、鏡頭類型與入鏡人數都相同，才能借對方的構圖、拿對方的首幀圖來改。 */
+const sameFraming = (a, b) => !!a && !!b && spec(a).size === spec(b).size && spec(a).type === spec(b).type && castShape(a) === castShape(b);
+/**
+ * refs 裡前一鏡的畫面（「EP01-004 的首幀圖」）：取景一樣才寫「構圖與光線參照」；
+ * 景別或人數不一樣（或找不到是哪一鏡）只借背景與光線，人物照這一鏡的文字，免得工具照抄那一鏡的取景與動作。
+ */
+function frameRefText(shot, l, tok) {
+  if (!tok || !tok.has('frame')) return '';
+  const src = shotNamed(refPlan(shot).find((r) => r.key === 'frame')?.label, shot);
+  return sameFraming(src, shot) ? T[l].refFrame(tok.get('frame')) : T[l].refFrameBg(tok.get('frame'), castCount(shot) > 0);
+}
+/** 圖名裡寫到的是哪一鏡（「EP01-004 的首幀圖」）：最長的鏡號優先，找不到回傳 undefined。 */
+const shotNamed = (label, self) => shots.filter((x) => x !== self && x.id && String(label || '').includes(x.id)).sort((a, b) => b.id.length - a.id.length)[0];
+/** refs 裡其他額外的圖：「另外參照圖6（…）」。 */
+const extraRefText = (l, tok) => joinC(tok ? [...tok].filter(([k]) => k.startsWith('extra:')).map(([k, v]) => T[l].refExtra(v, k.slice(6))) : [], l);
 
 /** 入鏡的人排序：完整入鏡的主體在前，背影、前景虛焦、局部入鏡的在後；工具先讀到的才是這一鏡的主角。 */
 const castInOrder = (shot) => [...(shot.cast || [])].sort((a, b) => (a.partial ? 1 : 0) - (b.partial ? 1 : 0));
@@ -1286,10 +1803,11 @@ function imagePrompt(shot, l) {
     pick(shot.props, l, tok),
     ...fxLooks(shot, l, tok),
     bgOf(shot, sc, l, tok),
+    extrasOf(shot, l, tok),
     joinC([lightOf(shot, sc, l), ...fxLights(shot, l), paletteOf(shot, sc, l)], l),
-    tok && tok.has('frame') ? T[l].refFrame(tok.get('frame')) : '',
+    frameRefText(shot, l, tok),
     lead ? '' : framing(shot, l),
-    joinC(tok ? [...tok].filter(([k]) => k.startsWith('extra:')).map(([k, v]) => T[l].refExtra(v, k.slice(6))) : [], l),
+    extraRefText(l, tok),
     pick(P.style_lock, l),
   ], l), IMAGE_SUFFIX);
 }
@@ -1321,10 +1839,8 @@ function endMode(shot) {
 }
 const hasEndFrame = (shot) => ['edit', 'crop', 'widen', 'shift'].includes(endMode(shot));
 const noEndNote = (shot, l) => (endMode(shot) === 'none' ? T[l].noEnd(camTerm(shot, l)) : '');
-function lastFramePrompt(shot, l) {
-  let end = strip(pick(shot.end, l));
-  if (!hasEndFrame(shot)) return '';
-  // 尾幀把特效換到另一個狀態（{F02:半開}）時，那個狀態的發光也要寫進去，否則下一鏡的首幀會突然亮起來
+/** end 把特效換到另一個狀態（{F02:半開}）時，那個狀態的發光：尾幀與影片提示詞的「結束時」都要寫，否則下一鏡的首幀會突然亮起來。 */
+function endGlows(shot, l) {
   const glow = [];
   for (const m of rawPick(shot.end, langs[0]).matchAll(PROP_RE)) {
     const d = m[1][0] === 'F' ? fxDefs.get(m[1]) : null;
@@ -1333,26 +1849,44 @@ function lastFramePrompt(shot, l) {
     const now = fxIn(shot).find((x) => x.d.id === d.id);
     if (g && g !== (now ? fxField(now.e, d, 'light', l) : '')) glow.push(g);
   }
-  end = joinC([end, ...glow], l);
+  return glow;
+}
+function lastFramePrompt(shot, l) {
+  if (!hasEndFrame(shot)) return '';
+  // end 寫到的狀態圖（{F02:半開}）另外掛在尾幀：第 1 張是首幀圖（底圖），狀態圖從第 2 張起，編號標在那個東西後面
+  const er = REF_NUM ? endRefs(shot) : [];
+  const etok = er.length ? new Map(er.map((r, k) => [r.key, refToken(k + 2, l)])) : null;
+  let end = markRevealed(strip(pick(shot.end, l, etok)), er, etok, l);
+  const glow = endGlows(shot, l);
   const mode = endMode(shot);
+  // 拉遠、搖移要先擴圖：擴出來的那一塊沒有首幀可以照，背景的臨時演員要再寫一次，否則那一塊是空的
+  end = joinC([end, ...glow, mode === 'widen' || mode === 'shift' ? extrasOf(shot, l) : ''], l);
   const cam = isStatic(shot) ? '' : camTerm(shot, l);
-  const text = mode === 'crop' ? T[l].lastFrameCrop(end, cam)
+  let text = mode === 'crop' ? T[l].lastFrameCrop(end, cam)
     : mode === 'widen' ? T[l].lastFrameWiden(end, cam)
       : mode === 'shift' ? T[l].lastFrameShift(end, cam, END_SHIFT[parseCam(shot).base])
         : T[l].lastFrame(end, cam);
+  if (etok) text = text.replace(T[l].firstImg, T[l].firstImgRef(refToken(1, l)));
   return withSuffix(text + T[l].stop.trim(), IMAGE_SUFFIX);
+}
+/**
+ * 原生音訊替他生成聲音的「對白」：說話的人在這一鏡入鏡，而且不是只有背影或局部（和「沒有正面入鏡」的提示同一個標準）。
+ * 回傳他在 cast 裡的那一筆；說話的人不在畫面裡時台詞照樣進表格與字幕，剪接時鋪。
+ */
+function onScreenSpeaker(shot) {
+  const ln = isObj(shot.line) && shot.line.text && shot.line.type === '對白' ? shot.line : null;
+  const id = ln ? chars.get(ln.who)?.c.id : null;
+  return (id && (shot.cast || []).find((e) => !e.partial && chars.get(e.char)?.c.id === id)) || null;
 }
 function audioParts(shot, l) {
   if (!NATIVE_SOUND) return [];
   const out = [];
   const ln = shot.line;
-  if (NATIVE_AUDIO && ln && ln.text && ln.type === '對白') {
-    const hit = chars.get(ln.who);
+  const spk = NATIVE_AUDIO ? onScreenSpeaker(shot) : null;
+  if (spk) {
     // 說話的人在這一鏡是哪個形態，就用那個形態的短稱
-    const inShot = hit && (shot.cast || []).map((e) => chars.get(e.char)).find((h) => h && h.c.id === hit.c.id);
-    const who = hit ? tagOf(hit.c, (inShot || hit).v, l) || hit.c.name : ln.who || '';
-    const voice = hit ? voiceOf(hit.c, (inShot || hit).v, l) : '';
-    out.push(T[l].says(who, strip(pick(ln.text, langs[0])), pick(P.speech_lang, l), strip(pick(ln.tone, l)), strip(voice)));
+    const { c, v } = chars.get(spk.char);
+    out.push(T[l].says(tagOf(c, v, l) || c.name, strip(pick(ln.text, langs[0])), pick(P.speech_lang, l), strip(pick(ln.tone, l)), strip(voiceOf(c, v, l))));
   }
   const snd = soundOf(shot, l);
   if (snd) out.push(T[l].sound(snd));
@@ -1368,29 +1902,57 @@ function stillNote(shot) {
   return `靜幀：只出首幀圖，畫面停 ${d} 秒`;
 }
 /**
- * 嘴：沒有原生音訊、這一鏡又有台詞時，影片工具常讓畫面裡的人自己開口。
- * 後配口型而說話的人正面入鏡：他的嘴唇保持閉合，口型之後用對口型工具做；其他情況（旁白、畫外音、說話的人背對鏡頭）：畫面裡的人都不說話。
+ * 嘴由哪一句管。people 是那一句說到的人，talking 是會開口的人，closed 是要嘴唇閉合的人（表情延續句據此拿掉打架的子句）。
+ * - 原生音訊：工具連人聲一起生成。說這句對白的人照常開口；畫面裡其他的人寫明沒有說話（others），
+ *   沒有人在畫面裡說話（沒有台詞、畫外音、旁白，或說對白的人不在畫面裡、只有背影）就是畫面裡的人都沒有說話（quiet）
+ * - 沒有原生音訊、這一鏡又有台詞時，影片工具常讓畫面裡的人自己開口。後配口型而說話的人正面入鏡：
+ *   他的嘴唇保持閉合，口型之後用對口型工具做（dub）；其他情況（旁白、畫外音、說話的人背對鏡頭）：畫面裡的人都不說話（shut）
  */
-function mouthNote(shot, l) {
-  if (NATIVE_AUDIO || !(isObj(shot.line) && shot.line.text)) return '';
-  const people = (shot.cast || []).filter((e) => !e.partial && ['人', '半人'].includes(kindOf(chars.get(e.char)?.c || {})));
-  if (!people.length) return '';
-  const speakerId = shot.line.type === '對白' ? chars.get(shot.line.who)?.c.id : null;
+function mouthPlan(shot) {
+  const none = { mode: '', people: [], talking: [], closed: [] };
+  const people = (shot.cast || []).filter((e) => !e.partial && isPerson(e));
+  const ln = isObj(shot.line) && shot.line.text ? shot.line : null;
+  const speakerId = ln && ln.type === '對白' ? chars.get(ln.who)?.c.id : null;
   const sp = speakerId ? people.find((e) => chars.get(e.char)?.c.id === speakerId) : null;
-  if (sp && DUB_LIPS) {
-    const h = chars.get(sp.char);
-    return T[l].lipsDub(tagOf(h.c, h.v, l));
+  if (NATIVE_AUDIO) {
+    // 說話的人也可能是動物或器物：他不在 people 裡，但其他人一樣要寫明不開口。
+    // 不在畫面裡或只有背影的人不生成聲音（onScreenSpeaker），畫面裡的人都沒有說話
+    const speaker = onScreenSpeaker(shot);
+    const quiet = people.filter((e) => e !== speaker);
+    const talking = speaker && people.includes(speaker) ? [speaker] : [];
+    if (!quiet.length) return { ...none, talking };
+    return { mode: speaker ? 'others' : 'quiet', speaker, people: quiet, talking, closed: [] };
   }
-  return T[l].lipsShut(people.length);
+  if (!ln || !people.length) return none;
+  if (sp && DUB_LIPS) return { mode: 'dub', speaker: sp, people: [sp], talking: [], closed: [sp] };
+  return { mode: 'shut', people, talking: [], closed: people };
 }
+function mouthNote(shot, l) {
+  const mp = mouthPlan(shot);
+  const tagE = (e) => { const h = chars.get(e.char); return tagOf(h.c, h.v, l) || h.c.name; };
+  if (mp.mode === 'dub') return T[l].lipsDub(tagE(mp.speaker));
+  if (mp.mode === 'shut') return T[l].lipsShut(mp.people.length);
+  // 背景有臨時演員：不說「畫面裡的人都沒有說話」，和他們的交談聲打架；點名入鏡的角色
+  if (mp.people.length && extrasOf(shot, l)) return T[l].quietNamed([...new Set(mp.people.map(tagE))]);
+  if (mp.mode === 'others') return T[l].quietOthers(tagE(mp.speaker));
+  if (mp.mode === 'quiet') return T[l].quiet(mp.people.length);
+  return '';
+}
+/** 文字生影片的影片提示詞給影片工具：參考圖的指稱照 video_ref_mode、video_ref_syntax 寫。 */
 function videoPrompt(shot, l) {
+  return MODE === 't2v' ? asVideoRefs(() => videoPromptOf(shot, l)) : videoPromptOf(shot, l);
+}
+function videoPromptOf(shot, l) {
   if (isStill(shot)) return '';
   const cam = joinC([T[l].cam(camTerm(shot, l)), speedTerm(shot, l)], l);
-  // 沒有尾幀圖（運鏡改變透視、工具只吃首幀、這一鏡關掉尾幀）時，結束的樣子寫進影片提示詞，工具才知道動作與運鏡停在哪裡
-  const ends = !hasEndFrame(shot) && pick(shot.end, l) ? T[l].endsWith(strip(pick(shot.end, l))) : '';
+  const sfx = videoSuffixParts(shot, l); // 工具參數（--ar）接在最後，不進句子
+  // 文字生影片：影片工具自己掛參考圖，參考圖模式的指稱寫在這裡（end 用到的狀態圖也在清單裡）
+  const tok = MODE === 't2v' ? refTokens(shot, l) : null;
+  // 沒有尾幀圖（運鏡改變透視、工具只吃首幀、這一鏡關掉尾幀、文字生影片）時，結束的樣子寫進影片提示詞，工具才知道動作與運鏡停在哪裡
+  const ends = !hasEndFrame(shot) && pick(shot.end, l) ? T[l].endsWith(joinC([markRevealed(strip(pick(shot.end, l, tok)), revealedChars(shot).map(({ v, hit }) => ({ key: v.id, hit })), tok, l), ...endGlows(shot, l)], l)) : '';
   if (MODE === 'i2v') {
     // 圖生影片：首幀圖已經決定了外貌與場景，這裡寫「怎麼動」：動作、特效、表情、環境，再加運鏡與一致性提醒
-    return joinS([
+    return withSuffix(joinS([
       pick(shot.motion, l),
       ...fxMotions(shot, l),
       ...faceHolds(shot, l),
@@ -1399,15 +1961,14 @@ function videoPrompt(shot, l) {
       mouthNote(shot, l),
       cam,
       keepLine(shot, l),
-      videoSuffix(shot, l),
+      sfx.text,
       ...audioParts(shot, l),
-    ], l);
+    ], l), sfx.param);
   }
-  // 文字生影片：影片工具自己掛參考圖，參考圖模式的指稱寫在這裡
   const sc = scenes.get(shot.scene) || {};
-  const tok = refTokens(shot, l);
-  const subs = castInOrder(shot).map((e) => subject(e, shot, l, true, tok));
-  return joinS([
+  const fit = { mp: mouthPlan(shot), eyes: eyeChangers(shot) };
+  const subs = castInOrder(shot).map((e) => subject(e, shot, l, true, tok, fit));
+  return withSuffix(joinS([
     ...subs,
     pick(shot.props, l, tok),
     ...fxLooks(shot, l, tok),
@@ -1416,13 +1977,16 @@ function videoPrompt(shot, l) {
     ends,
     mouthNote(shot, l),
     bgOf(shot, sc, l, tok),
+    extrasOf(shot, l, tok),
     ambientOf(shot, l),
     joinC([lightOf(shot, sc, l), ...fxLights(shot, l), paletteOf(shot, sc, l)], l),
+    frameRefText(shot, l, tok),
     joinC([framing(shot, l, false), cam], l),
+    extraRefText(l, tok),
     pick(P.style_lock, l),
-    videoSuffix(shot, l),
+    sfx.text,
     ...audioParts(shot, l),
-  ], l);
+  ], l), sfx.param);
 }
 /** 負面詞：通用＋這一鏡的，首幀與尾幀用。影片另外加 negative_video（閃爍、變臉這類影片才有的毛病）。 */
 const negativePrompt = (shot, l) => joinC([pick(P.negative_global, l), pick(shot.negative, l)], l);
@@ -1451,10 +2015,61 @@ const assets = []; // {id, kind, lang, prompt}
 // 鏡頭的片段要精簡（每多一個細節就多一個做錯的地方），參考圖卻要看得出做工、材質與磨損，兩者分開寫。
 // 角色的 detail 寫的是第一個形態的身體；有自己 look 的形態（原形）長得不一樣，只用形態自己的 detail
 const charDetail = (c, v, l) => (pick(v?.look, l) ? '' : pick(c.detail, l));
-// 頭像與表情組圖用不到的身體描述：手、指甲、腳、腰、身形、身高
-const HAIR_CHANGE_RE = /髮|\bhair/i;
-const BODY_ONLY_RE = /手|指甲|手指|指節|腳|腿|腰|臀|膝|身形|身材|體型|身高|個子|胸|手臂|\b(hands?|fingers?|nails?|knuckles?|arms?|legs?|feet|waist|hips?|build|tall|height|chest)\b/i;
-const headOnly = (text, l) => (text ? text.split(l === 'en' ? /,\s*/ : '，').filter((x) => !BODY_ONLY_RE.test(x)).join(T[l].sep) : text);
+// 頭像與表情組圖用不到的身體描述：手、指甲、腳、腰、身形、身高、頭身比（「約七頭身」，全身設定圖照寫）
+const BODY_ONLY_RE = /手|指甲|手指|指節|(?<!巴)掌|腕|肘|腳|腿|腰|臀|膝|身形|身材|體型|身高|個子|胸|手臂|頭身|\b(hands?|fingers?|fingertips?|thumbs?|nails?|knuckles?|palms?|wrists?|elbows?|arms?|legs?|feet|waist|hips?|build|tall|height|chest|head[- ]to[- ]body)\b/i;
+// 服裝裡畫在胸部以下的東西：頭像與表情組圖只畫到胸口，寫了腰帶、圍裙、褲子、鞋，工具會把畫面拉遠
+const OUTFIT_LOW_RE = /腰帶|皮帶|圍裙|褲|鞋|靴|襪|\b(belts?|aprons?|trousers|pants|jeans|shorts|shoes|boots|sneakers|socks|sandals|heels)\b/i;
+// 頭髮：寫了「及腰」也要留著，只拿掉長度，否則整句髮型都不見了
+const HAIR_RE = /髮|辮|馬尾|髻|瀏海|劉海|\b(hair\w*|ponytails?|braids?|plaits?|buns?|bangs|fringe|curls|locks|waves)\b/i;
+/** 頭髮的長度修飾拿掉（頭像畫不到腰）：「黑色及腰直髮」→「黑色長直髮」，「waist-length black hair」→「long black hair」。 */
+function hairForHead(text, l) {
+  if (l === 'en') {
+    let s = text.replace(/\b(?:waist|hip|chest|back|mid-back|knee|floor|thigh)[- ]length\b/gi, 'long');
+    const cut = s.replace(/\s*\b(?:(?:that\s+)?(?:falls?|falling|hangs?|hanging|reach(?:es|ing)?|flows?|flowing)\s+(?:down\s+)?(?:(?:to|past)\s+)?|(?:down\s+)?(?:to|past)\s+)(?:(?:his|her|their|the)\s+)?(?:waist|hips|knees|thighs|lower back|back|chest)\b/gi, '');
+    if (cut !== s) s = /\blong\b/i.test(cut) || /^(his|her|their)\b/i.test(cut.trim()) ? cut : cut.replace(/^(\s*(?:an?|the)\s+)?/i, (m) => `${m || ''}long `);
+    return s.replace(/\s{2,}/g, ' ').trim();
+  }
+  const cut = text.replace(/(?:長|垂|披|留)?(?:到|至|及|過)(?:腰|臀|膝|腿|背|胸)(?:部|間|際|下|上|前)?的?/g, '');
+  if (cut === text || cut.includes('長')) return cut;
+  return cut.replace(/頭髮|直髮|捲髮|卷髮|鬈髮|辮子|髮/, (m) => `長${m}`);
+}
+/** 頭像與表情組圖的描述：拿掉畫在胸部以下的子句（outfit 另外拿掉腰帶、褲子、鞋），寫到頭髮的子句只拿掉長度。 */
+const headOnly = (text, l, outfit = false) => (text ? text.split(l === 'en' ? /,\s*/ : '，')
+  .map((x) => (HAIR_RE.test(x) ? hairForHead(x, l) : x))
+  .filter((x) => x && (HAIR_RE.test(x) || (!BODY_ONLY_RE.test(x) && !(outfit && OUTFIT_LOW_RE.test(x)))))
+  .join(T[l].sep) : text);
+/**
+ * 表情組圖有幾格：中文有分號就用分號分（一個表情裡可以有頓號：「眉頭微皺、嘴唇抿緊」），沒有才看頓號、再看逗號；
+ * 英文用分號分（沒有分號才看逗號）。
+ */
+function exprCount(text, l) {
+  const s = String(text || '').trim();
+  if (!s) return 0;
+  const sep = l === 'en' ? (s.includes(';') ? /\s*;\s*/ : /\s*,\s*/) : (/[；;]/.test(s) ? /[；;]/ : s.includes('、') ? '、' : /[，,]/);
+  return s.split(sep).filter((x) => x.trim()).length;
+}
+/**
+ * 組圖的格數與排法（text）和讀的順序（order）：三格以內排一排，四到八格排兩排，九格以上三排。
+ * 只有一格（或沒寫）回傳 null，提示詞不寫格數。
+ */
+function gridOf(n, l) {
+  if (!(n > 1)) return null;
+  const rows = n <= 3 ? 1 : n <= 8 ? 2 : 3;
+  const cols = Math.ceil(n / rows);
+  const last = n - cols * (rows - 1);
+  let text;
+  if (l === 'en') {
+    text = rows === 1 ? `${n} panels in a single row`
+      : last === cols ? `${n} panels in ${rows} rows of ${cols}`
+        : rows === 2 ? `${n} panels, ${cols} on the top row and ${last} on the bottom row` : `${n} panels in ${rows} rows of ${cols}, ${last} on the last row`;
+    return { text, order: rows > 1 ? 'from left to right and top to bottom' : 'from left to right' };
+  }
+  const zn = (k) => (k <= 12 ? ['零', '一', '兩', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][k] : String(k));
+  text = rows === 1 ? `共${zn(n)}格，橫向排成一排`
+    : last === cols ? `共${zn(n)}格，排成${zn(rows)}排、每排${zn(cols)}格`
+      : rows === 2 ? `共${zn(n)}格，上排${zn(cols)}格、下排${zn(last)}格` : `共${zn(n)}格，排成${zn(rows)}排、每排${zn(cols)}格，最後一排${zn(last)}格`;
+  return { text, order: rows > 1 ? '由左到右、由上到下' : '由左到右' };
+}
 // 每類資產圖的建議畫幅：設定圖與組圖要橫幅才放得下並排的幾個角度，道具與特效方形，機位背景圖跟影片一樣
 const AR = { sheet: '16:9', face: '3:2', set: '16:9', master: '16:9', prop: '1:1', fx: '1:1', plate: P.aspect || '16:9' };
 for (const { c, vs } of charList) {
@@ -1465,14 +2080,16 @@ for (const { c, vs } of charList) {
       if (i > 0 && !pick(v.sheet, l) && !pick(v.look, l)) {
         // 第二個以後的造型：從第一個造型的設定圖改，臉才不會變
         const change = joinC([pick(v.outfit, l), pick(v.state, l), pick(v.detail, l)], l);
-        // 造型改到頭髮（濕髮、剪短、盤起來）時，「髮型保持不變」就和改動打架，只留臉與體型
-        const hair = HAIR_CHANGE_RE.test(change);
-        assets.push({ id: v.id, kind: `設定圖（由 ${vs[0].id} 改）`, lang: l, ar: AR.sheet, prompt: T[l].variantEdit(vs[0].id, change, hair) + T[l].stop.trim() });
+        // 這個造型改了頭髮（一縷濕髮、剪短、綁起來）：底圖的髮型就不能「保持不變」
+        const base = clausesOf(joinC([pick(vs[0].outfit, l), pick(vs[0].state, l), pick(vs[0].detail, l)], l), l);
+        const keepHair = !clausesOf(change, l).some((x) => HAIR_RE.test(x) && !base.includes(x));
+        assets.push({ id: v.id, kind: `設定圖（由 ${vs[0].id} 改）`, lang: l, ar: AR.sheet, prompt: T[l].variantEdit(vs[0].id, change, keepHair) + T[l].stop.trim() });
       } else {
         // 第一個造型，或有自己 look 的形態（原形和人形長得不一樣，不能從人形改）
-        const who = joinC([lookOf(c, v, l), pick(c.stature, l), pick(v.outfit, l), pick(v.state, l), pick(c.marks, l), charDetail(c, v, l), pick(v.detail, l)], l);
-        const pose = pick(v.sheet, l) || (kind === '異獸' ? T[l].poseScale : T[l].pose);
-        const sheet = n ? T[l].group(n, pick(v.sheet, l)) : T[l].sheet(pose, ['人', '半人'].includes(kind) && !pick(v.look, l));
+        const who = joinC([lookOf(c, v, l), statureOf(c, v, l), pick(v.outfit, l), pick(v.state, l), pick(c.marks, l), charDetail(c, v, l), pick(v.detail, l)], l);
+        const fk = kindOfForm(c, v);
+        const pose = pick(v.sheet, l) || (fk === '異獸' ? T[l].poseScale : T[l].pose);
+        const sheet = n ? T[l].group(n, pick(v.sheet, l)) : T[l].sheet(pose, PERSON_KINDS.has(fk) && !pick(v.look, l));
         assets.push({ id: v.id, kind: '設定圖', lang: l, ar: AR.sheet, prompt: joinS([who, sheet, pick(P.style_lock, l)], l) });
       }
     }
@@ -1480,23 +2097,36 @@ for (const { c, vs } of charList) {
   // 頭像與表情組圖都用第一個造型的上半身服裝；外貌、記號與細節裡講手、身形、身高的句子拿掉，
   // 不然工具會把手畫到臉旁邊，或為了身形把畫面拉遠
   const v0 = vs[0];
-  const bust = (l) => joinC([headOnly(lookOf(c, v0, l), l), pick(v0.outfit_top, l) || pick(v0.outfit, l), headOnly(pick(c.marks, l), l), headOnly(charDetail(c, v0, l), l)], l);
+  // 動物、器物、異獸的狀態組圖不是半身像：尾巴膨起、壺蓋跳動都要看到全身，描述照原樣
+  const only = (text, l, outfit) => (NONHUMAN.has(kind) ? text : headOnly(text, l, outfit));
+  const bust = (l) => joinC([only(lookOf(c, v0, l), l), only(pick(v0.outfit_top, l) || pick(v0.outfit, l), l, true), only(pick(c.marks, l), l), only(charDetail(c, v0, l), l)], l);
   if (!c.minor && !n && !NONHUMAN.has(kind) && !c.expressions) {
-    hint(c.id, `${c.name || c.id} 沒有寫 expressions，表情組圖會用預設的「平靜、微笑、難過、生氣」，不一定是這個角色會有的表情。照原文寫三四個這個角色會出現的表情，寫成看得見的眉、眼、嘴（「眉頭微皺、嘴唇抿緊」），見 references/prompt-writing.md 的情緒對照表`);
+    hint(c.id, `${c.name || c.id} 沒有寫 expressions，表情組圖會用預設的「平靜、微笑、難過、生氣」，不一定是這個角色會有的表情。照原文寫三四個這個角色會出現的表情，寫成看得見的眉、眼、嘴（「眉頭微皺、嘴唇抿緊」），表情之間用「；」分開，見 references/prompt-writing.md 的情緒對照表`);
   }
   if (hasFace(c, v0)) {
     for (const l of langs) assets.push({ id: c.id, kind: '頭像', lang: l, ar: AR.face, prompt: joinS([bust(l), T[l].face, pick(P.style_lock, l)], l) });
   }
   if (!c.minor && !n && !(NONHUMAN.has(kind) && !c.expressions)) {
+    // 幾格照中文的寫法數（只出英文時照英文），兩種語言的組圖格數才會一樣
+    const cl = langs.includes('zh') ? 'zh' : langs[0];
+    const cells = exprCount(pick(c.expressions, cl) || T[cl].expr, cl);
     for (const l of langs) {
       // 非人角色沒有「半身」，表情也多半是耳朵、尾巴、光這類狀態
-      const sheet = NONHUMAN.has(kind) ? T[l].states(pick(c.expressions, l)) : T[l].faces(pick(c.expressions, l) || T[l].expr);
+      const sheet = NONHUMAN.has(kind) ? T[l].states(pick(c.expressions, l), gridOf(cells, l)) : T[l].faces(pick(c.expressions, l) || T[l].expr, gridOf(cells, l));
       assets.push({ id: c.id, kind: '表情組圖', lang: l, ar: AR.set, prompt: joinS([bust(l), sheet, pick(P.style_lock, l)], l) });
     }
   }
 }
 for (const s of scenes.values()) {
+  // 同一個空間的後一個場景（space 一字不差）：拿第一個的定稿圖改光線與時間，不另外從文字生成
+  const base = sameSpaceBase.get(s.id);
   for (const l of langs) {
+    if (base) {
+      const own = pick(s.detail, l);
+      const change = joinC([pick(s.light, l), pick(s.time, l), pick(s.palette, l)], l);
+      assets.push({ id: s.id, kind: `場景定稿圖（由 ${base.id} 改）`, lang: l, ar: AR.master, prompt: T[l].sceneEdit(base.id, change, own && own !== pick(base.detail, l) ? strip(own) : '') + T[l].stop.trim() });
+      continue;
+    }
     assets.push({
       id: s.id, kind: '場景定稿圖', lang: l, ar: AR.master,
       prompt: joinS([joinC([pick(s.space, l), pick(s.detail, l)], l), joinC([pick(s.light, l), pick(s.time, l), pick(s.palette, l)], l), T[l].master, pick(P.style_lock, l)], l),
@@ -1506,15 +2136,46 @@ for (const s of scenes.values()) {
 /**
  * 機位背景圖要清楚。bg 是替鏡頭寫的，常帶著景深（「背景虛化」「softly out of focus」）；照抄進背景圖，參考圖本身就是糊的，
  * 用它的鏡頭也跟著糊。背景圖的提示詞拿掉這些字眼，也拿掉開頭的「背景是」（背景圖整張就是背景）。
+ * 中文的「，；、」都當分句（拿掉一句時連它前面的標點一起拿掉）；英文連同前面的副詞拿掉（softly blurred）。
+ * 霧、朦朧、hazy 是空氣裡的東西，不是景深，留著。
  */
+const DOF_ADV_EN = '(?:(?:very|softly|slightly|gently|heavily|lightly|a little)\\s+)?';
+const DOF_WORD_EN = '(?:out-of-focus|out of focus|blurred|blurry|defocused|soft-focus|in soft focus)';
+const DOF_ADV_ZH = '(?:略為|略微|微微|稍微|輕微|有些|有點|整片|一片)?';
+const DOF_WORD_ZH = '(?:虛化|虛焦|失焦|模糊)';
+// 「虛化的」前面只能是句首或地方（窗外模糊的燈光）；「輪廓模糊的山」拿掉會剩下「輪廓山」，照原樣留著
+const DOF_PLACE_ZH = '背景|窗外|門外|遠處|遠方|後方|身後|前景|後景|外面';
+// 句尾的景深拿掉後只剩「輪廓」「邊緣」這類說樣子的詞：一起拿掉（「山的輪廓有點模糊」→「山」）
+const DOF_ATTR_ZH = /的?(?:輪廓|邊緣|線條|細節|樣子)$/;
 function plateBg(text, l) {
   if (!text) return text;
   if (l === 'en') {
-    return text.split(/,\s*/).map((c) => c.replace(/\b(?:out-of-focus|blurred|blurry|defocused)\s+/gi, '').trim())
-      .filter((c) => c && !/^(?:(?:softly|slightly|gently)\s+)?(?:out of focus|blurred|blurry|defocused)$|^(?:shallow depth of field|bokeh)$/i.test(c)).join(', ');
+    // 整句都是景深（softly out of focus、blurred background、bokeh）就整句拿掉
+    const whole = new RegExp(`^(?:(?:the|a)\\s+)?(?:(?:${DOF_ADV_EN}${DOF_WORD_EN})\\s+)?(?:background|backdrop)?\\s*(?:is\\s+)?(?:${DOF_ADV_EN}${DOF_WORD_EN})?$|^(?:(?:with\\s+)?(?:a\\s+)?shallow depth of field|(?:soft\\s+|warm\\s+)?bokeh)$`, 'i');
+    return text.split(/,\s*/).map((c) => (whole.test(c.trim()) ? '' : c
+      .replace(/\b(?:dissolving|melting|blurring)?\s*(?:in|into|as)\s+(?:soft\s+|warm\s+)?bokeh\b/gi, '')
+      .replace(/\bbokeh\s+(?=\w)/gi, '')
+      .replace(new RegExp(`\\b${DOF_ADV_EN}${DOF_WORD_EN}\\s+`, 'gi'), '') // softly blurred warm bulbs
+      .replace(new RegExp(`\\s+${DOF_ADV_EN}${DOF_WORD_EN}$`, 'gi'), '') // the far end out of focus
+      .replace(/\s{2,}/g, ' ').trim()))
+      .filter((c) => c && !whole.test(c)).join(', ');
   }
-  return text.split('，').map((c) => c.replace(/^背景是/, '').replace(/(?:略為|微微|稍微|輕微)?(?:虛化|虛焦|失焦|模糊)的/g, '').trim())
-    .filter((c) => c && !/^(?:背景)?(?:略為|微微|稍微|輕微)?(?:虛化|虛焦|失焦|模糊)$|^淺景深$/.test(c)).join('，');
+  // 留著分句後面的標點：拿掉一句時連它後面的標點一起拿掉，其他句子原本的「、」「；」不變
+  const segs = text.split(/([，；、,;])/);
+  const out = [];
+  let kept = -1;
+  for (let i = 0; i < segs.length; i += 2) {
+    let c = segs[i].trim()
+      .replace(/^背景是/, '')
+      .replace(new RegExp(`(?:^|(?<=${DOF_PLACE_ZH}))(?:背景)?${DOF_ADV_ZH}${DOF_WORD_ZH}的`, 'g'), ''); // 虛化的窗框
+    const cut = c.replace(new RegExp(`${DOF_ADV_ZH}${DOF_WORD_ZH}(?:成(?:一片|一團)?(?:光斑|光點|色塊)|成一片)?$`), ''); // 窗外略為虛化、模糊成一片光斑
+    c = (cut === c ? c : cut.replace(DOF_ATTR_ZH, '')).trim();
+    if (/^(?:背景|窗外|遠處|後方|身後|前景|後景|淺景深)?$/.test(c)) c = '';
+    if (!c) continue;
+    out.push(kept >= 0 ? segs[kept + 1] : '', c);
+    kept = i;
+  }
+  return out.join('');
 }
 // 機位背景圖：每個機位一張沒有人物的背景。場景定稿圖只有一個角度，反打機位看到的牆不在那張圖裡，
 // 第一次用到這個機位的鏡頭就沒有背景可以參照。這些是這一集的資產，寫在分鏡表與 <集數>-assets.csv
@@ -1534,7 +2195,8 @@ for (const u of setups.values()) {
     const light = joinC([pick(u.light, l) || pick(sc.light, l), pick(sc.time, l)], l);
     plateAssets.push({
       id: u.id, kind: '機位背景圖', lang: l, ar: AR.plate,
-      prompt: joinS([joinC([plateBg(pick(u.bg, l), l), pick(u.detail, l)], l), joinC([light, pick(sc.palette, l)], l), joinC([T[l].plate, ang ? ang[l] : '', hgt ? hgt[l] : '', lensOf(l)], l), pick(P.style_lock, l)], l),
+      // 和場景定稿圖是同一個空間：拿定稿圖當參考，正打和反打的牆面、門窗、家具才像同一個房間
+      prompt: joinS([scenes.has(u.scene) ? T[l].plateRef(u.scene) : '', joinC([plateBg(pick(u.bg, l), l), pick(u.detail, l)], l), joinC([light, pick(sc.palette, l)], l), joinC([T[l].plate, ang ? ang[l] : '', hgt ? hgt[l] : '', lensOf(l)], l), pick(P.style_lock, l)], l),
     });
   }
   if (ep && !used.length) hint(u.id, '沒有任何鏡頭用到這個機位；用不到就刪掉，免得多生成一張背景圖');
@@ -1547,7 +2209,9 @@ if (ep && Array.isArray(ep.shots)) {
       if (hit && !langs.some((l) => charDetail(hit.c, hit.v, l) || pick(hit.v.detail, l))) thin.add(hit.v.id);
     }
     const sc = scenes.get(s.scene);
-    if (sc && !langs.some((l) => pick(sc.detail, l))) thin.add(sc.id);
+    // 同一個空間的後一個場景從前一張定稿圖改，陳設沿用那一張的 detail
+    const scBase = sc && sameSpaceBase.get(sc.id);
+    if (sc && !langs.some((l) => pick(sc.detail, l) || (scBase && pick(scBase.detail, l)))) thin.add(scBase ? scBase.id : sc.id);
     for (const m of JSON.stringify(s).matchAll(/\{(P\d+)/g)) {
       const p = propDefs.get(m[1]);
       if (p && !langs.some((l) => pick(p.detail, l))) thin.add(p.id);
@@ -1557,14 +2221,62 @@ if (ep && Array.isArray(ep.shots)) {
   for (const u of setups.values()) if (!langs.some((l) => pick(u.detail, l))) thin.add(u.id);
   if (thin.size) hint('detail', `這一集用到的 ${[...thin].sort().join('、')} 沒有寫 detail；資產圖只有鏡頭用的精簡描述，畫出來會缺細節。detail 寫做工、材質、磨損與陳設，只進資產圖，不進鏡頭`);
 }
+/** 兩段文字共同的開頭與結尾（中文以字、英文以詞為單位），中間不一樣的兩段。 */
+function phraseDiff(a, b, l) {
+  const A = l === 'en' ? a.split(/\s+/) : [...a];
+  const B = l === 'en' ? b.split(/\s+/) : [...b];
+  const same = (x, y) => (l === 'en' ? x.toLowerCase() === y.toLowerCase() : x === y);
+  let p = 0;
+  while (p < A.length && p < B.length && same(A[p], B[p])) p++;
+  let s = 0;
+  while (s < A.length - p && s < B.length - p && same(A[A.length - 1 - s], B[B.length - 1 - s])) s++;
+  const glue = l === 'en' ? ' ' : '';
+  return { head: A.slice(0, p).join(glue), a: A.slice(p, A.length - s).join(glue), b: B.slice(p, B.length - s).join(glue), tail: A.slice(A.length - s).join(glue) };
+}
+const EN_FUNC_RE = /^(a|an|the|that|which|who|with|of|on|in|at|to|for|from|by|and|or|its|their|is|are|has|have)$/i;
+/**
+ * detail 的第一句常把道具重寫一次（desc「一個沒有拆開的白色信封」、detail「長方形的白色信封，…」）。
+ * 和 desc 同一個名詞結尾時只留多出來的修飾（「長方形」），沒有多的就整句拿掉，道具圖才不會把同一樣東西說兩次。
+ */
+function restated(desc, clause, l) {
+  if (desc.toLowerCase() === clause.toLowerCase()) return '';
+  const d = phraseDiff(desc, clause, l);
+  if (!d.tail) return clause;
+  if (l === 'en') {
+    const rest = d.b.split(/\s+/).filter((w) => w && !/^(a|an|the)$/i.test(w) && !desc.toLowerCase().split(/\s+/).includes(w.toLowerCase()));
+    if (rest.some((w) => EN_FUNC_RE.test(w)) || rest.length > 3) return clause;
+    return rest.join(' ');
+  }
+  // 中文：要在「的」分開（「長方形的｜白色信封」或「長方形｜的白色信封」），「黃｜銅鑰匙」這種不算重寫
+  if (d.tail.length < 2 || !(d.tail.startsWith('的') || !d.b || d.b.endsWith('的'))) return clause;
+  return d.b.replace(/的$/, '').replace(/^[一兩][個只把張支枚件塊條本封盞顆隻台部頂面串]/, '');
+}
+const propSheet = (p, l) => {
+  const desc = strip(pick(p.desc, l));
+  const parts = strip(pick(p.detail, l)).split(l === 'en' ? /,\s*/ : /[，,]/);
+  if (desc && parts[0]) parts[0] = restated(desc, parts[0], l);
+  return joinC([desc, ...parts], l);
+};
+/** 狀態和 desc 只差中間一段修飾時（「沒有拆開」→「封口翻起」），狀態圖寫明只改那一段。 */
+function stateDiff(desc, state, l) {
+  const d = phraseDiff(desc, state, l);
+  if (!d.a || !d.b) return null;
+  if (l === 'en') {
+    const wa = d.a.toLowerCase().split(/\s+/);
+    const ok = d.tail && wa.length <= 4 && d.b.split(/\s+/).length <= 4 && !d.b.toLowerCase().split(/\s+/).some((w) => wa.includes(w));
+    return ok ? [d.a, d.b] : null;
+  }
+  return d.tail.startsWith('的') && d.tail.length >= 3 && d.a.length <= 12 && d.b.length <= 12 ? [d.a, d.b] : null;
+}
 for (const p of propDefs.values()) {
   for (const l of langs) {
-    assets.push({ id: p.id, kind: '道具圖', lang: l, ar: AR.prop, prompt: joinS([joinC([pick(p.desc, l), pick(p.detail, l)], l), T[l].prop, pick(P.style_lock, l)], l) });
+    assets.push({ id: p.id, kind: '道具圖', lang: l, ar: AR.prop, prompt: joinS([propSheet(p, l), T[l].prop, pick(P.style_lock, l)], l) });
   }
-  // 道具的狀態（拆開的信封、空了的杯子）：從原本的道具圖改，形狀和材質才不會變
+  // 道具的狀態（拆開的信封、空了的杯子）：從原本的道具圖改，只改狀態寫到的部位，形狀和材質才不會變
   for (const [st, sv] of Object.entries(p.states && typeof p.states === 'object' ? p.states : {})) {
     for (const l of langs) {
-      assets.push({ id: p.id, kind: `道具圖・${st}`, lang: l, ar: AR.prop, prompt: T[l].propEdit(p.id, strip(pick(sv, l))) + T[l].stop.trim() });
+      const change = strip(pick(sv, l));
+      assets.push({ id: p.id, kind: `道具圖・${st}`, lang: l, ar: AR.prop, prompt: T[l].propEdit(p.id, change, stateDiff(strip(pick(p.desc, l)), change, l)) + T[l].stop.trim() });
     }
   }
 }
@@ -1580,18 +2292,26 @@ for (const f of fxDefs.values()) {
 }
 
 // 工具參數接在每一張圖的提示詞最後
-// asset_suffix 與 image_suffix 裡的 {ar} 換成這一張圖的建議畫幅（Midjourney 寫成 "--ar {ar}"）
-const withAr = (sfx, ar) => sfx.replace(/\{ar\}/g, ar);
+// asset_suffix 與 image_suffix 裡的 {ar} 換成這一張圖的建議畫幅（Midjourney 寫成 "--ar {ar}"；小數比例換成整數）
+const withAr = (sfx, ar) => sfx.replace(/\{ar\}/g, intRatio(ar));
 for (const a of assets) a.prompt = withSuffix(a.prompt, withAr(ASSET_SUFFIX, a.ar));
 for (const a of plateAssets) a.prompt = withSuffix(a.prompt, withAr(IMAGE_SUFFIX, a.ar));
-if (/--(?:ar|aspect)\s+\d+:\d+/.test(ASSET_SUFFIX)) {
+if (/--(?:ar|aspect)\s+\d+(?:\.\d+)?:\d+/.test(ASSET_SUFFIX)) {
   hint('project.asset_suffix', 'asset_suffix 把畫幅寫死了；設定圖、頭像、道具圖的建議畫幅不一樣（見資產提示詞標題後的畫幅），改寫成 "--ar {ar}"，腳本會照每一張圖換');
 }
-if (/midjourney/i.test(String(P.image_tool || "")) && !IMAGE_SUFFIX) {
+if (/mid[\s_-]?journey|\bmj\b/i.test(String(P.image_tool || "")) && !IMAGE_SUFFIX) {
   hint("project.image_suffix", "Midjourney 的畫幅與參數寫在提示詞最後；填 image_suffix（例如 \"--ar 9:16\"），資產圖另外填 asset_suffix（例如 \"--ar 3:2\"）");
 }
-const arOf = (s) => (/--(?:ar|aspect)\s+(\d+:\d+)/.exec(s) || [])[1];
-if (arOf(IMAGE_SUFFIX) && P.aspect && arOf(IMAGE_SUFFIX) !== P.aspect) warn("project.image_suffix", `image_suffix 的 --ar ${arOf(IMAGE_SUFFIX)} 和畫幅 ${P.aspect} 不一樣；首幀的比例要和影片一致`);
+const arOf = (s) => (/--(?:ar|aspect)\s+(\d+(?:\.\d+)?:\d+(?:\.\d+)?)/.exec(s) || [])[1];
+const ratioOf = (s) => { const m = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(String(s || '')); return m ? Number(m[1]) / Number(m[2]) : null; };
+if (arOf(IMAGE_SUFFIX) && P.aspect && (ratioOf(P.aspect) == null ? arOf(IMAGE_SUFFIX) !== P.aspect : Math.abs(ratioOf(arOf(IMAGE_SUFFIX)) - ratioOf(P.aspect)) > 0.005)) {
+  warn("project.image_suffix", `image_suffix 的 --ar ${arOf(IMAGE_SUFFIX)} 和畫幅 ${P.aspect} 不一樣；首幀的比例要和影片一致`);
+}
+// 寫死的小數比例：Midjourney 只收整數（--ar 2.39:1 要寫成 239:100）
+for (const [k, s] of [['image_suffix', IMAGE_SUFFIX], ['asset_suffix', ASSET_SUFFIX]]) {
+  const ar = arOf(s);
+  if (ar && ar.includes('.')) hint(`project.${k}`, `--ar ${ar} 用了小數；Midjourney 的畫幅只收整數比例，要寫成 ${intRatio(ar)}。寫成 "--ar {ar}" 時腳本會自動換`);
+}
 
 // ---------- 檢查分鏡 ----------
 const shots = ep && Array.isArray(ep.shots) ? ep.shots : [];
@@ -1676,10 +2396,33 @@ function speakSeconds(text) {
 }
 if (ep) {
   if (!shots.length) err('shots', '分鏡檔裡沒有任何鏡頭');
+  // line.who 要是角色編號：寫成名字或短稱時，名字會直接進提示詞，聲線、口型、說話的人背對鏡頭這些檢查也都對不到人。
+  // 旁白（舊檔的 VO）不屬於任何角色，who 填「旁白」或不填
+  shots.forEach((s, i) => {
+    const ln = s.line;
+    if (!isObj(ln) || !ln.text || chars.has(ln.who)) return;
+    if (['旁白', 'VO'].includes(ln.type) || (ln.who === '旁白' && !LINE_TYPES.includes(ln.type))) return;
+    const id = s.id || `第 ${i + 1} 鏡`;
+    const w = String(ln.who ?? '').trim();
+    const kind = `「${ln.type || '台詞'}」`;
+    if (!w) { err(id, `line 沒有 who；${kind}要填說話角色的編號（例如 C01），旁白的 type 填「旁白」`); return; }
+    if (w === '旁白') { err(id, `line.who 是「旁白」，type 卻是${kind}；旁白的 type 填「旁白」，角色說的話 who 填角色編號`); return; }
+    // 寫成名字、短稱、小寫編號，或不存在的造型編號（C01-b）：找得到唯一一個角色就說出正確的編號，這次先照它檢查
+    const hits = charList.filter(({ c, vs }) => String(c.id).toLowerCase() === w.toLowerCase() || w.startsWith(`${c.id}-`)
+      || [c.name, ...langs.flatMap((l) => [pick(c.tag, l), ...vs.map((v) => pick(v.tag, l))])].some((t) => t && String(t).trim() === w));
+    if (hits.length === 1) {
+      const c = hits[0].c;
+      err(id, `line.who「${w}」不是角色編號；${c.name || c.id} 的編號是 ${c.id}，改成 "who": "${c.id}"。這次先當成 ${c.id} 檢查`);
+      ln.who = c.id;
+    } else {
+      err(id, `line.who「${w}」不是設定檔裡的角色編號；${kind}的 who 要填角色編號（C01），聲線、口型與「說話的人背對鏡頭」這些檢查才對得到人。只出聲音、沒有登記的角色也登記到 characters（寫 voice）；旁白的 type 填「旁白」`);
+    }
+  });
   const seenIds = new Set();
   const seenScenes = new Set();
   let slow = 0;
   let legacySize = 0;
+  const hiddenSeen = new Map(); // 看不到的記號：角色＋記號 → 哪幾鏡、為什麼
   if (shots.length && !plans.length) {
     hint('plan', '分鏡檔沒有 plan（場次設計）；拆鏡前先寫每場戲的目的、視點、節拍與高點，鏡頭才有依據，見 references/shot-craft.md');
   }
@@ -1710,7 +2453,15 @@ if (ep) {
     if (b?.bad) err(id, b.bad);
     else if (b && b.p.scene && b.p.scene !== s.scene) warn(id, `beat 指向第 ${b.pid} 場（場景 ${b.p.scene}），但這一鏡的場景是 ${s.scene}`);
     if (typeof s.beat === 'number') hint(id, 'beat 請寫成字串（"1.3"）；寫成數字時 1.10 會被讀成 1.1');
-    if (REF_NUM && s.link !== '接續' && REF_MAX) {
+    if (s.refs != null && !Array.isArray(s.refs)) {
+      hint(id, typeof s.refs === 'string' ? `refs 要寫成清單，例如 ["${s.refs}"]；這次當成一筆` : 'refs 要寫成清單，例如 ["C01 表情組圖"]；目前的寫法腳本讀不懂，這次略過');
+    }
+    // refs 指向某一鏡的尾幀圖，那一鏡卻不出尾幀（文字生影片、運鏡改變透視、關掉尾幀）：這張圖不存在
+    for (const r of refsOf(s)) {
+      const src = /尾幀圖/.test(r) ? shotNamed(r, s) : null;
+      if (src && !hasEndFrame(src)) hint(id, `refs 的「${r}」不存在：${src.id} 不出尾幀圖（${MODE === 't2v' ? '文字生影片沒有尾幀' : '這一鏡沒有尾幀'}）。要接它的結尾就寫「${src.id} 的最後一幀」，從生成的影片截出來`);
+    }
+    if (LIST_NUM && !reusesLast(s) && REF_MAX) {
       const n = refPlan(s).length;
       if (n > REF_MAX) warn(id, `參考圖模式下這一鏡要掛 ${n} 張參考圖，超過工具上限 ${REF_MAX} 張；把背影角色改成 partial 片段、少引用一件道具，或拆成兩鏡`);
     }
@@ -1770,6 +2521,21 @@ if (ep) {
     if (CLOSE.has(sp.size) && !zhOf(s.bg) && !zhOf(su?.bg)) {
       warn(id, `${sp.size}沒有寫 bg，也沒有機位的 bg；腳本會放整段場景描述，生成工具可能把整個房間塞進畫面。寫這一鏡實際看得到的背景`);
     }
+    // 沒有機位、自己寫了 bg 的鏡頭，用的卻是場景的光：光提到的窗、燈不在這一鏡的背景裡，工具會把它補出來
+    // （插入、特寫、大特寫只帶場景光的第一句，所以只查那一句）
+    if (!su && s.bg && !s.light && scenes.has(s.scene)) {
+      const sc = scenes.get(s.scene);
+      // 中英都有時只列一種語言的字，「吊燈、chandelier」說的是同一樣東西
+      const unseen = langs.map((l) => sourcesIn(sceneLight(s, sc, l)).filter((w) => !new RegExp(w, 'i').test(`${pick(s.bg, l)} ${pick(s.frame, l)} ${pick(s.props, l)}`))).find((x) => x.length) || [];
+      if (unseen.length) hint(id, `這一鏡的 bg 看不到「${unseen.join('、')}」，用的卻是場景的光（「${sceneLight(s, sc, langs.includes('zh') ? 'zh' : langs[0])}」）；工具可能在背景補出它，或把取景拉遠去找它。替這一鏡寫自己的 light：只寫照在主體上的光與方向，或寫成光從畫面外照進來（「暖光從畫面外的櫃台方向照過來」）`);
+    }
+    // 同一個道理的環境動態：自己寫了 bg 的鏡頭沿用機位或場景的 ambient，ambient 寫的窗、燈卻不在這一鏡的背景裡
+    if (s.bg && s.ambient == null && !isStill(s)) {
+      const l0 = langs.includes('zh') ? 'zh' : langs[0];
+      const amb = ambientOf(s, l0);
+      const unseen = langs.map((l) => ambientThings(ambientOf(s, l)).filter((g) => !g.bg.test(`${pick(s.bg, l)} ${pick(s.frame, l)} ${pick(s.props, l)}`)).map((g) => g.name)).find((x) => x.length) || [];
+      if (amb && unseen.length) hint(id, `這一鏡的 bg 看不到「${unseen.join('、')}」，沿用的卻是${setupOf(s).ambient ? `機位 ${s.setup}` : '場景'}的 ambient（「${amb}」）；它會進這一鏡的影片提示詞，工具可能在背景補出${unseen.join('、')}。在這一鏡寫自己的 ambient（只寫這個背景看得到的動態），或填 false`);
+    }
 
     // 角色與走位
     const cast = Array.isArray(s.cast) ? s.cast : [];
@@ -1790,7 +2556,7 @@ if (ep) {
       if (!chars.has(e.char)) { err(id, `角色編號 ${e.char ?? '（空）'} 不在設定檔裡`); return; }
       // 只入鏡身體一部分（partial 寫成片段）時，那段文字已經說明看得到什麼，視線與手部不必再寫。
       // 器物沒有眼睛和手，只要寫位置；動物與異獸的前爪寫在 hands，但不強制
-      const kind = kindOf(chars.get(e.char).c);
+      const kind = kindOfForm(chars.get(e.char).c, chars.get(e.char).v); // 半人的原形照那個形態的類型
       const need = isPartialText(e) ? [] : kind === '器物' ? ['pos'] : kind === '動物' || kind === '異獸' ? ['pos', 'gaze'] : ['pos', 'gaze', 'hands'];
       const miss = need.filter((k) => !e[k]);
       if (miss.length) warn(id, `${e.char} 沒寫 ${miss.join('、')}；沒寫的地方生成工具會自己猜`);
@@ -1819,7 +2585,7 @@ if (ep) {
     }
     // 41：台詞之後另外對口型（後配口型、原生音效），說話的人要臉朝鏡頭、嘴看得見
     if (DUB_LIPS && !still && s.line?.text && s.line.type === '對白') {
-      const sp = cast.find((e) => chars.get(e.char)?.c.id === chars.get(s.line.who)?.c.id);
+      const sp = chars.has(s.line.who) && cast.find((e) => chars.get(e.char)?.c.id === chars.get(s.line.who).c.id);
       const turned = sp && (sp.partial || /背面|側面/.test(zhOf(sp.facing)) || langs.some((l) => TURNED_RE.test(joinC([pick(sp.pos, l), pick(sp.gaze, l), pick(sp.face, l)], l))));
       if (turned) warn(id, `這句台詞之後另外配音、對口型（${P.audio_plan}），說話的 ${sp.char} 卻${sp.partial ? '只有背影或局部入鏡' : '側著、背著，或低頭、回頭、鞠躬'}；嘴型要另外對上，臉要朝鏡頭、嘴不能被擋住。讓說話的人先站定、臉朝鏡頭說完再做動作，或把這句改成畫外音、鏡頭給聽的人`);
     }
@@ -1838,6 +2604,31 @@ if (ep) {
       if (f === '正面') hint(id, `${e.char} 正面朝向鏡頭，視線卻看向畫面${side}側；工具只能把頭轉過去，或畫成斜眼。看向畫面${side}邊的人用「半側朝${side}」，正反打的對方才接得上；真的要臉朝鏡頭，視線就寫看向鏡頭附近`);
       else if (/朝[左右]$/.test(f) && f.slice(-1) !== side) hint(id, `${e.char} 的 facing 是「${f}」，視線卻看向畫面${side}側；是回頭看的話在 pos 寫清楚身體與頭各朝哪裡，不然把 facing 改成朝${side}`);
     });
+    // 記號在看不到的那一側：提示詞不寫它（marksFor），整集收在一起提示一次。參考圖模式的提示詞本來就不寫記號
+    if (!REF_MODE) {
+      cast.forEach((e) => {
+        const h = chars.get(e.char);
+        if (!h || e.partial) return;
+        for (const x of hiddenMarks(h.c, e, langs[0])) {
+          const key = `${h.c.id}|${x}`;
+          if (!hiddenSeen.has(key)) hiddenSeen.set(key, { c: h.c, mark: x, ids: [], why: new Set() });
+          const rec = hiddenSeen.get(key);
+          rec.ids.push(id);
+          const dir = FACINGS[zhOf(e.facing)]?.dir;
+          rec.why.add(dir ? `臉朝畫面${dir}，看到的是${dir}側` : '背對鏡頭');
+        }
+      });
+    }
+    // 背對鏡頭、只露背影或後腦的人：motion、end 寫到他的臉、眼、前襟，工具可能把他轉過來面對鏡頭
+    if (!still) {
+      cast.forEach((e) => {
+        const h = chars.get(e.char);
+        if (!h || !e.partial) return;
+        const back = zhOf(e.facing) === '背面' || langs.some((l) => BACK_RE.test(`${isPartialText(e) ? pick(e.partial, l) : ''} ${pick(e.pos, l)}`));
+        const w = back ? unseenCue(h, [s.motion, s.end]) : '';
+        if (w) hint(id, `${e.char} 背對鏡頭（只露背影或後腦），motion 或 end 卻寫到「${w}」；看不到的地方寫進影片提示詞，工具可能把人轉過來面對鏡頭。這個反應留到這個人正面入鏡的鏡頭（反打，或下一鏡的插入），這一鏡只寫看得到的肩膀、後腦與身體的動作`);
+      });
+    }
     // 43：首幀的欄位只能寫一個瞬間
     cast.forEach((e) => {
       for (const k of ['pos', 'gaze', 'hands', 'face']) {
@@ -1845,11 +2636,12 @@ if (ep) {
         if (m) hint(id, `${e.char} 的 ${k} 寫了先後兩個動作（「${m}」）；首幀只是一個瞬間，工具會挑一個或混在一起。這裡寫動作開始前的那一刻，後面的變化寫在 motion 與 end`);
       }
     });
-    // 48：9:16 放不下並排的兩個人
-    if (P.aspect === '9:16' && (SIZE_RANK[sp.size] ?? -1) >= SIZE_RANK['中景'] && sp.type !== '過肩') {
-      const both = cast.filter((e) => !e.partial);
+    // 48：9:16 放不下並排的兩個人。全景、中全景也一樣（人被擠小，臉只剩幾個像素）：雙人鏡頭，或剛好兩個人完整入鏡時查
+    if (P.aspect === '9:16' && (SIZE_RANK[sp.size] ?? -1) >= SIZE_RANK['全景'] && sp.type !== '過肩') {
+      const both = cast.filter((e) => !e.partial && isPerson(e)); // 櫃台上的茶壺不算一個人
       const depth = both.some((e) => langs.some((l) => /前景|後景|縱深|身後|\b(foreground|background|behind)\b/i.test(pick(e.pos, l))));
-      if (both.length >= 2 && !depth) hint(id, `9:16 的${sp.size}裡並排兩個人，畫面放不下，人會被擠小或畫成兩個側臉對看；改成過肩、交替單人，或一前一後的縱深（pos 寫前景、後景）`);
+      const pair = (SIZE_RANK[sp.size] ?? -1) >= SIZE_RANK['中景'] ? both.length >= 2 : both.length === 2 || (sp.type === '雙人' && both.length >= 2);
+      if (pair && !depth) hint(id, `9:16 的${sp.size}裡並排兩個人，畫面放不下，人會被擠小或畫成兩個側臉對看；改成過肩、交替單人，或一前一後的縱深（pos 寫前景、後景）`);
     }
     if (NO_NEGATIVE && langs.some((l) => pick(s.negative, l))) warn(`${id}.negative`, '選定的工具沒有負面詞欄位，這一鏡的負面詞用不到；改寫成正面描述放進對應的片段');
     // 負面詞裡寫「文字」是對的；其他片段提到後製（工具寫不好字時連數字、文字也算），會把它們叫進畫面
@@ -1875,9 +2667,26 @@ if (ep) {
       if (e.light !== false) checkFrag(`${id} ${e.id}.light`, e.light);
       if (NO_FAST && e.motion && langs.some((l) => FAST_RE.test(pick(e.motion, l)))) warn(id, `特效 ${e.id} 的 motion 用了「爆發／瞬間」這類字眼，選定的工具做不好快速的動作；寫成慢慢擴散、明暗起伏，快的留給後製`);
     });
+    // 上一鏡的 end 把特效換到另一個狀態（{F02:半開}），這一鏡同一個人還在、也寫到了那個特效，fx 卻沒有它：提示詞不會畫出特效，它會消失。
+    // 只看緊接的上一鏡、同一個場景，而且這一鏡的文字提到特效的編號、名稱或那個狀態，才提示
+    {
+      const prev = shots[i - 1];
+      const again = prev && prev.scene === s.scene && cast.some((e) => (prev.cast || []).some((p) => chars.get(p.char)?.c.id === chars.get(e.char)?.c.id && chars.has(e.char)));
+      const here = new Set(fxIn(s).map((x) => x.d.id));
+      const said = again ? [s.action, s.continuity, s.motion, s.end, ...cast.flatMap((e) => [e.pos, e.gaze, e.hands, e.partial === true ? null : e.partial])]
+        .flatMap((v) => langs.map((l) => rawPick(v, l))).join(' ') : '';
+      for (const m of again ? rawPick(prev.end, langs[0]).matchAll(PROP_RE) : []) {
+        const d = m[1][0] === 'F' ? fxDefs.get(m[1]) : null;
+        const st = (m[2] || '').trim();
+        if (!d || isPost(d) || !hasState(d, st) || here.has(d.id)) continue;
+        const w = [d.id, zhOf(d.name), st].find((x) => x && said.includes(x));
+        if (w) hint(id, `上一鏡 ${prev.id} 的 end 把 ${d.id}（${zhOf(d.name) || '特效'}）換成「${st}」，這一鏡也寫到了「${w}」，fx 卻沒有 ${d.id}；特效不會進提示詞，畫面上它會消失。看得到的話在 fx 加上 {"id": "${d.id}", "state": "${st}", "pos": "…"}；這一鏡看不到它就不用理會`);
+      }
+    }
     checkFrag(`${id}.motion`, s.motion, !still);
     if (NATIVE_SOUND) checkFrag(`${id}.sound`, s.sound);
     if (s.ambient !== false) checkFrag(`${id}.ambient`, s.ambient);
+    if (s.extras !== false) checkFrag(`${id}.extras`, s.extras);
     if (NATIVE_SOUND && s.ambient_sound !== false) checkFrag(`${id}.ambient_sound`, s.ambient_sound);
     // 運鏡的終點：沒有尾幀圖時，end 是影片工具知道鏡頭停在哪裡的唯一依據
     if (!still && !isStatic(s)) {
@@ -1915,14 +2724,16 @@ if (ep) {
         }
       }
     }
-    // 連戲備註寫到道具被收走或拿出來，這一鏡與前一鏡的 motion、end 卻沒寫
+    // 連戲備註寫到道具被收走或拿出來，這一鏡與前一鏡的 motion、end 卻沒寫。
+    // 收走的字眼要和道具在同一個子句（「P01 收走了」）：「門已經關上，P01 在桌上；他把鑰匙收起」不算 P01
     if (s.continuity && PROP_MOVE_RE.test(String(s.continuity))) {
       const prev = shots[i - 1] || {};
+      const moved = String(s.continuity).split(/[，。；;,\n]|\.(?:\s|$)/).filter((x) => PROP_MOVE_RE.test(x));
       for (const p of propDefs.values()) {
         const name = zhOf(p.name);
         // 道具編號要是獨立的一個詞：P01 不能算到鏡號 EP01-021 裡面
         const idRe = new RegExp(`(^|[^A-Za-z0-9])${p.id}(?![A-Za-z0-9])`);
-        const hit = idRe.test(String(s.continuity)) || (name && String(s.continuity).includes(name));
+        const hit = moved.some((x) => idRe.test(x) || (name && x.includes(name)));
         if (!hit) continue;
         const told = [s.motion, s.end, prev.motion, prev.end].some((v) => { const t = rawPick(v, langs[0]); return t.includes(`{${p.id}`) || (name && t.includes(name)); });
         if (!told) hint(id, `continuity 寫到 ${p.id}${name ? `（${name}）` : ''}被收走或拿出來，但這一鏡和前一鏡的 motion、end 都沒寫；生成時不會發生。拍一鏡交代，或寫進動手那一鏡的 motion 或 end`);
@@ -2006,10 +2817,51 @@ if (ep) {
     // 提示詞長度
     for (const l of langs) {
       // 工具參數（--ar 9:16）不是提示詞的文字，不算進長度
-      if (s.link !== '接續') checkLimit(id, 'image', IMAGE_SUFFIX ? imagePrompt(s, l).slice(0, -IMAGE_SUFFIX.length).trim() : imagePrompt(s, l), l);
-      if (!still) checkLimit(id, 'video', videoPrompt(s, l), l);
+      if (!reusesLast(s)) checkLimit(id, 'image', IMAGE_SUFFIX ? imagePrompt(s, l).slice(0, -IMAGE_SUFFIX.length).trim() : imagePrompt(s, l), l);
+      if (!still) {
+        const vp = videoPrompt(s, l);
+        const param = videoSuffixParts(s, l).param;
+        checkLimit(id, 'video', param && vp.endsWith(param) ? vp.slice(0, -param.length).trim() : vp, l);
+      }
     }
   });
+  for (const { c, mark, ids, why } of hiddenSeen.values()) {
+    hint(c.id, `記號「${mark}」在 ${ids.join('、')} 看不到（${[...why].join('；')}），這幾鏡的提示詞不寫它：寫進去，工具會把它畫到看得見的那一側，鏡頭之間左右亂跳。記號是觀眾認人的依據，要讓它入鏡，就安排一鏡讓那一側朝向鏡頭`);
+  }
+
+  // 背景的臨時演員：ambient 寫了賓客、路人在動，首幀卻沒有任何人（extras），影片裡的人只能憑空出現，相鄰鏡頭一下空、一下滿
+  {
+    const missing = new Map(); // ambient 寫在哪裡 → { 碰到的字, 鏡號 }
+    for (const s of shots) {
+      if (!s || isStill(s) || reusesLast(s) || langs.some((l) => extrasOf(s, l))) continue;
+      const word = langs.map((l) => EXTRAS_RE.exec(ambientOf(s, l))?.[0]).find(Boolean);
+      // 群體角色（「三個穿襯衫的同事」）已經在 cast 裡，ambient 寫的多半就是他們
+      if (!word || (s.cast || []).some((e) => groupOf(chars.get(e.char)?.c || {}))) continue;
+      const su = setupOf(s);
+      const where = s.ambient ? `${s.id}.ambient` : su.ambient ? `${s.setup}.ambient` : `${s.scene}.ambient`;
+      if (!missing.has(where)) missing.set(where, { word, ids: [] });
+      missing.get(where).ids.push(s.id);
+    }
+    for (const [where, { word, ids }] of missing) {
+      hint(where, `ambient 寫到了人（「${word}」），會進 ${ids.join('、')} 的影片提示詞，這幾鏡卻沒有填 extras（背景的臨時演員）；首幀裡沒有這些人，影片裡的人只能憑空出現，相鄰鏡頭的背景一下空、一下滿。在機位或鏡頭填 extras（「背景裡三三兩兩站著穿禮服的賓客」），它只進首幀，不進背景圖；這幾鏡真的沒有人，就把人從 ambient 拿掉，或在那一鏡覆寫 ambient`);
+    }
+  }
+  // 負面詞擋掉背景的人，卻有鏡頭要臨時演員：工具會把他們擦掉，或讓他們忽有忽無
+  if (!NO_NEGATIVE) {
+    const withExtras = shots.filter((s) => s && langs.some((l) => extrasOf(s, l)));
+    const negHit = (v) => langs.map((l) => NEG_PEOPLE_RE.exec(pick(v, l))?.[0]).find(Boolean);
+    const conflict = (where, word, ids) => hint(where, `負面詞寫了「${word}」，${ids.join('、')} 卻有背景的臨時演員（extras）；工具會把他們擦掉，或讓他們在鏡頭裡忽有忽無。改寫成只擋突然多出來的人（「人物憑空出現或消失」），不要擋所有的人`);
+    const ids = withExtras.map((s) => s.id);
+    const g = negHit(P.negative_global);
+    if (g && ids.length) conflict('project.negative_global', g, ids);
+    const v = negHit(P.negative_video);
+    const filmed = withExtras.filter((s) => !isStill(s)).map((s) => s.id);
+    if (v && filmed.length) conflict('project.negative_video', v, filmed);
+    for (const s of withExtras) {
+      const w = negHit(s.negative);
+      if (w) conflict(`${s.id}.negative`, w, [s.id]);
+    }
+  }
 
   // 朝向的連戲：同一個機位裡，同一個人上一鏡臉朝左、這一鏡朝右，多半是越軸或寫錯
   {
@@ -2033,12 +2885,13 @@ if (ep) {
     for (const s of shots) {
       if (!showStature(s)) continue;
       // 只比人與半人：器物、動物、異獸的大小已經在 look 裡拿人來比
-      const people = [...new Map((s.cast || []).filter((e) => bodyShown(e, s) && ['人', '半人'].includes(kindOf(chars.get(e.char).c))).map((e) => [chars.get(e.char).c.id, chars.get(e.char).c])).values()];
-      const missing = people.filter((c) => !pick(c.stature, langs[0]));
+      const forms = (s.cast || []).filter((e) => bodyShown(e, s) && isPerson(e)).map((e) => chars.get(e.char));
+      const people = [...new Map(forms.map(({ c }) => [c.id, c])).values()];
+      const missing = people.filter((c) => forms.some((h) => h.c === c && !statureOf(h.c, h.v, langs[0])));
       const key = people.map((c) => c.id).sort().join('+');
       if (missing.length && people.length >= 2 && !told.has(key)) {
         told.add(key);
-        hint(s.id, `${people.map((c) => c.id).join('、')} 同框而且看得到身體，${missing.map((c) => c.id).join('、')} 沒有寫 stature（身高）；生成工具常把同框的人畫得一樣高。寫絕對身高，例如「身高約一百八十公分」，同框時腳本會把每個人的身高一起寫進去`);
+        hint(s.id, `${people.map((c) => c.id).join('、')} 同框而且看得到身體，${missing.map((c) => c.id).join('、')} 沒有寫 stature（身高；有自己 look 的形態寫在那個形態）；生成工具常把同框的人畫得一樣高。寫絕對身高，例如「身高約一百八十公分」，同框時腳本會把每個人的身高一起寫進去`);
       }
     }
   }
@@ -2096,6 +2949,7 @@ if (ep) {
   }
 
   // 節拍與高點：鏡頭有沒有照著場次設計安排
+  let unwrittenPlans = 0; // 最後一場有鏡頭的場次之後，還沒有鏡頭的場數（一場一場寫的途中）
   if (plans.length && shots.length) {
     const tagged = shots.map((s) => ({ s, b: beatOf(s) })).filter((x) => x.b && !x.b.bad);
     if (!tagged.length) {
@@ -2107,11 +2961,18 @@ if (ep) {
       const rank = (s) => SIZE_RANK[spec(s).size] ?? -1;
       const dur = (s) => Number(s.duration) || 0;
       const nameOfRank = (r) => Object.keys(SIZE_RANK).find((k) => SIZE_RANK[k] === r) || '';
+      // 一場一場寫時，後面還沒寫到的場次本來就沒有鏡頭：只提示，不叫模型補鏡頭或刪 plan
+      const lastWritten = plans.map((p, pi) => tagged.some((x) => x.b.pid === planId(p, pi))).lastIndexOf(true);
+      unwrittenPlans = plans.length - 1 - lastWritten;
       plans.forEach((p, pi) => {
         const pid = planId(p, pi);
         const where = `plan 第 ${pid} 場`;
         const beats = beatsOf(p);
         const mine = tagged.filter((x) => x.b.pid === pid);
+        if (!mine.length && pi > lastWritten) {
+          hint(where, '沒有任何鏡頭的 beat 指向這一場；一場一場寫的途中，還沒寫完的場次可以先不管，不用為它補鏡頭或從 plan 刪掉。整集寫完還是沒有，才是漏拍');
+          return;
+        }
         if (!mine.length) { warn(where, '沒有任何鏡頭的 beat 指向這一場'); return; }
         // 兩個以上的角色同場，就有站位、走位與軸線要先決定
         const people = new Set(mine.flatMap((x) => (x.s.cast || []).map((e) => chars.get(e.char)?.c).filter((c) => c && kindOf(c) !== '器物').map((c) => c.id)));
@@ -2179,6 +3040,8 @@ if (ep) {
   if (EP_LEN && shots.length) {
     if (totalSec > EP_LEN[1]) {
       warn('整體', `整集約 ${Math.round(totalSec)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒；先刪台詞、合併過場鏡頭，還是太長就把一個節拍移到下一集，並同時改分集表`);
+    } else if (totalSec < EP_LEN[0] && unwrittenPlans > 0) {
+      hint('整體', `整集目前約 ${Math.round(totalSec)} 秒，不到單集長度下限 ${EP_LEN[0]} 秒；plan 還有 ${unwrittenPlans} 場沒有鏡頭，還沒寫完的場次可以先不管，全部寫完再看長度`);
     } else if (totalSec < EP_LEN[0]) {
       warn('整體', `整集約 ${Math.round(totalSec)} 秒，不到單集長度下限 ${EP_LEN[0]} 秒；不要用放慢的鏡頭撐，補反應鏡頭、插入鏡頭，或把下一集開頭的內容提前`);
     }
@@ -2192,6 +3055,8 @@ if (ep) {
 }
 // ---------- 分集表檢查 ----------
 const CLIFF_TYPES = ['危機', '揭露', '反轉', '抉擇', '登場'];
+// 原文的種類：換新對話接續時，大綱要先寫分集劇本，小說與劇本直接拿原文拆鏡
+const SOURCE_TYPES = ['小說', '劇本', '大綱'];
 const epNum = (s) => { const m = /(\d+)\s*$/.exec(String(s || '')); return m ? Number(m[1]) : null; };
 const okRange = (r) => Array.isArray(r) && r.length === 2 && r.every((n) => Number.isInteger(Number(n)) && Number(n) > 0) && Number(r[0]) <= Number(r[1]);
 const eps = series ? series.episodes : [];
@@ -2199,6 +3064,8 @@ const acts = series && Array.isArray(series.acts) ? series.acts : [];
 if (series) {
   if (!eps.length) err('episodes', '分集表裡沒有任何一集');
   if (!EP_LEN) hint('project.episode_length', '設定檔沒有 episode_length（單集長度）；填了腳本才能檢查每一集的預估秒數');
+  if (!series.source_type) hint('source_type', '分集表沒有寫 source_type（原文是小說、劇本還是大綱）；換新對話接續時靠它決定下一集要不要先寫分集劇本');
+  else if (!SOURCE_TYPES.includes(series.source_type)) hint('source_type', `「${series.source_type}」不認得，請填小說、劇本或大綱：大綱先寫分集劇本再拆鏡，小說和劇本直接拿原文拆鏡`);
   acts.forEach((a, i) => {
     if (!okRange(a.range)) warn(`第 ${a.id ?? i + 1} 幕`, 'range 要寫成 [第一集, 最後一集]，例如 [1, 16]');
     if (!a.turn) hint(`第 ${a.id ?? i + 1} 幕`, '沒有寫 turn（這一幕結尾的轉折）；它是下一幕的起因，分集時要切在它上面');
@@ -2215,6 +3082,14 @@ if (series) {
   let prevNum = null;
   eps.forEach((e, i) => {
     const id = e.episode || `第 ${i + 1} 筆`;
+    // 清單寫成字串：cast、scenes 用「、，,」或空白切開，new_assets、added 當成一筆；series.md 也照這樣列
+    for (const k of ['cast', 'scenes', 'new_assets', 'added']) {
+      if (typeof e[k] !== 'string' || !e[k].trim()) continue;
+      const ids = k === 'cast' || k === 'scenes';
+      e[k] = ids ? e[k].split(/[\s、，,]+/).filter(Boolean) : [e[k].trim()];
+      const eg = { cast: '["C01", "C02"]', scenes: '["S01", "S02"]' }[k] || '["一句話", "一句話"]';
+      hint(id, `${k} 要寫成清單，例如 ${eg}；這次當成${ids ? ` ${e[k].join('、')}` : '一筆'}`);
+    }
     const dup = !!e.episode && seen.has(e.episode);
     if (!e.episode) err(id, '缺少 episode（集數，例如 EP01）');
     else if (dup) err(id, '集數重複');
@@ -2721,17 +3596,38 @@ const ANIMATIC_CSV = { keys: ['鏡號'], manual: [], gone: '已經不在分鏡�
 const ASSET_CSV = { keys: ['編號', '類型', '語言'], loose: ['編號', '類型'], manual: ['模型', 'seed', '定稿檔名', '備註'], gone: '已經不在資產清單裡（資產刪了或改了編號）' };
 
 const lenText = EP_LEN ? `${EP_LEN[0]} 到 ${EP_LEN[1]} 秒` : '';
-/** 設定表的「工具限制」：工具未定時不套用任何限制；定了就列出這個工具做不好、腳本會檢查的事。 */
+/** 設定表的「參考圖模式」：照正在用的指稱寫法（影片的那一列用 asVideoRefs 包起來）。 */
+function refModeText(rm) {
+  if (rm === '混合') return `混合（外貌照文字完整寫，再標上「${langs.map((l) => T[l].refSee(refToken(1, l)).trim()).join('」「')}」這類編號；有掛圖就照分鏡表列的順序上傳${REF_MAX ? `，一次最多 ${REF_MAX} 張` : ''}，沒掛圖文字也完整）`;
+  if (rm === '參考圖') return `參考圖（提示詞用「${langs.map((l) => refToken(1, l)).join('」「')}」這類編號指向參考圖，每一鏡依分鏡表列的順序上傳${REF_MAX ? `，一次最多 ${REF_MAX} 張` : ''}）`;
+  return '文字（外貌與造型完整寫進每一鏡的提示詞，參考圖是加強）';
+}
+// 文字生影片的影片提示詞另有寫法（video_ref_mode、video_ref_syntax 和首幀的不一樣）：設定表另列一行，清單標出兩種編號
+const VIDEO_REFS_OWN = MODE === 't2v' && (VRM !== RM || JSON.stringify(VIDEO_SYNTAX ?? null) !== JSON.stringify(P.ref_syntax ?? null));
+/** 參考圖清單說明裡「提示詞裡的圖N」：首幀與影片的寫法不一樣時兩種都列。 */
+const refNamesN = (l) => [...new Set([RM !== '文字' ? refToken(1, l) : '', VIDEO_REFS_OWN && VRM !== '文字' ? asVideoRefs(() => refToken(1, l)) : ''].filter(Boolean))]
+  .map((x) => x.replace(/1/, 'N'));
+/**
+ * 設定表的「工具限制」：工具未定時不套用任何限制；定了就逐項列出做不好的（false，腳本會檢查）、做得到的（true）與還沒填的，
+ * 「{"text": true}」和全部做得到、全部沒填看起來才不會一樣。
+ */
 function toolLimitText() {
   if (!TOOL_SET) return '未套用（工具未定，提示詞照故事需要寫完整；定了工具再填 tool_limits 與秒數、長度上限）';
-  const weak = Object.entries(TL_KEYS).filter(([k]) => TL[k] === false).map(([, n]) => n);
+  const items = (f) => Object.entries(TL_KEYS).filter(([k]) => f(TL[k])).map(([, n]) => n);
+  const weak = items((x) => x === false);
+  const ok = items((x) => x === true);
+  const unset = items((x) => x !== true && x !== false);
   const nums = [
     HAS_CLIP ? `單次秒數 ${RANGE ? `${RANGE[0]} 到 ${RANGE[1]}` : CLIPS.join(' / ')}` : '',
     Object.keys(LIMITS).length ? '提示詞長度上限' : '',
-    REF_NUM && REF_MAX ? `參考圖最多 ${REF_MAX} 張` : '',
+    LIST_NUM && REF_MAX ? `參考圖最多 ${REF_MAX} 張` : '',
   ].filter(Boolean);
-  if (!weak.length && !nums.length) return P.tool_limits == null ? '還沒填（見檢查結果）' : '沒有限制';
-  return [...nums, weak.length ? `工具做不好：${weak.join('、')}` : ''].filter(Boolean).join('；');
+  return [
+    ...nums,
+    weak.length ? `工具做不好：${weak.join('、')}` : '',
+    ok.length ? `做得到：${ok.join('、')}` : '',
+    unset.length ? `還沒填：${unset.join('、')}${P.tool_limits == null ? '（見檢查結果）' : '（不限制）'}` : '',
+  ].filter(Boolean).join('；');
 }
 const minSec = (sec) => {
   const r = Math.round(sec); // 先取整數再拆分，119.6 秒才不會變成「1 分 60 秒」
@@ -2750,15 +3646,12 @@ if (scriptText == null) {
     ['圖像工具', P.image_tool || '未定'],
     ['影片工具', P.video_tool || '未定'],
     ['工具限制', toolLimitText()],
-    ['影片生成方式', MODE === 'i2v' ? '圖生影片（先出首幀圖）' : '文字生影片'],
-    ['首尾幀', USE_LAST ? '使用' : '不使用'],
+    ['影片生成方式', MODE === 'i2v' ? '圖生影片（先出首幀圖）' : '文字生影片（影片工具吃文字與參考圖，不吃首幀圖；首幀圖用來排動態分鏡、確認構圖）'],
+    ['首尾幀', USE_LAST ? '使用' : MODE === 't2v' ? '不使用（文字生影片沒有首幀圖可以接；結束的樣子寫進影片提示詞的「結束時」）' : '不使用'],
     ['聲音方案', P.audio_plan ? `${P.audio_plan}${{ 原生音效: '（環境音與音效由影片工具生成，台詞之後另外配音、對口型）', 原生音訊: '（台詞、環境音與音效都由影片工具生成）' }[P.audio_plan] || ''}` : ''],
     ['提示詞語言', langs.map((l) => T[l].name).join('＋')],
-    ['參考圖模式', RM === '混合'
-      ? `混合（外貌照文字完整寫，再標上「${langs.map((l) => T[l].refSee(refToken(1, l)).trim()).join('」「')}」這類編號；有掛圖就照分鏡表列的順序上傳${REF_MAX ? `，一次最多 ${REF_MAX} 張` : ''}，沒掛圖文字也完整）`
-      : REF_MODE
-      ? `參考圖（提示詞用「${langs.map((l) => refToken(1, l)).join('」「')}」這類編號指向參考圖，每一鏡依分鏡表列的順序上傳${REF_MAX ? `，一次最多 ${REF_MAX} 張` : ''}）`
-      : '文字（外貌與造型完整寫進每一鏡的提示詞，參考圖是加強）'],
+    ['參考圖模式', refModeText(RM)],
+    ...(VIDEO_REFS_OWN ? [['影片提示詞的參考圖模式', asVideoRefs(() => refModeText(VRM))]] : []),
     ['單次可生成秒數', RANGE ? `${RANGE[0]} 到 ${RANGE[1]}` : CLIPS.length ? CLIPS.join(' / ') : '未填'],
     ...(EP_LEN ? [['單集長度', lenText]] : []),
     ...(P.narration ? [['旁白', P.narration]] : []),
@@ -2784,19 +3677,44 @@ if (scriptText == null) {
     return [
       c.id, `${c.name || ''}${extra ? `（${extra}）` : ''}`, show(c.tag), show(c.look), show(c.marks),
       vs.map((v) => {
-        const desc = [show(v.look) ? `外貌：${show(v.look)}` : '', show(v.tag) ? `短稱：${show(v.tag)}` : '', show(v.outfit), show(v.state)].filter(Boolean).join('；');
+        const own = kindOfForm(c, v) !== kindOf(c) ? `類型：${kindOfForm(c, v)}` : '';
+        const desc = [own, show(v.look) ? `外貌：${show(v.look)}` : '', show(v.tag) ? `短稱：${show(v.tag)}` : '', show(v.outfit), show(v.state)].filter(Boolean).join('；');
         return `${v.id}${v.label ? `（${v.label}）` : ''}${desc ? `：${desc}` : ''}`;
       }).join('<br>'),
       ...(hasVoice ? [voiceCell(c, vs)] : []),
     ];
   })), '');
+  // 色票：從外貌、服裝的描述挑出寫了顏色的句子，給人比對每一鏡。不畫進設定圖：
+  // 設定圖會掛成每一鏡的參考圖，圖上的色塊和標籤可能被畫進鏡頭，工具寫的色號也常是亂碼
+  const COLOR_RE = {
+    zh: /黑|白|灰|銀|金(?!屬)|紅|橙|橘|黃(?!昏)|綠|青(?!年|春|少)|藍|紫|粉|棕|褐|咖啡|栗|米色|米白|杏|象牙|墨|赭|琥珀|香檳|駝色|卡其|奶油|玫瑰|珊瑚|薄荷|靛|胭脂|燕麥|焦糖|奶茶|摩卡|可可|沙色|古銅|銅色|芥末|橄欖|藕色|藕荷|亞麻色|蜜色|小麥色|鐵鏽|[深淺]色/,
+    en: /\b(black|white|grey|gray|silver|gold(en)?|red|orange|yellow|green|teal|blue|navy|purple|violet|pink|brown|chestnut|auburn|blonde?|beige|ivory|cream|tan|crimson|scarlet|maroon|olive|charcoal|burgundy|khaki|copper|ginger|platinum|champagne|camel|coral|mint|indigo|lavender|mustard|rust|emerald|jade|amber|oatmeal|caramel|mocha|cocoa|taupe|sand|sandy|bronze|mahogany|wine|plum|magenta|turquoise|cyan|sage|slate|ecru|ochre|peach|salmon|mauve|lilac|cobalt|russet|tawny)\b/i,
+  };
+  const SKIN_RE = /膚|\b(skin|complexion)\b/i;
+  const swatchRows = charList.filter(({ c }) => !groupOf(c)).flatMap(({ c, vs }) => vs.filter((v) => PERSON_KINDS.has(kindOfForm(c, v))).map((v) => {
+    const cells = [[], [], []];
+    for (const l of langs) {
+      const look = clausesOf(lookOf(c, v, l), l);
+      const add = (k, xs) => { const t = xs.join(l === 'en' ? '; ' : '、'); if (t && !cells[k].includes(t)) cells[k].push(t); };
+      add(0, look.filter((x) => HAIR_RE.test(x) && COLOR_RE[l].test(x)));
+      add(1, [...look, ...clausesOf(charDetail(c, v, l), l), ...clausesOf(pick(v.detail, l), l)].filter((x) => SKIN_RE.test(x)));
+      add(2, clausesOf(pick(v.outfit, l), l).filter((x) => COLOR_RE[l].test(x)));
+    }
+    return [`${v.id}${v.label ? `（${v.label}）` : ''}`, ...cells.map((x) => x.join('<br>') || '—')];
+  }));
+  if (swatchRows.some((r) => r.slice(1).some((x) => x !== '—'))) {
+    L.push('## 色票', '', '從外貌與服裝的描述挑出寫了顏色的句子。設定圖定稿後拿它比對每一鏡：髮色、膚色和服裝的顏色最容易一鏡一個樣。只給人看，不畫進設定圖（設定圖會掛成每一鏡的參考圖，圖上的色塊和標籤可能被畫進鏡頭）。「—」表示描述裡沒寫顏色，每次生成會不一樣，要固定就補進 look、detail 或 outfit。', '');
+    L.push(table(['造型', '髮色', '膚色', '服裝的顏色'], swatchRows), '');
+  }
   L.push('## 場景', '');
   const hasPalette = [...scenes.values()].some((s) => show(s.palette));
-  const hasAmbient = [...scenes.values()].some((s) => show(s.ambient));
-  const hasAmbSound = [...scenes.values()].some((s) => show(s.ambient_sound));
+  // 環境的動態與環境聲填 false 是刻意關掉，表上寫「關掉」
+  const showOff = (v) => (v === false ? '關掉' : show(v));
+  const hasAmbient = [...scenes.values()].some((s) => showOff(s.ambient));
+  const hasAmbSound = [...scenes.values()].some((s) => showOff(s.ambient_sound));
   L.push(table(['編號', '名稱', '空間', '光線', '時間／天氣', ...(hasPalette ? ['色彩'] : []), ...(hasAmbient ? ['環境的動態'] : []), ...(hasAmbSound ? ['環境聲'] : [])], [...scenes.values()].map((s) => [
     s.id, s.name || '', show(s.space), show(s.light), show(s.time), ...(hasPalette ? [show(s.palette)] : []),
-    ...(hasAmbient ? [show(s.ambient)] : []), ...(hasAmbSound ? [show(s.ambient_sound)] : []),
+    ...(hasAmbient ? [showOff(s.ambient)] : []), ...(hasAmbSound ? [showOff(s.ambient_sound)] : []),
   ])), '');
   if (propDefs.size) {
     L.push('## 道具', '');
@@ -2825,7 +3743,7 @@ if (scriptText == null) {
   if (HAS_VIDEO_NEG) {
     L.push('## 影片負面詞', '', '貼在影片工具的負面提示詞欄位，已經包含通用負面詞；首幀與尾幀用上面的通用負面詞。', '', ...langs.map((l) => code(joinC([pick(P.negative_global, l), pick(P.negative_video, l)], l))), '');
   }
-  L.push('## 資產提示詞', '', '先生成這些圖並定稿，之後每一鏡都掛它們當參考圖。標題後面是建議畫幅，在生成工具裡選：設定圖與組圖要橫幅才放得下幾個角度，道具與特效用方形。近景以內的鏡頭會另外掛角色的頭像，臉才撐得起特寫。', '');
+  L.push('## 資產提示詞', '', `先生成這些圖並定稿，之後每一鏡都掛它們當參考圖。標題後面是建議畫幅，在生成工具裡選：設定圖與組圖要橫幅才放得下幾個角度，道具與特效用方形。近景以內的鏡頭會另外掛角色的頭像，臉才撐得起特寫。${assets.some((a) => / 改）$/.test(a.kind)) ? '標題寫「由 X 改」的圖照這裡的順序做：等 X 定稿之後，拿 X 當底圖做圖像編輯（同一個空間換時段的場景定稿圖、第二個以後的造型），格局、臉和陳設才對得上。' : ''}`, '');
   let last = '';
   for (const a of assets) {
     const h = `### ${a.id}　${a.kind}（畫幅 ${a.ar}）`;
@@ -2853,7 +3771,7 @@ if (series) {
   const sum = eps.reduce((n, e) => n + (Number(e.est_seconds) || 0), 0);
   const L = [];
   L.push(`# ${P.title || '未命名專案'}　分集表`, '');
-  if (series.source) L.push(`原文：${series.source}`, '');
+  if (series.source || SOURCE_TYPES.includes(series.source_type)) L.push(`原文${SOURCE_TYPES.includes(series.source_type) ? `（${series.source_type}）` : ''}：${series.source || ''}`, '');
   const span = eps.length ? `${eps[0].episode || ''}${eps.length > 1 ? ` 到 ${eps[eps.length - 1].episode || ''}` : ''}` : '';
   L.push([
     Number(series.total_episodes) > 0 ? `全季 ${series.total_episodes} 集。` : '',
@@ -2945,25 +3863,29 @@ if (ep && !epBlocked) {
   // 導演表的運鏡欄：「固定・升格」「緩慢推近（靜幀運鏡）」
   const camLabel = (s) => `${zhOf(s.camera)}${speedOf(s) ? `・${zhOf(s.speed)}` : ''}${isStill(s) ? `（${renderOf(s)}）` : ''}`;
   // 驗收重點：這一鏡生成出來先看哪幾件事。通用的項目（臉像不像設定圖、頭尾變形）見 references/generation-qa.md
-  const earlierSetup = (s, i) => (s.setup ? shots.slice(0, i).filter((x) => x.setup === s.setup && x.link !== '接續').pop() : null);
+  const earlierSetup = (s, i) => (s.setup ? shots.slice(0, i).filter((x) => x.setup === s.setup && !reusesLast(x)).pop() : null);
   const focusOf = (s, i) => {
     const f = [];
     const cast = Array.isArray(s.cast) ? s.cast : [];
     const full = cast.filter((e) => !e.partial && chars.has(e.char));
     if (full.length >= 2) f.push(`人數正確，${full.length === 2 ? '兩人' : '每個人'}的髮色與服裝沒有互串`);
-    const handy = cast.some((e) => {
+    const handy = cast.filter((e) => {
       const h = chars.get(e.char);
-      if (!h || !['人', '半人'].includes(kindOf(h.c))) return false;
+      if (!h || !isPerson(e)) return false;
       if (isPartialText(e)) return /手|hand/i.test(zhOf(e.partial) + pick(e.partial, 'en'));
       return !e.partial && !!e.hands && !langs.some((l) => NO_HANDS_RE.test(pick(e.hands, l)));
     });
-    if (handy && !['大遠景', '遠景'].includes(spec(s).size)) f.push('手指數量，手上拿的東西沒有變形');
+    // 手上真的拿著東西（{P01}，或拿、握、端…）才看道具有沒有變形；空手只看手指
+    const holding = handy.some((e) => langs.some((l) => HOLD_RE.test(rawPick(isPartialText(e) ? e.partial : e.hands, l))));
+    if (handy.length && !['大遠景', '遠景'].includes(spec(s).size)) f.push(holding ? '手指數量，手上拿的東西沒有變形' : '手指數量正確');
     if (cast.some((e) => langs.some((l) => SCREEN_RE.test(pick(e.pos, l))))) f.push('人物在畫面的左右位置和分鏡一致（軸線）');
     const prev = shots[i - 1];
     if (s.link === '接續' && prev) f.push(`起始畫面和 ${prev.id} 的結尾一致`);
     else {
       const ea = earlierSetup(s, i);
-      if (ea) f.push(`背景與光線和 ${ea.id} 一致`);
+      // 其中一鏡自己改了光或色彩（關燈的那一鏡）：只有背景要一致
+      const sameLight = ea && ['light', 'palette'].every((k) => JSON.stringify(s[k] ?? '') === JSON.stringify(ea[k] ?? ''));
+      if (ea) f.push(sameLight ? `背景與光線和 ${ea.id} 一致` : `背景和 ${ea.id} 一致`);
       else if (s.setup && setups.has(s.setup)) f.push(`背景和 ${s.setup} 機位背景圖一致`);
     }
     if (isStill(s)) {
@@ -2971,18 +3893,19 @@ if (ep && !epBlocked) {
     } else {
       if (!isStatic(s)) f.push(`運鏡是「${zhOf(s.camera)}」，方向沒有反，人物沒有跟著大動`);
       if (speedOf(s)?.zh) f.push(`整段都是${speedOf(s).zh}，沒有忽快忽慢`);
-      const speakerOnScreen = s.line?.text && s.line.type === '對白' && cast.some((e) => !e.partial && chars.get(e.char)?.c.id === chars.get(s.line.who)?.c.id);
+      const speakerOnScreen = s.line?.text && s.line.type === '對白' && chars.has(s.line.who) && cast.some((e) => !e.partial && chars.get(e.char)?.c.id === chars.get(s.line.who).c.id);
       if (NATIVE_AUDIO && speakerOnScreen) f.push('台詞一字不差、嘴型對得上，聲線和這個角色前面的鏡頭一致，沒有自己加字幕或配樂');
       else if (speakerOnScreen) f.push('嘴唇閉合（口型之後另外做），頭部動作小');
-      else if (s.line?.text && full.some((e) => ['人', '半人'].includes(kindOf(chars.get(e.char).c)))) f.push('嘴唇閉合，沒有自己在說話');
+      else if (s.line?.text && full.some(isPerson)) f.push('嘴唇閉合，沒有自己在說話');
       if (NATIVE_SFX) f.push('聲音只有環境音與音效，沒有人聲、字幕或配樂');
       if (ambientOf(s, langs[0])) f.push('背景裡的環境在動（雨、光、人群），沒有凍住');
     }
+    if (!reusesLast(s) && extrasOf(s, langs[0])) f.push('背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面');
     for (const { e, d } of fxGen(s)) f.push(`特效「${d.name || d.id}」的位置、顏色${e.state ? `與狀態（${e.state}）` : ''}正確`);
     if (s.risk) f.push('風險項見備註，不行就照備案換拍法');
     return f;
   };
-  const firstFrame = (s, i, l) => (s.link === '接續' && shots[i - 1] ? T[l].reuse(shots[i - 1].id) : imagePrompt(s, l));
+  const firstFrame = (s, i, l) => (reusesLast(s) && shots[i - 1] ? T[l].reuse(shots[i - 1].id) : imagePrompt(s, l));
   // 累計時間：播到這一鏡結束是第幾秒（用成片秒數，也就是裁完頭尾的長度）
   const ends = [];
   shots.reduce((acc, s) => { ends.push(acc + (Number(s.duration) || 0)); return ends[ends.length - 1]; }, 0);
@@ -3044,11 +3967,16 @@ if (ep && !epBlocked) {
       ['機位', '場景', '鏡頭在哪裡、拍到什麼', '背景', '用到的鏡頭'],
       [...setups.values()].map((u) => [u.id, u.scene || '', u.desc || '', show(u.bg), usedBy(u.id) || '—']),
     ), '');
-    L.push('## 機位背景圖', '', '每個機位先生成一張沒有人物的背景並定稿，當這個機位所有鏡頭的背景參考圖。場景定稿圖只有一個角度，反打的機位看到的牆不在那張圖裡；有了這張，第一次用到這個機位的鏡頭也有背景可以參照。', '');
+    L.push('## 機位背景圖', '', '每個機位先生成一張沒有人物的背景並定稿，當這個機位所有鏡頭的背景參考圖。場景定稿圖只有一個角度，反打的機位看到的牆不在那張圖裡；有了這張，第一次用到這個機位的鏡頭也有背景可以參照。順序：先定稿 settings.md 裡這個場景的場景定稿圖，再拿它當參考圖生成機位背景圖，同一個場景的幾個機位才像同一個房間。背景的臨時演員（extras）不進這張圖，只進用到它的首幀。', '');
     let lastH = '';
     for (const a of plateAssets) {
       const h = `### ${a.id}　${a.kind}（畫幅 ${a.ar}）`;
-      if (h !== lastH) { L.push(h, ''); lastH = h; }
+      if (h !== lastH) {
+        L.push(h, '');
+        lastH = h;
+        const sid = setups.get(a.id)?.scene;
+        if (scenes.has(sid)) L.push(`參考圖：${sid} 場景定稿圖`, '');
+      }
       if (langs.length > 1) L.push(T[a.lang].name, '');
       L.push(code(a.prompt), '');
     }
@@ -3092,13 +4020,15 @@ if (ep && !epBlocked) {
     }
     const su = s.setup ? setups.get(s.setup) : null;
     if (su) {
-      // 同機位、而且是各自生成首幀的前一鏡：拿它的首幀圖來改，背景和光線最不會跑掉
-      const earlier = earlierSetup(s, i);
-      const tip = earlier && s.link !== '接續' ? `；${earlier.id} 用過這個機位，這一鏡的首幀可以拿它的首幀圖做圖像編輯，背景才會一致` : '';
+      // 同機位、各自生成首幀、而且景別與人數一樣的前一鏡：拿它的首幀圖來改，背景和光線最不會跑掉。
+      // 取景不一樣的拿來改，人的大小、位置和動作會跟著那一鏡跑
+      const earlier = reusesLast(s) ? null : shots.slice(0, i).filter((x) => x.setup === s.setup && !reusesLast(x) && sameFraming(x, s)).pop();
+      const tip = earlier ? `；${earlier.id} 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯，背景才會一致` : '';
       L.push(`- 機位：${su.id}${su.desc ? `（${su.desc}）` : ''}${tip}`);
     }
     if (s.bg) L.push(`- 看得到的背景：${zhOf(s.bg)}`);
     else if (su?.bg) L.push(`- 看得到的背景（來自機位）：${zhOf(su.bg)}`);
+    if (extrasOf(s, HL)) L.push(`- 背景的臨時演員${s.extras ? '' : '（來自機位）'}：${extrasOf(s, HL)}`);
     if (s.light) L.push(`- 這一鏡的光線：${zhOf(s.light)}`);
     if (s.palette) L.push(`- 這一鏡的色彩：${zhOf(s.palette)}`);
     if (s.transition) L.push(`- 轉場（從上一鏡進來的方式，剪接時做）：${s.transition}`);
@@ -3110,13 +4040,17 @@ if (ep && !epBlocked) {
     if (speakerVoice(s)) L.push(`- 聲線：${speakerVoice(s)}`);
     if (s.music) L.push(`- 音樂：${zhOf(s.music)}`);
     const refs = refLabels(s);
-    if (REF_NUM && s.link !== '接續' && refs.length) {
-      L.push(`- 參考圖（依這個順序上傳，提示詞裡的「${refToken(1, langs[0]).replace(/1/, 'N')}」就是第 N 張）：${refs.map((r, k) => `${k + 1}. ${r}`).join('；')}`);
-    } else if (!REF_NUM && refs.length) L.push(`- 參考圖：${refs.join('＋')}`);
+    if (LIST_NUM && !reusesLast(s) && refs.length) {
+      L.push(`- 參考圖（依這個順序上傳，提示詞裡的「${refNamesN(langs[0]).join('」「')}」就是第 N 張）：${refs.map((r, k) => `${k + 1}. ${r}`).join('；')}`);
+    } else if (!LIST_NUM && refs.length) L.push(`- 參考圖：${refs.join('＋')}`);
+    const tail = tailRefLabels(s);
+    if (tail.length) L.push(REF_NUM ? `- 尾幀參考圖（拿首幀圖做圖像編輯時依這個順序上傳）：${tail.map((r, k) => `${k + 1}. ${r}`).join('；')}` : `- 尾幀參考圖：${tail.join('＋')}`);
+    else if (endRefs(s).length) L.push(`- 結束時的樣子另外參考：${endRefs(s).map((r) => r.label).join('＋')}（這一鏡沒有尾幀圖，影片提示詞的「結束時」已經照文字寫了這個樣子；影片工具能另外掛參考圖時再掛）`);
     const g = isStill(s) ? undefined : genLength(Number(s.duration) || 0);
     // 51：結尾要留著的鏡頭（有尾幀，或下一鏡接續）只裁開頭，裁掉結尾就裁掉了設計好的那一幀
-    const keepEnd = hasEndFrame(s) || shots[i + 1]?.link === '接續';
-    if (g) L.push(`- 成片 ${s.duration} 秒，建議生成 ${g} 秒段${keepEnd ? `，只裁開頭、結尾留著（${shots[i + 1]?.link === '接續' ? '下一鏡從這一鏡的最後一幀接' : '最後一幀就是設計好的尾幀'}）` : '再裁頭尾'}`);
+    const nextReuses = !!shots[i + 1] && reusesLast(shots[i + 1]);
+    const keepEnd = hasEndFrame(s) || nextReuses;
+    if (g) L.push(`- 成片 ${s.duration} 秒，建議生成 ${g} 秒段${keepEnd ? `，只裁開頭、結尾留著（${nextReuses ? '下一鏡從這一鏡的最後一幀接' : '最後一幀就是設計好的尾幀'}）` : '再裁頭尾'}`);
     if (noEndNote(s, 'zh')) L.push(`- 尾幀：${noEndNote(s, 'zh')}`);
     const focus = focusOf(s, i);
     if (focus.length) L.push(`- 驗收重點：${focus.join('；')}`);
@@ -3142,7 +4076,7 @@ if (ep && !epBlocked) {
     head.push(`影片提示詞${langLabel(l)}`, `負面詞${langLabel(l)}`);
     if (HAS_VIDEO_NEG) head.push(`影片負面詞${langLabel(l)}`);
   }
-  head.push(REF_NUM ? '參考圖（依序上傳）' : '參考圖', '風險', '連戲備註', '後製', '驗收重點', '模型', 'seed', '抽卡次數', '採用版本', '驗收結果', '備註');
+  head.push(LIST_NUM ? '參考圖（依序上傳）' : '參考圖', '風險', '連戲備註', '後製', '驗收重點', '模型', 'seed', '抽卡次數', '採用版本', '驗收結果', '備註');
   const rows = shots.map((s, i) => {
     const sp = spec(s);
     const gen = isStill(s) ? '' : genLength(Number(s.duration) || 0) ?? '';
@@ -3153,8 +4087,16 @@ if (ep && !epBlocked) {
       r.push(videoPrompt(s, l), negativePrompt(s, l));
       if (HAS_VIDEO_NEG) r.push(isStill(s) ? '' : videoNegative(s, l));
     }
-    const refs = REF_NUM && s.link === '接續' ? [] : refLabels(s);
-    r.push(REF_NUM ? refs.map((x, k) => `${k + 1}. ${x}`).join('；') : refs.join('＋'), s.risk || '', s.continuity || '', postNote(s), focusOf(s, i).join('；'), '', '', '', '', '', '');
+    const refs = LIST_NUM && reusesLast(s) ? [] : refLabels(s);
+    // 尾幀另外掛的圖接在後面：「…｜尾幀：1. 這一鏡的首幀圖；2. F02 特效參考圖・半開」
+    const tail = tailRefLabels(s);
+    const endOnly = tail.length ? [] : endRefs(s).map((x) => x.label);
+    const refCell = [
+      LIST_NUM ? refs.map((x, k) => `${k + 1}. ${x}`).join('；') : refs.join('＋'),
+      tail.length ? `尾幀：${REF_NUM ? tail.map((x, k) => `${k + 1}. ${x}`).join('；') : tail.join('＋')}` : '',
+      endOnly.length ? `結束時另外參考：${endOnly.join('＋')}` : '',
+    ].filter(Boolean).join('｜');
+    r.push(refCell, s.risk || '', s.continuity || '', postNote(s), focusOf(s, i).join('；'), '', '', '', '', '', '');
     return r;
   });
   written.push(writeCsv(`${epId}-shots.csv`, [head, ...rows], SHOT_CSV));
@@ -3169,7 +4111,7 @@ if (ep && !epBlocked) {
   const startOf = (i) => (i ? ends[i - 1] : 0);
   const imageFor = (s, i) => {
     const prev = shots[i - 1];
-    if (s.link === '接續' && prev) return `${prev.id} 的${hasEndFrame(prev) ? '尾幀圖' : '首幀圖'}`;
+    if (reusesLast(s) && prev) return `${prev.id} 的${hasEndFrame(prev) ? '尾幀圖' : '首幀圖'}`;
     return `${s.id} 的首幀圖`;
   };
   const roughOf = (s) => {

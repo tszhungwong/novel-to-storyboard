@@ -23,8 +23,8 @@
       "en": "extra fingers, deformed hands, watermark, airbrushed skin"
     },
     "negative_video": {
-      "zh": "閃爍，畫面抖動，臉部變形，人物變臉，肢體扭曲，多出來的人",
-      "en": "flicker, camera shake, warped faces, face changing between frames, twisted limbs, extra people"
+      "zh": "閃爍，畫面抖動，臉部變形，人物變臉，肢體扭曲，人物憑空出現或消失",
+      "en": "flicker, camera shake, warped faces, face changing between frames, twisted limbs, people appearing or vanishing between frames"
     }
   },
   "characters": [
@@ -44,8 +44,8 @@
         "en": "about 170 cm tall"
       },
       "marks": {
-        "zh": "左眉尾有一顆小痣",
-        "en": "a small mole at the tail of her left eyebrow"
+        "zh": "右眉尾有一顆小痣",
+        "en": "a small mole at the tail of her right eyebrow"
       },
       "detail": {
         "zh": "皮膚白而略乾，看得到細小的毛孔，眼角有很淡的細紋，指甲修短沒有塗色",

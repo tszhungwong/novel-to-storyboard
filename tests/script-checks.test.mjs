@@ -190,6 +190,7 @@ test('範例都還是乾淨的（0 錯誤、0 警告）', () => {
   const cases = [
     [path.join(EXAMPLES, 'bible.json'), path.join(EXAMPLES, 'EP01.json')],
     ...['creature-fx', 'en-action', 'live-action'].map((x) => [path.join(EXAMPLES, x, 'bible.json'), path.join(EXAMPLES, x, 'EP01.json')]),
+    ...['EP01', 'EP02'].map((ep) => [path.join(EXAMPLES, 'multi-scene', 'bible.json'), path.join(EXAMPLES, 'multi-scene', `${ep}.json`)]),
     [path.join(OUTLINE, 'bible.json'), path.join(OUTLINE, 'series.json')],
   ];
   for (const [b, e] of cases) {

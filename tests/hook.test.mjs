@@ -70,7 +70,8 @@ test('無關的檔案、旁邊沒有分鏡用的 bible.json：不輸出', (t) =>
 });
 
 test('改了 bible.json：連帶檢查各集；設定檔的警告只列一次，提示只算不重複的', (t) => {
-  const dir = project(t, { count: 2, editBible: (b) => { b.project.style_lock = `${b.project.style_lock}，暖色調`; } });
+  // C01 的痣在左耳、整集臉朝右，每一集都會提示一次「記號看不到」（鏡號不同，不算重複）；拿掉它，只看重複的提示怎麼算
+  const dir = project(t, { count: 2, editBible: (b) => { b.project.style_lock = `${b.project.style_lock}，暖色調`; b.characters[0].marks = ''; } });
   const ctx = hook(dir, { file_path: path.join(dir, 'bible.json') });
   assert.match(ctx, /- bible\.json：/);
   assert.match(ctx, /- EP01\.json：/);

@@ -9,7 +9,7 @@
 | 畫幅 | 16:9（在生成工具裡選，提示詞不含畫幅） |
 | 圖像工具 | FLUX 3 |
 | 影片工具 | Gemini Omni 1.2 Flash |
-| 工具限制 | 單次秒數 3 到 10；參考圖最多 10 張；工具做不好：負面詞欄位 |
+| 工具限制 | 單次秒數 3 到 10；參考圖最多 10 張；工具做不好：快速動作、負面詞欄位；還沒填：畫面文字、複雜運鏡（不限制） |
 | 影片生成方式 | 圖生影片（先出首幀圖） |
 | 首尾幀 | 使用 |
 | 聲音方案 | 原生音訊（台詞、環境音與音效都由影片工具生成） |
@@ -28,7 +28,7 @@
 - C02 雨衣男的長相：原文只寫穿雨衣，暫定四十多歲、方下巴、灰白鬍渣、深綠色雨衣
 - P01 鐵盒的外觀：原文只寫鐵盒，暫定淺藍色方形餅乾鐵盒
 - 風格：依題材暫定手繪動畫電影風
-- 工具：暫定圖像用 FLUX 3、影片用 Gemini Omni，提示詞用英文、台詞說普通話
+- 工具：使用者選定圖像用 FLUX 3、影片用 Gemini Omni 1.2 Flash，提示詞用英文、台詞說普通話。tool_limits 的 negative 照工具文件填；fast_motion 是 EP01 生成測試做壞之後才填的（見 EP01 的 changes）；text 與 complex_camera 還沒測過，先不填
 
 ## 角色
 
@@ -36,6 +36,16 @@
 |---|---|---|---|---|---|---|
 | C01 | 小滿 | the girl with the short black bob | a girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, small slim build | a small adhesive bandage on her left cheek | C01-a（逃跑中）：an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers；hair and shoulders damp from rain<br>C01-b（袖子裂開後）：an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers；hair and shoulders wet from rain, the right sleeve torn open along the shoulder seam |  |
 | C02 | 雨衣男 | the tall man in the green raincoat | a man in his forties, square jaw, short grey-flecked stubble, heavy brows, tall build with broad shoulders |  | C02-a（雨衣）：a long dark green rubber raincoat with the hood up, black work boots；rain beading on the raincoat | a low, gravelly male voice |
+
+## 色票
+
+從外貌與服裝的描述挑出寫了顏色的句子。設定圖定稿後拿它比對每一鏡：髮色、膚色和服裝的顏色最容易一鏡一個樣。只給人看，不畫進設定圖（設定圖會掛成每一鏡的參考圖，圖上的色塊和標籤可能被畫進鏡頭）。「—」表示描述裡沒寫顏色，每次生成會不一樣，要固定就補進 look、detail 或 outfit。
+
+| 造型 | 髮色 | 膚色 | 服裝的顏色 |
+|---|---|---|---|
+| C01-a（逃跑中） | chin-length black bob with blunt bangs | — | an oversized brick-red hooded sweatshirt; white canvas sneakers |
+| C01-b（袖子裂開後） | chin-length black bob with blunt bangs | — | an oversized brick-red hooded sweatshirt; white canvas sneakers |
+| C02-a（雨衣） | — | weathered skin creased deeply at the eyes | a long dark green rubber raincoat with the hood up; black work boots |
 
 ## 場景
 
@@ -57,12 +67,12 @@ hand-painted anime film style, clean ink outlines, cel shading with a single sha
 
 ## 資產提示詞
 
-先生成這些圖並定稿，之後每一鏡都掛它們當參考圖。標題後面是建議畫幅，在生成工具裡選：設定圖與組圖要橫幅才放得下幾個角度，道具與特效用方形。近景以內的鏡頭會另外掛角色的頭像，臉才撐得起特寫。
+先生成這些圖並定稿，之後每一鏡都掛它們當參考圖。標題後面是建議畫幅，在生成工具裡選：設定圖與組圖要橫幅才放得下幾個角度，道具與特效用方形。近景以內的鏡頭會另外掛角色的頭像，臉才撐得起特寫。標題寫「由 X 改」的圖照這裡的順序做：等 X 定稿之後，拿 X 當底圖做圖像編輯（同一個空間換時段的場景定稿圖、第二個以後的造型），格局、臉和陳設才對得上。
 
 ### C01-a　設定圖（畫幅 16:9）
 
 ```text
-A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, small slim build, about 155 cm tall, an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers, hair and shoulders damp from rain, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape, short bitten nails, the sweatshirt pilled at the cuffs, uneven hood drawstrings, frayed hems on the shorts, canvas sneakers greyed at the toes. Character reference sheet, the same character shown as front, three-quarter, side and back full-body views, natural standing pose, calm expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, small slim build, about 155 cm tall, an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers, hair and shoulders damp from rain, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape, short bitten nails, the sweatshirt pilled at the cuffs, uneven hood drawstrings, frayed hems on the shorts, canvas sneakers greyed at the toes. Character reference sheet, the same character shown as front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, natural standing pose, calm expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### C01-b　設定圖（由 C01-a 改）（畫幅 16:9）
@@ -80,13 +90,13 @@ A girl of about sixteen, round face, chin-length black bob with blunt bangs, lar
 ### C01　表情組圖（畫幅 16:9）
 
 ```text
-A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, an oversized brick-red hooded sweatshirt, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape. Expression sheet of the same character, bust view, same angle, expressions in order: calm, frightened, out of breath, relieved, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, an oversized brick-red hooded sweatshirt, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape. Expression sheet of the same character, bust view, 4 panels in 2 rows of 2, same angle, expressions in order from left to right and top to bottom: calm, frightened, out of breath, relieved, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### C02-a　設定圖（畫幅 16:9）
 
 ```text
-A man in his forties, square jaw, short grey-flecked stubble, heavy brows, tall build with broad shoulders, about 185 cm tall, a long dark green rubber raincoat with the hood up, black work boots, rain beading on the raincoat, weathered skin creased deeply at the eyes, thick calloused hands, coarse uneven stubble, the rubber dulled and cracked at the elbows, a broken toggle at the front, boots scuffed and caked with dried mud at the soles. Character reference sheet, the same character shown as front, three-quarter, side and back full-body views, natural standing pose, calm expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+A man in his forties, square jaw, short grey-flecked stubble, heavy brows, tall build with broad shoulders, about 185 cm tall, a long dark green rubber raincoat with the hood up, black work boots, rain beading on the raincoat, weathered skin creased deeply at the eyes, thick calloused hands, coarse uneven stubble, the rubber dulled and cracked at the elbows, a broken toggle at the front, boots scuffed and caked with dried mud at the soles. Character reference sheet, the same character shown as front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, natural standing pose, calm expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### C02　頭像（畫幅 3:2）
@@ -110,7 +120,7 @@ A battered square pale-blue biscuit tin, about twenty centimetres across, dented
 ### P01　道具圖・凹痕（畫幅 1:1）
 
 ```text
-Edit the P01 prop image: keep the size, materials and angle unchanged; change it to: a freshly dented battered pale-blue biscuit tin.
+Edit the P01 prop image: change only the parts this description mentions and keep everything else (size, shape, materials, colours and angle) unchanged. Result: a freshly dented battered pale-blue biscuit tin.
 ```
 
 ## 進度紀錄
