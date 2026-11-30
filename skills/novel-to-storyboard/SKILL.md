@@ -110,6 +110,7 @@ description: 把一段故事（小說章節、劇本、分集劇本）拆成可�
 | **每鏡一個主動作**，起點在走位（首幀），終點在 `end`；鏡頭語言分 `size`、`type`、`angle`、`camera` 填；最近的景別和最長的停留留給高點 | `shot-craft.md`「從節拍到鏡頭」；`vocab.md` |
 | 對白不是誰說話就拍誰；來回切的戲先定兩到四個機位（`setups`）；守軸線，相鄰同主體鏡頭要換景別或角度 | `shot-craft.md`「對話戲怎麼拍」「機位與連戲」；`fields-shots.md`「setups[]」 |
 | 運鏡預設固定，要動就要有理由、寫出方向 | `shot-craft.md`「運鏡的理由」；`vocab.md`「運鏡（`camera`）」 |
+| 運鏡若要露出原取景外的空間、改變遮擋或呈現前後景視差，優先交給影片生成，寫進 `camera` | `shot-craft.md`「運鏡交給生成或後製」 |
 | 時長跟著內容走，台詞要塞得進鏡頭；速度與力道照故事寫，不要每鏡都「緩慢」 | `shot-craft.md`「節奏」「速度」；`anti-ai-rules.md`「動作要符合物理」 |
 | `link` 是怎麼生成（多數是「切」），`transition` 是怎麼剪；要兩鏡配合的轉場在拆鏡時定；時間跳躍與回憶要標出來 | `fields-shots.md`「shots[]」；`vocab.md`「轉場（`transition`）」；`shot-craft.md`「在哪裡切，怎麼接」 |
 | 同一場戲裡光線改變，用那一鏡的 `light`（和 `palette`）覆寫 | `fields-shots.md`「shots[]」 |
