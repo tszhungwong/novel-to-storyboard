@@ -17,6 +17,10 @@
 
 可以直接提供角色圖、場景圖、聲音、片段或既有設定。已定稿的素材先沿用。想從設定發展新故事時，可直接說明希望誰遇見什麼事，或交由插件編寫。實際製作需要可用的媒體生成工具或已有素材，整集還需要可用的剪輯與匯出能力。若目前工具只能產出逐鏡影片，會交付已完成片段並標明整集待合成。工具配置、檔案登記與續跑方式見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
 
+### 從 1.x 升級製作流程
+
+2.0 起，`start` 會回傳 `attemptId`。送件、完工、失敗與重試回報都要帶該次的 `--attempt`，舊狀態可從 `status` 或 `next` 接續。驗收媒體及擷取末幀需要 FFmpeg，可用 `FFMPEG_PATH` 指定。只製作分鏡文字或粗剪表仍可直接使用 Node。完整指令見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
+
 ## 裡面有什麼
 
 **三個技能**，照你在哪個階段進來分：
@@ -84,15 +88,9 @@ evals/                評測案例（claude plugin eval 讀這裡）
 
 ## 評測
 
-`evals/` 的案例用 `claude plugin eval` 手動跑，不在 CI 裡：每一次都是真的呼叫模型、算你的用量，評分也是模型評的（預設 haiku）。案例要寫檔、跑腳本，Bash、Write、Edit 要另外授權，沒授權的工具在評測裡直接被拿掉：
+本機與 CI 用 `node --test tests/eval-suite.test.mjs` 驗證評分規則、正反例和既有專案夾具。正式模型測試用 Claude Code 的 `plugin eval` 比較安裝與未安裝插件的結果。案例涵蓋從故事開始、單集限時、指定鏡返修、每集切換工具、場內中斷續作、真實末幀與缺聲軌交付。
 
-```
-claude plugin eval . --allow-tools Bash Write Edit
-```
-
-- 目標（`.`）放在 `--allow-tools` 前面，放後面會被當成工具名稱。
-- 預設每個案例跑三次，另外跑一組不裝 plugin 的對照。只看一個案例：`claude plugin eval . --case <案例名稱> --runs 1 --ablation none --allow-tools Bash Write Edit`。
-- 授權了 Bash，每個指令都在沙箱裡跑：Windows 要在 WSL2 裡跑（原生 Windows 沒有沙箱，每一次都會被拒絕），Linux 先裝 `bubblewrap` 與 `socat`。
+單題試跑可在 Linux 或 WSL2 用 `claude plugin eval . --case fix-one-shot --runs 1 --ablation none --scaffold --no-publish --allow-tools Bash Write Edit`。發布對照組的版本固定、成本上限、留存逐項結果與四個結構核對命令見[評測操作說明](evals/README.md)。
 
 ## 自己跑檢查腳本
 
