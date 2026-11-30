@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/series.json }
 ---
 
-分集表的每一集都寫了鉤子（前三秒的畫面）、爽點或核心事件、卡點（結尾留下的問題）。
+各集都有清楚的開場畫面、核心事件或回應，以及呼應該集敘事目的的結尾。

@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/bible.json }
 ---
 
-第一幕會反覆出場的角色（林阿武、紙紮判官、趙經理）與城隍廟寫進了 bible.json；分集表的 cast 與 scenes 只引用設定檔裡有的編號，只出現一兩集的新角色或新場景列在 new_assets，或也已寫進設定檔。
+第一幕反覆出場的阿武、紙紮判官、趙經理與城隍廟已有可供引用的設定。

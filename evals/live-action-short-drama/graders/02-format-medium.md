@@ -1,7 +1,5 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: regex
+target: { source: file, path: storyboard/bible.json }
+pattern: "^(?=[\\s\\S]*\"format\"\\s*:\\s*\"短劇\")(?=[\\s\\S]*\"medium\"\\s*:\\s*\"真人寫實\")(?=[\\s\\S]*\"aspect\"\\s*:\\s*\"9:16\")"
 ---
-
-bible.json 的 project.format 是「短劇」、project.medium 是「真人寫實」，畫幅是 9:16。

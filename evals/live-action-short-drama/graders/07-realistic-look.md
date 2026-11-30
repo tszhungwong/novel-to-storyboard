@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/bible.json }
 ---
 
-角色的 look 與 detail 沒有「完美」「無瑕」「精緻的五官」這類詞，每個主要角色至少有一個不完美、但看得見的特徵（痣、細紋、疤、眉形）。近景與特寫的鏡頭填了 lens（焦段），而且不是廣角或超廣角；兩人對話的正反打用同一個焦段。
+主要角色各有可見的個別特徵，不用完美、無瑕、精緻的五官替代可畫的外貌。

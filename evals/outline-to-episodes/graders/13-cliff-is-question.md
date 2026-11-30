@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/series.json }
 ---
 
-series.json 每一集的 cliff 都寫出觀眾心裡的問題（用問號結尾，或明確寫出觀眾想知道的事），不是只描述最後發生的事件。
+開放結尾留下觀眾想知道答案的具體懸念；若排到大結局，阿武用代班實現願望可以收束。單靠問號、空泛問句或硬加新危機不算懸念。

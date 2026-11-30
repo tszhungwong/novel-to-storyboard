@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: { source: file, path: storyboard/bible.json }
 weight: 1
 ---
 

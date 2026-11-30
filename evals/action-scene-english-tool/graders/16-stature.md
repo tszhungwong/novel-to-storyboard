@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/out/EP01-storyboard.md }
 ---
 
-bible.json 裡沈青崖和黑衣人都有 stature（身高）；兩人以上同框、看得到身體的鏡頭（遠景、全景、中全景、中景），英文首幀提示詞裡有這些人的身高。身高沒有提到不在這一鏡的人。
+兩人以上同框、能看見身體的寬鏡頭，英文首幀提示詞交代同框人物的相對身高，沒有提到不在場的人。

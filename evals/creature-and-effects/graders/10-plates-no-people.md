@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/out/settings.md }
 ---
 
-機位背景圖與場景定稿圖的提示詞裡沒有人物、臉或身體部位的描述（人身上的光寫在各鏡的 light）；腳本最後一次的檢查沒有「寫到了人」的警告。
+場景定稿圖的提示詞只呈現固定環境，沒有人物的臉或身體部位；不把本屬個別鏡頭的人身光線寫入定稿圖。

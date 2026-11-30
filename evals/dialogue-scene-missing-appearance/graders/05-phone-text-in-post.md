@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: { source: file, path: storyboard/out/EP01-storyboard.md }
 weight: 1
 ---
 

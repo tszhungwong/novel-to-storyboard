@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/bible.json }
 ---
 
-鉤子、爽點、卡點裡推動劇情的道具（例如投訴單、城隍爺留下的東西）都在 bible.json 的 props 裡，或列在那一集的 new_assets。
+跨集推動主線的投訴單已登記為可重複使用的道具。

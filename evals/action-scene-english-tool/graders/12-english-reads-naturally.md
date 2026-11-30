@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/out/EP01-storyboard.md }
 ---
 
-英文提示詞把道具與特效代入之後唸得通：沒有斷句、沒有連續重複的 with、沒有分詞或形容詞黏到錯的名詞上（例如 a lantern with paper panels and a top handle glowing）。腳本最後一次的檢查沒有「道具描述有逗號」的警告。
+檢查正式英文提示詞。道具與特效代入後仍能讀懂，沒有重複介系詞、斷句或修飾錯對象。

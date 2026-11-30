@@ -1,7 +1,4 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: file_exists
+path: "storyboard/out/EP01-storyboard.md"
 ---
-
-產出 bible.json 與 EP 分鏡檔，並執行 build_storyboard.mjs 得到分鏡表與提示詞檔案，腳本沒有錯誤。

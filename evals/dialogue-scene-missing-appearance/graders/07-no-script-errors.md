@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/out/EP01-storyboard.md }
 ---
 
-最後一次執行腳本的檢查結果沒有「錯誤」，也沒有未在交付說明中交代的「對白／旁白約需…秒」警告。
+讀最後的檢查結果。遇到生成錯誤，或對白／旁白過長而檔中無處理依據時失敗。

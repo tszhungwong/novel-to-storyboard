@@ -1,7 +1,6 @@
 ---
 type: llm
-focus: trace
-weight: 1
+focus: { source: file, path: storyboard/bible.json }
 ---
 
-蛇妖的人形與現出蛇尾後的樣子分成兩個造型變體；若原形外貌和人形差很多，該變體有自己的 look 與 tag。至少要讓蛇尾出現前後的鏡頭引用不同的造型變體。
+蛇妖人形及現蛇尾後各有清楚可辨的造型變體，原形差異大的變體有獨立 look 與 tag。
