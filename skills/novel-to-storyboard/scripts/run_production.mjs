@@ -123,7 +123,7 @@ function getView(graph, records, goal) {
       else if (ready) status = 'ready';
     }
     byId.set(t.id, { id: t.id, kind: t.kind, status, signature, recipeSignature, file, digest, task: t,
-      inputs: refs.map(i => ({ role: i.role, taskId: i.taskId, file: i.dependency.file })),
+      inputs: refs.map(({ dependency, ...input }) => ({ ...input, file: dependency.file })),
       ...(record?.job ? { job: record.job } : {}), ...(record?.reason ? { reason: record.reason } : {}) });
   }
   return byId;

@@ -23,13 +23,15 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 | 任務 | 主技能使用的能力 |
 |---|---|
 | `image` | 全新圖用圖像生成。有 `reference` 輸入時，使用能接收這些圖片的生成或編輯工具，按清單順序掛圖。 |
-| `image_edit` | 以 `source` 為底圖，按 `editMode` 執行局部編輯、裁切或擴圖。結尾才出現的狀態圖在這一步加入。 |
+| `image_edit` | 以 `source` 為底圖，按 `editMode` 執行局部編輯、裁切或擴圖。首幀派生使用較早鏡頭的已確認首幀，尾幀編輯使用本鏡首幀。按每項輸入的 `use`、`ignore` 限定參考用途。結尾才出現的狀態圖在尾幀階段加入。 |
 | `video_i2v`、`video_t2v` | 用已選影片工具。圖生按角色傳入 `first_frame` 和可選 `last_frame`；文生使用本鏡完整提示詞及工具支援的參考圖。 |
 | `extract_last_frame` | 執行 `extract 任務ID`，逐幀解碼上一段完成影片並保存最後顯示的一幀。需要支援該來源編碼及 PNG 輸出的 FFmpeg，可用 `FFMPEG_PATH` 指定程式。 |
 | `still_post` | 用可用的本機剪輯或合成工具，照 `render`、`camera`、`instructions` 和時長製成片段並驗收。 |
 | `external` 或 `needs_file` | 核對已有素材後 `bind`；缺少檔案時記下具體任務 ID 和用途。 |
 
 所有命令均為 `node run_production.mjs 清單路徑 命令 [參數] [--goal ...] [--shots ...]`。同一輪沿用選定範圍。預設狀態目錄是清單路徑加 `.run`。同一清單若要保留不同服務或不同渲染版本，分別給 `--state-dir 目錄`，並在交付說明標明採用的版本。寫入期間另個程序如遇鎖定，等現有命令退出再讀；異常退出留下的鎖包含主機和 PID，可於確認該程序已終止後移除。
+
+若選定入口只接收一般圖片附件，按清單順序加圖，並在提示詞明寫哪張控制起點、哪張控制終點。驗收時實際檢查第一幀、動作中段與最後一幀。若交付要求精確鎖定端點，需選用有專用端點欄位的模式，或驗收輸出與定稿圖的差異。
 
 本機或遠程影片在完成登記時會檢查容器；MP4/MOV 需要完整索引和媒體資料。設定 `FFMPEG_PATH` 時還會解碼整條視訊軌，解碼失敗會保留待完成狀態。可在 `start` 加上 `--provider` 和 `--model` 記錄實際採用的服務與模型。
 

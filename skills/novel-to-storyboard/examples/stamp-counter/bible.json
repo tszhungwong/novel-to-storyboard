@@ -1,0 +1,57 @@
+{
+  "project": {
+    "title": "櫃員蓋章",
+    "format": "漫劇",
+    "medium": "2D 動畫",
+    "aspect": "16:9",
+    "image_tool": "豆包畫布",
+    "video_tool": "豆包畫布 Seedance 2.0 Mini",
+    "prompt_langs": [
+      "zh"
+    ],
+    "video_mode": "i2v",
+    "use_last_frame": true,
+    "ref_mode": "混合",
+    "clip_range": [
+      4,
+      15
+    ],
+    "audio_plan": "配樂",
+    "style_lock": "手繪賽璐珞動畫，細描邊，平塗陰影，紙面有細微纖維"
+  },
+  "characters": [],
+  "scenes": [
+    {
+      "id": "S01",
+      "name": "夜班櫃台",
+      "space": "深青色櫃檯，中央攤開紅邊契紙，桌角有印泥盒，另一側通向櫃員衣袖下方的擱板",
+      "light": "暖光從畫面外左側照進櫃台",
+      "time": "夜班",
+      "palette": "深青桌面與米白契紙",
+      "detail": "桌面漆層有細木紋，靠近契紙的地方磨出窄亮帶"
+    }
+  ],
+  "props": [
+    {
+      "id": "P01",
+      "name": "原印章",
+      "desc": "一枚黑木柄圓印章",
+      "detail": "木柄頂端為半球，黑漆邊緣有微小缺口，印面外圈有朱紅印泥"
+    },
+    {
+      "id": "P02",
+      "name": "替換章",
+      "desc": "一枚方形黃銅印章",
+      "detail": "方形平底和兩側有磨損的直角銅邊"
+    },
+    {
+      "id": "P03",
+      "name": "契紙",
+      "desc": "一張細朱邊空白契紙",
+      "detail": "細朱色雙邊框，抬頭與欄格留空",
+      "states": {
+        "已蓋章": "一張印著朱紅獸爪的契紙"
+      }
+    }
+  ]
+}
