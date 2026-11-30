@@ -35,6 +35,8 @@
 
 參考圖：S01 場景定稿圖
 
+- 驗收重點：固定陳設與場景定稿圖對得上，門窗、取景方向和主光符合此機位，背景清楚且無人
+
 ```text
 The same space as the S01 scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. Two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt, awning fringes dripping, plastic stools stacked beside the carts, puddles catching the bulb light. Warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
@@ -43,6 +45,8 @@ The same space as the S01 scene master: use it as a reference image and keep its
 
 參考圖：S01 場景定稿圖
 
+- 驗收重點：固定陳設與場景定稿圖對得上，門窗、取景方向和主光符合此機位，背景清楚且無人
+
 ```text
 The same space as the S01 scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The side of a food cart with a canvas awning, warm bulbs behind, the cart's steel counter dented and dulled with grease, a coil of extension cord hanging on a hook. Warm bulbs glowing behind the awning, a red neon glow reflected on the wet ground, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, eye-level shot. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
@@ -50,6 +54,8 @@ The same space as the S01 scene master: use it as a reference image and keep its
 ### S01-C　機位背景圖（畫幅 16:9）
 
 參考圖：S01 場景定稿圖
+
+- 驗收重點：固定陳設與場景定稿圖對得上，門窗、取景方向和主光符合此機位，背景清楚且無人
 
 ```text
 The same space as the S01 scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections, a rusted axle and spokes, crushed paper cups on the asphalt. A strip of red neon reflected on the asphalt in the foreground, the underside of the cart in deep shadow, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, ground-level camera. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
@@ -91,13 +97,18 @@ The same space as the S01 scene master: use it as a reference image and keep its
 
 ### EP01-001
 
-- 機位：S01-A（巷子入口，沿著巷子朝磚牆方向拍：兩排攤車的縱深。人物朝遠離鏡頭的方向跑）
-- 看得到的背景（來自機位）：two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt
+- 起點
+  - 構圖：the lane runs straight away from the camera, vanishing point in the centre of the frame
+  - 機位：S01-A（巷子入口，沿著巷子朝磚牆方向拍：兩排攤車的縱深。人物朝遠離鏡頭的方向跑）
+  - 看得到的背景（來自機位）：two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt
+- 動作：rain falls steadily through the light of the bulbs, the canvas awnings ripple in the wind, reflections shimmer on the wet asphalt
+- 運鏡：緩慢下降
+- 終點：the camera has lowered to cart height and looks straight down the lane
 - 轉場（從上一鏡進來的方式，剪接時做）：淡入
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-A 機位背景圖
 - 成片 3 秒，建議生成 4 秒段再裁頭尾
 - 尾幀：不出尾幀：「緩慢垂直下降」會改變透視，圖像編輯做不出結束的畫面。只用首幀生成，結束的樣子已經寫進影片提示詞
-- 驗收重點：背景和 S01-A 機位背景圖一致；運鏡是「緩慢下降」，方向沒有反，人物沒有跟著大動
+- 驗收重點：背景和 S01-A 機位背景圖一致；首幀構圖符合「the lane runs straight away from the camera, vanishing point in the centre of the frame」；運鏡的方向、取景與主體相對位置符合「緩慢下降」；影片收尾符合「the camera has lowered to cart height and looks straight down the lane」
 
 首幀圖像提示詞
 
@@ -113,12 +124,16 @@ Rain falls steadily through the light of the bulbs, the canvas awnings ripple in
 
 ### EP01-002
 
-- C01-a（局部入鏡）　位置：low in the left third of the frame, moving toward frame right｜視線：—｜手部／道具：—
-- 看得到的背景：wet asphalt with red and blue neon reflections, cart wheels out of focus in the background
-- 這一鏡的光線：low warm light from the left, neon colours reflected in the puddle
+- 起點
+  - C01-a（局部入鏡：a pair of white canvas sneakers and bare shins in mid-stride, entering from the left edge of the frame）　位置：low in the left third of the frame, moving toward frame right｜視線：—｜手部／道具：—
+  - 構圖：a shallow puddle in the centre of the frame, shallow depth of field
+  - 看得到的背景：wet asphalt with red and blue neon reflections, cart wheels out of focus in the background
+  - 這一鏡的光線：low warm light from the left, neon colours reflected in the puddle
+- 動作：the sneakers land in the puddle one after the other and carry on out of the right edge of the frame, water splashing up and settling into ripples
+- 終點：the sneakers have left through the right edge of the frame, ripples spreading in the puddle
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. S01 場景定稿圖
 - 成片 1.5 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：人物在畫面的左右位置和分鏡一致（軸線）；風險項見備註，不行就照備案換拍法
+- 驗收重點：人物在畫面的左右位置和分鏡一致（軸線）；首幀構圖符合「a shallow puddle in the centre of the frame, shallow depth of field」；尾幀與影片收尾符合「the sneakers have left through the right edge of the frame, ripples spreading in the puddle」；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -140,12 +155,16 @@ The sneakers land in the puddle one after the other and carry on out of the righ
 
 ### EP01-003
 
-- C01-a（局部入鏡）　位置：in the centre of the frame, mid-stride, moving away from the camera down the lane｜視線：facing down the lane｜手部／道具：both arms wrapped around a battered square pale-blue biscuit tin in front of her, elbows showing at her sides
-- 機位：S01-A（巷子入口，沿著巷子朝磚牆方向拍：兩排攤車的縱深。人物朝遠離鏡頭的方向跑）
-- 看得到的背景（來自機位）：two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt
+- 起點
+  - C01-a（局部入鏡）　位置：in the centre of the frame, mid-stride, moving away from the camera down the lane｜朝向：背面｜視線：facing down the lane｜手部／道具：both arms wrapped around a battered square pale-blue biscuit tin in front of her, elbows showing at her sides
+  - 構圖：the girl is small in the middle of the frame, the two rows of carts lead the eye toward her
+  - 機位：S01-A（巷子入口，沿著巷子朝磚牆方向拍：兩排攤車的縱深。人物朝遠離鏡頭的方向跑）
+  - 看得到的背景（來自機位）：two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt
+- 動作：the girl with the short black bob runs away from the camera down the lane, her hood bouncing on her back and her sneakers splashing through the shallow puddles
+- 終點：the girl with the short black bob is farther down the lane and smaller in the frame
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. S01-A 機位背景圖；3. P01 道具圖；4. EP01-001 的最後一幀
 - 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：背景與光線和 EP01-001 一致；背景裡的環境在動（雨、光、人群），沒有凍住；風險項見備註，不行就照備案換拍法
+- 驗收重點：背景與光線和 EP01-001 一致；首幀構圖符合「the girl is small in the middle of the frame, the two rows of carts lead the eye toward her」；尾幀與影片收尾符合「the girl with the short black bob is farther down the lane and smaller in the frame」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -167,13 +186,18 @@ The girl with the short black bob runs away from the camera down the lane, her h
 
 ### EP01-004
 
-- C01-a　位置：in the right half of the frame, leaning forward mid-step｜視線：looking ahead toward frame right｜手部／道具：both arms hugging a battered square pale-blue biscuit tin to her chest｜表情：lips parted, breathing hard, brows drawn together
-- C02-a（局部入鏡）　位置：at shoulder height in the left third of the frame｜視線：—｜手部／道具：—
-- 機位：S01-B（兩台攤車之間，側面拍：男人在畫面左、小滿在畫面右。軸線在兩人之間，鏡頭在靠巷子入口的一側）
-- 看得到的背景（來自機位）：the side of a food cart with a canvas awning, out-of-focus warm bulbs behind
+- 起點
+  - C01-a　位置：in the right half of the frame, leaning forward mid-step｜朝向：側面朝右｜視線：looking ahead toward frame right｜手部／道具：both arms hugging a battered square pale-blue biscuit tin to her chest｜表情：lips parted, breathing hard, brows drawn together
+  - C02-a（局部入鏡：a large hand in a dark green rubber raincoat sleeve reaching in from the left edge of the frame toward the girl's hood, fingers open）　位置：at shoulder height in the left third of the frame｜視線：—｜手部／道具：—
+  - 構圖：the girl's head in the upper right third of the frame, open space behind her on the left for the hand to enter
+  - 機位：S01-B（兩台攤車之間，側面拍：男人在畫面左、小滿在畫面右。軸線在兩人之間，鏡頭在靠巷子入口的一側）
+  - 看得到的背景（來自機位）：the side of a food cart with a canvas awning, out-of-focus warm bulbs behind
+- 動作：the girl with the short black bob takes one more step toward frame right, shoulders rising with her breath, her eyes flicking toward the edge of the frame; the hand in the green sleeve reaches closer to her hood
+- 運鏡：輕微手持推近
+- 終點：the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. C02-a 設定圖；3. S01-B 機位背景圖；4. P01 道具圖
 - 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：手指數量，手上拿的東西沒有變形；背景和 S01-B 機位背景圖一致；運鏡是「輕微手持推近」，方向沒有反，人物沒有跟著大動；背景裡的環境在動（雨、光、人群），沒有凍住；風險項見備註，不行就照備案換拍法
+- 驗收重點：手指數量，手上拿的東西沒有變形；背景和 S01-B 機位背景圖一致；首幀構圖符合「the girl's head in the upper right third of the frame, open space behind her on the left for the hand to enter」；運鏡的方向、取景與主體相對位置符合「輕微手持推近」；尾幀與影片收尾符合「the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -195,14 +219,18 @@ The girl with the short black bob takes one more step toward frame right, should
 
 ### EP01-005
 
-- C02-a　位置：filling the centre of the frame, head tilted down｜視線：looking down toward the lower right of the frame｜手部／道具：right fist closed around a bunch of brick-red sweatshirt fabric at the lower right edge of the frame, left arm down at his side below the frame｜表情：jaw set, eyes narrowed, rainwater dripping from the brim of the hood
-- 看得到的背景：a dark canvas awning overhead and blurred warm bulbs behind his hood
-- 這一鏡的光線：warm bulbs behind him as a rim light on the hood, his face lit from below by red neon reflected off the wet ground
+- 起點
+  - C02-a　位置：filling the centre of the frame, head tilted down｜朝向：正面｜視線：looking down toward the lower right of the frame｜手部／道具：right fist closed around a bunch of brick-red sweatshirt fabric at the lower right edge of the frame, left arm down at his side below the frame｜表情：jaw set, eyes narrowed, rainwater dripping from the brim of the hood
+  - 構圖：his face in the upper half of the frame, shallow depth of field
+  - 看得到的背景：a dark canvas awning overhead and blurred warm bulbs behind his hood
+  - 這一鏡的光線：warm bulbs behind him as a rim light on the hood, his face lit from below by red neon reflected off the wet ground
+- 動作：the tall man in the green raincoat tilts his head down a little further and speaks, his eyes narrowing, rain dripping steadily from the brim of his hood; his fist stays closed on the red fabric
+- 終點：the tall man in the green raincoat has finished speaking, mouth closed, head still tilted down
 - 台詞語氣：flatly, barely above the rain
 - 聲線：a low, gravelly male voice
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. C02 頭像；3. S01 場景定稿圖
 - 成片 3 秒，建議生成 4 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：台詞一字不差、嘴型對得上，聲線和這個角色前面的鏡頭一致，沒有自己加字幕或配樂；背景裡的環境在動（雨、光、人群），沒有凍住；風險項見備註，不行就照備案換拍法
+- 驗收重點：首幀構圖符合「his face in the upper half of the frame, shallow depth of field」；尾幀與影片收尾符合「the tall man in the green raincoat has finished speaking, mouth closed, head still tilted down」；台詞一字不差、嘴型對得上，聲線和這個角色前面的鏡頭一致，沒有自己加字幕或配樂；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -224,12 +252,16 @@ The tall man in the green raincoat tilts his head down a little further and spea
 
 ### EP01-006
 
-- 場上道具：a battered square pale-blue biscuit tin in mid-air at the top of the frame, falling
-- 機位：S01-C（地面高度，朝攤車底下拍：鐵盒掉落的位置）
-- 看得到的背景（來自機位）：the dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections
+- 起點
+  - 構圖：the gap under the cart in the right half of the frame
+  - 場上道具：a battered square pale-blue biscuit tin in mid-air at the top of the frame, falling
+  - 機位：S01-C（地面高度，朝攤車底下拍：鐵盒掉落的位置）
+  - 看得到的背景（來自機位）：the dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections
+- 動作：a battered square pale-blue biscuit tin drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it
+- 終點：a battered square pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-C 機位背景圖；2. P01 道具圖
 - 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：背景和 S01-C 機位背景圖一致；風險項見備註，不行就照備案換拍法
+- 驗收重點：背景和 S01-C 機位背景圖一致；首幀構圖符合「the gap under the cart in the right half of the frame」；尾幀與影片收尾符合「a battered square pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart」；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -251,13 +283,17 @@ A battered square pale-blue biscuit tin drops in from the top of the frame, land
 
 ### EP01-007
 
-- C02-a　位置：in the left half of the frame, right arm still half raised｜視線：head turned down toward the lower right of the frame｜手部／道具：right hand open and empty in front of him, left hand at his side｜表情：brows raised, mouth a hard line
-- C01-b　位置：in the right half of the frame, shoulders still half turned back toward the man, one step away from him｜視線：head turned down toward the lower right of the frame｜手部／道具：both hands open and empty in front of her chest｜表情：eyes wide, lips parted
-- 機位：S01-B（兩台攤車之間，側面拍：男人在畫面左、小滿在畫面右。軸線在兩人之間，鏡頭在靠巷子入口的一側）
-- 看得到的背景（來自機位）：the side of a food cart with a canvas awning, out-of-focus warm bulbs behind
+- 起點
+  - C02-a　位置：in the left half of the frame, right arm still half raised｜朝向：側面朝右｜視線：head turned down toward the lower right of the frame｜手部／道具：right hand open and empty in front of him, left hand at his side｜表情：brows raised, mouth a hard line
+  - C01-b　位置：in the right half of the frame, shoulders still half turned back toward the man, one step away from him｜朝向：半側朝右｜視線：head turned down toward the lower right of the frame｜手部／道具：both hands open and empty in front of her chest｜表情：eyes wide, lips parted
+  - 構圖：a clear gap of empty space between the two figures in the centre of the frame
+  - 機位：S01-B（兩台攤車之間，側面拍：男人在畫面左、小滿在畫面右。軸線在兩人之間，鏡頭在靠巷子入口的一側）
+  - 看得到的背景（來自機位）：the side of a food cart with a canvas awning, out-of-focus warm bulbs behind
+- 動作：the tall man in the green raincoat and the girl with the short black bob both stand frozen, looking down toward the lower right; his raised arm lowers, her lips part as her shoulders rise and fall with her breath
+- 終點：both figures hold still; the tall man in the green raincoat has lowered his right arm
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. C01-b 設定圖；3. S01-B 機位背景圖；4. EP01-004 的首幀圖
 - 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：人數正確，兩人的髮色與服裝沒有互串；手指數量正確；背景與光線和 EP01-004 一致；背景裡的環境在動（雨、光、人群），沒有凍住；風險項見備註，不行就照備案換拍法
+- 驗收重點：人數正確，兩人的髮色與服裝沒有互串；手指數量正確；背景與光線和 EP01-004 一致；首幀構圖符合「a clear gap of empty space between the two figures in the centre of the frame」；尾幀與影片收尾符合「both figures hold still; the tall man in the green raincoat has lowered his right arm」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -279,14 +315,19 @@ The tall man in the green raincoat and the girl with the short black bob both st
 
 ### EP01-008
 
-- 場上道具：a freshly dented battered pale-blue biscuit tin lying flat on the wet asphalt in the shadow under the cart
-- 機位：S01-C（地面高度，朝攤車底下拍：鐵盒掉落的位置）；EP01-006 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯，背景才會一致
-- 看得到的背景（來自機位）：the dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections
+- 起點
+  - 構圖：the tin in the centre of the frame
+  - 場上道具：a freshly dented battered pale-blue biscuit tin lying flat on the wet asphalt in the shadow under the cart
+  - 機位：S01-C（地面高度，朝攤車底下拍：鐵盒掉落的位置）；EP01-006 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯，背景才會一致
+  - 看得到的背景（來自機位）：the dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections
+- 動作：raindrops land on the lid of the tin and run off its edge, the neon reflection on the asphalt wavers; everything else stays still
+- 運鏡：緩慢推近
+- 終點：the framing is slightly tighter on the tin, a bead of water running across its lid
 - 轉場（從上一鏡進來的方式，剪接時做）：視線剪輯
 - 速度：升格（影片提示詞寫了「慢動作」）
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-C 機位背景圖；2. P01 道具圖・凹痕；3. EP01-006 的尾幀圖
 - 成片 4.5 秒，建議生成 6 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：背景與光線和 EP01-006 一致；運鏡是「緩慢推近」，方向沒有反，人物沒有跟著大動；整段都是慢動作，沒有忽快忽慢
+- 驗收重點：背景與光線和 EP01-006 一致；首幀構圖符合「the tin in the centre of the frame」；運鏡的方向、取景與主體相對位置符合「緩慢推近」；尾幀與影片收尾符合「the framing is slightly tighter on the tin, a bead of water running across its lid」；整段都是慢動作，沒有忽快忽慢
 
 首幀圖像提示詞
 
@@ -308,14 +349,18 @@ Raindrops land on the lid of the tin and run off its edge, the neon reflection o
 
 ### EP01-009
 
-- C02-a　位置：standing in the centre of the frame in the gap between two carts｜視線：head turned toward frame left, toward the sound｜手部／道具：both hands lowered at his sides｜表情：jaw tight
-- 看得到的背景：the narrow gap between two food carts behind him, opening onto the brighter main aisle of the market, a canvas awning above
-- 背景的臨時演員：a few shoppers under umbrellas passing along the brighter aisle beyond the gap, out of focus
-- 這一鏡的光線：warm bulb light from frame left on his front, the main aisle beyond the gap glowing brighter behind him
+- 起點
+  - C02-a　位置：standing in the centre of the frame in the gap between two carts｜朝向：半側朝左｜視線：head turned toward frame left, toward the sound｜手部／道具：both hands lowered at his sides｜表情：jaw tight
+  - 構圖：the gap between the carts fills the centre of the frame behind him, the blurred aisle at its far end
+  - 看得到的背景：the narrow gap between two food carts behind him, opening onto the brighter main aisle of the market, a canvas awning above
+  - 背景的臨時演員：a few shoppers under umbrellas passing along the brighter aisle beyond the gap, out of focus
+  - 這一鏡的光線：warm bulb light from frame left on his front, the main aisle beyond the gap glowing brighter behind him
+- 動作：the tall man in the green raincoat glances toward frame left, then backs away through the gap between the carts and into the shoppers passing in the aisle beyond, the light sliding off his raincoat
+- 終點：the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light
 - 轉場（從上一鏡進來的方式，剪接時做）：聲音先入
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. S01 場景定稿圖
 - 成片 2.5 秒，建議生成 4 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：手指數量正確；背景裡的環境在動（雨、光、人群），沒有凍住；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；風險項見備註，不行就照備案換拍法
+- 驗收重點：手指數量正確；首幀構圖符合「the gap between the carts fills the centre of the frame behind him, the blurred aisle at its far end」；尾幀與影片收尾符合「the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light」；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -337,12 +382,17 @@ The tall man in the green raincoat glances toward frame left, then backs away th
 
 ### EP01-010
 
-- C01-b　位置：kneeling in the centre of the frame beside a cart wheel, shoulders hunched｜視線：looking down at the lid of the tin in her hands｜手部／道具：both hands holding a freshly dented battered pale-blue biscuit tin in front of her chest, right thumb resting on the new dent in the lid｜表情：brows pinched, lower lip caught between her teeth
-- 看得到的背景：a cart wheel and wet asphalt beside her, blurred warm bulbs far behind
-- 這一鏡的光線：warm bulb light falling from above onto her face and the tin, a red glow from an off-frame neon sign wavering in the puddle around her knees
+- 起點
+  - C01-b　位置：kneeling in the centre of the frame beside a cart wheel, shoulders hunched｜朝向：正面｜視線：looking down at the lid of the tin in her hands｜手部／道具：both hands holding a freshly dented battered pale-blue biscuit tin in front of her chest, right thumb resting on the new dent in the lid｜表情：brows pinched, lower lip caught between her teeth
+  - 構圖：her face in the upper middle of the frame, the tin just below it
+  - 看得到的背景：a cart wheel and wet asphalt beside her, blurred warm bulbs far behind
+  - 這一鏡的光線：warm bulb light falling from above onto her face and the tin, a red glow from an off-frame neon sign wavering in the puddle around her knees
+- 動作：the girl with the short black bob runs her right thumb once along the dent in the lid, blinks, and lets out a breath that lowers her shoulders; rain drips from the edge of the awning beside her
+- 運鏡：緩慢拉遠
+- 終點：the framing is wider: the girl with the short black bob is small in the frame, kneeling alone in the puddle between the carts, the empty lane stretching behind her
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-b 設定圖；2. C01 頭像；3. S01 場景定稿圖；4. P01 道具圖・凹痕
 - 成片 4 秒，建議生成 5 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：手指數量，手上拿的東西沒有變形；運鏡是「緩慢拉遠」，方向沒有反，人物沒有跟著大動；背景裡的環境在動（雨、光、人群），沒有凍住；風險項見備註，不行就照備案換拍法
+- 驗收重點：手指數量，手上拿的東西沒有變形；首幀構圖符合「her face in the upper middle of the frame, the tin just below it」；運鏡的方向、取景與主體相對位置符合「緩慢拉遠」；尾幀與影片收尾符合「the framing is wider: the girl with the short black bob is small in the frame, kneeling alone in the puddle between the carts, the empty lane stretching behind her」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 

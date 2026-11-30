@@ -67,9 +67,11 @@ hand-painted anime film style, clean ink outlines, cel shading with a single sha
 
 ## 資產提示詞
 
-先生成這些圖並定稿，之後每一鏡都掛它們當參考圖。標題後面是建議畫幅，在生成工具裡選：設定圖與組圖要橫幅才放得下幾個角度，道具與特效用方形。近景以內的鏡頭會另外掛角色的頭像，臉才撐得起特寫。標題寫「由 X 改」的圖照這裡的順序做：等 X 定稿之後，拿 X 當底圖做圖像編輯（同一個空間換時段的場景定稿圖、第二個以後的造型），格局、臉和陳設才對得上。
+按各鏡的清單使用定稿參考圖，後製特效設計圖供合成對照。每張圖旁的驗收重點供定稿時核對。標題後面是建議畫幅，在生成工具裡選：設定圖與組圖要橫幅才放得下幾個角度，道具與特效用方形。近景以內的鏡頭會另外掛角色的頭像，臉才撐得起特寫。標題寫「由 X 改」的圖照這裡的順序做：等 X 定稿之後，拿 X 當底圖做圖像編輯（同一個空間換時段的場景定稿圖、第二個以後的造型），格局、臉和陳設才對得上。
 
 ### C01-a　設定圖（畫幅 16:9）
+
+- 驗收重點：各視圖的外貌、辨識記號、造型與比例一致，按指定姿勢和尺度對齊
 
 ```text
 A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, small slim build, about 155 cm tall, an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers, hair and shoulders damp from rain, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape, short bitten nails, the sweatshirt pilled at the cuffs, uneven hood drawstrings, frayed hems on the shorts, canvas sneakers greyed at the toes. Character reference sheet, the same character shown as front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, natural standing pose, calm expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
@@ -77,11 +79,15 @@ A girl of about sixteen, round face, chin-length black bob with blunt bangs, lar
 
 ### C01-b　設定圖（由 C01-a 改）（畫幅 16:9）
 
+- 驗收重點：臉與體型和 C01-a 對得上，服裝與其他部位只改這個造型指定的地方
+
 ```text
 Edit the C01-a character reference sheet: keep the face and build unchanged; change the look to: an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers, hair and shoulders wet from rain, the right sleeve torn open along the shoulder seam.
 ```
 
 ### C01　頭像（畫幅 3:2）
+
+- 驗收重點：清楚看得出臉型、五官與入畫記號，和 C01-a 設定圖對得上
 
 ```text
 A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, an oversized brick-red hooded sweatshirt, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape. Head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
@@ -89,11 +95,15 @@ A girl of about sixteen, round face, chin-length black bob with blunt bangs, lar
 
 ### C01　表情組圖（畫幅 16:9）
 
+- 驗收重點：共 4 格，各格是同一個主體，情緒或狀態按指定次序有清楚差別
+
 ```text
 A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, an oversized brick-red hooded sweatshirt, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape. Expression sheet of the same character, bust view, 4 panels in 2 rows of 2, same angle, expressions in order from left to right and top to bottom: calm, frightened, out of breath, relieved, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### C02-a　設定圖（畫幅 16:9）
+
+- 驗收重點：各視圖的外貌、辨識記號、造型與比例一致，按指定姿勢和尺度對齊
 
 ```text
 A man in his forties, square jaw, short grey-flecked stubble, heavy brows, tall build with broad shoulders, about 185 cm tall, a long dark green rubber raincoat with the hood up, black work boots, rain beading on the raincoat, weathered skin creased deeply at the eyes, thick calloused hands, coarse uneven stubble, the rubber dulled and cracked at the elbows, a broken toggle at the front, boots scuffed and caked with dried mud at the soles. Character reference sheet, the same character shown as front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, natural standing pose, calm expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
@@ -101,11 +111,15 @@ A man in his forties, square jaw, short grey-flecked stubble, heavy brows, tall 
 
 ### C02　頭像（畫幅 3:2）
 
+- 驗收重點：清楚看得出臉型、五官與入畫記號，和 C02-a 設定圖對得上
+
 ```text
 A man in his forties, square jaw, short grey-flecked stubble, heavy brows, a long dark green rubber raincoat with the hood up, weathered skin creased deeply at the eyes, coarse uneven stubble. Head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### S01　場景定稿圖（畫幅 16:9）
+
+- 驗收重點：空間格局、材質與主光方向符合場景設定，畫面無人
 
 ```text
 A narrow night-market lane between two rows of wheeled food carts with canvas awnings, strings of bare bulbs hanging overhead along the lane, wet asphalt underfoot, a brick wall closing the far end of the lane, canvas awnings stained and patched, bulb wires taped to the poles, puddles collecting in the dips of the asphalt, the brick wall streaked with damp. Warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Scenery only, unoccupied, wide shot, eye level. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
@@ -113,11 +127,15 @@ A narrow night-market lane between two rows of wheeled food carts with canvas aw
 
 ### P01　道具圖（畫幅 1:1）
 
+- 驗收重點：形狀、材質、各部位比例與辨識細節符合道具設定
+
 ```text
 A battered square pale-blue biscuit tin, about twenty centimetres across, dented at one corner, the paint worn through to bare metal along the edges, a little rust at the seams. A single object centred in frame, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### P01　道具圖・凹痕（畫幅 1:1）
+
+- 驗收重點：「凹痕」的狀態已到位，其餘部位的形狀、材質與 P01 道具底圖對得上
 
 ```text
 Edit the P01 prop image: change only the parts this description mentions and keep everything else (size, shape, materials, colours and angle) unchanged. Result: a freshly dented battered pale-blue biscuit tin.

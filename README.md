@@ -1,8 +1,21 @@
 # 小說轉分鏡（novel-to-storyboard plugin）
 
-把小說、劇本或故事大綱做成 AI 影片的分鏡：角色與場景設定、資產圖提示詞、逐鏡的首尾幀與影片提示詞、連戲與風險檢查。適用 AI 漫劇、短劇、動畫、真人寫實劇，以及 MV、廣告、推文解說這類影片。
+把小說、劇本、故事大綱或現成素材做成分鏡，並可接著製作關鍵幀、逐鏡影片或整集成片。角色與場景設定、逐鏡提示詞、連戲及風險檢查沿用同一份分鏡。適用 AI 漫劇、短劇、動畫、真人寫實劇、MV、廣告與推文解說。
 
 同一個資料夾同時是 Claude Code 與 Codex 的 plugin。
+
+## 怎麼開始
+
+把故事或素材交給 `novel-to-storyboard`，說明想收到什麼，以及要處理哪些集或鏡頭。插件會依輸入接到分集、分鏡或製作階段。
+
+| 你可以這樣說 | 交付內容 |
+|---|---|
+|「把第一章拆成分鏡」| 設定、逐鏡表、提示詞、時間線與字幕稿。這是預設交付。 |
+|「用我的角色圖，把第一場做成關鍵幀」| 指定鏡頭需要的首幀及適用的尾幀影像。 |
+|「把 EP01 的分鏡生成逐鏡影片」| 逐鏡可播放的片段，保留鏡號供剪接。 |
+|「沿用這批素材，把第一集全自動做成影片」| 在已授權的工具和用量內，接續製作、驗收並合成一支可播放的整集影片。 |
+
+可以直接提供角色圖、場景圖、聲音、片段或既有設定。已定稿的素材先沿用。想從設定發展新故事時，可直接說明希望誰遇見什麼事，或交由插件編寫。實際製作需要可用的媒體生成工具或已有素材，整集還需要可用的剪輯與匯出能力。若目前工具只能產出逐鏡影片，會交付已完成片段並標明整集待合成。工具配置、檔案登記與續跑方式見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
 
 ## 裡面有什麼
 
@@ -11,7 +24,7 @@
 | 技能 | 什麼時候用 |
 |---|---|
 | `outline-to-episodes` | 手上只有大綱，或要切成每集幾十秒的短集：排分集表、寫分集劇本 |
-| `novel-to-storyboard` | 有小說章節、劇本或分集劇本，要拆成分鏡（核心） |
+| `novel-to-storyboard` | 統一入口。從故事、素材或設定開始，交付分鏡、關鍵幀、逐鏡影片或整集。 |
 | `storyboard-fix` | 分鏡做好之後：選定或換了生成工具、要修改、生成出來的結果不對 |
 
 **三個審查角色**：攝影與連戲、表演、美術。拆完一集、腳本檢查乾淨之後，三個角色各從自己的角度挑問題，只回報不改檔，由主流程（導演）決定改不改。
@@ -24,7 +37,7 @@
 
 ## 安裝
 
-需要 Node.js 16 以上（檢查腳本與 hook 都用 Node，沒有其他相依）。
+分鏡編製與 hook 需要 Node.js 16 以上。媒體製作依目標使用已連接的生成工具及可用的剪輯工具，詳見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
 
 **Claude Code**
 
@@ -57,7 +70,7 @@ codex plugin add novel-to-storyboard@novel-to-storyboard
 .codex-plugin/        Codex 的 plugin 設定
 .agents/plugins/      Codex 的 marketplace 設定
 skills/
-  novel-to-storyboard/  核心技能：SKILL.md、references/（問參數、欄位、用詞、拆鏡方法、提示詞寫法⋯）、scripts/build_storyboard.mjs、examples/
+  novel-to-storyboard/  核心技能、參考文件、範例、scripts/build_storyboard.mjs 與 scripts/run_production.mjs
   outline-to-episodes/  大綱轉分集：SKILL.md、examples/
   storyboard-fix/       換工具、修改、生成結果不對：SKILL.md
 agents/               Claude Code 的三個審查代理
@@ -106,7 +119,7 @@ node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/outline-to-e
 node --test
 ```
 
-`tests/` 裡有十五份：
+既有分鏡與插件測試涵蓋以下項目：
 
 - `csv-records.test.mjs`：重跑時 CSV 手填紀錄的保留、備份、已移除檔（包含寫到一半失敗時紀錄不丟、不重複），以及集數和檔名的檢查。寫入失敗用環境變數 `STORYBOARD_TEST_FAIL_FILES` 模擬，只給測試用。
 - `prompt-assembly.test.mjs`：提示詞怎麼組合（參考圖指稱、表情、尾幀的做法、嘴型、環境動態、聲音、運鏡、負面詞⋯）。

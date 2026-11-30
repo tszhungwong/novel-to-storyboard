@@ -14,7 +14,7 @@ const EXAMPLES = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 /** 複製主範例（或指定的範例）到暫存資料夾，改完再跑。 */
-function run(t, { example = '', editBible, editEp } = {}) {
+function run(t, { example = '', editBible, editEp, plan = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-assembly-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bible = readJson(path.join(EXAMPLES, example, 'bible.json'));
@@ -23,7 +23,9 @@ function run(t, { example = '', editBible, editEp } = {}) {
   if (editEp) editEp(ep);
   fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
   fs.writeFileSync(path.join(dir, 'EP01.json'), JSON.stringify(ep));
-  const r = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'bible.json'), path.join(dir, 'EP01.json')], { encoding: 'utf8' });
+  const args = [SCRIPT, path.join(dir, 'bible.json'), path.join(dir, 'EP01.json')];
+  if (plan) args.push('--production-plan', path.join(dir, 'out', 'plan.json'));
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
   const file = (name) => fs.readFileSync(path.join(dir, 'out', name), 'utf8');
   return { out: r.stdout + r.stderr, checks: (r.stdout.split('檢查：')[1] || ''), file };
 }
@@ -48,8 +50,10 @@ test('#45：填了機位高度，就不再寫「平視」', (t) => {
 
 test('#46：機位背景圖拿掉 bg 裡的景深字眼與「背景是」', (t) => {
   const r = run(t);
-  const plate = sectionOf(r.file('EP01-storyboard.md'), 'S01-C').split('```text\n')[1].split('\n```')[0];
-  assert.doesNotMatch(plate, /虛化|背景是/);
+  const plateSection = sectionOf(r.file('EP01-storyboard.md'), 'S01-C');
+  assert.match(plateSection, /- 驗收重點：固定陳設與場景定稿圖對得上，門窗、取景方向和主光符合此機位/);
+  const plate = plateSection.split('```text\n')[1].split('\n```')[0];
+  assert.doesNotMatch(plate, /虛化|背景是|驗收重點/);
   assert.match(plate, /前後景都清楚/);
   // 鏡頭本身的背景照樣可以虛化
   assert.match(promptOf(r.file('EP01-storyboard.md'), 'EP01-005', '首幀圖像提示詞'), /略為虛化/);
@@ -101,8 +105,11 @@ test('last_frame: false：不出尾幀，也不要求 end', (t) => {
 test('#52：頭像與表情組圖不寫手與身形；沒寫 expressions 會提示', (t) => {
   const r = run(t, { editBible: (b) => { delete b.characters[0].expressions; } });
   const settings = r.file('settings.md');
-  const head = settings.split('### C01　頭像')[1].split('```text\n')[1].split('\n```')[0];
-  assert.doesNotMatch(head, /手指|指甲|身形|身高/);
+  assert.match(sectionOf(settings, 'C01-a　設定圖'), /- 驗收重點：各視圖的外貌、辨識記號、造型與比例一致/);
+  const headSection = sectionOf(settings, 'C01　頭像');
+  assert.match(headSection, /- 驗收重點：[^\n]+和 C01-a 設定圖對得上/);
+  const head = headSection.split('```text\n')[1].split('\n```')[0];
+  assert.doesNotMatch(head, /手指|指甲|身形|身高|驗收重點/);
   assert.match(r.checks, /C01：林晚 沒有寫 expressions/);
 });
 
@@ -226,8 +233,133 @@ test('沒有尾幀圖時，end 寫進影片提示詞（工具不吃尾幀，或�
   const b = run(t, { editEp: (e) => { shot(e, 'EP01-002').last_frame = false; } });
   const md = b.file('EP01-storyboard.md');
   assert.match(promptOf(md, 'EP01-002', '影片提示詞'), /結束時：頭微微低下/);
-  // 有尾幀圖的鏡頭不重複寫
+  // 有尾幀圖的鏡頭不重複寫在影片提示詞，末段仍按尾幀驗收
   assert.doesNotMatch(promptOf(md, 'EP01-004', '影片提示詞'), /結束時/);
+  assert.match(sectionOf(md, 'EP01-004'), /- 驗收重點：[^\n]*尾幀與影片收尾符合「/);
+});
+
+test('逐鏡交接可核對起點、動作與終點，後製狀態留在提示詞外', (t) => {
+  const r = run(t, {
+    editBible: (b) => { b.project.use_last_frame = false; },
+    editEp: (e) => {
+      Object.assign(shot(e, 'EP01-005'), {
+        frame: '女子半身在畫面左側，桌沿斜入下方',
+        end: '黑髮及肩的年輕女子已抬起頭，看向畫面前景的人',
+        post: '在桌沿合成一道金色指引線',
+      });
+    },
+  });
+  const md = r.file('EP01-storyboard.md');
+  const data = sectionOf(md, 'EP01-005');
+  assert.match(data, /- 起點\n(?:  - [^\n]+\n)*  - 構圖：女子半身在畫面左側，桌沿斜入下方/);
+  assert.match(data, /- 動作：黑髮及肩的年輕女子原本低頭看著信封[^\n]+\n- 終點：黑髮及肩的年輕女子已抬起頭，看向畫面前景的人/);
+  assert.match(data, /- 後製：在桌沿合成一道金色指引線/);
+  const focus = data.split('\n- 驗收重點：')[1].split('\n')[0];
+  assert.match(focus, /首幀構圖符合「女子半身在畫面左側，桌沿斜入下方」/);
+  assert.match(focus, /影片收尾符合「黑髮及肩的年輕女子已抬起頭，看向畫面前景的人」/);
+  assert.match(focus, /後製完成後核對「在桌沿合成一道金色指引線」/);
+  assert.ok(r.file('EP01-shots.csv').includes('"' + focus + '"'));
+  assert.match(sectionOf(md, 'EP01-006'), /- 起點\n  - 沿用 EP01-005 的最後一幀當首幀/);
+  assert.doesNotMatch(sectionOf(md, 'EP01-003'), /- 終點：/); // 只眨眼、吞嚥的普通鏡頭可省
+  assert.equal(promptOf(md, 'EP01-005', '尾幀提示詞'), null);
+  assert.doesNotMatch(promptOf(md, 'EP01-005', '首幀圖像提示詞'), /已抬起頭|金色指引線/);
+  const video = promptOf(md, 'EP01-005', '影片提示詞');
+  assert.match(video, /結束時：黑髮及肩的年輕女子已抬起頭，看向畫面前景的人/);
+  assert.doesNotMatch(video, /金色指引線/);
+  assert.doesNotMatch(r.checks, /EP01-005：下一鏡 .*請用 end/);
+});
+
+test('單首幀運鏡的驗收顯示取景變化與收勢', (t) => {
+  const r = run(t, {
+    editEp: (e) => {
+      Object.assign(shot(e, 'EP01-002'), {
+        camera: '順著女子的肩向右移，多露出一截窗框。\n回擺後停住',
+        end: '視線落在桌上的信封，窗框露出右側邊緣。',
+        last_frame: false,
+      });
+    },
+  });
+  const md = r.file('EP01-storyboard.md');
+  const focus = sectionOf(md, 'EP01-002').split('\n- 驗收重點：')[1].split('\n')[0];
+  assert.match(focus, /運鏡的方向、取景與主體相對位置符合「順著女子的肩向右移，多露出一截窗框。 回擺後停住」/);
+  assert.match(focus, /影片收尾符合「視線落在桌上的信封，窗框露出右側邊緣」/);
+  assert.equal(promptOf(md, 'EP01-002', '尾幀提示詞'), null);
+});
+
+test('後製特效設計圖與底片、合成驗收各保留自己的要求', (t) => {
+  const r = run(t, { example: 'creature-fx' });
+  const asset = sectionOf(r.file('settings.md'), 'F03　特效設計圖');
+  assert.match(asset, /- 驗收重點：[^\n]*供後製合成對照/);
+  assert.match(asset.split('```text\n')[1].split('\n```')[0], /淡金色篆體小字/);
+  const md = r.file('EP01-storyboard.md');
+  const focus = sectionOf(md, 'EP01-008').split('\n- 驗收重點：')[1].split('\n')[0];
+  assert.match(focus, /底片替「契約咒文，印記上方」留好位置/);
+  assert.match(focus, /合成的「契約咒文」符合指定位置與狀態「[^」]+淡金色篆體小字」/);
+  assert.doesNotMatch(promptOf(md, 'EP01-008', '首幀圖像提示詞'), /契約咒文|淡金色篆體小字/);
+  assert.doesNotMatch(promptOf(md, 'EP01-008', '影片提示詞'), /契約咒文|淡金色篆體小字/);
+});
+
+test('後製切黑與登記的合成特效各自保留在 Markdown 和 CSV 驗收欄', (t) => {
+  const r = run(t, { example: 'creature-fx', editEp: (e) => { shot(e, 'EP01-008').post = '結尾切黑'; } });
+  const focus = sectionOf(r.file('EP01-storyboard.md'), 'EP01-008').split('\n- 驗收重點：')[1].split('\n')[0];
+  assert.match(focus, /合成的「契約咒文」符合指定位置與狀態「[^」]+淡金色篆體小字」/);
+  assert.match(focus, /後製完成後核對「結尾切黑」/);
+  assert.ok(r.file('EP01-shots.csv').includes('"' + focus + '"'));
+});
+
+test('英文單首幀即使關掉中文，Markdown 與 CSV 仍能核對影片落點', (t) => {
+  const r = run(t, { example: 'en-action', editEp: (e) => {
+    Object.assign(shot(e, 'EP01-002'), { last_frame: false, end: { zh: false, en: 'The window has closed.' } });
+  } });
+  const focus = sectionOf(r.file('EP01-storyboard.md'), 'EP01-002').split('\n- 驗收重點：')[1].split('\n')[0];
+  assert.match(focus, /影片收尾符合「The window has closed」/);
+  assert.ok(r.file('EP01-shots.csv').includes('"' + focus + '"'));
+});
+
+test('製作清單保留圖像來源、機位、靜幀、尾幀編輯和接續鏡的實際末幀', (t) => {
+  const r = run(t, { plan: true, editEp: (e) => { shot(e, 'EP01-002').refs = ['定稿的窗框照片']; } });
+  const plan = JSON.parse(r.file('plan.json'));
+  const tasks = new Map(plan.tasks.map((x) => [x.id, x]));
+  const seen = new Set();
+  for (const task of plan.tasks) {
+    assert.ok(!seen.has(task.id));
+    for (const i of task.inputs) assert.ok(seen.has(i.taskId), task.id + ' → ' + i.taskId);
+    seen.add(task.id);
+  }
+  assert.equal(tasks.get('asset:S01-A 機位背景圖').inputs[0].taskId, 'asset:S01 場景定稿圖');
+  assert.equal(tasks.get('asset:C01 頭像').inputs[0].taskId, 'asset:C01-a 設定圖');
+  assert.equal(tasks.get('EP01-001:video').kind, 'still_post');
+  assert.equal(tasks.get('external:定稿的窗框照片').kind, 'external');
+  assert.equal(tasks.get('EP01-005:tail').kind, 'image_edit');
+  assert.equal(tasks.get('EP01-005:tail').inputs[0].taskId, 'EP01-005:first');
+  assert.equal(tasks.get('EP01-005:video').kind, 'video_i2v');
+  assert.ok(tasks.get('EP01-005:video').inputs.some((i) => i.role === 'last_frame' && i.taskId === 'EP01-005:tail'));
+  assert.equal(tasks.get('EP01-005:last').inputs[0].taskId, 'EP01-005:video');
+  assert.equal(tasks.get('EP01-005:last').kind, 'extract_last_frame');
+  assert.equal(plan.shots.find((x) => x.id === 'EP01-006').firstFrame, 'EP01-005:last');
+  assert.equal(tasks.get('EP01-006:video').inputs[0].taskId, 'EP01-005:last');
+  assert.equal(tasks.get('EP01-002:video').prompts.zh, promptOf(r.file('EP01-storyboard.md'), 'EP01-002', '影片提示詞'));
+});
+
+test('文生影片清單使結束狀態只進影片參考；接續鏡仍各有首幀，影片不吃首幀', (t) => {
+  const r = run(t, { plan: true, example: 'creature-fx', editBible: (b) => { b.project.video_mode = 't2v'; } });
+  const plan = JSON.parse(r.file('plan.json'));
+  const task = (id) => plan.tasks.find((x) => x.id === id);
+  assert.equal(task('EP01-008:video').kind, 'video_t2v');
+  assert.ok(task('EP01-008:video').inputs.every((i) => i.role === 'reference'));
+  assert.ok(task('EP01-008:video').inputs.some((i) => i.taskId === 'asset:F02 特效參考圖・半開'));
+  assert.ok(!task('EP01-008:first').inputs.some((i) => i.taskId === 'asset:F02 特效參考圖・半開'));
+  assert.ok(plan.shots.every((s) => s.tailFrame === null && s.firstFrame === s.id + ':first'));
+});
+
+test('單首幀模式把終點的狀態圖留作可選參考，不當輸入首幀或尾幀', (t) => {
+  const r = run(t, { plan: true, example: 'creature-fx', editBible: (b) => { b.project.use_last_frame = false; } });
+  const plan = JSON.parse(r.file('plan.json'));
+  const video = plan.tasks.find((x) => x.id === 'EP01-008:video');
+  assert.deepEqual(video.inputs, [{ role: 'first_frame', taskId: 'EP01-008:first' }]);
+  assert.deepEqual(video.optionalReferences, [{ role: 'reference', taskId: 'asset:F02 特效參考圖・半開' }]);
+  assert.equal(plan.shots.find((s) => s.id === 'EP01-008').tailFrame, null);
+  assert.match(video.prompts.zh, /結束時：[^。]+半開/);
 });
 
 test('表情延續：motion 只寫視線與身體時帶上首幀的表情；寫了表情變化就不加', (t) => {
