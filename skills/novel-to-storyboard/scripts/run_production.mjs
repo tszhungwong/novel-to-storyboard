@@ -5,12 +5,15 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { checkMedia, getFfmpeg } from './check_media.mjs';
 
 const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const json = (value) => JSON.stringify(value, null, 2);
 const fail = (message) => { throw new Error(message); };
 const exists = fs.existsSync;
 const kinds = new Set(['image', 'image_edit', 'video_i2v', 'video_t2v', 'extract_last_frame', 'still_post', 'external']);
+const isVideo = (kind) => ['video_i2v', 'video_t2v', 'still_post'].includes(kind);
+const mediaValidation = 1;
 
 function fingerprint(file) {
   const fd = fs.openSync(file, 'r');
@@ -20,48 +23,6 @@ function fingerprint(file) {
     let count;
     while ((count = fs.readSync(fd, buffer, 0, buffer.length, null))) digest.update(buffer.subarray(0, count));
     return digest.digest('hex');
-  } finally { fs.closeSync(fd); }
-}
-
-function checkMedia(file, video) {
-  const fd = fs.openSync(file, 'r');
-  const head = Buffer.alloc(32);
-  let size;
-  try { size = fs.readSync(fd, head, 0, head.length, 0); } finally { fs.closeSync(fd); }
-  const hex = head.toString('hex');
-  const ascii = head.toString('ascii');
-  const ok = video
-    ? ascii.slice(4, 8) === 'ftyp' || hex.startsWith('1a45dfa3')
-    : hex.startsWith('89504e470d0a1a0a') || hex.startsWith('ffd8ff') || ascii.slice(8, 12) === 'WEBP';
-  if (size < 12 || !ok) fail(video ? '預期本機 MP4/MOV/WebM 影片' : '預期本機 PNG/JPEG/WebP 圖片');
-  if (video && ascii.slice(4, 8) === 'ftyp') checkMovieBoxes(file);
-  if (video && process.env.FFMPEG_PATH) {
-    const decoded = spawnSync(process.env.FFMPEG_PATH, ['-nostdin','-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-'],
-      { encoding: 'utf8' });
-    if (decoded.status !== 0) fail(decoded.error?.message || decoded.stderr || '影片解碼失敗');
-  }
-}
-
-// A writer can create ftyp and mdat long before the movie index (moov) exists.
-function checkMovieBoxes(file) {
-  const fd = fs.openSync(file, 'r');
-  try {
-    const end = fs.fstatSync(fd).size, head = Buffer.alloc(16);
-    let movie = false, media = false, pos = 0;
-    while (pos < end) {
-      if (fs.readSync(fd, head, 0, 8, pos) !== 8) fail('影片容器尚未寫完');
-      const type = head.toString('ascii', 4, 8);
-      let size = head.readUInt32BE(0), header = 8;
-      if (size === 1) {
-        if (fs.readSync(fd, head, 8, 8, pos + 8) !== 8) fail('影片容器尚未寫完');
-        size = Number(head.readBigUInt64BE(8)); header = 16;
-      } else if (!size) size = end - pos;
-      if (!Number.isSafeInteger(size) || size < header || size > end - pos) fail('影片容器不完整');
-      if (type === 'moov' && size > header) movie = true;
-      if (type === 'mdat' && size > header) media = true;
-      pos += size;
-    }
-    if (!movie || !media) fail('影片缺少索引或媒體資料，請等編碼完成');
   } finally { fs.closeSync(fd); }
 }
 
@@ -81,6 +42,7 @@ function loadGraph(plan, goal, selected) {
     if (!task) fail('找不到任務：' + id);
     visiting.add(id);
     for (const input of task.inputs) visit(input.taskId);
+    for (const ref of task.optionalReferences || []) visit(ref.taskId);
     visiting.delete(id);
     visited.add(id);
     order.push(task);
@@ -98,35 +60,77 @@ function loadGraph(plan, goal, selected) {
   return { order, targets };
 }
 
+function generationSignature(inputSignature, references) {
+  if (!references.length) return inputSignature;
+  return hash(JSON.stringify([inputSignature, references.map(ref => [ref.taskId, ref.digest])]));
+}
+
 function getView(graph, records, goal) {
   const byId = new Map(), checked = new Map();
+  let upgraded = false;
   for (const t of graph.order) {
     const refs = t.inputs.map(i => ({ ...i, dependency: byId.get(i.taskId) }));
+    const optionalReferences = (t.optionalReferences || []).map(ref => {
+      const { file, digest } = byId.get(ref.taskId);
+      return { ...ref, file, digest };
+    });
     const ready = refs.every(i => i.dependency.status === 'done');
     // Include the full dependency identity even when a reference is being regenerated.
     const recipeSignature = hash(JSON.stringify(t));
-    const computed = hash(JSON.stringify([t, refs.map(i => [i.dependency.signature, i.dependency.digest])]));
+    const inputSignature = hash(JSON.stringify([t, refs.map(i => [i.dependency.signature, i.dependency.digest])]));
     const record = records.get(t.id);
+    const adopted = (record?.adoptedReferences || []).map(ref =>
+      optionalReferences.find(candidate => candidate.taskId === ref.taskId) || { taskId: ref.taskId, digest: null });
+    const computed = generationSignature(inputSignature, adopted);
+    const unknownReferences = optionalReferences.length > 0 && record && !record.adoptedReferences &&
+      (record.origin === 'generated' || ['started', 'submitted'].includes(record.status));
+    if (record && !record.attemptId && (record.origin === 'generated' || ['started', 'submitted', 'failed'].includes(record.status))) {
+      record.attemptId = crypto.randomUUID();
+      upgraded = true;
+    }
     if (record?.status === 'done' && exists(record.file) && !checked.has(record.file)) checked.set(record.file, fingerprint(record.file));
-    const intact = record?.status === 'done' && checked.get(record.file) === record.digest;
+    let intact = record?.status === 'done' && checked.has(record.file) && checked.get(record.file) === record.digest;
+    let validationError;
+    if (intact && record.mediaValidation !== mediaValidation) {
+      try {
+        checkMedia(record.file, isVideo(t.kind));
+        intact = fingerprint(record.file) === record.digest;
+        if (intact) {
+          record.mediaValidation = mediaValidation;
+          upgraded = true;
+        }
+      } catch (error) {
+        intact = false;
+        validationError = error.message;
+      }
+    }
+    if (intact && unknownReferences) validationError = '舊生成紀錄缺少可選參考圖採用明細，請核對成品後綁定或 retry 重做';
     const bound = intact && record.origin === 'bound' && record.recipeSignature === recipeSignature;
     const signature = bound ? recipeSignature : computed;
     let status = 'waiting', digest = null, file = null;
-    if (intact && record.signature === signature) {
+    if (intact && !unknownReferences && record.signature === signature) {
       status = 'done'; file = record.file; digest = record.digest;
     }
-    if (record && ['started', 'submitted', 'failed'].includes(record.status)) {
-      status = record.signature === signature ? record.status : 'changed_during_job';
+    if (validationError) {
+      status = 'needs_validation';
+    } else if (record?.status === 'failed') {
+      status = 'failed';
+    } else if (record && ['started', 'submitted'].includes(record.status)) {
+      status = !unknownReferences && record.signature === signature ? record.status : 'changed_during_job';
     } else if (status !== 'done') {
-      const needsClip = ['video_i2v', 'video_t2v', 'still_post'].includes(t.kind);
+      const needsClip = isVideo(t.kind);
       if (t.kind === 'external' || (goal === 'frames' && needsClip)) status = 'needs_file';
       else if (ready) status = 'ready';
     }
-    byId.set(t.id, { id: t.id, kind: t.kind, status, signature, recipeSignature, file, digest, task: t,
+    byId.set(t.id, { id: t.id, kind: t.kind, status, signature, inputSignature, recipeSignature, file, digest, task: t,
       inputs: refs.map(({ dependency, ...input }) => ({ ...input, file: dependency.file })),
-      ...(record?.job ? { job: record.job } : {}), ...(record?.reason ? { reason: record.reason } : {}) });
+      ...(optionalReferences.length ? { optionalReferences } : {}),
+      ...(record?.adoptedReferences ? { adoptedReferences: record.adoptedReferences } : {}),
+      ...(record?.attemptId ? { attemptId: record.attemptId } : {}),
+      ...(record?.job ? { job: record.job } : {}),
+      ...(validationError ? { registeredFile: record.file, reason: validationError } : record?.reason ? { reason: record.reason } : {}) });
   }
-  return byId;
+  return { view: byId, upgraded };
 }
 
 function main() {
@@ -145,6 +149,17 @@ function main() {
   const runDir = path.resolve(option('--state-dir', planPath + '.run'));
   const provider = option('--provider', null), model = option('--model', null);
   if ((provider || model) && command !== 'start') fail('供應商與模型在 start 時記錄');
+  const attemptId = option('--attempt', null);
+  const callback = ['submitted', 'finish', 'failed', 'retry'].includes(command);
+  if (callback && !attemptId) fail(command + ' 需要送件時保存的 --attempt 嘗試 ID');
+  if (!callback && attemptId) fail(command + ' 不接受 --attempt');
+  const useReferences = new Set();
+  while (args.includes('--use-ref')) {
+    if (command !== 'start') fail('採用的參考圖在 start 時記錄');
+    const ref = option('--use-ref');
+    if (useReferences.has(ref)) fail('重複選用參考圖：' + ref);
+    useReferences.add(ref);
+  }
   const plan = JSON.parse(fs.readFileSync(planPath, 'utf8').replace(/^\uFEFF/, ''));
   const graph = loadGraph(plan, goal, selected);
   fs.mkdirSync(runDir, { recursive: true });
@@ -157,54 +172,73 @@ function main() {
   }
   try {
     fs.writeFileSync(lockFd, json({ pid: process.pid, host: os.hostname() }));
-    const data = exists(state) ? JSON.parse(fs.readFileSync(state, 'utf8')) : { version: 1, episode: plan.episode, records: [] };
-    if (data.version !== 1 || data.episode !== plan.episode) fail('狀態檔的版本或集數不符');
+    const data = exists(state) ? JSON.parse(fs.readFileSync(state, 'utf8')) : { version: 2, episode: plan.episode, records: [] };
+    if (![1, 2].includes(data.version) || data.episode !== plan.episode) fail('狀態檔的版本或集數不符');
     const records = new Map(data.records);
-    const view = getView(graph, records, goal);
+    function persist() {
+      const temp = state + '.' + crypto.randomBytes(8).toString('hex');
+      try {
+        fs.writeFileSync(temp, json({ ...data, version: 2, records: [...records] }) + '\n', { flag: 'wx' });
+        fs.renameSync(temp, state);
+      } finally { if (exists(temp)) fs.unlinkSync(temp); }
+    }
+    const { view, upgraded } = getView(graph, records, goal);
     const needed = new Set();
     function need(id) {
       const item = view.get(id);
       if (needed.has(id) || item.status === 'done') return;
       needed.add(id);
-      if (item.status !== 'needs_file') item.inputs.forEach(i => need(i.taskId));
+      if (!['needs_file', 'needs_validation'].includes(item.status)) item.inputs.forEach(i => need(i.taskId));
     }
     graph.targets.forEach(need);
     if (command === 'next' || command === 'status') {
       if (args.length) fail('多餘參數：' + args.join(' '));
+      if (upgraded) persist();
       const tasks = [...view.values()];
       const complete = [...graph.targets].every(id => view.get(id).status === 'done');
       if (command === 'next') {
         const pending = tasks.filter(t => needed.has(t.id));
-        const active = pending.find(t => ['submitted', 'started', 'failed', 'changed_during_job'].includes(t.status));
+        const active = pending.find(t => ['submitted', 'started', 'failed', 'changed_during_job', 'needs_validation'].includes(t.status));
         const next = active || pending.find(t => t.status === 'ready') || pending.find(t => t.status === 'needs_file');
         return { complete, next: complete ? null : next, outputs: complete ? [...graph.targets].map(id => view.get(id).file) : [] };
       }
-      return { complete, tasks: tasks.map(({ id, status, file, job, reason }) => ({ id, status, file, job, reason })) };
+      return { complete, tasks: tasks.map(({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences }) =>
+        ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences })) };
     }
     const id = args.shift(), current = view.get(id);
     if (!current) fail('任務不在所選範圍內：' + id);
     const old = records.get(id);
+    if (callback && attemptId !== old?.attemptId) fail('嘗試 ID 不符；此回報不屬於目前的任務');
     const { signature } = current;
     const expect = (...allowed) => { if (!allowed.includes(current.status)) fail(id + ' 當前狀態：' + current.status); };
     function saveFile(file, origin) {
       const absolute = path.resolve(file);
-      checkMedia(absolute, ['video_i2v','video_t2v','still_post'].includes(current.kind));
+      const digest = fingerprint(absolute);
+      checkMedia(absolute, isVideo(current.kind));
+      if (digest !== fingerprint(absolute)) fail('驗收期間檔案已改動，請等寫入完成');
       records.set(id, { signature: origin === 'bound' ? current.recipeSignature : signature,
-        recipeSignature: current.recipeSignature, status: 'done', file: absolute, digest: fingerprint(absolute), origin,
-        ...(origin === 'generated' ? { provider: old.provider, model: old.model, job: old.job } : {}) });
+        recipeSignature: current.recipeSignature, status: 'done', file: absolute, digest, origin, mediaValidation,
+        ...(origin === 'generated' ? { provider: old.provider, model: old.model, job: old.job,
+          attemptId: old.attemptId, adoptedReferences: old.adoptedReferences || [] } : {}) });
     }
     switch (command) {
-      case 'start':
+      case 'start': {
         expect('ready');
         if (!needed.has(id)) fail('目前選取的交付範圍不需要此任務');
         if (args.shift() !== signature) fail('清單或依賴已更新，請重新讀取 next');
         if (current.kind === 'extract_last_frame') fail('抽幀請用 extract');
-        records.set(id, { signature, status: 'started', provider, model });
+        const adoptedReferences = (current.optionalReferences || []).filter(ref => useReferences.has(ref.taskId));
+        if (adoptedReferences.length !== useReferences.size) fail('選用的參考圖不在本任務的候選清單');
+        for (const ref of adoptedReferences) if (!ref.file || !ref.digest) fail('選用的參考圖尚未驗收：' + ref.taskId);
+        records.set(id, { signature: generationSignature(current.inputSignature, adoptedReferences),
+          status: 'started', attemptId: crypto.randomUUID(), provider, model, adoptedReferences });
         break;
+      }
       case 'submitted': {
         const job = args.shift(); if (!job?.trim()) fail('缺少生成服務任務 ID');
-        if (current.status === 'submitted' && job === old.job) break;
-        expect('started');
+        if (job === old.job) break;
+        // A recipe edit cannot undo a provider's acceptance of this exact attempt.
+        if (old.status !== 'started') fail(id + ' 已結束或已登記其他服務任務');
         records.set(id, { ...old, status: 'submitted', job });
         break;
       }
@@ -216,17 +250,18 @@ function main() {
         break;
       }
       case 'bind':
-        expect('ready', 'needs_file', 'done', 'waiting');
+        expect('ready', 'needs_file', 'needs_validation', 'done', 'waiting');
         saveFile(args.shift() || fail('缺少已定稿的本機檔案'), 'bound');
         break;
       case 'failed': {
-        expect('started', 'submitted', 'changed_during_job');
         const reason = args.shift() || fail('缺少失敗原因');
-        records.set(id, { ...old, signature, status: 'failed', reason });
+        if (current.status === 'failed' && old.reason === reason) break;
+        expect('started', 'submitted', 'changed_during_job');
+        records.set(id, { ...old, status: 'failed', reason });
         break;
       }
       case 'retry':
-        expect('failed');
+        expect('failed', 'needs_validation');
         records.delete(id);
         break;
       case 'extract': {
@@ -234,8 +269,8 @@ function main() {
         if (current.kind !== 'extract_last_frame' || current.inputs.length !== 1) fail('此任務不是單一影片抽幀');
         const source = current.inputs[0].file;
         const out = path.join(runDir, hash(id + signature) + '.png');
-        const result = spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-nostdin', '-v','error','-y','-i',source,
-          '-map','0:v:0','-an','-vsync','0','-update','1',out], { encoding:'utf8' });
+        const result = spawnSync(getFfmpeg(), ['-nostdin', '-v','error','-y','-i',source,
+          '-map','0:V:0','-an','-vsync','0','-update','1',out], { encoding:'utf8' });
         if (result.status !== 0) fail(result.error?.message || result.stderr || 'ffmpeg 抽幀失敗');
         saveFile(out, 'extracted');
         break;
@@ -243,10 +278,10 @@ function main() {
       default: fail('未知命令：' + command);
     }
     if (args.length) fail('多餘參數：' + args.join(' '));
-    const temp = state + '.' + crypto.randomBytes(8).toString('hex');
-    fs.writeFileSync(temp, json({ ...data, records: [...records] }) + '\n', { flag: 'wx' });
-    fs.renameSync(temp, state);
-    return { id, status: records.get(id)?.status || 'reset', file: records.get(id)?.file };
+    persist();
+    const saved = records.get(id);
+    return { id, status: saved?.status || 'reset', file: saved?.file, attemptId: saved?.attemptId,
+      ...(command === 'start' ? { adoptedReferences: saved.adoptedReferences } : {}) };
   } finally { fs.closeSync(lockFd); fs.unlinkSync(lock); }
 }
 
