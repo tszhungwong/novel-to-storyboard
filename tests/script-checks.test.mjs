@@ -80,6 +80,11 @@ test('#12：沒寫 cast 要警告；cast 是空的、動作卻寫到角色也要
     },
   });
   assert.match(b.checks, /\[警告\] EP01-001：cast 是空的，但 action 或 motion 寫到了/);
+  // 標明畫外的人不在畫面裡：不用放進 cast；同一句裡畫面內的人照樣要警告
+  const off = (action) => run(t, { editEp: (e) => { Object.assign(e.shots[0], { cast: [], action, motion: '信封上的光慢慢暗下來' }); } }).checks;
+  assert.doesNotMatch(off('桌上的信封；畫外陳嶼問她拆了沒'), /cast 是空的/);
+  assert.doesNotMatch(off('the envelope on the table; off-screen, 陳嶼 asks if she opened it'), /cast 是空的/);
+  assert.match(off('林晚盯著信封；畫外陳嶼問她拆了沒'), /cast 是空的，但 action 或 motion 寫到了「林晚」/);
 });
 
 test('#13：line 寫成字串要警告', (t) => {

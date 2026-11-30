@@ -982,11 +982,13 @@ function mentionsPerson(v) {
   return '';
 }
 
-/** 動作裡有沒有寫到某個角色的名字或短稱：cast 是空的鏡頭，提示詞不會寫出那個角色。 */
+// 標明在畫面外的子句（「畫外白素逼他簽」「off-screen, the woman says…」）：寫到的人不在畫面裡，不算入鏡
+const OFFSCREEN_CLAUSE_RE = /[^，。；、,;.]*(?:畫外|画外|off[- ]?screen|voice[- ]?over)(?:\s*[,，:：]\s*)?[^，。；、,;.]*/gi;
+/** 動作裡有沒有寫到某個角色的名字或短稱：cast 是空的鏡頭，提示詞不會寫出那個角色。標明畫外的子句不算。 */
 function mentionsCharacter(vals) {
   for (const l of langs) {
     for (const v of vals) {
-      const s = pick(v, l).toLowerCase();
+      const s = pick(v, l).replace(OFFSCREEN_CLAUSE_RE, '').toLowerCase();
       if (!s) continue;
       for (const { c, vs } of charList) {
         for (const tg of [c.name, pick(c.tag, l), ...vs.map((x) => pick(x.tag, l))]) if (tg && s.includes(String(tg).toLowerCase())) return tg;
