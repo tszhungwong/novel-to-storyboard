@@ -251,7 +251,7 @@ test('10：背對鏡頭只拿掉臉上的記號，後頸的記號照寫', (t) =>
 
 // ---------- 11：首幀的組合順序寫齊 ----------
 
-test('11：prompt-writing.md 第二節的首幀順序寫到過肩鏡頭、前一鏡的畫面參照與 refs 的其他圖', () => {
+test('11：prompt-writing.md「腳本怎麼組合」的首幀順序寫到過肩鏡頭、前一鏡的畫面參照與 refs 的其他圖', () => {
   const line = doc('prompt-writing.md').split('\n').find((l) => l.startsWith('- **首幀圖像**'));
   assert.match(line, /構圖與光線參照圖N/);
   assert.match(line, /背景與光線參照圖N/);
@@ -316,8 +316,8 @@ test('14：拉遠露出 cast 裡沒有的人：他的設定圖列在尾幀參考
 
 // ---------- 15、16：文件 ----------
 
-test('15：fields.md 的 partial 說明只露肩背時填片段', () => {
-  const row = doc('fields.md').split('\n').find((l) => l.startsWith('| `partial` |'));
+test('15：fields-shots.md 的 partial 說明只露肩背時填片段', () => {
+  const row = doc('fields-shots.md').split('\n').find((l) => l.startsWith('| `partial` |'));
   assert.match(row, /只露肩背時改填片段（「只露出肩背的…」）/);
 });
 
