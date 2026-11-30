@@ -23,7 +23,7 @@
  * 同一個鏡號的好幾列都保留；內容有變才把舊檔備份到 out/備份/；已經不在分鏡裡的鏡頭，紀錄移到 <檔名>-已移除.csv。
  * 分鏡檔的 episode 和檔名的集數對不上時不寫分鏡的產出，免得蓋掉別一集。
  *
- * 沒有外部相依，Node 16 以上即可。欄位定義見 references/fields.md。
+ * 沒有外部相依，Node 16 以上即可。欄位定義見 references/fields-bible.md（設定檔、分集表、分集劇本）與 references/fields-shots.md（分鏡檔）。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -545,7 +545,7 @@ if (PHOTO) {
     plate: 'empty background plate photo, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus',
   });
 }
-// ---------- 用詞表（定義與用法見 references/fields.md 的「用詞」） ----------
+// ---------- 用詞表（定義與用法見 references/vocab.md） ----------
 // 景別（size）只管取景範圍。「中景」「近景」這些詞各地用法不同，生成工具也各自解讀，
 // 所以畫面裡有完整入鏡的人物時，腳本會把取景範圍一起寫進提示詞（zhBody／enBody）。
 const SIZES = {
@@ -3102,7 +3102,7 @@ if (series) {
     if (!e.source) warn(id, '缺少 source（對應大綱的哪一段）；沒有它，使用者很難核對有沒有漏劇情');
     if (!e.logline) warn(id, '缺少 logline（一句話劇情）');
     for (const [k, name] of [['hook', 'hook（鉤子：前三秒的畫面）'], ['payoff', 'payoff（爽點或核心事件）'], ['cliff', 'cliff（卡點：結尾留給觀眾的問題）']]) {
-      if (!e[k]) warn(id, `缺少 ${name}；每一集都要回答這一題，見 outline-to-episodes 技能第三節`);
+      if (!e[k]) warn(id, `缺少 ${name}；每一集都要回答這一題，見 outline-to-episodes 技能的「每一集回答四個問題」`);
     }
     if (e.cliff && !/[？?][」』"”']?\s*$/.test(String(e.cliff).trim())) hint(id, 'cliff 只寫了最後發生什麼，沒有寫出觀眾心裡的問題；在最後一個畫面後面接一句問題（「外婆為什麼要押她的記憶？」），寫劇本和拆鏡時才知道要停在誰的反應上');
     if (e.cliff_type && !CLIFF_TYPES.includes(e.cliff_type)) hint(id, `cliff_type「${e.cliff_type}」不在分類裡（${CLIFF_TYPES.join('、')}）`);
@@ -3157,7 +3157,7 @@ if (scriptText != null) {
     if (!names.has(who)) hint(where, `說話者「${who}」不是設定檔裡的角色名稱，也不是「旁白」；名字打錯了，或這個角色還沒寫進 bible.json（只出聲音、不入鏡的角色可以不登記）`);
     if (sec > 5) hint(where, `「${[...text].slice(0, 12).join('')}…」約需 ${sec.toFixed(1)} 秒，一鏡講不完；拆成兩句，中間插一個反應鏡頭`);
   });
-  const fmt = 'outline-to-episodes 技能第四節';
+  const fmt = 'outline-to-episodes 技能的「分集劇本」';
   if (!scriptStats.lines && !scriptStats.visuals) err('劇本', `沒有讀到任何畫面（△ 開頭）或台詞（角色名：台詞）；格式見 ${fmt}`);
   else if (!scriptStats.scenes) warn('劇本', `沒有讀到場標（## 第 1 場　地點　時段　內外）；格式見 ${fmt}`);
   const missingTop = ['鉤子', '爽點', '卡點'].filter((k) => !new RegExp(`^\\s*[-*]\\s*${k}[：:]`, 'm').test(scriptText));
@@ -3170,7 +3170,7 @@ if (scriptText != null) {
       warn('劇本', `台詞與旁白約需 ${Math.round(s)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒的四分之三；鉤子畫面、反應鏡頭和停頓沒有空間，拆鏡後幾乎一定超長，先刪句子`);
     }
     else if (s < EP_LEN[0] * 0.6) {
-      hint('劇本', `台詞與旁白約 ${Math.round(s)} 秒，單集至少 ${EP_LEN[0]} 秒；台詞大約要佔單集的四分之三（約 ${Math.round(EP_LEN[0] * 0.75)} 秒，見 outline-to-episodes 第三節）。太短的話拆鏡後撐不到下限：補一段戲、反應或台詞，不要用放慢的鏡頭撐`);
+      hint('劇本', `台詞與旁白約 ${Math.round(s)} 秒，單集至少 ${EP_LEN[0]} 秒；台詞大約要佔單集的四分之三（約 ${Math.round(EP_LEN[0] * 0.75)} 秒，見 outline-to-episodes 技能的「一集裝得下多少」）。太短的話拆鏡後撐不到下限：補一段戲、反應或台詞，不要用放慢的鏡頭撐`);
     }
   } else {
     hint('project.episode_length', '設定檔沒有 episode_length（單集長度）；填了才能比較台詞長度和單集長度');

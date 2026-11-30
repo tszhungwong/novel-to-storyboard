@@ -57,7 +57,7 @@ codex plugin add novel-to-storyboard@novel-to-storyboard
 .codex-plugin/        Codex 的 plugin 設定
 .agents/plugins/      Codex 的 marketplace 設定
 skills/
-  novel-to-storyboard/  核心技能：SKILL.md、references/、scripts/build_storyboard.mjs、examples/
+  novel-to-storyboard/  核心技能：SKILL.md、references/（問參數、欄位、用詞、拆鏡方法、提示詞寫法⋯）、scripts/build_storyboard.mjs、examples/
   outline-to-episodes/  大綱轉分集：SKILL.md、examples/
   storyboard-fix/       換工具、修改、生成結果不對：SKILL.md
 agents/               Claude Code 的三個審查代理
@@ -119,7 +119,7 @@ node --test
 - `workflow-checks.test.mjs`：分集表的 `source_type`、一場一場寫的途中不叫人補鏡頭、usage 說明。
 - `prompt-interactions.test.mjs`：上面幾項之間的交互：t2v 的表情子句、眼睛按人判斷、拉遠露出的人、驗收重點、影片的參考圖寫法（`video_ref_mode`）等。
 - `hook.test.mjs`：自動檢查的 hook：只檢查改到的那一集、改了 bible.json 時連帶檢查最近改過的幾集、沒問題時不出聲、同樣的錯誤只列一次、時間上限、Codex 的 apply_patch。
-- `docs-sync.test.mjs`：`references/fields.md` 的欄位與用詞表和腳本認得的一致；只改了一邊會失敗。
+- `docs-sync.test.mjs`：`references/fields-bible.md`、`fields-shots.md` 的欄位與 `vocab.md` 的用詞表和腳本認得的一致；只改了一邊會失敗。
 - `examples.test.mjs`：每個範例重新產生一次，和 repo 裡的 `out/` 比對。改了腳本卻沒重跑範例，這裡會失敗：照上一節的指令重跑，再把 `out/` 一起提交。
 - `plugin.test.mjs`：三份 manifest 的版號一致，技能與代理的名稱和檔名對得上。發新版時三份的 `version` 要一起改。
 - `reviewer-defects.test.mjs`：審查代理埋錯測試的資料（`tests/reviewer-defects/defects.json`）還套得上現在的範例，而且每一條埋的錯腳本都抓不到。不跑審查代理本身，見下一節。
@@ -147,7 +147,7 @@ node tests/coverage-gate.mjs
    node tests/reviewer-defects/build.mjs <工作區>/run-b --clean
    ```
 
-2. 兩份各開三個審查代理（Claude Code 裝了這個 plugin 時用 `storyboard-camera-reviewer`、`storyboard-acting-reviewer`、`storyboard-art-reviewer`；其他環境開一般的子代理，給它代理檔的內容），照 SKILL.md 第七步的交辦方式給完整路徑：審查檔、`bible.json`、`EP01.json`、`out/EP01-storyboard.md`（美術加 `out/settings.md`）。不要給 `defects.json` 的路徑，也不要說這是測試。
+2. 兩份各開三個審查代理（Claude Code 裝了這個 plugin 時用 `storyboard-camera-reviewer`、`storyboard-acting-reviewer`、`storyboard-art-reviewer`；其他環境開一般的子代理，給它代理檔的內容），照核心 SKILL.md「檢查與審查」的交辦方式給完整路徑：審查檔、`bible.json`、`EP01.json`、`out/EP01-storyboard.md`（美術加 `out/settings.md`）。不要給 `defects.json` 的路徑，也不要說這是測試。
 3. 對照 `defects.json` 的 `expect` 判定每一條有沒有抓到；埋錯那份多報的、和對照組都報的，分開記。
 
 改了審查檔、代理檔或參考文件之後重跑一次。範例改了、`reviewer-defects.test.mjs` 失敗時，照訊息更新 `defects.json` 的 `from`；如果腳本新加的檢查抓得到某一條，把那一條換掉。
