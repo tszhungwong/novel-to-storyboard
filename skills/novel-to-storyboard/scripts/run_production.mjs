@@ -34,6 +34,35 @@ function checkMedia(file, video) {
     ? ascii.slice(4, 8) === 'ftyp' || hex.startsWith('1a45dfa3')
     : hex.startsWith('89504e470d0a1a0a') || hex.startsWith('ffd8ff') || ascii.slice(8, 12) === 'WEBP';
   if (size < 12 || !ok) fail(video ? '預期本機 MP4/MOV/WebM 影片' : '預期本機 PNG/JPEG/WebP 圖片');
+  if (video && ascii.slice(4, 8) === 'ftyp') checkMovieBoxes(file);
+  if (video && process.env.FFMPEG_PATH) {
+    const decoded = spawnSync(process.env.FFMPEG_PATH, ['-nostdin','-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-'],
+      { encoding: 'utf8' });
+    if (decoded.status !== 0) fail(decoded.error?.message || decoded.stderr || '影片解碼失敗');
+  }
+}
+
+// A writer can create ftyp and mdat long before the movie index (moov) exists.
+function checkMovieBoxes(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const end = fs.fstatSync(fd).size, head = Buffer.alloc(16);
+    let movie = false, media = false, pos = 0;
+    while (pos < end) {
+      if (fs.readSync(fd, head, 0, 8, pos) !== 8) fail('影片容器尚未寫完');
+      const type = head.toString('ascii', 4, 8);
+      let size = head.readUInt32BE(0), header = 8;
+      if (size === 1) {
+        if (fs.readSync(fd, head, 8, 8, pos + 8) !== 8) fail('影片容器尚未寫完');
+        size = Number(head.readBigUInt64BE(8)); header = 16;
+      } else if (!size) size = end - pos;
+      if (!Number.isSafeInteger(size) || size < header || size > end - pos) fail('影片容器不完整');
+      if (type === 'moov' && size > header) movie = true;
+      if (type === 'mdat' && size > header) media = true;
+      pos += size;
+    }
+    if (!movie || !media) fail('影片缺少索引或媒體資料，請等編碼完成');
+  } finally { fs.closeSync(fd); }
 }
 
 function loadGraph(plan, goal, selected) {
