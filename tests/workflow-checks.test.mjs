@@ -94,6 +94,60 @@ for (const c of CASES) {
   });
 }
 
+test('分批恢復保留同場缺口；正式驗收也檢查尚未完成的後半場', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-beats-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const episode = readJson(path.join(EXAMPLES, 'EP01.json'));
+  episode.shots = episode.shots.filter((s) => ['1.1', '1.3'].includes(s.beat));
+  const file = path.join(dir, 'EP01.json');
+  fs.writeFileSync(file, JSON.stringify(episode));
+  const bible = readJson(path.join(EXAMPLES, 'bible.json'));
+  bible.project.episode_length = [60, 90];
+  const bibleFile = path.join(dir, 'bible.json');
+  fs.writeFileSync(bibleFile, JSON.stringify(bible));
+  const args = [SCRIPT, bibleFile, file, '--out', dir];
+  const check = (...options) => spawnSync(process.execPath, [...args, ...options], { encoding: 'utf8' });
+  const draft = check('--partial');
+  assert.equal(draft.status, 0, draft.stdout + draft.stderr);
+  assert.match(draft.stdout, /分批草稿目前/);
+  assert.match(draft.stdout, /節拍 2「.*沒有任何鏡頭/);
+  assert.doesNotMatch(draft.stdout, /節拍 4「.*沒有任何鏡頭/);
+  assert.match(check().stdout, /節拍 4「.*沒有任何鏡頭/);
+  assert.equal(check('--partial', '--production-plan', path.join(dir, 'plan.json')).status, 2);
+});
+
+test('跨集重建沿用各集工具，更新共用角色且保留另一集的輸出', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-profiles-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const source = path.join(EXAMPLES, 'multi-scene');
+  const bible = readJson(path.join(source, 'bible.json'));
+  const bibleFile = path.join(dir, 'bible.json');
+  const read = (name) => fs.readFileSync(path.join(dir, name), 'utf8');
+  const build = (name) => {
+    const r = spawnSync(process.execPath, [SCRIPT, bibleFile, path.join(source, name + '.json'), '--out', dir], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  };
+  fs.writeFileSync(bibleFile, JSON.stringify(bible));
+  build('EP01');
+  const oldSettings = read('settings.md');
+  build('EP02');
+  assert.equal(read('settings.md'), oldSettings);
+  assert.match(read('EP02-storyboard.md'), /EP02-settings\.md/);
+  assert.match(read('EP02-settings.md'), /可靈 4\.0/);
+  assert.match(read('EP02-shots.csv'), /@Image1/);
+  assert.doesNotMatch(read('EP01-shots.csv'), /@Image1/);
+  const priorCast = bible.characters[0].look;
+  bible.characters[0].look = (priorCast.zh || priorCast) + '，深棕色眼睛';
+  fs.writeFileSync(bibleFile, JSON.stringify(bible));
+  build('EP02');
+  const episodeAssets = read('EP02-tool-assets.csv');
+  assert.match(episodeAssets, /深棕色眼睛/);
+  build('EP01');
+  assert.equal(read('EP02-tool-assets.csv'), episodeAssets);
+  assert.match(read('assets.csv'), /深棕色眼睛/);
+  assert.match(read('settings.md'), /即夢 Seedance/);
+});
+
 test('用法說明列出 animatic.csv 與 .srt', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8' });
   assert.equal(r.status, 0);

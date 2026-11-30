@@ -18,7 +18,7 @@ const O = path.join(ROOT, 'skills', 'outline-to-episodes', 'examples');
 const EXAMPLES = [
   ['novel-to-storyboard/examples', path.join(N, 'bible.json'), [path.join(N, 'EP01.json')], path.join(N, 'out')],
   ...['creature-fx', 'en-action', 'live-action'].map((x) => [`novel-to-storyboard/examples/${x}`, path.join(N, x, 'bible.json'), [path.join(N, x, 'EP01.json')], path.join(N, x, 'out')]),
-  ['novel-to-storyboard/examples/multi-scene', path.join(N, 'multi-scene', 'bible.json'), ['EP01.json', 'EP02.json'].map((f) => path.join(N, 'multi-scene', f)), path.join(N, 'multi-scene', 'out')],
+  ['novel-to-storyboard/examples/multi-scene', path.join(N, 'multi-scene', 'bible.json'), ['series.json', 'EP01.json', 'EP02.json'].map((f) => path.join(N, 'multi-scene', f)), path.join(N, 'multi-scene', 'out')],
   ['outline-to-episodes/examples', path.join(O, 'bible.json'), [path.join(O, 'series.json')], path.join(O, 'out')],
 ];
 // Windows 的 git 可能把 .md 取出成 CRLF；比的是內容，不比換行符號

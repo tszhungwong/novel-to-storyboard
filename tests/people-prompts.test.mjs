@@ -123,7 +123,9 @@ test('M3：後配口型的說話者與旁白鏡頭裡的人，延續句拿掉張
   assert.match(narr, /表情維持首幀的樣子：眼睛睜大，眉頭微皺。/);
   assert.match(narr, /人物嘴唇自然閉合，沒有說話/);
   // 後配口型的說話者：嘴角的淺笑與閉著的嘴和「嘴唇保持閉合」不打架，照留
-  const live = promptOf(run(t, { example: 'live-action' }).file('EP01-storyboard.md'), 'EP01-008', '影片提示詞（中文）');
+  const live = promptOf(run(t, { example: 'live-action', editEp: (e) => {
+    shot(e, 'EP01-008').motion = { zh: '戴細框眼鏡的灰髮中年男子站定，停一拍後鞠躬', en: 'the grey-haired man stands still, pauses, then bows' };
+  } }).file('EP01-storyboard.md'), 'EP01-008', '影片提示詞（中文）');
   assert.match(live, /表情維持首幀的樣子：眼神放低，嘴角帶著客氣的淺笑，嘴唇閉著/);
 });
 

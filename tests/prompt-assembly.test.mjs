@@ -79,14 +79,14 @@ test('#50：推近的尾幀先裁切、拉遠先擴圖、搖先往那一側擴�
   assert.match(promptOf(md, 'EP01-007', '尾幀提示詞'), /先向左側擴圖/);
 });
 
-test('#50：升降這類改變透視的運鏡不出尾幀，結束的樣子寫進影片提示詞；下一鏡接續時從首幀圖接', (t) => {
+test('#50：升降這類改變透視的運鏡不出尾幀，結束的樣子寫進影片提示詞；下一鏡粗剪用首幀暫代，正式接續取影片末幀', (t) => {
   const r = run(t, { editEp: (e) => { shot(e, 'EP01-005').camera = '搖臂上升'; } });
   const md = r.file('EP01-storyboard.md');
   assert.equal(promptOf(md, 'EP01-005', '尾幀提示詞'), null);
   assert.match(sectionOf(md, 'EP01-005'), /- 尾幀：不出尾幀/);
   assert.match(promptOf(md, 'EP01-005', '影片提示詞'), /結束時：/);
   const animatic = r.file('EP01-animatic.csv');
-  assert.match(animatic, /"EP01-006"[^\n]*"EP01-005 的首幀圖"/);
+  assert.match(animatic, /"EP01-006"[^\n]*"EP01-005 的首幀圖（粗剪暫代，正式首幀取前段影片末幀）"/);
 });
 
 test('#51：有尾幀或下一鏡接續的鏡頭，只裁開頭', (t) => {
@@ -363,7 +363,9 @@ test('單首幀模式把終點的狀態圖留作可選參考，不當輸入首�
 });
 
 test('表情延續：motion 只寫視線與身體時帶上首幀的表情；寫了表情變化就不加', (t) => {
-  const a = run(t, { example: 'live-action' });
+  const a = run(t, { example: 'live-action', editEp: (e) => {
+    shot(e, 'EP01-008').motion = { zh: '戴細框眼鏡的灰髮中年男子站定，停一拍後鞠躬', en: 'the grey-haired man stands still, pauses, then bows' };
+  } });
   const p = promptOf(a.file('EP01-storyboard.md'), 'EP01-008', '影片提示詞（中文）');
   assert.match(p, /戴細框眼鏡的灰髮中年男子的表情維持首幀的樣子：眼神放低，嘴角帶著客氣的淺笑，嘴唇閉著/);
   assert.match(promptOf(a.file('EP01-storyboard.md'), 'EP01-008', '影片提示詞（English）'), /holds the expression from the first frame: eyes lowered politely/);

@@ -84,8 +84,8 @@
             "en": "a white wool suit jacket over a black silk top"
           },
           "state": {
-            "zh": "白色羊毛西裝外套的翻領到前襟一片顏色變深的濕痕，帶著淡淡的金黃色，布料表面掛著幾顆酒珠",
-            "en": "a darkened wet patch with a faint golden tinge running from the lapels down the front of the white wool jacket, beads of champagne clinging to the fabric"
+            "zh": "白色羊毛外套的右翻領至同側前襟有一片淡金色濕痕，布料顏色變深，邊緣掛著幾顆酒珠；肩背仍乾燥",
+            "en": "a faint gold wet patch darkens the right lapel and the jacket front directly below it, with beads of champagne at its edge; the shoulders and back remain dry"
           }
         }
       ],
@@ -189,8 +189,8 @@
       "id": "S01",
       "name": "酒店宴會廳入口",
       "space": {
-        "zh": "五星級酒店宴會廳的入口，兩扇高大的雙開木門敞開，門外是鋪著深紅地毯的走廊，門內是挑高的宴會廳，天花板垂著水晶吊燈，門內靠牆有一張鋪白布的簽到台",
-        "en": "the entrance of a five-star hotel banquet hall, tall double wooden doors standing open onto a corridor with deep red carpet, a high-ceilinged hall inside with crystal chandeliers, a sign-in table draped in white cloth against the wall just inside the doors"
+        "zh": "兩扇高大的木門連接酒店走廊與挑高宴會廳。從走廊進門，右手牆邊是鋪白布的簽到台；再往廳內，白布圓桌分列在中央走道兩旁，桌上擺著高腳杯與白餐巾，走道上方懸著水晶吊燈。門外的深紅地毯沿走廊延伸，壁燈沿走廊牆面排開。",
+        "en": "Tall wooden double doors open from the hotel corridor into a high-ceilinged banquet hall. Entering from the corridor, the white-draped sign-in table stands against the wall on the right. Farther inside, round tables with white cloths, stemware and white napkins flank the centre aisle beneath crystal chandeliers. Beyond the threshold, a deep red carpet runs along the corridor beneath a row of wall sconces."
       },
       "light": {
         "zh": "水晶吊燈的暖黃光從上方柔和地灑下，門外的走廊較暗",
@@ -201,16 +201,16 @@
         "en": "night, interior"
       },
       "palette": {
-        "zh": "暗部偏深棕，點綴色是地毯的深紅",
-        "en": "shadows leaning deep brown, the deep red of the carpet as the accent"
+        "zh": "吊燈照亮的白布帶一點奶油色，暗部偏深棕",
+        "en": "chandelier light gives the whites a cream tint; the shadows lean deep brown"
       },
       "ambient": {
         "zh": "背景的賓客有細微的動作，換一下重心、手裡的酒杯輕輕晃動，水晶吊燈的光在杯子上微微閃動",
         "en": "the guests in the background shift their weight and their glasses sway slightly, the chandelier light glints softly on the glasses"
       },
       "detail": {
-        "zh": "木門有深色的拼花與黃銅把手，地毯的絨毛被踩得有點倒伏，牆上是淺金色的絲質壁布",
-        "en": "dark parquet inlay and brass handles on the doors, carpet pile slightly flattened by footsteps, pale gold silk wallcovering"
+        "zh": "深色木門有拼花與黃銅把手，廳內牆面裱淺金色絲質壁布；門檻外側的深紅地毯才看得到被踩倒的絨毛",
+        "en": "dark inlaid wood and brass handles on the doors, pale gold silk on the hall walls, flattened pile on the deep red carpet just outside the threshold"
       }
     }
   ],

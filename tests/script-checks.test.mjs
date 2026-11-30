@@ -160,7 +160,7 @@ test('#17：不認得的欄位要警告，放錯層的說明要放到 cast；底
   assert.doesNotMatch(r.checks, /不認得「_note」/);
 });
 
-test('#18：卡點的問句要在最後；119.6 秒印成 2 分 0 秒', (t) => {
+test('#18：單元結尾可閉合；119.6 秒印成 2 分 0 秒', (t) => {
   const series = readJson(path.join(OUTLINE, 'series.json'));
   series.episodes = series.episodes.slice(0, 2);
   series.episodes[0].est_seconds = 59.8;
@@ -171,7 +171,9 @@ test('#18：卡點的問句要在最後；119.6 秒印成 2 分 0 秒', (t) => {
   fs.copyFileSync(path.join(OUTLINE, 'bible.json'), path.join(dir, 'bible.json'));
   fs.writeFileSync(path.join(dir, 'series.json'), JSON.stringify(series));
   const r = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'bible.json'), path.join(dir, 'series.json')], { encoding: 'utf8' });
-  assert.match(r.stdout, new RegExp(`${series.episodes[0].episode}：cliff 只寫了最後發生什麼`));
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /cliff 只寫了最後發生什麼/);
+  assert.match(fs.readFileSync(path.join(dir, 'out', 'series.md'), 'utf8'), /她問：你是誰？門關上了。/);
   assert.match(r.stdout, /預估約 2 分 0 秒/);
   assert.doesNotMatch(r.stdout, /60 秒/);
 });

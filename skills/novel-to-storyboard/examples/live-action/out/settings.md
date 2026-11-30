@@ -32,7 +32,7 @@
 
 | 編號 | 名稱 | 短稱 | 固定外貌 | 辨識特徵 | 造型變體 | 聲線 |
 |---|---|---|---|---|---|---|
-| C01 | 沈知意 | 黑色及肩直髮的高瘦女子<br>the tall slim woman with straight shoulder-length black hair | 二十八歲左右的女性，鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，身形高瘦<br>a woman of about twenty-eight, oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, tall slim build | 右眉尾有一顆小痣<br>a small mole at the tail of her right eyebrow | C01-a（白西裝）：白色羊毛西裝外套與同色西裝褲，裡面是黑色絲質上衣，黑色尖頭低跟鞋<br>a white wool suit jacket and matching trousers over a black silk top, black pointed low heels<br>C01-b（被潑酒後）：白色羊毛西裝外套與同色西裝褲，裡面是黑色絲質上衣，黑色尖頭低跟鞋<br>a white wool suit jacket and matching trousers over a black silk top, black pointed low heels；白色羊毛西裝外套的翻領到前襟一片顏色變深的濕痕，帶著淡淡的金黃色，布料表面掛著幾顆酒珠<br>a darkened wet patch with a faint golden tinge running from the lapels down the front of the white wool jacket, beads of champagne clinging to the fabric | 二十多歲的女聲，音色偏低，說話慢而穩<br>a low, steady female voice in her late twenties |
+| C01 | 沈知意 | 黑色及肩直髮的高瘦女子<br>the tall slim woman with straight shoulder-length black hair | 二十八歲左右的女性，鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，身形高瘦<br>a woman of about twenty-eight, oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, tall slim build | 右眉尾有一顆小痣<br>a small mole at the tail of her right eyebrow | C01-a（白西裝）：白色羊毛西裝外套與同色西裝褲，裡面是黑色絲質上衣，黑色尖頭低跟鞋<br>a white wool suit jacket and matching trousers over a black silk top, black pointed low heels<br>C01-b（被潑酒後）：白色羊毛西裝外套與同色西裝褲，裡面是黑色絲質上衣，黑色尖頭低跟鞋<br>a white wool suit jacket and matching trousers over a black silk top, black pointed low heels；白色羊毛外套的右翻領至同側前襟有一片淡金色濕痕，布料顏色變深，邊緣掛著幾顆酒珠；肩背仍乾燥<br>a faint gold wet patch darkens the right lapel and the jacket front directly below it, with beads of champagne at its edge; the shoulders and back remain dry | 二十多歲的女聲，音色偏低，說話慢而穩<br>a low, steady female voice in her late twenties |
 | C02 | 許曼 | 栗色大波浪長髮的年輕女子<br>the young woman with long chestnut waves | 二十五歲左右的女性，尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細<br>a woman of about twenty-five, pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build | 一對大顆的珍珠耳環<br>a pair of large pearl earrings | C02-a（晚禮服）：香檳色緞面露肩長禮服，銀色細帶高跟鞋<br>a champagne satin off-the-shoulder evening gown, thin-strapped silver heels | 二十出頭的女聲，音調偏高，說話快，尾音上揚<br>a high, quick female voice in her early twenties that lilts up at the end |
 | C03 | 周經理 | 戴細框眼鏡的灰髮中年男子<br>the grey-haired middle-aged man in thin-framed glasses | 五十歲左右的男性，國字臉，灰白短髮梳得整齊，細框眼鏡，身形微胖<br>a man of about fifty, square face, neatly combed short grey hair, thin-framed glasses, slightly heavy build |  | C03-a（制服）：深灰色三件式西裝，白襯衫，深藍色領帶，黑色皮鞋<br>a dark grey three-piece suit, white shirt, navy tie, black leather shoes | 五十多歲的男聲，沉穩，語速慢<br>a calm, unhurried male voice in his fifties |
 
@@ -51,7 +51,7 @@
 
 | 編號 | 名稱 | 空間 | 光線 | 時間／天氣 | 色彩 | 環境的動態 |
 |---|---|---|---|---|---|---|
-| S01 | 酒店宴會廳入口 | 五星級酒店宴會廳的入口，兩扇高大的雙開木門敞開，門外是鋪著深紅地毯的走廊，門內是挑高的宴會廳，天花板垂著水晶吊燈，門內靠牆有一張鋪白布的簽到台<br>the entrance of a five-star hotel banquet hall, tall double wooden doors standing open onto a corridor with deep red carpet, a high-ceilinged hall inside with crystal chandeliers, a sign-in table draped in white cloth against the wall just inside the doors | 水晶吊燈的暖黃光從上方柔和地灑下，門外的走廊較暗<br>warm yellow light falling softly from the crystal chandeliers above, the corridor outside the doors dimmer | 晚上，室內<br>night, interior | 暗部偏深棕，點綴色是地毯的深紅<br>shadows leaning deep brown, the deep red of the carpet as the accent | 背景的賓客有細微的動作，換一下重心、手裡的酒杯輕輕晃動，水晶吊燈的光在杯子上微微閃動<br>the guests in the background shift their weight and their glasses sway slightly, the chandelier light glints softly on the glasses |
+| S01 | 酒店宴會廳入口 | 兩扇高大的木門連接酒店走廊與挑高宴會廳。從走廊進門，右手牆邊是鋪白布的簽到台；再往廳內，白布圓桌分列在中央走道兩旁，桌上擺著高腳杯與白餐巾，走道上方懸著水晶吊燈。門外的深紅地毯沿走廊延伸，壁燈沿走廊牆面排開。<br>Tall wooden double doors open from the hotel corridor into a high-ceilinged banquet hall. Entering from the corridor, the white-draped sign-in table stands against the wall on the right. Farther inside, round tables with white cloths, stemware and white napkins flank the centre aisle beneath crystal chandeliers. Beyond the threshold, a deep red carpet runs along the corridor beneath a row of wall sconces. | 水晶吊燈的暖黃光從上方柔和地灑下，門外的走廊較暗<br>warm yellow light falling softly from the crystal chandeliers above, the corridor outside the doors dimmer | 晚上，室內<br>night, interior | 吊燈照亮的白布帶一點奶油色，暗部偏深棕<br>chandelier light gives the whites a cream tint; the shadows lean deep brown | 背景的賓客有細微的動作，換一下重心、手裡的酒杯輕輕晃動，水晶吊燈的光在杯子上微微閃動<br>the guests in the background shift their weight and their glasses sway slightly, the chandelier light glints softly on the glasses |
 
 ## 道具
 
@@ -111,11 +111,11 @@ A woman of about twenty-eight, oval face, straight shoulder-length black hair tu
 - 驗收重點：臉與體型和 C01-a 對得上，服裝與其他部位只改這個造型指定的地方
 
 ```text
-以 C01-a 的定妝照為底圖做圖像編輯，臉、髮型與體型保持不變，造型改成：白色羊毛西裝外套與同色西裝褲，裡面是黑色絲質上衣，黑色尖頭低跟鞋，白色羊毛西裝外套的翻領到前襟一片顏色變深的濕痕，帶著淡淡的金黃色，布料表面掛著幾顆酒珠。
+以 C01-a 的定妝照為底圖做圖像編輯，臉、髮型與體型保持不變，造型改成：白色羊毛西裝外套與同色西裝褲，裡面是黑色絲質上衣，黑色尖頭低跟鞋，白色羊毛外套的右翻領至同側前襟有一片淡金色濕痕，布料顏色變深，邊緣掛著幾顆酒珠；肩背仍乾燥。
 ```
 
 ```text
-Edit the C01-a costume test photos: keep the face, hairstyle and build unchanged; change the look to: a white wool suit jacket and matching trousers over a black silk top, black pointed low heels, a darkened wet patch with a faint golden tinge running from the lapels down the front of the white wool jacket, beads of champagne clinging to the fabric.
+Edit the C01-a costume test photos: keep the face, hairstyle and build unchanged; change the look to: a white wool suit jacket and matching trousers over a black silk top, black pointed low heels, a faint gold wet patch darkens the right lapel and the jacket front directly below it, with beads of champagne at its edge; the shoulders and back remain dry.
 ```
 
 ### C01　頭像（畫幅 3:2）
@@ -207,11 +207,11 @@ A man of about fifty, square face, neatly combed short grey hair, thin-framed gl
 - 驗收重點：空間格局、材質與主光方向符合場景設定，畫面無人
 
 ```text
-五星級酒店宴會廳的入口，兩扇高大的雙開木門敞開，門外是鋪著深紅地毯的走廊，門內是挑高的宴會廳，天花板垂著水晶吊燈，門內靠牆有一張鋪白布的簽到台，木門有深色的拼花與黃銅把手，地毯的絨毛被踩得有點倒伏，牆上是淺金色的絲質壁布。水晶吊燈的暖黃光從上方柔和地灑下，門外的走廊較暗，晚上，室內，暗部偏深棕，點綴色是地毯的深紅。實景勘景照，純場景空鏡，全景，平視。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+兩扇高大的木門連接酒店走廊與挑高宴會廳。從走廊進門，右手牆邊是鋪白布的簽到台；再往廳內，白布圓桌分列在中央走道兩旁，桌上擺著高腳杯與白餐巾，走道上方懸著水晶吊燈。門外的深紅地毯沿走廊延伸，壁燈沿走廊牆面排開，深色木門有拼花與黃銅把手，廳內牆面裱淺金色絲質壁布；門檻外側的深紅地毯才看得到被踩倒的絨毛。水晶吊燈的暖黃光從上方柔和地灑下，門外的走廊較暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。實景勘景照，純場景空鏡，全景，平視。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 ```text
-The entrance of a five-star hotel banquet hall, tall double wooden doors standing open onto a corridor with deep red carpet, a high-ceilinged hall inside with crystal chandeliers, a sign-in table draped in white cloth against the wall just inside the doors, dark parquet inlay and brass handles on the doors, carpet pile slightly flattened by footsteps, pale gold silk wallcovering. Warm yellow light falling softly from the crystal chandeliers above, the corridor outside the doors dimmer, night, interior, shadows leaning deep brown, the deep red of the carpet as the accent. Location scouting photo, scenery only, unoccupied, wide shot, eye level. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Tall wooden double doors open from the hotel corridor into a high-ceilinged banquet hall. Entering from the corridor, the white-draped sign-in table stands against the wall on the right. Farther inside, round tables with white cloths, stemware and white napkins flank the centre aisle beneath crystal chandeliers. Beyond the threshold, a deep red carpet runs along the corridor beneath a row of wall sconces, dark inlaid wood and brass handles on the doors, pale gold silk on the hall walls, flattened pile on the deep red carpet just outside the threshold. Warm yellow light falling softly from the crystal chandeliers above, the corridor outside the doors dimmer, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Location scouting photo, scenery only, unoccupied, wide shot, eye level. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 ### P01　道具圖（畫幅 1:1）

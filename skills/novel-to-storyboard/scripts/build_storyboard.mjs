@@ -32,7 +32,7 @@ import { randomUUID } from 'node:crypto';
 // ---------- 參數 ----------
 function usage(code) {
   console.log(`用法：
-  node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>]
+  node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>] [--partial]
 
   只給 bible.json：產出 settings.md 與 assets.csv
   再給分鏡檔　　：另外產出 <集數>-storyboard.md、<集數>-shots.csv、<集數>-animatic.csv、<集數>.srt 與檢查結果
@@ -43,6 +43,7 @@ function usage(code) {
 const argv = process.argv.slice(2);
 let outDir = null;
 let planPath = null;
+let partial = false;
 const files = [];
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--production-plan' || argv[i] === '--out') {
@@ -52,6 +53,7 @@ for (let i = 0; i < argv.length; i++) {
     if (option === '--production-plan') planPath = path.resolve(value);
     else outDir = value;
   }
+  else if (argv[i] === '--partial') partial = true;
   else if (argv[i] === '-h' || argv[i] === '--help') usage(0);
   else files.push(argv[i]);
 }
@@ -128,6 +130,10 @@ const scriptText = second && /\.(md|markdown|txt)$/i.test(second) ? readText(sec
 const secondJson = second && scriptText == null ? readJson(second) : null;
 const series = secondJson && Array.isArray(secondJson.episodes) && !Array.isArray(secondJson.shots) ? secondJson : null;
 const ep = secondJson && !series ? secondJson : null;
+if (partial && (planPath || !Array.isArray(ep?.shots))) {
+  console.error('--partial 只供尚未完成的分鏡草稿使用，不能同時匯出製作清單。');
+  process.exit(2);
+}
 if (planPath && (!Array.isArray(ep?.shots) || !/\.json$/i.test(planPath))) {
   console.error('--production-plan 需要含 shots 的分鏡檔，並指定 .json 輸出路徑。');
   process.exit(2);
@@ -202,7 +208,23 @@ if (series) {
 }
 
 // ---------- 專案參數 ----------
-const P = isObj(bible.project) ? bible.project : {};
+const P = { ...(isObj(bible.project) ? bible.project : {}) };
+const profile = ep?.tool_profile;
+if (profile !== undefined) {
+  const toolFields = [
+    'image_tool', 'video_tool', 'prompt_langs', 'video_mode', 'audio_plan', 'speech_lang',
+    'use_last_frame', 'clip_range', 'clip_lengths', 'tool_limits', 'prompt_limits',
+    'ref_mode', 'ref_syntax', 'video_ref_mode', 'video_ref_syntax', 'ref_max',
+    'image_suffix', 'asset_suffix', 'video_suffix', 'audio_suffix', 'negative_global',
+    'negative_video', 'consistency_line',
+  ];
+  if (!isObj(profile) || Object.keys(profile).some((key) => !toolFields.includes(key))) {
+    console.error('tool_profile 必須是只含工具欄位的物件；見 fields-shots.md。這次未更新產出。');
+    process.exit(2);
+  }
+  for (const key of toolFields) delete P[key];
+  Object.assign(P, profile);
+}
 /** 打錯的值最接近哪一個認得的值（差一兩個字的才算）。 */
 function closest(v, list) {
   const a = [...String(v)];
@@ -1010,7 +1032,7 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['episode', 'source_title', 'changes', 'plan', 'setups', 'shots'];
+const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood'];
 const SETUP_KEYS = ['id', 'scene', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'post', 'cut'];
@@ -3053,14 +3075,11 @@ if (ep) {
   if (plans.length && shots.length) {
     const tagged = shots.map((s) => ({ s, b: beatOf(s) })).filter((x) => x.b && !x.b.bad);
     if (!tagged.length) {
-      hint('beat', '鏡頭都沒有填 beat（這一鏡屬於哪一場的哪個節拍，例如 "1.3"）；填了腳本才能檢查高點有沒有用最近的景別、停最久，以及有沒有節拍漏拍');
+      hint('beat', '鏡頭都沒有填 beat（這一鏡屬於哪一場的哪個節拍，例如 "1.3"）；填了腳本才能檢查節拍有沒有漏拍');
     } else {
       const untagged = shots.filter((s) => s.beat == null || s.beat === '');
       if (untagged.length) warn('beat', `${untagged.map((s) => s.id).join('、')} 沒有填 beat；其他鏡頭都有，這幾鏡不會算進高點與節拍的檢查`);
-      const isPerson = (s) => hasFullCast(s) && !['插入', '空鏡'].includes(spec(s).type);
-      const rank = (s) => SIZE_RANK[spec(s).size] ?? -1;
-      const dur = (s) => Number(s.duration) || 0;
-      const nameOfRank = (r) => Object.keys(SIZE_RANK).find((k) => SIZE_RANK[k] === r) || '';
+      // 以節拍與原文檢查漏拍，高點的景別與時長留給創作審查。
       // 一場一場寫時，後面還沒寫到的場次本來就沒有鏡頭：只提示，不叫模型補鏡頭或刪 plan
       const lastWritten = plans.map((p, pi) => tagged.some((x) => x.b.pid === planId(p, pi))).lastIndexOf(true);
       unwrittenPlans = plans.length - 1 - lastWritten;
@@ -3080,7 +3099,12 @@ if (ep) {
           hint(where, `這場戲有 ${people.size} 個角色，沒有寫 blocking（走位）；先寫清楚每個人在空間裡的起點、往哪裡移動、軸線在誰和誰之間，機位和視線方向才排得對`);
         }
         const counts = beats.map((_, k) => mine.filter((x) => x.b.idx === k).length);
-        counts.forEach((n, k) => { if (!n) warn(where, `節拍 ${k + 1}「${beats[k]}」沒有任何鏡頭；是漏拍了，或這個節拍其實不需要，從 plan 刪掉`); });
+        const lastBeat = Math.max(...mine.map((x) => x.b.idx));
+        counts.forEach((n, k) => {
+          if (!n && !(partial && pi === lastWritten && k > lastBeat)) {
+            warn(where, `節拍 ${k + 1}「${beats[k]}」沒有任何鏡頭；核對原文和已拍範圍`);
+          }
+        });
         if (beats.length >= 4 && counts.every((n) => n === 1)) {
           hint(where, `${beats.length} 個節拍都只有一鏡，容易變成原文一句對一鏡；重要的節拍拆成動作與反應兩鏡，或在高點前加一個停頓`);
         }
@@ -3094,26 +3118,7 @@ if (ep) {
         }
         const pk = peakIndex(p);
         if (p.peak && pk < 0) { hint(where, `peak「${p.peak}」對不上任何一個節拍；寫節拍的序號（例如 4），或和 beats 裡的文字一字不差`); return; }
-        if (pk < 0) return;
-        const peakShots = mine.filter((x) => x.b.idx === pk).map((x) => x.s);
-        const rest = mine.filter((x) => x.b.idx !== pk).map((x) => x.s);
-        if (!peakShots.length || !rest.length) return;
-        // 景別：其他節拍只比有人物的鏡頭（交代資訊的插入特寫比人物近景「近」，但那不是觀眾和人物之間的距離）；
-        // 高點這一邊連插入鏡頭也算，盯著的那樣東西推到最近，本來就是高點常用的拍法
-        const pP = peakShots.filter((s) => isPerson(s) || spec(s).type === '插入');
-        const rP = rest.filter(isPerson);
-        const pClose = pP.length ? Math.max(...pP.map(rank)) : -1;
-        const rClose = rP.length ? Math.max(...rP.map(rank)) : -1;
-        const closeFail = pP.length > 0 && rP.length > 0 && pClose < rClose;
-        const pLong = Math.max(...peakShots.map(dur));
-        const rLong = Math.max(...rest.map(dur));
-        const longFail = pLong < rLong;
-        const msgs = [];
-        if (closeFail) msgs.push(`最近只到${nameOfRank(pClose)}，其他節拍的人物鏡頭卻用了${nameOfRank(rClose)}`);
-        if (longFail) msgs.push(`最長的一鏡 ${pLong} 秒，比其他節拍的 ${rLong} 秒短`);
-        if (msgs.length) {
-          (closeFail && longFail ? warn : hint)(where, `高點「${beats[pk]}」${msgs.join('；')}。最近的景別、最長的停留通常留給高點；刻意用遠景表現孤立、或用很短的鏡頭製造衝擊時，交付時說明理由`);
-        }
+
       });
     }
   }
@@ -3140,6 +3145,8 @@ if (ep) {
   if (EP_LEN && shots.length) {
     if (totalSec > EP_LEN[1]) {
       warn('整體', `整集約 ${Math.round(totalSec)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒；先刪台詞、合併過場鏡頭，還是太長就把一個節拍移到下一集，並同時改分集表`);
+    } else if (totalSec < EP_LEN[0] && partial) {
+      hint('整體', `分批草稿目前 ${Math.round(totalSec)} 秒；全部節拍拍完再核對單集下限。`);
     } else if (totalSec < EP_LEN[0] && unwrittenPlans > 0) {
       hint('整體', `整集目前約 ${Math.round(totalSec)} 秒，不到單集長度下限 ${EP_LEN[0]} 秒；plan 還有 ${unwrittenPlans} 場沒有鏡頭，還沒寫完的場次可以先不管，全部寫完再看長度`);
     } else if (totalSec < EP_LEN[0]) {
@@ -3199,10 +3206,10 @@ if (series) {
     if (num != null) prevNum = num;
     if (!e.source) warn(id, '缺少 source（對應大綱的哪一段）；沒有它，使用者很難核對有沒有漏劇情');
     if (!e.logline) warn(id, '缺少 logline（一句話劇情）');
-    for (const [k, name] of [['hook', 'hook（鉤子：前三秒的畫面）'], ['payoff', 'payoff（爽點或核心事件）'], ['cliff', 'cliff（卡點：結尾留給觀眾的問題）']]) {
+    for (const [k, name] of [['hook', 'hook（鉤子：前三秒的畫面）'], ['payoff', 'payoff（爽點或核心事件）'], ['cliff', 'cliff（結尾畫面：懸念或衝突的結果）']]) {
       if (!e[k]) warn(id, `缺少 ${name}；每一集都要回答這一題，見 outline-to-episodes 技能的「每一集回答四個問題」`);
     }
-    if (e.cliff && !/[？?][」』"”']?\s*$/.test(String(e.cliff).trim())) hint(id, 'cliff 只寫了最後發生什麼，沒有寫出觀眾心裡的問題；在最後一個畫面後面接一句問題（「外婆為什麼要押她的記憶？」），寫劇本和拆鏡時才知道要停在誰的反應上');
+
     if (e.cliff_type && !CLIFF_TYPES.includes(e.cliff_type)) hint(id, `cliff_type「${e.cliff_type}」不在分類裡（${CLIFF_TYPES.join('、')}）`);
     const cast = Array.isArray(e.cast) ? e.cast : [];
     if (!cast.length) warn(id, '缺少 cast（出場角色的編號）');
@@ -3868,7 +3875,8 @@ const minSec = (sec) => {
 };
 
 // ---------- settings.md / assets.csv（只檢查分集劇本時不寫） ----------
-if (scriptText == null) {
+const settingsName = profile === undefined ? 'settings.md' : `${EP_ID}-settings.md`;
+if (scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
   const L = [];
   L.push(`# ${P.title || '未命名專案'}　設定表`, '');
   L.push('## 本次參數', '');
@@ -3992,8 +4000,8 @@ if (scriptText == null) {
     L.push('');
   }
   if (!ep && !series) L.push('## 檢查結果', '', issueTable(), '');
-  written.push(write('settings.md', L.join('\n')));
-  written.push(writeCsv('assets.csv', [
+  written.push(write(settingsName, L.join('\n')));
+  written.push(writeCsv(profile === undefined ? 'assets.csv' : `${EP_ID}-tool-assets.csv`, [
     ['編號', '類型', '建議畫幅', '語言', '提示詞', '模型', 'seed', '定稿檔名', '備註'],
     ...assets.map((a) => [a.id, a.kind, a.ar, T[a.lang].name, a.prompt, '', '', '', '']),
   ], ASSET_CSV));
@@ -4028,7 +4036,7 @@ if (series) {
       return [a.id ?? i + 1, a.name || '', r ? `${r[0]}–${r[1]}（${r[1] - r[0] + 1} 集）` : '', a.turn || '', n ? `${n} 集` : '—'];
     })), '');
   }
-  L.push('## 分集表', '', '鉤子是前三秒的畫面，卡點是結尾留給觀眾的問題。', '');
+  L.push('## 分集表', '', '鉤子是前三秒的畫面，結尾寫懸念或衝突的結果。', '');
   L.push(table(['集數', '標題', '一句話劇情', '鉤子', '爽點／核心事件', '卡點', '秒'], eps.map((e) => [
     e.episode || '', e.title || '', e.logline || '', e.hook || '', e.payoff || '',
     `${e.cliff || ''}${e.cliff_type ? `（${e.cliff_type}）` : ''}${e.paywall ? '<br>**付費／留存卡點**' : ''}`,
@@ -4175,9 +4183,9 @@ if (ep && !epBlocked) {
   if (ep.source_title) L.push(`原文範圍：${ep.source_title}`, '');
   const stills = shots.filter(isStill).length;
   const split = stills ? `（影片 ${shots.length - stills} 鏡、靜幀 ${stills} 鏡）` : '';
-  L.push(`共 ${shots.length} 鏡${split}，成片約 ${Math.round(total)} 秒${lenText ? `（單集長度 ${lenText}）` : ''}${P.aspect ? `，畫幅 ${P.aspect}（在生成工具裡選）` : ''}。設定表與資產提示詞見 settings.md；首幀出完後，用 ${epId}-animatic.csv 與 ${epId}.srt 排一版動態分鏡，見「動態分鏡」一節。`, '');
+  L.push(`共 ${shots.length} 鏡${split}，成片約 ${Math.round(total)} 秒${lenText ? `（單集長度 ${lenText}）` : ''}${P.aspect ? `，畫幅 ${P.aspect}（在生成工具裡選）` : ''}。設定表與資產提示詞見 ${settingsName}。用 ${epId}-animatic.csv 與 ${epId}.srt 排一版動態分鏡，見「動態分鏡」一節。`, '');
   if (epPlan) {
-    L.push('## 這一集要做到的事', '', '來自分集表（series.json）。前三秒要看到鉤子，最後一鏡停在卡點上。', '');
+    L.push('## 這一集要做到的事', '', '來自分集表（series.json）。前三秒要看到鉤子，最後一鏡接住約定的懸念或結果。', '');
     L.push(table(['項目', '內容'], [
       ['一句話劇情', epPlan.logline || ''],
       ['鉤子', epPlan.hook || ''],
@@ -4216,7 +4224,7 @@ if (ep && !epBlocked) {
       ['機位', '場景', '鏡頭在哪裡、拍到什麼', '背景', '用到的鏡頭'],
       [...setups.values()].map((u) => [u.id, u.scene || '', u.desc || '', show(u.bg), usedBy(u.id) || '—']),
     ), '');
-    L.push('## 機位背景圖', '', '每個機位先生成一張沒有人物的背景並定稿，當這個機位所有鏡頭的背景參考圖。場景定稿圖只有一個角度，反打的機位看到的牆不在那張圖裡；有了這張，第一次用到這個機位的鏡頭也有背景可以參照。順序：先定稿 settings.md 裡這個場景的場景定稿圖，再拿它當參考圖生成機位背景圖，同一個場景的幾個機位才像同一個房間。背景的臨時演員（extras）不進這張圖，只進用到它的首幀。', '');
+    L.push('## 機位背景圖', '', '每個機位先生成一張沒有人物的背景並定稿，當這個機位所有鏡頭的背景參考圖。場景定稿圖只有一個角度，反打的機位看到的牆不在那張圖裡；有了這張，第一次用到這個機位的鏡頭也有背景可以參照。順序：先定稿本集設定表裡這個場景的場景定稿圖，再拿它當參考圖生成機位背景圖，同一個場景的幾個機位才像同一個房間。背景的臨時演員（extras）不進這張圖，只進用到它的首幀。', '');
     let lastH = '';
     for (const a of plateAssets) {
       const h = `### ${a.id}　${a.kind}（畫幅 ${a.ar}）`;
@@ -4326,7 +4334,7 @@ if (ep && !epBlocked) {
       if (pick(s.negative, l)) L.push(`這一鏡額外的負面詞${langLabel(l)}`, '', code(pick(s.negative, l)), '');
     }
   });
-  L.push('## 動態分鏡', '', '首幀圖全部出完、生成影片之前，先用首幀圖排一版粗剪。影片是最貴的一步，節奏、軸線和長度的問題在這裡抓最便宜。', '');
+  L.push('## 動態分鏡', '', '先用已備首幀排粗剪。接續鏡可用標記的暫代圖檢查節奏，正式製作時按相依順序生成前段並抽取最後一幀。', '');
   L.push(`1. 照 \`${epId}-animatic.csv\` 的順序，把「用哪張圖」放上剪輯軟體的時間線，每張停「秒數」那麼久；「粗剪做法」寫了怎麼模擬動作與運鏡。`);
   L.push(`2. 匯入 \`${epId}.srt\` 當臨時字幕，照「聲線」錄臨時配音，或先用文字轉語音。`);
   L.push('3. 從頭看一遍：鏡頭長短和停頓對不對、相鄰兩鏡人物的左右有沒有跳、整集長度合不合。要改就改分鏡檔重跑，再生成影片。', '');
@@ -4375,7 +4383,7 @@ if (ep && !epBlocked) {
   const startOf = (i) => (i ? ends[i - 1] : 0);
   const imageFor = (s, i) => {
     const prev = shots[i - 1];
-    if (reusesLast(s) && prev) return `${prev.id} 的${hasEndFrame(prev) ? '尾幀圖' : '首幀圖'}`;
+    if (reusesLast(s) && prev) return `${prev.id} 的${hasEndFrame(prev) ? '尾幀圖' : '首幀圖'}（粗剪暫代，正式首幀取前段影片末幀）`;
     return `${s.id} 的首幀圖`;
   };
   const roughOf = (s) => {
