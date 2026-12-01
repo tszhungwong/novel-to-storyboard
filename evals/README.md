@@ -4,6 +4,15 @@
 
 六項正向建置命令只計入 WITH 組。比較兩組交付品質時，另列雙方共用評分項的分差。
 
+## 判準版本與附加題
+
+本組保留原來 19 份題目和 172 個評分項。舊版可在 Git 提交 `60200403a58e59e916c8f5825d2681759864abf2` 重現。本輪兩個評分項保留原 ID、權重與取證檔，更新了可接受的拍法。
+
+- 打鬥題 `14-fight-geography-escalation` 讀開打前的角色相對位置與之後攻防如何收緊，允許用入門動線或地標建立空間。[判準](action-scene-english-tool/graders/14-fight-geography-escalation.md)
+- 便利店題 `18-message-reveal` 仍要求原節拍看得見訊息和許棠的反應，能清楚承載兩件事的同框、焦點轉移或連續表演也可得分。[判準](dialogue-scene-missing-appearance/graders/18-message-reveal.md)
+
+歷史成績按當時提交分列。跨版本比較這兩項時，請用同一版判準重評留存的原答與來源檔，再算分差。WITH 與 WITHOUT 採同批同版判讀。四份附加題放在獨立目錄，以 `claude plugin eval . --eval-dir evals-craft` 選取，單獨計分。[附加評測與執行方式](../evals-craft/README.md)
+
 ## 案例與證據
 
 原有七題測從故事開始、首次提問、設定確認與分集。輸出規格定在案例中，檔案存在、腳本呼叫與最終文字分開評。首次提問同時查新增檔案、Write、Edit 與是否呼叫建置。模型評估動作、節拍、畫面連戲與交付說明。Claude 的 `file_exists` 只認本輪新增的檔案，已有資料的修改要查最後內容。[Claude Code 評分器參考](https://code.claude.com/docs/en/plugin-evals#grader-types)

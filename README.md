@@ -82,6 +82,7 @@ hooks/                hooks.json（Claude Code）、codex-hooks.json（Codex）�
 tests/                腳本的測試（node --test）
 .github/workflows/    GitHub Actions：每個 PR 自動跑測試
 evals/                評測案例（claude plugin eval 讀這裡）
+evals-craft/          剪接、聲畫與走位的四題正反對照
 ```
 
 其他兩個技能共用核心技能的腳本與參考文件，用相對路徑 `../novel-to-storyboard/` 指過去，所以三個技能要一起安裝。
@@ -91,6 +92,8 @@ evals/                評測案例（claude plugin eval 讀這裡）
 本機與 CI 用 `node --test tests/eval-suite.test.mjs` 驗證評分規則、正反例和既有專案夾具。正式模型測試用 Claude Code 的 `plugin eval` 比較安裝與未安裝插件的結果。案例涵蓋從故事開始、單集限時、指定鏡返修、每集切換工具、場內中斷續作、真實末幀與缺聲軌交付。
 
 單題試跑可在 Linux 或 WSL2 用 `claude plugin eval . --case fix-one-shot --runs 1 --ablation none --scaffold --no-publish --allow-tools Bash Write Edit`。發布對照組的版本固定、成本上限、留存逐項結果與四個結構核對命令見[評測操作說明](evals/README.md)。
+
+需要校準審稿判斷時，另跑四道[分鏡創作評測](evals-craft/README.md)。題目成對提供可直接採用與需要修正的剪法，分別檢查保住首尾及音節、後配與原生聲音的交接、持物與畫框，以及三種常用拍法的例外。
 
 ## 自己跑檢查腳本
 
