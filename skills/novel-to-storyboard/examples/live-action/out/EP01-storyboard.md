@@ -261,12 +261,12 @@ The tall slim woman with straight shoulder-length black hair says nothing and bl
   - 看得到的背景（來自機位）：挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化
   - 背景的臨時演員（來自機位）：背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化
 - 動作：栗色大波浪長髮的年輕女子嘴角一扯，右手朝前景女子右前襟甩出香檳。金色水線沒入近肩的輪廓後，幾點酒珠從肩側濺出；白西裝肩線輕輕一頓。栗髮女子屈右肘，把空杯收回自己胸前。<br>The young woman with long chestnut waves curls one corner of her mouth and flicks the champagne at the front right of the other woman’s jacket. The gold arc disappears beyond the near shoulder; droplets spray past its edge as the white shoulder gives a small jolt. The chestnut-haired woman bends her right elbow and draws the empty flute back to her chest.
-- 終點：栗色大波浪長髮的年輕女子右肘貼著身側，右手的一只空了的細長高腳杯直立在胸前。左前景的白西裝肩背已穩住，肩線上仍是乾燥的白布。<br>The young woman with long chestnut waves holds her right elbow against her side and an empty tall champagne flute upright at her chest. The white shoulder in the left foreground is steady, the fabric along its seam still dry.
+- 終點：栗色大波浪長髮的年輕女子右肘貼著身側，右手的一只空了的細長高腳杯直立在胸前。左前景的白西裝肩背已穩住，肩線上仍是乾燥的白布，最後幾滴酒珠正從肩側落下。<br>The young woman with long chestnut waves holds her right elbow against her side and an empty tall champagne flute upright at her chest. The white shoulder in the left foreground is steady, the fabric along its seam still dry, with the last droplets falling beside it.
 - 速度：升格（影片提示詞寫了「慢動作」）
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-a 設定圖；2. C02-a 設定圖；3. S01-A 機位背景圖；4. P01 道具圖
 - 尾幀參考圖（拿首幀圖做圖像編輯時依這個順序上傳）：1. 這一鏡的首幀圖；2. P01 道具圖・空
 - 成片 2.5 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
-- 驗收重點：手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-002 一致；尾幀與影片收尾符合「栗色大波浪長髮的年輕女子右肘貼著身側，右手的一只空了的細長高腳杯直立在胸前。左前景的白西裝肩背已穩住，肩線上仍是乾燥的白布」；整段都是慢動作，沒有忽快忽慢；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；風險項見備註，不行就照備案換拍法
+- 驗收重點：手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-002 一致；尾幀與影片收尾符合「栗色大波浪長髮的年輕女子右肘貼著身側，右手的一只空了的細長高腳杯直立在胸前。左前景的白西裝肩背已穩住，肩線上仍是乾燥的白布，最後幾滴酒珠正從肩側落下」；整段都是慢動作，沒有忽快忽慢；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞（中文）
 
@@ -277,7 +277,7 @@ The tall slim woman with straight shoulder-length black hair says nothing and bl
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：栗色大波浪長髮的年輕女子右肘貼著身側，右手的一只空了的細長高腳杯（圖2）直立在胸前。左前景的白西裝肩背已穩住，肩線上仍是乾燥的白布。
+以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：栗色大波浪長髮的年輕女子右肘貼著身側，右手的一只空了的細長高腳杯（圖2）直立在胸前。左前景的白西裝肩背已穩住，肩線上仍是乾燥的白布，最後幾滴酒珠正從肩側落下。
 ```
 
 影片提示詞（中文）
@@ -295,7 +295,7 @@ Medium shot, framed from the waist up, over-the-shoulder shot, standard 50mm len
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: The young woman with long chestnut waves holds her right elbow against her side and an empty tall champagne flute (image 2) upright at her chest. The white shoulder in the left foreground is steady, the fabric along its seam still dry.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: The young woman with long chestnut waves holds her right elbow against her side and an empty tall champagne flute (image 2) upright at her chest. The white shoulder in the left foreground is steady, the fabric along its seam still dry, with the last droplets falling beside it.
 ```
 
 影片提示詞（English）
