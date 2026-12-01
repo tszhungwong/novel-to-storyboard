@@ -5,7 +5,7 @@
  * 改了 storyboard 資料夾裡的 bible.json、EPxx.json、series.json 或 EPxx-script.md 之後，
  * 自動跑一次 build_storyboard.mjs，把錯誤與警告回給模型。
  *
- * - 只做檢查：產出寫到暫存資料夾、跑完就刪，不動使用者的 out/ 與 CSV 紀錄。
+ * - 加 --check-only 只做內容檢查，不建立資料夾或寫入產出。
  *   要更新產出，照技能的流程自己執行腳本。
  * - 被改的檔案從 hook 輸入的 tool_input 找：Write／Edit 的 file_path，或 Codex apply_patch
  *   補丁裡的「*** Update File:」「*** Add File:」「*** Move to:」。
@@ -17,7 +17,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { Worker } = require('worker_threads');
 
 const SCRIPT = path.join(__dirname, '..', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const MAX_LINES = 40; // 回給模型的錯誤與警告最多幾行
@@ -26,7 +26,7 @@ const MAX_EPISODES = 20; // 改了 bible.json 時，最多連帶檢查幾集（�
 // STORYBOARD_HOOK_BUDGET_MS 只給測試用
 const BUDGET_MS = Number(process.env.STORYBOARD_HOOK_BUDGET_MS) > 0 ? Number(process.env.STORYBOARD_HOOK_BUDGET_MS) : 45000;
 
-function main() {
+async function main() {
   const started = Date.now();
   let input;
   try {
@@ -55,14 +55,23 @@ function main() {
   }
   if (!targets.size || !fs.existsSync(SCRIPT)) return;
 
+  const deadline = started + BUDGET_MS;
+  const checks = [...targets.values()];
   const blocks = [];
-  let outOfTime = 0;
-  for (const args of targets.values()) {
-    const left = BUDGET_MS - (Date.now() - started);
-    if (left <= 0) { outOfTime++; continue; }
-    blocks.push(runCheck(args, cwd, Math.min(60000, left)));
+  let next = 0;
+  async function checkNext() {
+    while (next < checks.length) {
+      const now = Date.now();
+      if (now >= deadline) return;
+      const index = next++;
+      blocks[index] = await runCheck(checks[index], cwd, Math.min(deadline, now + 60000));
+    }
   }
-  const text = summarize(blocks, { notChecked, outOfTime });
+  // availableParallelism 會依執行環境的 CPU 親和性回報。舊版 Node 無此 API 時逐檔檢查。
+  const lanes = Math.min(2, checks.length, os.availableParallelism ? os.availableParallelism() : 1);
+  await Promise.all(Array.from({ length: lanes }, checkNext));
+  const notStarted = checks.slice(next).map((args) => checkLabel(args, cwd));
+  const text = summarize(blocks, { notChecked, notStarted });
   if (!text) return;
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text },
@@ -129,35 +138,55 @@ function episodesIn(dir) {
   }
 }
 
-function runCheck(args, cwd, timeout = 60000) {
-  const label = path.relative(cwd, args.length > 1 ? args[1] : args[0]) || path.basename(args[0]);
-  let tmp;
+async function readOutput(stream) {
+  stream.setEncoding('utf8');
+  let text = '';
+  for await (const chunk of stream) text += chunk;
+  return text;
+}
+
+function checkLabel(args, cwd) {
+  return path.relative(cwd, args[args.length - 1]) || path.basename(args[0]);
+}
+
+async function runCheck(args, cwd, deadline) {
+  const label = checkLabel(args, cwd);
+  let worker;
+  let timer;
   try {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-check-'));
-    const r = spawnSync(process.execPath, [SCRIPT, ...args, '--out', tmp], {
-      cwd, encoding: 'utf8', timeout, windowsHide: true,
-    });
-    if (r.error) return { label, failed: `檢查沒有跑完：${r.error.message}` };
-    const lines = String(r.stdout || '').split(/\r?\n/);
-    const head = lines.findIndex((l) => l.startsWith('檢查：'));
-    if (head < 0) {
-      // 腳本當掉時，stderr 前幾行是程式碼的位置；真正說明原因的是「TypeError: …」那一行
-      const errLines = String(r.stderr || r.stdout || '').trim().split(/\r?\n/);
-      const cause = errLines.find((l) => /^\s*\w*Error\b.*:/.test(l));
-      const why = cause ? `${cause.trim()}（${errLines[0].trim()}）` : errLines.slice(0, 3).join(' ');
-      return { label, failed: why || `腳本結束碼 ${r.status}` };
-    }
-    const issues = lines.slice(head + 1).map((l) => l.trim()).filter((l) => /^\[(錯誤|警告|提示)\]/.test(l));
-    return { label, counts: lines[head].replace(/^檢查：/, ''), issues };
+    // 分集與設定檔都是絕對路徑。每一檔有獨立的執行環境，主執行緒可中止逾時的檢查。
+    worker = new Worker(SCRIPT, { argv: [...args, '--check-only'], stdout: true, stderr: true });
+    let timedOut = false;
+    let crash = '';
+    worker.on('error', (error) => { crash = error.stack || error.message; });
+    const ended = new Promise((resolve) => worker.once('exit', resolve));
+    timer = setTimeout(() => {
+      timedOut = true;
+      worker.terminate().catch(() => {});
+    }, Math.max(0, deadline - Date.now()));
+    const [status, stdout, stderr] = await Promise.all([ended, readOutput(worker.stdout), readOutput(worker.stderr)]);
+    if (timedOut || Date.now() >= deadline) return { label, failed: '檢查沒有跑完：超過時間上限（ETIMEDOUT）' };
+    return parseResult(label, status, stdout, stderr || crash);
+  } catch (error) {
+    if (worker) await worker.terminate().catch(() => {});
+    return { label, failed: `檢查沒有跑完：${error.message}` };
   } finally {
-    if (tmp) {
-      try {
-        fs.rmSync(tmp, { recursive: true, force: true });
-      } catch {
-        // 暫存資料夾刪不掉不影響檢查結果
-      }
-    }
+    clearTimeout(timer);
   }
+}
+
+function parseResult(label, status, stdout, stderr) {
+  const lines = stdout.split(/\r?\n/);
+  const head = lines.findIndex((l) => l.startsWith('檢查：'));
+  if (head < 0) {
+    // 腳本當掉時，stderr 前幾行是程式碼的位置；真正說明原因的是「TypeError: …」那一行
+    const errLines = (stderr || stdout).trim().split(/\r?\n/);
+    const cause = errLines.find((l) => /^\s*\w*Error\b.*:/.test(l));
+    const why = cause ? `${cause.trim()}（${errLines[0].trim()}）` : errLines.slice(0, 3).join(' ');
+    return { label, failed: why || `腳本結束碼 ${status}` };
+  }
+  const issues = lines.slice(head + 1).map((l) => l.trim()).filter((l) => /^\[(錯誤|警告|提示)\]/.test(l));
+  return { label, counts: lines[head].replace(/^檢查：/, ''), issues };
 }
 
 /**
@@ -165,7 +194,7 @@ function runCheck(args, cwd, timeout = 60000) {
  * 改了 bible.json 會連帶跑好幾集，設定檔本身的問題每一集都會出現一次：錯誤與警告只列一次，提示只算不重複的，
  * 同一個原因跑不完的（bible.json 寫壞了）合成一行。
  */
-function summarize(blocks, { notChecked = 0, outOfTime = 0 } = {}) {
+function summarize(blocks, { notChecked = 0, notStarted = [] } = {}) {
   const failures = new Map(); // 原因 → 哪幾個檔案
   for (const b of blocks.filter((x) => x.failed)) failures.set(b.failed, [...(failures.get(b.failed) || []), b.label]);
   const seen = new Set();
@@ -183,21 +212,18 @@ function summarize(blocks, { notChecked = 0, outOfTime = 0 } = {}) {
     }
     if (lines.length || b.issues.some((l) => !l.startsWith('[提示]'))) body.push(`- ${b.label}：${b.counts}`, ...lines);
   }
-  if (!failures.size && !seen.size && !outOfTime) return '';
+  if (!failures.size && !seen.size && !notStarted.length) return '';
   const out = ['[分鏡自動檢查] 剛改的檔案已經跑過 build_storyboard.mjs（只檢查，沒有更新 out/ 的產出）：'];
   for (const [why, labels] of failures) out.push(`- ${labels.join('、')}：${why}`);
   out.push(...body);
   if (hidden) out.push(`  ⋯還有 ${hidden} 則錯誤或警告沒有列出，執行腳本看全部。`);
   if (hints.size) out.push(`提示共 ${hints.size} 則沒有列出，執行腳本看全部。`);
-  if (outOfTime) out.push(`還有 ${outOfTime} 個檔案沒在時間內檢查，執行腳本看全部。`);
+  if (notStarted.length) out.push(`還有 ${notStarted.length} 個檔案沒在時間內檢查，執行腳本看全部。未開始：${notStarted.join('、')}。`);
   if (notChecked) out.push(`這個資料夾還有 ${notChecked} 集沒有連帶檢查（只檢查最近改過的 ${MAX_EPISODES} 集）。`);
   out.push('錯誤必須修；警告修掉，或有理由保留時在交付中說明。改完照技能的流程執行腳本，產出才會更新。');
   return out.join('\n');
 }
 
-try {
-  main();
-} catch {
+main().catch(() => {
   // hook 出錯不能擋住工具：安靜結束
-}
-process.exit(0);
+});

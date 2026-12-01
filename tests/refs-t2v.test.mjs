@@ -54,9 +54,11 @@ test('H7：t2v 不出尾幀，end 寫進影片提示詞，不寫「只裁開頭�
   const r = run(t, { editBible: (b) => { b.project.video_mode = 't2v'; } });
   for (const id of ['EP01-002', 'EP01-004', 'EP01-008']) assert.equal(promptOf(r.md, id, '尾幀提示詞'), null, id);
   // 推近的鏡頭：原本有尾幀，end 不進影片；t2v 時要寫「結束時」
-  assert.match(promptOf(r.md, 'EP01-008', '影片提示詞'), /結束時：一個沒有拆開的白色信封（圖\d）被推到靠近桌子前緣的位置/);
+  assert.match(promptOf(r.md, 'EP01-008', '影片提示詞'), /結束時：一個沒有拆開的白色信封（圖\d+）被推到靠近桌子前緣的位置。[^。]*右手指尖[^。]*桌緣/);
   assert.doesNotMatch(r.md, /只裁開頭|不出尾幀：/);
-  assert.match(sectionOf(r.md, 'EP01-005'), /建議生成 \d+ 秒段再裁頭尾/);
+  assert.match(sectionOf(r.md, 'EP01-005'), /建議生成 \d+ 秒段；保留設計的收尾落點/);
+  assert.doesNotMatch(sectionOf(r.md, 'EP01-005'), /交給下一鏡的實際末幀/);
+  assert.doesNotMatch(sectionOf(r.md, 'EP01-006'), /保留上一鏡實際末幀/);
   assert.doesNotMatch(r.file('EP01-shots.csv').split('\n')[0], /尾幀提示詞/);
   assert.match(r.file('settings.md'), /\| 首尾幀 \| 不使用（文字生影片沒有首幀圖可以接/);
   // use_last_frame 是 true，t2v 時也不要求 end（缺 end 的警告是給尾幀用的）

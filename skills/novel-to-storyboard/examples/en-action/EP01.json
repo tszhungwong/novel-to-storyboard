@@ -3,7 +3,8 @@
   "source_title": "第一章〈鐵盒〉開頭的追逐",
   "changes": [
     "刪減：小滿撞翻一疊塑膠凳的一句沒有拍",
-    "改動：EP01-006 的掙脫與袖子撕裂，原本照原文拍成兩人拉扯的中景；選定的 Gemini Omni 1.2 Flash 生成測試兩次都做壞（兩人的手臂纏成一團、袖子憑空斷開），tool_limits.fast_motion 改成 false，這一鏡才換成不拍過程：撕裂聲加鐵盒落地的結果，下一鏡用兩人的姿勢交代是她掙脫的"
+    "改動：EP01-006 原定的拉扯中景在 Gemini Omni 1.2 Flash 測試兩次，手臂纏在一起、袖子憑空斷開，tool_limits.fast_motion 因此改為 false。005 拍帽兜朝畫面右側繃緊，006 用撕布聲接鐵盒落地，007 才露出兩人的空手與開裂的右肩線。原文寫在男人退走時的鬆手提前到這次掙脫",
+    "省略：009→010 留下鐵盒擦過地面的聲音，直接切到小滿已取回的盒子，把時間留給她用拇指摸到新凹痕"
   ],
   "plan": [
     {
@@ -182,7 +183,7 @@
       "angle": "仰拍",
       "camera": "固定",
       "link": "切",
-      "action": "雨衣男抓著小滿的帽兜，低頭開口",
+      "action": "雨衣男攥著小滿的帽兜，要她交出東西。她往畫面右側一掙，紅布在他的拳頭下繃直",
       "line": {
         "type": "對白",
         "who": "C02",
@@ -196,17 +197,17 @@
           "facing": "正面",
           "pos": "filling the centre of the frame, head tilted down",
           "gaze": "looking down toward the lower right of the frame",
-          "hands": "right fist closed around a bunch of brick-red sweatshirt fabric at the lower right edge of the frame, left arm down at his side below the frame",
+          "hands": "right fist closed around the bunched brick-red hood in the lower centre, left arm at his side below the frame",
           "face": "jaw set, eyes narrowed, rainwater dripping from the brim of the hood"
         }
       ],
       "bg": "a dark canvas awning overhead and blurred warm bulbs behind his hood",
       "light": "warm bulbs behind him as a rim light on the hood, his face lit from below by red neon reflected off the wet ground",
-      "frame": "his face in the upper half of the frame, shallow depth of field",
-      "end": "the tall man in the green raincoat has finished speaking, mouth closed, head still tilted down",
-      "motion": "the tall man in the green raincoat tilts his head down a little further and speaks, his eyes narrowing, rain dripping steadily from the brim of his hood; his fist stays closed on the red fabric",
+      "frame": "his face in the upper half, his fist and the strip of red hood running from it to the lower right edge both in view",
+      "end": "the tall man in the green raincoat has his mouth closed and his head tilted down. The red hood stretches taut from his right fist toward the lower right edge",
+      "motion": "the tall man in the green raincoat looks down and speaks. As his mouth closes, the red hood jerks taut toward screen right, pulling his closed fist a few centimetres the same way",
       "risk": "口型：原生音訊，一鏡只說一句短話；臉朝鏡頭、頭部動作小",
-      "continuity": "接觸之後：他的右拳抓著小滿的帽兜，小滿在畫面外的右下方；軸線不變，他看向畫面右。仰拍：他佔上風"
+      "continuity": "接 004 張開的手，從已抓住帽兜切入。鏡末他仍抓緊，紅布卻向畫面右側繃直，帶出畫外小滿掙脫的方向"
     },
     {
       "id": "EP01-006",
@@ -220,16 +221,16 @@
       "height": "地面",
       "camera": "固定",
       "link": "切",
-      "action": "布料撕裂聲中，鐵盒掉在地上，滾進攤車底下",
+      "action": "畫外傳來一聲撕布，鐵盒從畫面上緣掉下，落地後滾到攤車底下",
       "line": null,
-      "sound": "fabric tearing, then the tin clanging on asphalt and rattling to a stop",
+      "sound": "one short rip of cloth from above the frame, followed by the tin striking wet asphalt and rattling to a stop under the cart",
       "cast": [],
       "props": "{P01} in mid-air at the top of the frame, falling",
       "frame": "the gap under the cart in the right half of the frame",
       "end": "{P01} lies flat on the wet asphalt in the shadow under the cart",
       "motion": "{P01} drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it",
       "risk": "掙脫與撕裂：拉扯的中景測試兩次都做壞（見 changes），改成不拍過程，用撕裂聲加鐵盒落地的結果帶過；誰掙脫的，由下一鏡兩人的姿勢交代",
-      "continuity": "從這一鏡之後小滿換成 C01-b（右袖從肩線裂開）；鐵盒在攤車底下"
+      "continuity": "從 005 繃直的紅布切到低機位。撕裂聲在畫外，鐵盒在畫內落地。007 才看見男人的空手、小滿鬆開的雙臂及裂開的右肩線"
     },
     {
       "id": "EP01-007",
@@ -258,7 +259,7 @@
         {
           "char": "C01-b",
           "facing": "半側朝右",
-          "pos": "in the right half of the frame, shoulders still half turned back toward the man, one step away from him",
+          "pos": "in the right half, one step clear of the man, her torn right shoulder seam turned toward the camera",
           "gaze": "head turned down toward the lower right of the frame",
           "hands": "both hands open and empty in front of her chest",
           "face": "eyes wide, lips parted"
@@ -271,7 +272,7 @@
         "EP01-004 的首幀圖"
       ],
       "risk": "雙人同框、兩張臉都入鏡：兩人都是側臉、中間留空、幾乎不動；做不穩就拆成兩個特寫，各自低頭看向同一個方向",
-      "continuity": "視線匹配：兩人都看向畫面右下，對應下一鏡攤車底下的鐵盒；小滿雙手已空，右袖裂開"
+      "continuity": "兩人同框停住，裂開的右肩線與攤開的空手交代她怎麼脫身。等兩道視線都落在畫面右下，再切去 008 的鐵盒"
     },
     {
       "id": "EP01-008",
@@ -333,7 +334,8 @@
       "end": "the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light",
       "motion": "the tall man in the green raincoat glances toward frame left, then backs away through the gap between the carts and into the shoppers passing in the aisle beyond, the light sliding off his raincoat",
       "risk": "人群：路人只當虛化的背景，寫在 extras，不拍清楚的臉；做壞了（路人長得一樣、和男人糊成一團）就改成只拍他的背影退進幾把傘之間的局部",
-      "continuity": "男人離場，退進隔壁走道的人群；之後巷子裡只剩小滿"
+      "continuity": "雨衣帽沒入人群後，注意力回到畫外的攤車。取盒的動作省略，010 開始時鐵盒已在小滿手裡",
+      "post": "在雨衣帽隱沒時從畫外攤車一側帶入一聲金屬刮地，讓尾音跨進 010 抱盒的畫面"
     },
     {
       "id": "EP01-010",
@@ -363,10 +365,12 @@
       "bg": "a cart wheel and wet asphalt beside her, blurred warm bulbs far behind",
       "light": "warm bulb light falling from above onto her face and the tin, a red glow from an off-frame neon sign wavering in the puddle around her knees",
       "frame": "her face in the upper middle of the frame, the tin just below it",
-      "end": "the framing is wider: the girl with the short black bob is small in the frame, kneeling alone in the puddle between the carts, the empty lane stretching behind her",
-      "motion": "the girl with the short black bob runs her right thumb once along the dent in the lid, blinks, and lets out a breath that lowers her shoulders; rain drips from the edge of the awning beside her",
+      "end": "the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her",
+      "last_frame": false,
+      "tail_reason": "從拇指摸凹痕拉到整條空巷，近處車輪與遠處燈泡的位置會錯開。由首幀生成這段視差，照收尾取景核對",
+      "motion": "the girl with the short black bob traces the dent once with her right thumb and lets out a breath. As her thumb stops, the camera backs away. The nearby cart wheel slides toward the right edge against the distant row of lights, revealing her alone with the tin in the empty lane",
       "risk": "手拿小物件：不拍撈的過程，從已經抱在手上開始；只動拇指",
-      "continuity": "鐵盒蓋上多了一道凹痕；小滿是 C01-b；拉遠是這場戲的收尾，她一個人留在畫面裡"
+      "continuity": "接 009 刮地聲的尾音，鐵盒已回到懷裡，小滿右袖仍裂著。拇指沿凹痕摸過一次，人群聲退去，拉遠才看清整條巷子只剩她"
     }
   ]
 }

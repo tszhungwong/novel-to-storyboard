@@ -128,8 +128,8 @@ test('H6：文字生影片時 extras 進影片提示詞；拉遠的尾幀要擴�
 });
 
 test('H6：ambient 寫到人、首幀卻沒有 extras 時，照 ambient 寫在哪一層合併成一筆提示', (t) => {
-  const r = run(t, { example: 'live-action', editEp: noExtras });
-  assert.match(r.checks, /\[提示\] S01\.ambient：ambient 寫到了人（「賓客」），會進 EP01-001、EP01-002、EP01-004、EP01-007、EP01-008、EP01-010 的影片提示詞，這幾鏡卻沒有填 extras/);
+  const r = run(t, { example: 'live-action', editEp: (e) => { noExtras(e); shot(e, 'EP01-008').ambient = false; } });
+  assert.match(r.checks, /\[提示\] S01\.ambient：ambient 寫到了人（「賓客」），會進 EP01-001、EP01-002、EP01-004、EP01-007、EP01-010 的影片提示詞，這幾鏡卻沒有填 extras/);
   // 填了 extras 的鏡頭不算；特寫、插入不套用場景的 ambient，也不算
   const b = run(t, { example: 'live-action', editEp: (e) => { setup(e, 'S01-A').extras = guests; shot(e, 'EP01-002').extras = guests; } });
   assert.doesNotMatch(b.checks, /ambient 寫到了人/);

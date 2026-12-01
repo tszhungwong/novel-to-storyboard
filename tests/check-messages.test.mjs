@@ -281,7 +281,7 @@ const CASES = [
     expect: [/\[警告\] EP01-003：cut 要寫成一句理由/, /EP01-008：最後一鏡本來就是結尾，不用標 cut/],
     files: { 'EP01-storyboard.md': [/## 建議切點/, /EP01-004 之後 \| [\d:.]+ \| 懸念：門開了/] },
   },
-  { name: '場景的頭三鏡沒有建立鏡頭', ep: (e) => { shot(e, '002').size = '中景'; }, expect: [/EP01-001：場景 S01 出現後的頭三鏡沒有遠景或全景/] },
+  { name: '地標與人物關係已交代時，前三鏡可以用中近景', ep: (e) => { shot(e, '002').size = '中景'; }, expect: [], absent: [/頭三鏡沒有遠景或全景|補一個建立鏡頭/] },
 
   // ---------- 鏡頭的拍法 ----------
   {
@@ -390,7 +390,22 @@ const CASES = [
       shot(e, '005').line.type = '對白';
       shot(e, '003').duration = 40;
     },
-    expect: [/\[警告\] EP01-007：line 沒有 text/, /EP01-006：line\.type 請用/, /EP01-005：這句是「對白」，但說話的 C02 沒有正面入鏡/, /\[警告\] EP01-003：成片 40 秒加上裁頭尾 1 秒，超過工具單次可生成的 30 秒/],
+    expect: [/\[警告\] EP01-007：line 沒有 text/, /EP01-006：line\.type 請用/, /EP01-005：這句是「對白」，但說話的 C02 沒有正面入鏡/, /\[警告\] EP01-003：成片 40 秒超過工具單次可生成的 30 秒/],
+  },
+  {
+    name: '有意省略收信過程，切入可見信的去向；只寫省略而無畫面憑據仍提示',
+    ep: (e) => {
+      const next = shot(e, '007');
+      next.continuity = '兩鏡間省略拿起 P01 的過程';
+      next.props = '{P01}在他手中';
+      const later = shot(e, '008');
+      later.continuity = next.continuity;
+      delete later.props;
+      later.cast = [];
+      later.frame = '桌子在畫面左側';
+      for (const s of [next, later]) { s.motion = '木門輕動'; s.end = '門停在半開的位置'; }
+    },
+    expect: [/EP01-008：continuity 寫到 P01/], absent: [/EP01-007：continuity 寫到 P01/],
   },
   {
     name: '轉場不在用詞表裡；用詞後面補說明照收',
@@ -408,7 +423,11 @@ const CASES = [
     bible: (b) => { delete b.characters[0].voice; delete b.project.narrator_voice; },
     expect: [/C01：林晚 有台詞，沒有寫 voice/, /project\.narrator_voice：有旁白，沒有寫 narrator_voice/],
   },
-  { name: '同一個機位，道具沒交代就不見了', ep: (e) => { shot(e, '006').props = ''; }, expect: [/EP01-006：P01（信）在 EP01-005（同一個機位 S01-C）的畫面裡/] },
+  {
+    name: '同一個機位，道具沒交代就不見了；前鏡只看它並未拿走',
+    ep: (e) => { Object.assign(shot(e, '006'), { props: '', frame: '女子的臉在左側中段，雙手交扣在下緣' }); },
+    expect: [/EP01-006：P01（信）在 EP01-005（同一個機位 S01-C）的畫面裡/],
+  },
   { name: '鏡頭都沒有填 beat', ep: (e) => { for (const s of e.shots) delete s.beat; }, expect: [/beat：鏡頭都沒有填 beat/] },
   {
     name: '節拍：有的沒填、每個節拍都只有一鏡、順序倒回、沒寫走位、高點對不上',
@@ -426,8 +445,12 @@ const CASES = [
   { name: '舊寫法：鏡頭類型寫在 size 裡', ep: (e) => { shot(e, '005').size = '過肩'; }, expect: [/整體：1 鏡把鏡頭類型寫在 size 裡/] },
   {
     name: '連續四鏡以上同一個景別',
-    ep: (e) => { shot(e, '004').size = '近景'; shot(e, '007').size = '近景'; },
-    expect: [/EP01-003：從這一鏡起連續 6 鏡都是近景|EP01-004：從這一鏡起連續 5 鏡都是近景/],
+    ep: (e) => {
+      shot(e, '003').size = '特寫';
+      for (const n of ['004', '005', '006', '007']) shot(e, n).size = '近景';
+      shot(e, '008').size = '中景';
+    },
+    expect: [/EP01-004：從這一鏡起連續 4 鏡都是近景/],
   },
   { name: '超過一分鐘卻沒有建議切點', ep: (e) => { shot(e, '002').duration = 45; }, expect: [/整體：整集約 \d+ 秒，沒有標任何建議切點/] },
   { name: '整集超過單集長度上限', bible: (b) => { b.project.episode_length = [10, 15]; }, expect: [/\[警告\] 整體：整集約 \d+ 秒，超過單集長度上限 15 秒/] },

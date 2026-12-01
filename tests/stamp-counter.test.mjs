@@ -24,6 +24,7 @@ function build(t, episode, edit) {
     path.join(skill, 'scripts', 'build_storyboard.mjs'), path.join(fixture, 'bible.json'), input,
     '--out', dir, '--production-plan', plan
   ], { encoding: 'utf8' });
+  if (!edit) assert.doesNotMatch(result.stdout, /頭三鏡沒有遠景或全景|補一個建立鏡頭/);
   return { status: result.status, message: result.stdout + result.stderr, output: fs.existsSync(plan)
     ? JSON.parse(fs.readFileSync(plan, 'utf8')) : null };
 }

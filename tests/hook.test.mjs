@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOOK = path.join(ROOT, 'hooks', 'check-storyboard.cjs');
+const BUILD = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const EXAMPLE = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
@@ -42,6 +43,45 @@ function hook(cwd, toolInput, env = {}) {
 }
 const unknownChar = (id) => (e) => { e.shots[2].cast.push({ char: id, pos: '門邊', gaze: '看著屋內', hands: '垂著' }); };
 const count = (text, s) => text.split(s).length - 1;
+
+test('--check-only：四種輸入的內容診斷與正常建置一致，保留錯誤結束碼，不寫檔', (t) => {
+  const dir = project(t, {
+    editBible: (b) => { b.project.style_lock += '，暖色調'; b.project.prompt_limits = { image: { zh: 10 } }; },
+    editEp: unknownChar('C99'),
+  });
+  fs.writeFileSync(path.join(dir, 'series.json'), '{"episodes":[]}');
+  fs.writeFileSync(path.join(dir, 'EP01-script.md'), '路人：等等我。');
+  fs.writeFileSync(path.join(dir, 'EP02.json'), '{');
+  const build = (...args) => spawnSync(process.execPath, [BUILD, 'bible.json', ...args], { cwd: dir, encoding: 'utf8' });
+  for (const [file, status] of [[null, 0], ['EP01.json', 1], ['series.json', 1], ['EP01-script.md', 0], ['EP02.json', 2]]) {
+    const files = file ? [file] : [];
+    const check = build(...files, '--check-only');
+    assert.equal(check.status, status, check.stdout + check.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'out')), file || 'bible.json');
+    const full = build(...files, '--out', 'export');
+    assert.equal(full.status, status, full.stdout + full.stderr);
+    assert.equal(check.stderr, full.stderr);
+    if (status === 2) {
+      assert.match(check.stderr, /不是合法的 JSON/);
+      assert.equal(check.stdout, full.stdout);
+      continue;
+    }
+    const summary = full.stdout.match(/^檢查：[\s\S]*$/m);
+    assert.ok(summary, full.stdout);
+    assert.equal(check.stdout, summary[0]);
+    if (file === 'EP01.json') {
+      assert.match(check.stdout, /\[錯誤\] EP01-003：角色編號 C99/);
+      assert.match(check.stdout, /\[警告\].+超過工具上限 10/);
+      assert.match(check.stdout, /\[提示\] 設定檔：還有 .+ 項待確認設定/);
+    }
+  }
+  const kept = path.join(dir, '手填紀錄');
+  fs.mkdirSync(kept);
+  fs.writeFileSync(path.join(kept, 'assets.csv'), '手填備註');
+  assert.equal(build('EP01.json', '--out', kept, '--check-only').status, 1);
+  assert.deepEqual(fs.readdirSync(kept), ['assets.csv']);
+  assert.equal(fs.readFileSync(path.join(kept, 'assets.csv'), 'utf8'), '手填備註');
+});
 
 test('改了一集：只檢查這一集，列出錯誤', (t) => {
   const dir = project(t, { count: 2, editEp: (e, k) => { if (k === 1) unknownChar('C99')(e); } });

@@ -89,11 +89,120 @@ test('#50：升降這類改變透視的運鏡不出尾幀，結束的樣子寫�
   assert.match(animatic, /"EP01-006"[^\n]*"EP01-005 的首幀圖（粗剪暫代，正式首幀取前段影片末幀）"/);
 });
 
-test('#51：有尾幀或下一鏡接續的鏡頭，只裁開頭', (t) => {
-  const r = run(t);
+test('#51：雙端交接按成片秒數生成，分鏡、CSV、影片參數與製作計畫一致', (t) => {
+  const r = run(t, { editBible: (b) => { b.project.video_suffix = '--duration {dur}'; }, plan: true });
   const md = r.file('EP01-storyboard.md');
-  assert.match(sectionOf(md, 'EP01-005'), /只裁開頭、結尾留著（下一鏡從這一鏡的最後一幀接）/);
-  assert.match(sectionOf(md, 'EP01-004'), /只裁開頭、結尾留著（最後一幀就是設計好的尾幀）/);
+  const shotId = 'EP01-006';
+  const notes = sectionOf(md, shotId);
+  assert.match(notes, /成片 3 秒，建議生成 3 秒段；保留上一鏡實際末幀接入的首幀；保留設計的收尾落點/);
+  assert.doesNotMatch(notes, /裁開頭|中段可伸縮/);
+  assert.match(sectionOf(md, 'EP01-005'), /保留交給下一鏡的實際末幀；開頭確認有空拍才可裁/);
+  assert.match(sectionOf(md, 'EP01-004'), /保留設計的收尾落點；開頭確認有空拍才可裁/);
+  assert.match(promptOf(md, shotId, '影片提示詞'), /--duration 3$/);
+  const plan = JSON.parse(r.file('plan.json'));
+  const clip = plan.tasks.find((v) => v.id === shotId + ':video');
+  assert.equal(clip.duration, 3);
+  assert.equal(clip.inputs.find((v) => v.role === 'first_frame').taskId, 'EP01-005:last');
+  assert.match(clip.prompts.zh, /--duration 3$/);
+  const lines = r.file('EP01-shots.csv').split('\n');
+  const cells = (s) => s.match(/"(?:""|[^"])*"/g);
+  const col = cells(lines[0]).indexOf('"建議生成秒數"');
+  assert.equal(cells(lines.find((s) => s.startsWith('"EP01-006"')))[col], '"3"');
+});
+
+test('固定秒數檔：雙端受保護就調整中段；有精確的半秒檔時直接選它', (t) => {
+  for (const [lengths, duration, expected] of [[[4, 6, 8], 3, 4], [[2, 2.5, 5], 2.5, 2.5]]) {
+    const r = run(t, {
+      editBible: (b) => { delete b.project.clip_range; b.project.clip_lengths = lengths; b.project.use_last_frame = false; },
+      editEp: (e) => { shot(e, 'EP01-006').duration = duration; },
+      plan: true,
+    });
+    const notes = sectionOf(r.file('EP01-storyboard.md'), 'EP01-006');
+    assert.match(notes, /保留上一鏡實際末幀接入的首幀；保留設計的收尾落點/);
+    if (expected > duration) assert.match(notes, /中段可伸縮的停頓；沒有合適停頓就重排動作節拍再生成/);
+    else assert.doesNotMatch(notes, /中段可伸縮/);
+    assert.doesNotMatch(notes, /裁開頭|裁頭尾/);
+    assert.equal(JSON.parse(r.file('plan.json')).tasks.find((v) => v.id === 'EP01-006:video').duration, expected);
+  }
+});
+
+test('連續三鏡沒有設計尾幀圖，中間一鏡仍要把實際末幀交給下一鏡', (t) => {
+  const r = run(t, {
+    editBible: (b) => { b.project.use_last_frame = false; },
+    editEp: (e) => {
+      const middle = shot(e, 'EP01-006');
+      delete middle.end;
+      Object.assign(shot(e, 'EP01-007'), { link: '接續', setup: middle.setup, size: middle.size, type: middle.type, cast: structuredClone(middle.cast) });
+    },
+    plan: true,
+  });
+  const notes = sectionOf(r.file('EP01-storyboard.md'), 'EP01-006');
+  assert.match(notes, /建議生成 3 秒段；保留上一鏡實際末幀接入的首幀；保留交給下一鏡的實際末幀/);
+  const plan = JSON.parse(r.file('plan.json'));
+  assert.equal(plan.shots.find((s) => s.id === 'EP01-006').tailFrame, null);
+  assert.equal(plan.shots.find((s) => s.id === 'EP01-007').firstFrame, 'EP01-006:last');
+});
+
+test('只有接入首幀、工具上限剛好、未指定工具秒數，各自保留可用剪點', (t) => {
+  const cap = run(t, {
+    editBible: (b) => { b.project.clip_range = [2, 4]; b.project.use_last_frame = false; },
+    editEp: (e) => { delete shot(e, 'EP01-006').end; },
+  });
+  assert.match(sectionOf(cap.file('EP01-storyboard.md'), 'EP01-006'), /建議生成 4 秒段；保留上一鏡實際末幀接入的首幀；只裁確認可省的尾段/);
+  assert.match(sectionOf(cap.file('EP01-storyboard.md'), 'EP01-008'), /成片 4 秒，建議生成 4 秒段；保留設計的收尾落點/);
+  assert.doesNotMatch(cap.checks, /EP01-008：成片 4 秒.*請拆鏡/);
+  const noTool = run(t, { editBible: (b) => { delete b.project.clip_range; } });
+  assert.match(sectionOf(noTool.file('EP01-storyboard.md'), 'EP01-006'), /工具秒數待定，優先選成片長度；保留上一鏡實際末幀接入的首幀；保留設計的收尾落點/);
+  const tooLong = run(t, { editEp: (e) => { shot(e, 'EP01-006').duration = 31; }, plan: true });
+  assert.match(tooLong.out, /EP01-006 成片 31 秒超過工具上限 30 秒，請先拆鏡/);
+  assert.throws(() => tooLong.file('plan.json'), { code: 'ENOENT' });
+});
+
+test('末音節觸發動作只適用於本鏡實際生成的人聲，後配可用可見節拍並交給 post 對字', (t) => {
+  const cue = '最後一個音節結束才低頭';
+  const lineShot = (e) => shot(e, 'EP01-006');
+  for (const [audio, type, unavailable] of [['後配口型', '對白', true], ['原生音效', '對白', true], ['原生音訊', '畫外音', true], ['原生音訊', '對白', false]]) {
+    const r = run(t, {
+      editBible: (b) => { b.project.audio_plan = audio; },
+      editEp: (e) => { const s = lineShot(e); s.motion = cue; s.line.type = type; },
+    });
+    assert.equal(/EP01-006：motion 用台詞的末音節定動作/.test(r.checks), unavailable, audio + type);
+  }
+  const staged = run(t, { editEp: (e) => {
+    const s = lineShot(e); s.motion = '保持直視兩秒，再低頭'; s.post = cue;
+  }, plan: true });
+  const plan = JSON.parse(staged.file('plan.json'));
+  assert.equal(plan.shots.find((v) => v.id === 'EP01-006').post, cue);
+  const prompt = plan.tasks.find((v) => v.id === 'EP01-006:video').prompts.zh;
+  assert.match(prompt, /保持直視兩秒，再低頭/);
+  assert.ok(!prompt.includes(cue));
+  assert.doesNotMatch(staged.checks, /EP01-006：motion 用台詞的末音節定動作/);
+});
+
+test('標準範例：茶杯留在櫃台，收緊的是抹布；信封推近後仍與右手和桌緣同框', (t) => {
+  const tea = JSON.parse(run(t, { example: 'creature-fx', plan: true }).file('plan.json'));
+  const teaPrompt = (id) => tea.tasks.find((v) => v.id === id).prompts.zh;
+  assert.match(teaPrompt('EP01-002:video'), /杯子放到[^。]*櫃台上[^。]*鬆手/);
+  assert.match(teaPrompt('EP01-005:first'), /右手[^。]*布/);
+  assert.match(teaPrompt('EP01-005:first'), /白瓷杯[^。]*櫃台上/);
+  assert.match(teaPrompt('EP01-005:video'), /布攥成一團/);
+  assert.match(teaPrompt('EP01-005:tail'), /白瓷杯直立原處/);
+  const letter = JSON.parse(run(t, { plan: true }).file('plan.json'));
+  for (const kind of ['first', 'video', 'tail']) {
+    const prompt = letter.tasks.find((v) => v.id === 'EP01-008:' + kind).prompts.zh;
+    for (const detail of [/右手/, /信封/, /桌緣/]) assert.match(prompt, detail, kind);
+  }
+});
+
+test('標準範例：宴會兩種語言的底片依可見節拍鞠躬，成片用配音核對先後', (t) => {
+  const plan = JSON.parse(run(t, { example: 'live-action', plan: true }).file('plan.json'));
+  const clip = plan.tasks.find((v) => v.id === 'EP01-008:video').prompts;
+  assert.match(clip.zh, /前兩秒站直[\s\S]*兩秒後才從腰部前傾/);
+  assert.match(clip.en, /two seconds[\s\S]*(?:bow|bend|hinge)/i);
+  for (const prompt of Object.values(clip)) assert.doesNotMatch(prompt, /音節|字音|syllable|greeting|沈董/iu);
+  const shot = plan.shots.find((v) => v.id === 'EP01-008');
+  assert.match(shot.post, /最後一個字音收完才開始鞠躬/);
+  assert.match(shot.acceptance.join('；'), /對口型的時段內，嘴部清楚可見/);
 });
 
 test('last_frame: false：不出尾幀，也不要求 end', (t) => {

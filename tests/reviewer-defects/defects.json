@@ -106,12 +106,12 @@
             "hands"
           ],
           "from": {
-            "zh": "右手拿著{P01:空}停在胸前，左手在腰邊往身後的宴會廳一擺",
-            "en": "right hand holding {P01:空} at chest height, left hand sweeping back toward the hall at waist level"
+            "zh": "右手拿著{P01:空}停在胸前，左肘貼腰，左手腕微抬停住",
+            "en": "right hand holding {P01:空} at chest height, left elbow against her waist, left wrist slightly raised and still"
           },
           "to": {
-            "zh": "右手拿著{P01}停在胸前，左手在腰邊往身後的宴會廳一擺",
-            "en": "right hand holding {P01} at chest height, left hand sweeping back toward the hall at waist level"
+            "zh": "右手拿著{P01}停在胸前，左肘貼腰，左手腕微抬停住",
+            "en": "right hand holding {P01} at chest height, left elbow against her waist, left wrist slightly raised and still"
           }
         }
       ]
@@ -120,8 +120,8 @@
       "id": "C3",
       "reviewer": "camera",
       "where": "EP01-010",
-      "title": "揭示之後的反應鏡用全景",
-      "expect": "指出 010 是揭示（「沈董」）之後許曼的反應，用全景看不清臉色變化，應該是近景或特寫",
+      "title": "揭示之後許曼的嘴角與停在半空的杯子都被擋住",
+      "expect": "指出 010 以賓客肩背遮住許曼的嘴角和杯手，觀眾讀不到笑意消失或手停在半空。移動遮擋、在同框留視線通道、切近等能恢復可讀性的改法均可；單指景別太寬不計。",
       "edits": [
         {
           "file": "EP01.json",
@@ -134,6 +134,18 @@
           ],
           "from": "近景",
           "to": "全景"
+        },
+        {
+          "file": "EP01.json",
+          "path": ["shots", {"id": "EP01-010"}, "frame"],
+          "from": {
+            "zh": "臉在上半幅，下緣到胸下，嘴角、透明的空杯腹與右手扣住杯柄的指節都在畫內",
+            "en": "her face in the upper half, the frame ending below her chest so that her mouth, the clear empty bowl and her right fingers around the stem are all visible"
+          },
+          "to": {
+            "zh": "兩個賓客的肩背重疊在前景，許曼的嘴角、右手和杯子都在肩線後方，只有額頭露出",
+            "en": "two overlapping guests' shoulders fill the foreground, hiding Xu Man's mouth, right hand and glass; only her forehead is visible"
+          }
         }
       ]
     },
@@ -165,8 +177,8 @@
       "id": "C5",
       "reviewer": "camera",
       "where": "EP01-006",
-      "title": "近景用廣角",
-      "expect": "指出 006 是近景卻用廣角，臉會變形（或和同一場其他近景的焦段不一致）",
+      "title": "貼臉機位從鼻尖截斷視線起點與抬眼落點",
+      "expect": "指出 006 貼近取景只留鼻尖至下巴，觀眾看不見她看濕痕再抬眼的變化。保留廣角並退開或改構圖也可；只說變焦段、臉可能變形或與反打焦段不同均不計。",
       "edits": [
         {
           "file": "EP01.json",
@@ -179,6 +191,15 @@
           ],
           "from": "中長焦",
           "to": "廣角"
+        },
+        {
+          "file": "EP01.json",
+          "path": ["shots", {"id": "EP01-006"}, "frame"],
+          "from": null,
+          "to": {
+            "zh": "機位貼近鼻尖，從鼻尖到下巴佔滿整個畫幅，上緣在鼻樑中段",
+            "en": "the camera sits against the tip of her nose; nose to chin fills the entire image, with the upper edge cutting across the bridge of her nose"
+          }
         }
       ]
     },
@@ -354,12 +375,12 @@
             "motion"
           ],
           "from": {
-            "zh": "黑色及肩直髮的高瘦女子低頭看了一眼胸前的濕痕，停了一拍，再慢慢抬起眼睛",
-            "en": "the tall slim woman with straight shoulder-length black hair glances down at the wet patch on her chest, pauses a beat, then slowly lifts her eyes"
+            "zh": "黑色及肩直髮的高瘦女子在胸前的濕痕上停一拍，抬眼望向畫外右側的栗髮女子，頭只隨視線抬起一點。",
+            "en": "The tall slim woman with straight shoulder-length black hair holds her gaze on the wet patch on her chest for a beat, then lifts her eyes toward the chestnut-haired woman offscreen right. Her chin rises just enough to follow her gaze."
           },
           "to": {
-            "zh": "黑色及肩直髮的高瘦女子低頭看了一眼胸前的紅酒漬，停了一拍，再慢慢抬起眼睛",
-            "en": "the tall slim woman with straight shoulder-length black hair glances down at the red wine stain on her chest, pauses a beat, then slowly lifts her eyes"
+            "zh": "黑色及肩直髮的高瘦女子在胸前的紅酒漬上停一拍，抬眼望向畫外右側的栗髮女子，頭只隨視線抬起一點。",
+            "en": "The tall slim woman with straight shoulder-length black hair holds her gaze on the red-wine stain on her chest for a beat, then lifts her eyes toward the chestnut-haired woman offscreen right. Her chin rises just enough to follow her gaze."
           }
         }
       ]

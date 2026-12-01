@@ -7,7 +7,8 @@
 ## 對原文的改動
 
 - 刪減：小滿撞翻一疊塑膠凳的一句沒有拍
-- 改動：EP01-006 的掙脫與袖子撕裂，原本照原文拍成兩人拉扯的中景；選定的 Gemini Omni 1.2 Flash 生成測試兩次都做壞（兩人的手臂纏成一團、袖子憑空斷開），tool_limits.fast_motion 改成 false，這一鏡才換成不拍過程：撕裂聲加鐵盒落地的結果，下一鏡用兩人的姿勢交代是她掙脫的
+- 改動：EP01-006 原定的拉扯中景在 Gemini Omni 1.2 Flash 測試兩次，手臂纏在一起、袖子憑空斷開，tool_limits.fast_motion 因此改為 false。005 拍帽兜朝畫面右側繃緊，006 用撕布聲接鐵盒落地，007 才露出兩人的空手與開裂的右肩線。原文寫在男人退走時的鬆手提前到這次掙脫
+- 省略：009→010 留下鐵盒擦過地面的聲音，直接切到小滿已取回的盒子，把時間留給她用拇指摸到新凹痕
 
 ## 場次設計
 
@@ -71,8 +72,8 @@ The same space as the S01 scene master: use it as a reference image and keep its
 | EP01-002 | 1.5 | 0:04.5 | 插入・特寫 | 小滿的腳踩過積水，從畫面左跑向畫面右 |  |  |
 | EP01-003 | 2 | 0:06.5 | 背後・全景 | 小滿抱著鐵盒沿巷子跑遠，身後有更重的腳步聲 |  |  |
 | EP01-004 | 2 | 0:08.5 | 中景 | 小滿鑽進攤車之間，一隻手從後面伸向她的帽兜 |  |  |
-| EP01-005 | 3 | 0:11.5 | 近景 | 雨衣男抓著小滿的帽兜，低頭開口 | 對白 雨衣男：「東西給我。」 |  |
-| EP01-006 | 2 | 0:13.5 | 插入・特寫 | 布料撕裂聲中，鐵盒掉在地上，滾進攤車底下 |  |  |
+| EP01-005 | 3 | 0:11.5 | 近景 | 雨衣男攥著小滿的帽兜，要她交出東西。她往畫面右側一掙，紅布在他的拳頭下繃直 | 對白 雨衣男：「東西給我。」 |  |
+| EP01-006 | 2 | 0:13.5 | 插入・特寫 | 畫外傳來一聲撕布，鐵盒從畫面上緣掉下，落地後滾到攤車底下 |  |  |
 | EP01-007 | 2 | 0:15.5 | 雙人・中景 | 兩個人僵住，同時低頭看向攤車底下 |  |  |
 | EP01-008 | 4.5 | 0:20 | 插入・特寫 | 攤車底下的鐵盒，雨水滴在盒蓋上；遠處響起哨聲 |  |  |
 | EP01-009 | 2.5 | 0:22.5 | 中全景 | 雨衣男朝哨聲的方向看了一眼，從攤車之間的空隙退進隔壁走道的人群 |  |  |
@@ -86,12 +87,12 @@ The same space as the S01 scene master: use it as a reference image and keep its
 | EP01-002 | 「小滿抱著那只鐵盒從巷口衝出來」 | 1.1 | S01 | — | C01-a | 1.5 | 0:04.5 | 插入・特寫（地面） | 固定 | 切 | 小滿的腳踩過積水，從畫面左跑向畫面右 |  | steady rain drumming on the canvas awnings, wet footsteps | 風險：奔跑：只拍腳，兩步就出畫；速度靠 1.5 秒的短鏡頭和前後的剪接；連戲：運動方向：左到右 |  |
 | EP01-003 | 「身後的腳步聲越來越近」 | 1.1 | S01 | S01-A | C01-a | 2 | 0:06.5 | 背後・全景 | 固定 | 切 | 小滿抱著鐵盒沿巷子跑遠，身後有更重的腳步聲 |  | steady rain drumming on the canvas awnings, her footsteps fading down the lane, heavier footsteps approaching from behind the camera | 風險：奔跑：fast_motion 是 false，跑步只拍背影全景、只拍兩秒，不拍正面與側面；腿部變形就縮短到 1.5 秒，或改用 002 那種腳步插入鏡頭；連戲：小滿雙手抱著鐵盒；和 001 同機位，背景沿用 001 結束時的畫面 |  |
 | EP01-004 | 「穿雨衣的男人伸手抓住她的後領」 | 1.2 | S01 | S01-B | C01-a、C02-a | 2 | 0:08.5 | 中景 | 輕微手持推近 | 切 | 小滿鑽進攤車之間，一隻手從後面伸向她的帽兜 |  | steady rain drumming on the canvas awnings, two people breathing hard | 風險：肢體接觸：這一鏡停在抓到之前，下一鏡直接切到抓住之後，不拍接觸的瞬間；連戲：運動方向：左到右。軸線：男人在畫面左、小滿在畫面右 |  |
-| EP01-005 | 「東西給我。」 | 1.2 | S01 | — | C02-a | 3 | 0:11.5 | 近景（仰拍） | 固定 | 切 | 雨衣男抓著小滿的帽兜，低頭開口 | 對白 雨衣男：「東西給我。」 | steady rain drumming on the canvas awnings, rain pattering on the rubber hood | 風險：口型：原生音訊，一鏡只說一句短話；臉朝鏡頭、頭部動作小；連戲：接觸之後：他的右拳抓著小滿的帽兜，小滿在畫面外的右下方；軸線不變，他看向畫面右。仰拍：他佔上風 |  |
-| EP01-006 | 「袖子裂開，鐵盒掉在地上，滾進攤車底下」 | 1.3 | S01 | S01-C | — | 2 | 0:13.5 | 插入・特寫（地面） | 固定 | 切 | 布料撕裂聲中，鐵盒掉在地上，滾進攤車底下 |  | steady rain drumming on the canvas awnings, fabric tearing, then the tin clanging on asphalt and rattling to a stop | 風險：掙脫與撕裂：拉扯的中景測試兩次都做壞（見 changes），改成不拍過程，用撕裂聲加鐵盒落地的結果帶過；誰掙脫的，由下一鏡兩人的姿勢交代；連戲：從這一鏡之後小滿換成 C01-b（右袖從肩線裂開）；鐵盒在攤車底下 |  |
-| EP01-007 | 「兩個人同時看向那只鐵盒」 | 1.4 ★ | S01 | S01-B | C02-a、C01-b | 2 | 0:15.5 | 雙人・中景 | 固定 | 切 | 兩個人僵住，同時低頭看向攤車底下 |  | steady rain drumming on the canvas awnings, the last rattle of the tin dying away | 風險：雙人同框、兩張臉都入鏡：兩人都是側臉、中間留空、幾乎不動；做不穩就拆成兩個特寫，各自低頭看向同一個方向；連戲：視線匹配：兩人都看向畫面右下，對應下一鏡攤車底下的鐵盒；小滿雙手已空，右袖裂開 |  |
+| EP01-005 | 「東西給我。」 | 1.2 | S01 | — | C02-a | 3 | 0:11.5 | 近景（仰拍） | 固定 | 切 | 雨衣男攥著小滿的帽兜，要她交出東西。她往畫面右側一掙，紅布在他的拳頭下繃直 | 對白 雨衣男：「東西給我。」 | steady rain drumming on the canvas awnings, rain pattering on the rubber hood | 風險：口型：原生音訊，一鏡只說一句短話；臉朝鏡頭、頭部動作小；連戲：接 004 張開的手，從已抓住帽兜切入。鏡末他仍抓緊，紅布卻向畫面右側繃直，帶出畫外小滿掙脫的方向 |  |
+| EP01-006 | 「袖子裂開，鐵盒掉在地上，滾進攤車底下」 | 1.3 | S01 | S01-C | — | 2 | 0:13.5 | 插入・特寫（地面） | 固定 | 切 | 畫外傳來一聲撕布，鐵盒從畫面上緣掉下，落地後滾到攤車底下 |  | steady rain drumming on the canvas awnings, one short rip of cloth from above the frame, followed by the tin striking wet asphalt and rattling to a stop under the cart | 風險：掙脫與撕裂：拉扯的中景測試兩次都做壞（見 changes），改成不拍過程，用撕裂聲加鐵盒落地的結果帶過；誰掙脫的，由下一鏡兩人的姿勢交代；連戲：從 005 繃直的紅布切到低機位。撕裂聲在畫外，鐵盒在畫內落地。007 才看見男人的空手、小滿鬆開的雙臂及裂開的右肩線 |  |
+| EP01-007 | 「兩個人同時看向那只鐵盒」 | 1.4 ★ | S01 | S01-B | C02-a、C01-b | 2 | 0:15.5 | 雙人・中景 | 固定 | 切 | 兩個人僵住，同時低頭看向攤車底下 |  | steady rain drumming on the canvas awnings, the last rattle of the tin dying away | 風險：雙人同框、兩張臉都入鏡：兩人都是側臉、中間留空、幾乎不動；做不穩就拆成兩個特寫，各自低頭看向同一個方向；連戲：兩人同框停住，裂開的右肩線與攤開的空手交代她怎麼脫身。等兩道視線都落在畫面右下，再切去 008 的鐵盒 |  |
 | EP01-008 | 「兩個人同時看向那只鐵盒」 | 1.4 ★ | S01 | S01-C | — | 4.5 | 0:20 | 插入・特寫（地面） | 緩慢推近・升格 | 切（視線剪輯） | 攤車底下的鐵盒，雨水滴在盒蓋上；遠處響起哨聲 |  | steady rain drumming on the canvas awnings, rain dripping on the tin lid, then a sharp whistle blast far away | 連戲：高點：全場最長的一鏡，升格讓雨滴變慢，時間像停住；沒有人、沒有動作，只有雨聲；結尾的哨聲帶出下一鏡 |  |
-| EP01-009 | 「男人鬆開手，退進人群」 | 1.5 | S01 | — | C02-a | 2.5 | 0:22.5 | 中全景 | 固定 | 切（聲音先入） | 雨衣男朝哨聲的方向看了一眼，從攤車之間的空隙退進隔壁走道的人群 |  | steady rain drumming on the canvas awnings, the whistle again, closer, over the murmur of the crowd in the next aisle | 風險：人群：路人只當虛化的背景，寫在 extras，不拍清楚的臉；做壞了（路人長得一樣、和男人糊成一團）就改成只拍他的背影退進幾把傘之間的局部；連戲：男人離場，退進隔壁走道的人群；之後巷子裡只剩小滿 |  |
-| EP01-010 | 「小滿跪在積水裡，把鐵盒撈出來。盒蓋上多了一道凹痕」 | 1.6 | S01 | — | C01-b | 4 | 0:26.5 | 近景（微俯） | 緩慢拉遠 | 切 | 小滿跪在積水裡，抱著撈回來的鐵盒，看著盒蓋上的凹痕 |  | the rain easing, water dripping from the awning, her unsteady breathing | 風險：手拿小物件：不拍撈的過程，從已經抱在手上開始；只動拇指；連戲：鐵盒蓋上多了一道凹痕；小滿是 C01-b；拉遠是這場戲的收尾，她一個人留在畫面裡 |  |
+| EP01-009 | 「男人鬆開手，退進人群」 | 1.5 | S01 | — | C02-a | 2.5 | 0:22.5 | 中全景 | 固定 | 切（聲音先入） | 雨衣男朝哨聲的方向看了一眼，從攤車之間的空隙退進隔壁走道的人群 |  | steady rain drumming on the canvas awnings, the whistle again, closer, over the murmur of the crowd in the next aisle | 風險：人群：路人只當虛化的背景，寫在 extras，不拍清楚的臉；做壞了（路人長得一樣、和男人糊成一團）就改成只拍他的背影退進幾把傘之間的局部；連戲：雨衣帽沒入人群後，注意力回到畫外的攤車。取盒的動作省略，010 開始時鐵盒已在小滿手裡；後製：在雨衣帽隱沒時從畫外攤車一側帶入一聲金屬刮地，讓尾音跨進 010 抱盒的畫面 |  |
+| EP01-010 | 「小滿跪在積水裡，把鐵盒撈出來。盒蓋上多了一道凹痕」 | 1.6 | S01 | — | C01-b | 4 | 0:26.5 | 近景（微俯） | 緩慢拉遠 | 切 | 小滿跪在積水裡，抱著撈回來的鐵盒，看著盒蓋上的凹痕 |  | the rain easing, water dripping from the awning, her unsteady breathing | 風險：手拿小物件：不拍撈的過程，從已經抱在手上開始；只動拇指；連戲：接 009 刮地聲的尾音，鐵盒已回到懷裡，小滿右袖仍裂著。拇指沿凹痕摸過一次，人群聲退去，拉遠才看清整條巷子只剩她 |  |
 
 ## 各鏡生成資料
 
@@ -106,7 +107,7 @@ The same space as the S01 scene master: use it as a reference image and keep its
 - 終點：the camera has lowered to cart height and looks straight down the lane
 - 轉場（從上一鏡進來的方式，剪接時做）：淡入
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-A 機位背景圖
-- 成片 3 秒，建議生成 4 秒段再裁頭尾
+- 成片 3 秒，建議生成 3 秒段；保留設計的收尾落點；按成片秒數回看關鍵動作與聲音節拍
 - 尾幀：不出尾幀：「緩慢垂直下降」會改變透視，圖像編輯做不出結束的畫面。只用首幀生成，結束的樣子已經寫進影片提示詞
 - 驗收重點：背景和 S01-A 機位背景圖一致；首幀構圖符合「the lane runs straight away from the camera, vanishing point in the centre of the frame」；運鏡的方向、取景與主體相對位置符合「緩慢下降」；影片收尾符合「the camera has lowered to cart height and looks straight down the lane」
 
@@ -132,7 +133,7 @@ Rain falls steadily through the light of the bulbs, the canvas awnings ripple in
 - 動作：the sneakers land in the puddle one after the other and carry on out of the right edge of the frame, water splashing up and settling into ripples
 - 終點：the sneakers have left through the right edge of the frame, ripples spreading in the puddle
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. S01 場景定稿圖
-- 成片 1.5 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
+- 成片 1.5 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：人物在畫面的左右位置和分鏡一致（軸線）；首幀構圖符合「a shallow puddle in the centre of the frame, shallow depth of field」；尾幀與影片收尾符合「the sneakers have left through the right edge of the frame, ripples spreading in the puddle」；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
@@ -163,7 +164,7 @@ The sneakers land in the puddle one after the other and carry on out of the righ
 - 動作：the girl with the short black bob runs away from the camera down the lane, her hood bouncing on her back and her sneakers splashing through the shallow puddles
 - 終點：the girl with the short black bob is farther down the lane and smaller in the frame
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. S01-A 機位背景圖；3. P01 道具圖；4. EP01-001 的最後一幀
-- 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
+- 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景與光線和 EP01-001 一致；首幀構圖符合「the girl is small in the middle of the frame, the two rows of carts lead the eye toward her」；尾幀與影片收尾符合「the girl with the short black bob is farther down the lane and smaller in the frame」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
@@ -196,7 +197,7 @@ The girl with the short black bob runs away from the camera down the lane, her h
 - 運鏡：輕微手持推近
 - 終點：the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. C02-a 設定圖；3. S01-B 機位背景圖；4. P01 道具圖
-- 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
+- 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量，手上拿的東西沒有變形；背景和 S01-B 機位背景圖一致；首幀構圖符合「the girl's head in the upper right third of the frame, open space behind her on the left for the hand to enter」；運鏡的方向、取景與主體相對位置符合「輕微手持推近」；尾幀與影片收尾符合「the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
@@ -220,34 +221,34 @@ The girl with the short black bob takes one more step toward frame right, should
 ### EP01-005
 
 - 起點
-  - C02-a　位置：filling the centre of the frame, head tilted down｜朝向：正面｜視線：looking down toward the lower right of the frame｜手部／道具：right fist closed around a bunch of brick-red sweatshirt fabric at the lower right edge of the frame, left arm down at his side below the frame｜表情：jaw set, eyes narrowed, rainwater dripping from the brim of the hood
-  - 構圖：his face in the upper half of the frame, shallow depth of field
+  - C02-a　位置：filling the centre of the frame, head tilted down｜朝向：正面｜視線：looking down toward the lower right of the frame｜手部／道具：right fist closed around the bunched brick-red hood in the lower centre, left arm at his side below the frame｜表情：jaw set, eyes narrowed, rainwater dripping from the brim of the hood
+  - 構圖：his face in the upper half, his fist and the strip of red hood running from it to the lower right edge both in view
   - 看得到的背景：a dark canvas awning overhead and blurred warm bulbs behind his hood
   - 這一鏡的光線：warm bulbs behind him as a rim light on the hood, his face lit from below by red neon reflected off the wet ground
-- 動作：the tall man in the green raincoat tilts his head down a little further and speaks, his eyes narrowing, rain dripping steadily from the brim of his hood; his fist stays closed on the red fabric
-- 終點：the tall man in the green raincoat has finished speaking, mouth closed, head still tilted down
+- 動作：the tall man in the green raincoat looks down and speaks. As his mouth closes, the red hood jerks taut toward screen right, pulling his closed fist a few centimetres the same way
+- 終點：the tall man in the green raincoat has his mouth closed and his head tilted down. The red hood stretches taut from his right fist toward the lower right edge
 - 台詞語氣：flatly, barely above the rain
 - 聲線：a low, gravelly male voice
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. C02 頭像；3. S01 場景定稿圖
-- 成片 3 秒，建議生成 4 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：首幀構圖符合「his face in the upper half of the frame, shallow depth of field」；尾幀與影片收尾符合「the tall man in the green raincoat has finished speaking, mouth closed, head still tilted down」；台詞一字不差、嘴型對得上，聲線和這個角色前面的鏡頭一致，沒有自己加字幕或配樂；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
+- 成片 3 秒，建議生成 3 秒段；保留設計的收尾落點；配上成片聲軌，保留完整音節、對應表演與必要停頓
+- 驗收重點：首幀構圖符合「his face in the upper half, his fist and the strip of red hood running from it to the lower right edge both in view」；尾幀與影片收尾符合「the tall man in the green raincoat has his mouth closed and his head tilted down. The red hood stretches taut from his right fist toward the lower right edge」；台詞一字不差、嘴型對得上，聲線和這個角色前面的鏡頭一致，沒有自己加字幕或配樂；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
 ```text
-The tall man in the green raincoat from image 1 (face as in image 2), facing the camera, jaw set, eyes narrowed, rainwater dripping from the brim of the hood, filling the centre of the frame, head tilted down, looking down toward the lower right of the frame, right fist closed around a bunch of brick-red sweatshirt fabric at the lower right edge of the frame, left arm down at his side below the frame. A dark canvas awning overhead and blurred warm bulbs behind his hood (colour palette and materials as in image 3). Warm bulbs behind him as a rim light on the hood, his face lit from below by red neon reflected off the wet ground, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Medium close-up, framed from the chest up, low-angle shot, his face in the upper half of the frame, shallow depth of field. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+The tall man in the green raincoat from image 1 (face as in image 2), facing the camera, jaw set, eyes narrowed, rainwater dripping from the brim of the hood, filling the centre of the frame, head tilted down, looking down toward the lower right of the frame, right fist closed around the bunched brick-red hood in the lower centre, left arm at his side below the frame. A dark canvas awning overhead and blurred warm bulbs behind his hood (colour palette and materials as in image 3). Warm bulbs behind him as a rim light on the hood, his face lit from below by red neon reflected off the wet ground, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Medium close-up, framed from the chest up, low-angle shot, his face in the upper half, his fist and the strip of red hood running from it to the lower right edge both in view. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: the tall man in the green raincoat has finished speaking, mouth closed, head still tilted down.
+Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: the tall man in the green raincoat has his mouth closed and his head tilted down. The red hood stretches taut from his right fist toward the lower right edge.
 ```
 
 影片提示詞
 
 ```text
-The tall man in the green raincoat tilts his head down a little further and speaks, his eyes narrowing, rain dripping steadily from the brim of his hood; his fist stays closed on the red fabric. Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt. Static camera. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts. The tall man in the green raincoat says in Mandarin Chinese (voice: a low, gravelly male voice; tone: flatly, barely above the rain): "東西給我". Audio: steady rain drumming on the canvas awnings, rain pattering on the rubber hood. No subtitles, no background music.
+The tall man in the green raincoat looks down and speaks. As his mouth closes, the red hood jerks taut toward screen right, pulling his closed fist a few centimetres the same way. Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt. Static camera. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts. The tall man in the green raincoat says in Mandarin Chinese (voice: a low, gravelly male voice; tone: flatly, barely above the rain): "東西給我". Audio: steady rain drumming on the canvas awnings, rain pattering on the rubber hood. No subtitles, no background music.
 ```
 
 ### EP01-006
@@ -260,7 +261,7 @@ The tall man in the green raincoat tilts his head down a little further and spea
 - 動作：a battered square pale-blue biscuit tin drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it
 - 終點：a battered square pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-C 機位背景圖；2. P01 道具圖
-- 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
+- 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景和 S01-C 機位背景圖一致；首幀構圖符合「the gap under the cart in the right half of the frame」；尾幀與影片收尾符合「a battered square pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart」；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
@@ -278,27 +279,27 @@ Edit the first-frame image of this shot and keep everything not mentioned here u
 影片提示詞
 
 ```text
-A battered square pale-blue biscuit tin drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it. Static camera. Apart from the changes described, objects and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: steady rain drumming on the canvas awnings, fabric tearing, then the tin clanging on asphalt and rattling to a stop. No subtitles, no background music.
+A battered square pale-blue biscuit tin drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it. Static camera. Apart from the changes described, objects and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: steady rain drumming on the canvas awnings, one short rip of cloth from above the frame, followed by the tin striking wet asphalt and rattling to a stop under the cart. No subtitles, no background music.
 ```
 
 ### EP01-007
 
 - 起點
   - C02-a　位置：in the left half of the frame, right arm still half raised｜朝向：側面朝右｜視線：head turned down toward the lower right of the frame｜手部／道具：right hand open and empty in front of him, left hand at his side｜表情：brows raised, mouth a hard line
-  - C01-b　位置：in the right half of the frame, shoulders still half turned back toward the man, one step away from him｜朝向：半側朝右｜視線：head turned down toward the lower right of the frame｜手部／道具：both hands open and empty in front of her chest｜表情：eyes wide, lips parted
+  - C01-b　位置：in the right half, one step clear of the man, her torn right shoulder seam turned toward the camera｜朝向：半側朝右｜視線：head turned down toward the lower right of the frame｜手部／道具：both hands open and empty in front of her chest｜表情：eyes wide, lips parted
   - 構圖：a clear gap of empty space between the two figures in the centre of the frame
   - 機位：S01-B（兩台攤車之間，側面拍：男人在畫面左、小滿在畫面右。軸線在兩人之間，鏡頭在靠巷子入口的一側）
   - 看得到的背景（來自機位）：the side of a food cart with a canvas awning, out-of-focus warm bulbs behind
 - 動作：the tall man in the green raincoat and the girl with the short black bob both stand frozen, looking down toward the lower right; his raised arm lowers, her lips part as her shoulders rise and fall with her breath
 - 終點：both figures hold still; the tall man in the green raincoat has lowered his right arm
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. C01-b 設定圖；3. S01-B 機位背景圖；4. EP01-004 的首幀圖
-- 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
+- 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：人數正確，兩人的髮色與服裝沒有互串；手指數量正確；背景與光線和 EP01-004 一致；首幀構圖符合「a clear gap of empty space between the two figures in the centre of the frame」；尾幀與影片收尾符合「both figures hold still; the tall man in the green raincoat has lowered his right arm」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
 ```text
-The tall man in the green raincoat from image 1, about 185 cm tall, in profile, facing frame right, brows raised, mouth a hard line, in the left half of the frame, right arm still half raised, head turned down toward the lower right of the frame, right hand open and empty in front of him, left hand at his side. The girl with the short black bob from image 2, about 155 cm tall, three-quarter view, facing frame right, eyes wide, lips parted, in the right half of the frame, shoulders still half turned back toward the man, one step away from him, head turned down toward the lower right of the frame, both hands open and empty in front of her chest. Background as in image 3: the side of a food cart with a canvas awning, out-of-focus warm bulbs behind. Warm bulbs glowing behind the awning, a red neon glow reflected on the wet ground, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Background and lighting as in image 4, with the people placed and moving as described here. Medium shot, framed from the waist up, two-shot, eye-level shot, a clear gap of empty space between the two figures in the centre of the frame. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+The tall man in the green raincoat from image 1, about 185 cm tall, in profile, facing frame right, brows raised, mouth a hard line, in the left half of the frame, right arm still half raised, head turned down toward the lower right of the frame, right hand open and empty in front of him, left hand at his side. The girl with the short black bob from image 2, about 155 cm tall, three-quarter view, facing frame right, eyes wide, lips parted, in the right half, one step clear of the man, her torn right shoulder seam turned toward the camera, head turned down toward the lower right of the frame, both hands open and empty in front of her chest. Background as in image 3: the side of a food cart with a canvas awning, out-of-focus warm bulbs behind. Warm bulbs glowing behind the awning, a red neon glow reflected on the wet ground, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Background and lighting as in image 4, with the people placed and moving as described here. Medium shot, framed from the waist up, two-shot, eye-level shot, a clear gap of empty space between the two figures in the centre of the frame. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）
@@ -326,7 +327,7 @@ The tall man in the green raincoat and the girl with the short black bob both st
 - 轉場（從上一鏡進來的方式，剪接時做）：視線剪輯
 - 速度：升格（影片提示詞寫了「慢動作」）
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-C 機位背景圖；2. P01 道具圖・凹痕；3. EP01-006 的尾幀圖
-- 成片 4.5 秒，建議生成 6 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
+- 成片 4.5 秒，建議生成 5 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景與光線和 EP01-006 一致；首幀構圖符合「the tin in the centre of the frame」；運鏡的方向、取景與主體相對位置符合「緩慢推近」；尾幀與影片收尾符合「the framing is slightly tighter on the tin, a bead of water running across its lid」；整段都是慢動作，沒有忽快忽慢
 
 首幀圖像提示詞
@@ -358,9 +359,10 @@ Raindrops land on the lid of the tin and run off its edge, the neon reflection o
 - 動作：the tall man in the green raincoat glances toward frame left, then backs away through the gap between the carts and into the shoppers passing in the aisle beyond, the light sliding off his raincoat
 - 終點：the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light
 - 轉場（從上一鏡進來的方式，剪接時做）：聲音先入
+- 後製：在雨衣帽隱沒時從畫外攤車一側帶入一聲金屬刮地，讓尾音跨進 010 抱盒的畫面
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. S01 場景定稿圖
-- 成片 2.5 秒，建議生成 4 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：手指數量正確；首幀構圖符合「the gap between the carts fills the centre of the frame behind him, the blurred aisle at its far end」；尾幀與影片收尾符合「the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light」；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；風險項見備註，不行就照備案換拍法
+- 成片 2.5 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
+- 驗收重點：手指數量正確；首幀構圖符合「the gap between the carts fills the centre of the frame behind him, the blurred aisle at its far end」；尾幀與影片收尾符合「the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light」；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；後製完成後核對「在雨衣帽隱沒時從畫外攤車一側帶入一聲金屬刮地，讓尾音跨進 010 抱盒的畫面」；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -387,12 +389,13 @@ The tall man in the green raincoat glances toward frame left, then backs away th
   - 構圖：her face in the upper middle of the frame, the tin just below it
   - 看得到的背景：a cart wheel and wet asphalt beside her, blurred warm bulbs far behind
   - 這一鏡的光線：warm bulb light falling from above onto her face and the tin, a red glow from an off-frame neon sign wavering in the puddle around her knees
-- 動作：the girl with the short black bob runs her right thumb once along the dent in the lid, blinks, and lets out a breath that lowers her shoulders; rain drips from the edge of the awning beside her
+- 動作：the girl with the short black bob traces the dent once with her right thumb and lets out a breath. As her thumb stops, the camera backs away. The nearby cart wheel slides toward the right edge against the distant row of lights, revealing her alone with the tin in the empty lane
 - 運鏡：緩慢拉遠
-- 終點：the framing is wider: the girl with the short black bob is small in the frame, kneeling alone in the puddle between the carts, the empty lane stretching behind her
+- 終點：the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-b 設定圖；2. C01 頭像；3. S01 場景定稿圖；4. P01 道具圖・凹痕
-- 成片 4 秒，建議生成 5 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：手指數量，手上拿的東西沒有變形；首幀構圖符合「her face in the upper middle of the frame, the tin just below it」；運鏡的方向、取景與主體相對位置符合「緩慢拉遠」；尾幀與影片收尾符合「the framing is wider: the girl with the short black bob is small in the frame, kneeling alone in the puddle between the carts, the empty lane stretching behind her」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
+- 首尾幀取捨：從拇指摸凹痕拉到整條空巷，近處車輪與遠處燈泡的位置會錯開。由首幀生成這段視差，照收尾取景核對
+- 成片 4 秒，建議生成 4 秒段；保留設計的收尾落點；按成片秒數回看關鍵動作與聲音節拍
+- 驗收重點：手指數量，手上拿的東西沒有變形；首幀構圖符合「her face in the upper middle of the frame, the tin just below it」；運鏡的方向、取景與主體相對位置符合「緩慢拉遠」；影片收尾符合「the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -400,16 +403,10 @@ The tall man in the green raincoat glances toward frame left, then backs away th
 The girl with the short black bob from image 1 (face as in image 2), facing the camera, brows pinched, lower lip caught between her teeth, kneeling in the centre of the frame beside a cart wheel, shoulders hunched, looking down at the lid of the tin in her hands, both hands holding a freshly dented battered pale-blue biscuit tin (image 4) in front of her chest, right thumb resting on the new dent in the lid. A cart wheel and wet asphalt beside her, blurred warm bulbs far behind (colour palette and materials as in image 3). Warm bulb light falling from above onto her face and the tin, a red glow from an off-frame neon sign wavering in the puddle around her knees, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Medium close-up, framed from the chest up, slightly high angle, her face in the upper middle of the frame, the tin just below it. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
-尾幀提示詞（拿首幀圖做圖像編輯）
-
-```text
-Outpaint the first-frame image of this shot on all sides to reveal what the camera sees after the move (slow pull-out), keeping the original content and its position unchanged; then edit it, keeping everything not mentioned here unchanged. End state: the framing is wider: the girl with the short black bob is small in the frame, kneeling alone in the puddle between the carts, the empty lane stretching behind her.
-```
-
 影片提示詞
 
 ```text
-The girl with the short black bob runs her right thumb once along the dent in the lid, blinks, and lets out a breath that lowers her shoulders; rain drips from the edge of the awning beside her. The girl with the short black bob holds the expression from the first frame: brows pinched, lower lip caught between her teeth. The rain thins to a light drizzle through the light of the bulbs. The person in frame is not speaking. Slow pull-out. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: the rain easing, water dripping from the awning, her unsteady breathing. No subtitles, no background music.
+The girl with the short black bob traces the dent once with her right thumb and lets out a breath. As her thumb stops, the camera backs away. The nearby cart wheel slides toward the right edge against the distant row of lights, revealing her alone with the tin in the empty lane. The girl with the short black bob holds the expression from the first frame: brows pinched, lower lip caught between her teeth. The rain thins to a light drizzle through the light of the bulbs. At the end, the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her. The person in frame is not speaking. Slow pull-out. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: the rain easing, water dripping from the awning, her unsteady breathing. No subtitles, no background music.
 ```
 
 ## 動態分鏡
@@ -424,4 +421,5 @@ The girl with the short black bob runs her right thumb once along the dent in th
 
 | 等級 | 位置 | 說明 |
 |---|---|---|
+| 提示 | EP01-010 | motion 沒寫臉上的變化；腳本會在影片提示詞帶上首幀的表情，臉不會變回沒有表情，但表演只剩身體。寫一個看得見的表情變化（「說完嘴角微微上揚」「眼神暗下來」），或一個臉上的微動作（眨眼、吞嚥） |
 | 提示 | 設定檔 | 還有 5 項待確認設定，交付時要請使用者確認 |

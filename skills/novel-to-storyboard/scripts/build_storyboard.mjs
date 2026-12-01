@@ -18,6 +18,7 @@
  *   node build_storyboard.mjs <bible.json> <series.json>     另外做分集表 series.md
  *   node build_storyboard.mjs <bible.json> <EPxx-script.md>  只檢查分集劇本（台詞長度、說話者），不寫檔案
  *   可加 --out <資料夾>（預設是 bible.json 旁邊的 out/）
+ *   加 --check-only 只印內容診斷，不建立資料夾或寫檔
  *
  * 重跑時：CSV 裡使用者手填的欄位（模型、seed、驗收結果…）、自己加的欄位與沒有欄名的欄按鏡號搬到新檔，
  * 同一個鏡號的好幾列都保留；內容有變才把舊檔備份到 out/備份/；已經不在分鏡裡的鏡頭，紀錄移到 <檔名>-已移除.csv。
@@ -32,18 +33,20 @@ import { randomUUID } from 'node:crypto';
 // ---------- 參數 ----------
 function usage(code) {
   console.log(`用法：
-  node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>] [--partial]
+  node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>] [--partial] [--check-only]
 
   只給 bible.json：產出 settings.md 與 assets.csv
   再給分鏡檔　　：另外產出 <集數>-storyboard.md、<集數>-shots.csv、<集數>-animatic.csv、<集數>.srt 與檢查結果
   再給分集表　　：另外產出 series.md 與檢查結果
-  再給分集劇本　：只檢查台詞長度與說話者，結果印在畫面上，不寫檔案`);
+  再給分集劇本　：只檢查台詞長度與說話者，結果印在畫面上，不寫檔案
+  --check-only　 ：只印內容診斷，不建立資料夾或寫檔`);
   process.exit(code);
 }
 const argv = process.argv.slice(2);
 let outDir = null;
 let planPath = null;
 let partial = false;
+let checkOnly = false;
 const files = [];
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--production-plan' || argv[i] === '--out') {
@@ -54,10 +57,15 @@ for (let i = 0; i < argv.length; i++) {
     else outDir = value;
   }
   else if (argv[i] === '--partial') partial = true;
+  else if (argv[i] === '--check-only') checkOnly = true;
   else if (argv[i] === '-h' || argv[i] === '--help') usage(0);
   else files.push(argv[i]);
 }
 if (files.length < 1 || files.length > 2) usage(2);
+if (checkOnly && planPath) {
+  console.error('--check-only 不能同時匯出 --production-plan。');
+  process.exit(2);
+}
 
 /**
  * 讀成文字。不是 UTF-8（記事本或 Excel 在中文 Windows 上另存的 Big5、GBK，或「Unicode」的 UTF-16），
@@ -159,7 +167,7 @@ const epPlan = ep && seriesForEp && Array.isArray(seriesForEp.episodes)
   ? seriesForEp.episodes.find((e) => e && e.episode === epKey) || null
   : null;
 outDir = outDir || path.join(path.dirname(path.resolve(files[0])), 'out');
-if (scriptText == null) fs.mkdirSync(outDir, { recursive: true });
+if (!checkOnly && scriptText == null) fs.mkdirSync(outDir, { recursive: true });
 
 // ---------- 問題收集 ----------
 const issues = []; // {level: '錯誤'|'警告'|'提示', where, msg}
@@ -298,7 +306,7 @@ const RANGE = Array.isArray(P.clip_range) && P.clip_range.length === 2 && P.clip
 const HAS_CLIP = CLIPS.length > 0 || !!RANGE;
 const MAX_CLIP = RANGE ? RANGE[1] : CLIPS[CLIPS.length - 1];
 const LIMITS = P.prompt_limits || {}; // {"image": {"zh": 300, "en": 600}, "video": {...}}；zh 算字數，en 算詞數
-const TRIM = 1; // 每段裁掉頭尾各約 0.5 秒
+const TRIM = 1; // 有可裁餘量時，預留一秒剪接空間
 const RATE = Number(P.speech_rate) > 0 ? Number(P.speech_rate) : 4.5; // 中文每秒字數
 // 參考圖怎麼寫進提示詞（ref_mode）：
 // - 混合（預設）：外貌照文字完整寫，再在每個人、背景、道具後面標上「（參照圖1）」。掛了圖，工具知道哪張是誰；沒掛圖，文字也完整
@@ -715,7 +723,6 @@ const RENDERS = ['影片', '靜幀運鏡', '靜幀'];
 const TRANSITIONS = ['動作剪輯', '視線剪輯', '匹配剪輯', '疊化', '淡入', '淡出', '黑場', '閃白', '聲音先入', '聲音延後', '甩鏡', '跳接'];
 const STILL_MOVES = new Set(['固定', '推近', '拉遠', '左搖', '右搖', '上搖', '下搖', '左移', '右移', '變焦推近', '變焦拉遠', '手持']);
 const SIZE_RANK = Object.fromEntries(Object.keys(SIZES).map((k, i) => [k, i])); // 越大越近
-const WIDE = new Set(['大遠景', '遠景', '全景']);
 const CLOSE = new Set(['近景', '特寫', '大特寫']);
 const UPPER_BODY = new Set(['中景', ...CLOSE]); // 腰部以上：看不到下半身的服裝
 // 台詞類型：VO、OS 是舊檔的寫法，照收
@@ -862,8 +869,17 @@ const AMBIENT_RE = /雨|雪|(?<!屏)風(?!格)|霧|煙|燭|爐火|火光|篝火|
 const EXTRAS_RE = /賓客|客人|人群|人潮|路人|行人|群眾|觀眾|顧客|食客|乘客|旅客|同事|(?<![沒無])有人|人來人往|\b(people|crowds?|passers?-?by|pedestrians?|guests?|customers?|onlookers?|diners?|patrons?|commuters?|shoppers?|bystanders?|someone|somebody)\b/i;
 // 負面詞擋掉背景的人：和 extras 衝突，工具會把臨時演員擦掉，或讓他們忽有忽無
 const NEG_PEOPLE_RE = /多餘的?(人|路人)|多出(來的)?人|路人|行人|人群|背景(裡的)?人|其他人|陌生人|\b(extra (people|persons?|figures?|characters?)|additional (people|persons?|figures?)|crowds?|bystanders?|passers?-?by|background (people|figures|characters))\b/i;
-// 連戲備註寫了道具被收走或拿出來：這個變化要拍到，或寫進 motion、end，只寫在備註裡生成時不會發生
-const PROP_MOVE_RE = /收走|收起|收進|拿走|拿起|拿出|抽出|放回|放下|塞進|不見了|畫面外|\b(off[- ]screen|pocket(s|ed)?|put away|picks? up|taken away)\b/i;
+const PROP_MOVE_RE = /收走|收起|收進|拿走|拿起|拿出|抽出|放回|放下|塞進|遞給|交給|帶走|移走|滑出|掉下|掉落|落地|滾[入出到]|不見了|\b(pocket(s|ed)?|put away|picks? up|taken away|hands? over|puts? down|passes? to|drop(s|ped)?|falls?|rolls? (under|into|out))\b/i;
+const ELLIPSIS_RE = /省略|略去|略過|跳剪|\b(ellipsis|elided|skip(?:s|ped)? over)\b/i;
+const SPEECH_CUE_RE = /(?:末|最後(?:一個|一)?)(?:音節|字音)|尾音(?:落下|結束|落定)|\b(?:last|final) (?:syllable|spoken word)\b/i;
+
+// 物件與動作須出現在同一句；「看著桌上的信」無法解釋信被收走。
+function propEvidence(p, fields, moving = false) {
+  const name = zhOf(p.name);
+  const id = new RegExp(`(^|[^A-Za-z0-9])${p.id}(?![A-Za-z0-9])`);
+  return fields.some((field) => langs.some((l) => rawPick(field, l).split(/[。；;\n]|\.(?:\s|$)/)
+    .some((clause) => (id.test(clause) || (name && clause.includes(name))) && (!moving || PROP_MOVE_RE.test(clause)))));
+}
 // 暖光配上以冷色為主的 palette：同一句提示詞裡會打架
 const WARM_LIGHT_RE = /暖|燭|燈籠|爐火|火光|夕陽|鎢絲|琥珀|橘黃|\b(warm|amber|candle\w*|lantern\w*|firelight|tungsten|golden)\b/i;
 // 暖色系的色相：光是哪一種暖色，palette 或場景的光裡有沒有同一種。
@@ -1612,7 +1628,7 @@ const keepLine = (shot, l) => (P.consistency_line === false ? '' : T[l].keep(kee
 /** video_suffix 的 {ar} 換成畫幅、{dur} 換成這一鏡的建議生成秒數（沒填工具秒數就用成片秒數）。 */
 const videoSuffix = (shot, l) => pick(VIDEO_SUFFIX, l)
   .replace(/\{ar\}/g, AR_PARAM)
-  .replace(/\{dur\}/g, () => String(genLength(Number(shot.duration) || 0) || shot.duration || ''));
+  .replace(/\{dur\}/g, () => String(genLength(shot) ?? shot.duration ?? ''));
 /**
  * video_suffix 從「--」開始的部分是工具參數（--ar 9:16 --duration 5）：不補標點、不改大寫，
  * 放在聲音後面原樣附加，和 image_suffix 一樣；前面的文字（單一連續鏡頭）照樣是一句。
@@ -2050,13 +2066,40 @@ function videoPromptOf(shot, l) {
 const negativePrompt = (shot, l) => joinC([pick(P.negative_global, l), pick(shot.negative, l)], l);
 const HAS_VIDEO_NEG = !NO_NEGATIVE && langs.some((l) => pick(P.negative_video, l));
 const videoNegative = (shot, l) => joinC([pick(P.negative_global, l), pick(P.negative_video, l), pick(shot.negative, l)], l);
-/** 建議生成秒數：undefined＝沒填工具秒數；null＝超過工具上限。 */
-const genLength = (d) => {
+const keepEnd = (s) => feedsNext.has(s) || langs.some((l) => rawPick(s.end, l));
+/** 有指定收尾就選最貼近成片的可用檔，避免把首段的動作或人聲誤當餘量。 */
+function genLength(s) {
   if (!HAS_CLIP) return undefined;
-  const need = d + TRIM;
-  if (RANGE) return need > RANGE[1] ? null : Math.max(RANGE[0], Math.ceil(need));
-  return CLIPS.find((c) => c >= need) ?? null;
-};
+  const d = Number(s.duration) || 0;
+  if (d > MAX_CLIP) return null;
+  const target = keepEnd(s) ? d : Math.min(d + TRIM, MAX_CLIP);
+  if (RANGE) {
+    if (target <= RANGE[0]) return RANGE[0];
+    return Math.min(RANGE[1], Math.ceil(target));
+  }
+  return CLIPS.find((c) => c >= target);
+}
+function trimAdvice(s) {
+  if (isStill(s)) return '';
+  const g = genLength(s);
+  const start = reusesLast(s);
+  const end = keepEnd(s);
+  const sameLength = g === Number(s.duration);
+  if (g === null || (!g && !start && !end)) return '';
+  const notes = [];
+  if (start) notes.push('保留上一鏡實際末幀接入的首幀');
+  if (feedsNext.has(s)) notes.push('保留交給下一鏡的實際末幀');
+  else if (end) notes.push('保留設計的收尾落點');
+  if (!sameLength) {
+    if (start && end) notes.push('若有多餘秒數，只調整中段可伸縮的停頓；沒有合適停頓就重排動作節拍再生成');
+    else if (end) notes.push('開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍');
+    else if (start) notes.push('只裁確認可省的尾段');
+    else notes.push('只裁確認可省的頭尾空拍');
+  }
+  notes.push(s.line?.text ? '配上成片聲軌，保留完整音節、對應表演與必要停頓' : '按成片秒數回看關鍵動作與聲音節拍');
+  const timing = g ? `，建議生成 ${g} 秒段` : start && end ? '，工具秒數待定，優先選成片長度' : '，工具秒數待定';
+  return `成片 ${s.duration} 秒${timing}；${notes.join('；')}`;
+}
 const measure = (s, l) => (l === 'zh' ? [...s].length : (s.match(/\S+/g) || []).length);
 function checkLimit(id, kind, s, l) {
   const max = Number(LIMITS?.[kind]?.[l]);
@@ -2414,6 +2457,7 @@ for (const [k, s] of [['image_suffix', IMAGE_SUFFIX], ['asset_suffix', ASSET_SUF
 
 // ---------- 檢查分鏡 ----------
 const shots = ep && Array.isArray(ep.shots) ? ep.shots : [];
+const feedsNext = new Set(shots.filter((s, i) => s && shots[i + 1] && reusesLast(shots[i + 1])));
 // 集數決定輸出的檔名。複製 EP01.json 當 EP02、忘了改 episode，會蓋掉 EP01 的分鏡表，
 // EP01 的 CSV 手填紀錄也會被當成「不在分鏡裡」搬走，所以集數和檔名對不上時不寫分鏡的產出。
 let EP_ID = null;
@@ -2518,7 +2562,6 @@ if (ep) {
     }
   });
   const seenIds = new Set();
-  const seenScenes = new Set();
   let slow = 0;
   let legacySize = 0;
   const hiddenSeen = new Map(); // 看不到的記號：角色＋記號 → 哪幾鏡、為什麼
@@ -2567,14 +2610,6 @@ if (ep) {
     if (s.cut != null && s.cut !== true && s.cut !== false && typeof s.cut !== 'string') warn(id, 'cut 要寫成一句理由（例如「懸念：她看見訊息」）');
     if (s.cut && i === shots.length - 1) hint(id, '最後一鏡本來就是結尾，不用標 cut');
     if (!scenes.has(s.scene)) err(id, `場景編號 ${s.scene ?? '（空）'} 不在設定檔裡`);
-    else if (!seenScenes.has(s.scene)) {
-      seenScenes.add(s.scene);
-      // 建立鏡頭不一定要是第一鏡（漫劇常先給鉤子），頭三鏡內有就好
-      const opening = shots.slice(i, i + 3).filter((x) => x.scene === s.scene);
-      if (!opening.some((x) => WIDE.has(spec(x).size))) {
-        hint(id, `場景 ${s.scene} 出現後的頭三鏡沒有遠景或全景，觀眾不知道人在哪裡；補一個建立鏡頭交代空間`);
-      }
-    }
 
     // 景別、鏡頭類型、角度、運鏡的用詞
     if (sp.legacy) legacySize++;
@@ -2834,8 +2869,9 @@ if (ep) {
         const idRe = new RegExp(`(^|[^A-Za-z0-9])${p.id}(?![A-Za-z0-9])`);
         const hit = moved.some((x) => idRe.test(x) || (name && x.includes(name)));
         if (!hit) continue;
-        const told = [s.motion, s.end, prev.motion, prev.end].some((v) => { const t = rawPick(v, langs[0]); return t.includes(`{${p.id}`) || (name && t.includes(name)); });
-        if (!told) hint(id, `continuity 寫到 ${p.id}${name ? `（${name}）` : ''}被收走或拿出來，但這一鏡和前一鏡的 motion、end 都沒寫；生成時不會發生。拍一鏡交代，或寫進動手那一鏡的 motion 或 end`);
+        const told = propEvidence(p, [s.motion, s.end, prev.motion, prev.end], true)
+          || (ELLIPSIS_RE.test(s.continuity) && propEvidence(p, [s.props, s.frame, ...cast.map((e) => e.hands)]));
+        if (!told) hint(id, `continuity 寫到 ${p.id}${name ? `（${name}）` : ''}被收走或拿出來；確認動手的鏡頭拍到換態，或標明省略，讓切入畫面交代去向`);
       }
     }
     if (s.sound && langs.some((l) => MUSIC_RE.test(pick(s.sound, l)))) {
@@ -2846,6 +2882,9 @@ if (ep) {
 
     // 動作描述（靜幀不跑影片，motion 不會用到）
     const motions = still ? [] : langs.map((l) => pick(s.motion, l));
+    if (motions.some((m) => SPEECH_CUE_RE.test(m)) && !(NATIVE_AUDIO && onScreenSpeaker(s))) {
+      hint(id, 'motion 用台詞的末音節定動作，本鏡的生成提示詞沒有這句人聲。改用可見動作或停頓秒數，字音的對齊寫在 post');
+    }
     if (NO_FAST && motions.some((m) => FAST_RE.test(m))) warn(id, 'motion 用了「快速／劇烈／瞬間」這類字眼，選定的工具做不好快速的動作（tool_limits.fast_motion 是 false），容易變形；改用剪接表現速度，單鏡內寫正常速度、小幅度');
     if (motions.some((m) => SLOW_RE.test(m))) slow++;
     const fullCast = cast.filter((e) => !isPartialText(e));
@@ -2932,8 +2971,8 @@ if (ep) {
       }
       checkFrag(`${id}.line.tone`, s.line.tone);
     }
-    if (HAS_CLIP && !still && genLength(d) === null) {
-      warn(id, `成片 ${d} 秒加上裁頭尾 ${TRIM} 秒，超過工具單次可生成的 ${MAX_CLIP} 秒；請拆鏡`);
+    if (HAS_CLIP && !still && genLength(s) === null) {
+      warn(id, `成片 ${d} 秒超過工具單次可生成的 ${MAX_CLIP} 秒；請拆鏡`);
     }
 
     // 提示詞長度
@@ -3044,26 +3083,25 @@ if (ep) {
       for (const v of vals) for (const m of rawPick(v, langs[0]).matchAll(PROP_RE)) if (m[1][0] === 'P' && propDefs.has(m[1])) out.add(m[1]);
       return out;
     };
-    const inFrame = (s) => propIds([s.props, s.bg, s.frame, ...(s.cast || []).flatMap((e) => [e.pos, e.gaze, e.hands, e.face, isPartialText(e) ? e.partial : null])]);
-    const mentions = (vals, id) => {
-      const t = vals.map((v) => rawPick(v, langs[0])).join(' ');
-      const name = zhOf(propDefs.get(id)?.name);
-      return t.includes(`{${id}`) || (!!name && t.includes(name));
-    };
+    const frameFields = (s) => [s.props, s.bg, s.frame, ...(s.cast || []).flatMap((e) => [e.pos, e.gaze, e.hands, e.face, isPartialText(e) ? e.partial : null])];
     const seen = new Map(); // 「機位|道具」→ 最後一次在畫面裡的鏡頭索引
     shots.forEach((s, i) => {
-      const here = inFrame(s);
+      const frame = frameFields(s);
+      const here = propIds(frame);
       for (const [key, k] of [...seen]) {
         const [setup, pid] = key.split('|');
         if (setup !== s.setup || here.has(pid)) continue;
         seen.delete(key);
         const before = shots[k];
         const notCloser = (SIZE_RANK[spec(s).size] ?? Infinity) <= (SIZE_RANK[spec(before).size] ?? -Infinity);
-        // 交代的地方：那一鏡的 end，或中間任何一鏡的 motion、end、action
-        const told = mentions([before.end], pid) || shots.slice(k + 1, i).some((x) => mentions([x.motion, x.end, x.action], pid));
+        const prop = propDefs.get(pid);
+        // 首幀也可直接用物名寫出可見狀態。省略取物可在連戲欄交代剪接。
+        const told = propEvidence(prop, frame) || propEvidence(prop, [before.motion, before.end], true)
+          || shots.slice(k + 1, i).some((x) => propEvidence(prop, [x.motion, x.end, x.action], true))
+          || (ELLIPSIS_RE.test(s.continuity || '') && propEvidence(prop, [s.continuity], true));
         if (notCloser && !told) {
           const name = zhOf(propDefs.get(pid)?.name);
-          hint(s.id, `${pid}${name ? `（${name}）` : ''}在 ${before.id}（同一個機位 ${setup}）的畫面裡，這一鏡取景沒有比較近，卻沒有寫到它；還在原處就寫進 props，被拿走了就在拿走的那一鏡寫進 motion 或 end`);
+          hint(s.id, `${pid}${name ? `（${name}）` : ''}在 ${before.id}（同一個機位 ${setup}）的畫面裡，這一鏡取景沒有比較近，卻沒有寫到它；請核對去向，在畫框內交代位置，或用連戲備註交代遮擋與省略`);
         }
       }
       if (s.setup) for (const pid of here) seen.set(`${s.setup}|${pid}`, i);
@@ -3286,6 +3324,17 @@ if (scriptText == null && Array.isArray(bible.pending) && bible.pending.length) 
   hint('設定檔', `還有 ${bible.pending.length} 項待確認設定，交付時要請使用者確認`);
 }
 
+async function finishChecks(writeFailure = false) {
+  const count = (lv) => issues.filter((x) => x.level === lv).length;
+  const errors = count('錯誤');
+  const lines = [`檢查：錯誤 ${errors}、警告 ${count('警告')}、提示 ${count('提示')}`,
+    ...issues.map((x) => `  [${x.level}] ${x.where}：${x.msg}`)];
+  // 等管線收齊才結束，hook 才能取得最後一則診斷。
+  await new Promise((resolve) => process.stdout.write(lines.join('\n') + '\n', resolve));
+  process.exit(errors || writeFailure ? 1 : 0);
+}
+if (checkOnly) await finishChecks();
+
 // ---------- 輸出工具 ----------
 const cell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
 const table = (head, rows) => [
@@ -3445,11 +3494,13 @@ function productionPlan(episode, focusOf, postNote) {
     if (isStill(s)) add({ ...fields, id: video, kind: 'still_post', stage: 'video', label: `${shotId} 靜幀後製`,
       inputs: [input('first_frame', firstFrame)], duration, render: renderOf(s), camera: zhOf(s.camera), instructions: stillNote(s), prompts: {} });
     else {
+      const generated = genLength(s);
+      if (generated === null) throw new Error(`${shotId} 成片 ${duration} 秒超過工具上限 ${MAX_CLIP} 秒，請先拆鏡`);
       const inputs = MODE === 't2v' ? references(refs) : [input('first_frame', firstFrame)];
       if (tailFrame) inputs.push(input('last_frame', tailFrame));
       add({ ...fields, id: video, kind: `video_${MODE}`, stage: 'video', label: `${shotId} 影片`, inputs,
         optionalReferences: !tailFrame ? tailRefs : [], prompts: languageMap((l) => videoPrompt(s, l)),
-        negativePrompts: NO_NEGATIVE ? {} : languageMap((l) => videoNegative(s, l)), duration: genLength(duration) ?? duration,
+        negativePrompts: NO_NEGATIVE ? {} : languageMap((l) => videoNegative(s, l)), duration: generated ?? duration,
         audioPlan: P.audio_plan || null, nativeAudio: NATIVE_SOUND });
     }
     return { id: shotId, scene: s.scene, setup: s.setup || null, render: renderOf(s), duration, firstFrame, tailFrame,
@@ -4144,7 +4195,7 @@ if (ep && !epBlocked) {
       if (speedOf(s)?.zh) f.push(`整段都是${speedOf(s).zh}，沒有忽快忽慢`);
       const speakerOnScreen = s.line?.text && s.line.type === '對白' && chars.has(s.line.who) && cast.some((e) => !e.partial && chars.get(e.char)?.c.id === chars.get(s.line.who).c.id);
       if (NATIVE_AUDIO && speakerOnScreen) f.push('台詞一字不差、嘴型對得上，聲線和這個角色前面的鏡頭一致，沒有自己加字幕或配樂');
-      else if (speakerOnScreen) f.push('嘴唇閉合（口型之後另外做），頭部動作小');
+      else if (speakerOnScreen && DUB_LIPS) f.push('預留對口型的時段內，嘴部清楚可見、嘴唇閉合、頭部穩定；對齊成片字音再驗動作先後');
       else if (s.line?.text && full.some(isPerson)) f.push('嘴唇閉合，沒有自己在說話');
       if (NATIVE_SFX) f.push('聲音只有環境音與音效，沒有人聲、字幕或配樂');
       if (ambientOf(s, langs[0])) f.push('背景的環境動態與影片提示詞一致');
@@ -4318,11 +4369,8 @@ if (ep && !epBlocked) {
     if (s.tail_reason) L.push(`- 首尾幀取捨：${focusText(s.tail_reason)}`);
     if (tail.length) L.push(REF_NUM ? `- 尾幀參考圖（拿首幀圖做圖像編輯時依這個順序上傳）：${tail.map((r, k) => `${k + 1}. ${r}`).join('；')}` : `- 尾幀參考圖：${tail.join('＋')}`);
     else if (endRefs(s).length) L.push(`- 結束時的樣子另外參考：${endRefs(s).map((r) => r.label).join('＋')}（這一鏡沒有尾幀圖，影片提示詞的「結束時」已經照文字寫了這個樣子；影片工具能另外掛參考圖時再掛）`);
-    const g = isStill(s) ? undefined : genLength(Number(s.duration) || 0);
-    // 51：結尾要留著的鏡頭（有尾幀，或下一鏡接續）只裁開頭，裁掉結尾就裁掉了設計好的那一幀
-    const nextReuses = !!shots[i + 1] && reusesLast(shots[i + 1]);
-    const keepEnd = hasEndFrame(s) || nextReuses;
-    if (g) L.push(`- 成片 ${s.duration} 秒，建議生成 ${g} 秒段${keepEnd ? `，只裁開頭、結尾留著（${nextReuses ? '下一鏡從這一鏡的最後一幀接' : '最後一幀就是設計好的尾幀'}）` : '再裁頭尾'}`);
+    const trim = trimAdvice(s);
+    if (trim) L.push(`- ${trim}`);
     if (noEndNote(s, 'zh')) L.push(`- 尾幀：${noEndNote(s, 'zh')}`);
     const focus = focusOf(s, i);
     if (focus.length) L.push(`- 驗收重點：${focus.join('；')}`);
@@ -4351,7 +4399,7 @@ if (ep && !epBlocked) {
   head.push(LIST_NUM ? '參考圖（依序上傳）' : '參考圖', '風險', '連戲備註', '後製', '驗收重點', '模型', 'seed', '抽卡次數', '採用版本', '驗收結果', '備註');
   const rows = shots.map((s, i) => {
     const sp = spec(s);
-    const gen = isStill(s) ? '' : genLength(Number(s.duration) || 0) ?? '';
+    const gen = isStill(s) ? '' : genLength(s) ?? '';
     const r = [s.id, s.source || '', beatLabel(s), s.scene, s.setup || '', who(s), s.duration, tc(ends[i]), renderOf(s), gen, sp.size || zhOf(s.size), sp.type, sp.angle || '', sp.height || '', sp.lens || '', zhOf(s.camera), zhOf(s.speed), s.link, s.transition || '', zhOf(s.action), lineText(s), zhOf(s.line?.tone), speakerVoice(s), soundText(s), zhOf(s.music), cutOf(s, i)];
     for (const l of langs) {
       r.push(firstFrame(s, i, l));
@@ -4443,7 +4491,4 @@ if (writeFailed.length) {
   console.log('沒有寫出：');
   for (const x of writeFailed) console.log(`  [錯誤] ${x.name}：${x.msg}`);
 }
-const count = (lv) => issues.filter((x) => x.level === lv).length;
-console.log(`檢查：錯誤 ${count('錯誤')}、警告 ${count('警告')}、提示 ${count('提示')}`);
-for (const x of issues) console.log(`  [${x.level}] ${x.where}：${x.msg}`);
-process.exit(count('錯誤') || writeFailed.length ? 1 : 0);
+await finishChecks(writeFailed.length > 0);
