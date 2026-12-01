@@ -1,6 +1,3 @@
-# claude plugin eval 的測試結果
-evals/results/
-
 # 打包出來的安裝檔
 *.skill
 

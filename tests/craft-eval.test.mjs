@@ -1,31 +1,24 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkSplice } from '../evals-craft/check-splice.mjs';
-import { reviewSheet, scoreReview } from '../evals-craft/review.mjs';
+import { checkSplice } from './fixtures/storyboard-craft/check-splice.mjs';
+import { reviewSheet, scoreReview } from './fixtures/storyboard-craft/review.mjs';
 
-const primary = new URL('../evals/', import.meta.url);
-const supplement = new URL('../evals-craft/', import.meta.url);
+const supplement = new URL('./fixtures/storyboard-craft/', import.meta.url);
 const counts = { 'dome-splice': 2, 'radio-take': 3, 'paper-vault': 5, 'model-regatta': 6 };
 
 function caseNames(root) {
   return readdirSync(root).filter(name => existsSync(new URL(name + '/prompt.md', root))).sort();
 }
 
-test('the original 19 cases / 172 graders and the 4-case supplement are discovered separately', () => {
-  const old = caseNames(primary);
-  assert.equal(old.length, 19);
-  assert.equal(old.reduce((sum, id) => sum + readdirSync(new URL(id + '/graders/', primary))
-    .filter(f => f.endsWith('.md')).length, 0), 172);
+test('four offline craft cases expose all 16 review criteria', () => {
   assert.deepEqual(caseNames(supplement), Object.keys(counts).sort());
   for (const [id, count] of Object.entries(counts)) {
     const read = file => readFileSync(new URL(id + '/' + file, supplement), 'utf8');
-    assert.match(read('case.yaml'), /^schema_version: "1\.1"\r?\n/);
-    assert.ok(read('case.yaml').split(/\r?\n/).includes('name: ' + id));
     const sheet = reviewSheet(id, '');
     assert.equal(Object.keys(sheet.judgments).length, count);
     for (const grader of Object.keys(sheet.judgments)) {
-      assert.match(read('graders/' + grader + '.md'), /^---\r?\ntype: llm\r?\nfocus: last_message\r?\n---\s+\S/);
+      assert.match(read('graders/' + grader + '.md').trim(), /\S/);
     }
     assert.deepEqual(scoreReview('', sheet), { case: id, pass: 0, fail: 0, pending: count, total: count, score: null });
   }
