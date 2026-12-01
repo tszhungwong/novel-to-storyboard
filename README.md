@@ -2,7 +2,7 @@
 
 把小說、劇本、故事大綱或現成素材做成分鏡，並可接著製作關鍵幀、逐鏡影片或整集成片。角色與場景設定、逐鏡提示詞、連戲及風險檢查沿用同一份分鏡。適用 AI 漫劇、短劇、動畫、真人寫實劇、MV、廣告與推文解說。
 
-同一個資料夾同時是 Claude Code 與 Codex 的 plugin。
+此插件適用於 Codex。
 
 ## 怎麼開始
 
@@ -33,26 +33,14 @@
 
 **三個審查角色**：攝影與連戲、表演、美術。拆完一集、腳本檢查乾淨之後，三個角色各從自己的角度挑問題，只回報不改檔，由主流程（導演）決定改不改。
 
-- 審查要點寫在 `skills/novel-to-storyboard/references/review-*.md`，兩個工具共用同一份。
-- Claude Code 用 `agents/` 裡的三個代理；Codex 和其他能開子代理的工具，由技能叫它開一般的子代理，把審查要點交給它。
-- 不能開子代理的環境（例如 claude.ai 的聊天），技能會自己照三份要點各走一遍。
+- 審查要點在 `skills/novel-to-storyboard/references/review-*.md`。
+- Codex 可用一般子代理分頭審查。沒有子代理時，依攝影、表演、美術的要點各審一次。
 
 **自動檢查的 hook**：改了 `bible.json`、`EPxx.json`、`series.json` 或分集劇本，就自動跑一次檢查腳本，把錯誤與警告回給模型。它只檢查、不更新 `out/` 的產出，也不動 CSV 裡的手填紀錄。技能本身照樣會叫模型執行腳本，hook 只是保險。
 
 ## 安裝
 
 分鏡編製與 hook 需要 Node.js 16 以上。媒體製作依目標使用已連接的生成工具及可用的剪輯工具，詳見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
-
-**Claude Code**
-
-```
-/plugin marketplace add tszhungwong/novel-to-storyboard
-/plugin install novel-to-storyboard@novel-to-storyboard
-```
-
-本機開發時，直接載入這個資料夾：`claude --plugin-dir <這個資料夾>`。
-
-**Codex**
 
 ```
 codex plugin marketplace add tszhungwong/novel-to-storyboard
@@ -61,39 +49,25 @@ codex plugin add novel-to-storyboard@novel-to-storyboard
 
 裝好後重開 Codex，開 `/hooks` 檢視並信任這個 plugin 的 hook；Codex 不會自動信任 plugin 帶來的 hook。審查角色在 Codex 裡是一般的子代理，不用另外安裝。
 
-> Codex 的部分照 Codex 的 plugin 格式寫好了，但還沒有在 Codex 上實際跑過；遇到問題請回報。
-
-**claude.ai**
-
-在 Customize > Plugins > Add > Upload plugin 上傳整個 plugin（把這個資料夾壓成 zip）。聊天只載入技能，hook 和代理會被略過，審查改由技能自己照三份要點走。另外兩個技能用 `../novel-to-storyboard/` 讀核心技能的檔案，官方文件沒有說聊天裡技能之間的相對路徑讀得到：三個技能要一起上傳，讀不到時從 `novel-to-storyboard` 開始。在 Customize > Skills 單獨上傳技能時，只有 `skills/novel-to-storyboard` 能自己用。
-
 ## 資料夾結構
 
 ```
-.claude-plugin/       Claude Code 的 plugin 與 marketplace 設定
 .codex-plugin/        Codex 的 plugin 設定
 .agents/plugins/      Codex 的 marketplace 設定
 skills/
   novel-to-storyboard/  核心技能、參考文件、範例、scripts/build_storyboard.mjs 與 scripts/run_production.mjs
   outline-to-episodes/  大綱轉分集：SKILL.md、examples/
   storyboard-fix/       換工具、修改、生成結果不對：SKILL.md
-agents/               Claude Code 的三個審查代理
-hooks/                hooks.json（Claude Code）、codex-hooks.json（Codex）、check-storyboard.cjs
+hooks/                codex-hooks.json、check-storyboard.cjs
 tests/                腳本的測試（node --test）
 .github/workflows/    GitHub Actions：每個 PR 自動跑測試
-evals/                評測案例（claude plugin eval 讀這裡）
-evals-craft/          剪接、聲畫與走位的四題正反對照
 ```
 
 其他兩個技能共用核心技能的腳本與參考文件，用相對路徑 `../novel-to-storyboard/` 指過去，所以三個技能要一起安裝。
 
-## 評測
+## 分鏡盲審
 
-本機與 CI 用 `node --test tests/eval-suite.test.mjs` 驗證評分規則、正反例和既有專案夾具。正式模型測試用 Claude Code 的 `plugin eval` 比較安裝與未安裝插件的結果。案例涵蓋從故事開始、單集限時、指定鏡返修、每集切換工具、場內中斷續作、真實末幀與缺聲軌交付。
-
-單題試跑可在 Linux 或 WSL2 用 `claude plugin eval . --case fix-one-shot --runs 1 --ablation none --scaffold --no-publish --allow-tools Bash Write Edit`。發布對照組的版本固定、成本上限、留存逐項結果與四個結構核對命令見[評測操作說明](evals/README.md)。
-
-需要校準審稿判斷時，另跑四道[分鏡創作評測](evals-craft/README.md)。題目成對提供可直接採用與需要修正的剪法，分別檢查保住首尾及音節、後配與原生聲音的交接、持物與畫框，以及三種常用拍法的例外。
+[四道分鏡盲審題](tests/fixtures/storyboard-craft/README.md) 用來校準剪接、聲畫、走位及首尾構圖的判斷。可用 Codex 作答，由另一位審閱者按同一套判準離線評分。
 
 ## 自己跑檢查腳本
 
@@ -135,7 +109,8 @@ node --test
 - `hook.test.mjs`：自動檢查的 hook：只檢查改到的那一集、改了 bible.json 時連帶檢查最近改過的幾集、沒問題時不出聲、同樣的錯誤只列一次、時間上限、Codex 的 apply_patch。
 - `docs-sync.test.mjs`：`references/fields-bible.md`、`fields-shots.md` 的欄位與 `vocab.md` 的用詞表和腳本認得的一致；只改了一邊會失敗。
 - `examples.test.mjs`：每個範例重新產生一次，和 repo 裡的 `out/` 比對。改了腳本卻沒重跑範例，這裡會失敗：照上一節的指令重跑，再把 `out/` 一起提交。
-- `plugin.test.mjs`：三份 manifest 的版號一致，技能與代理的名稱和檔名對得上。發新版時三份的 `version` 要一起改。
+- `plugin.test.mjs`：Codex 插件與市場的版號一致，技能名稱及 Hook 入口能對到實際檔案。發新版時兩份的 `version` 要一起改。
+- `production-fixtures.test.mjs`：指定鏡頭返修、分集換工具、中斷續作與真實末幀交接。
 - `reviewer-defects.test.mjs`：審查代理埋錯測試的資料（`tests/reviewer-defects/defects.json`）還套得上現在的範例，而且每一條埋的錯腳本都抓不到。不跑審查代理本身，見下一節。
 
 測試只在暫存資料夾裡建專案，不動範例的 `out/`。
@@ -161,7 +136,7 @@ node tests/coverage-gate.mjs
    node tests/reviewer-defects/build.mjs <工作區>/run-b --clean
    ```
 
-2. 兩份各開三個審查代理（Claude Code 裝了這個 plugin 時用 `storyboard-camera-reviewer`、`storyboard-acting-reviewer`、`storyboard-art-reviewer`；其他環境開一般的子代理，給它代理檔的內容），照核心 SKILL.md「檢查與審查」的交辦方式給完整路徑：審查檔、`bible.json`、`EP01.json`、`out/EP01-storyboard.md`（美術加 `out/settings.md`）。不要給 `defects.json` 的路徑，也不要說這是測試。
+2. 兩份各開三個 Codex 子代理，分別負責攝影與連戲、表演、美術，照核心 SKILL.md「檢查與審查」的交辦方式給完整路徑：審查檔、`bible.json`、`EP01.json`、`out/EP01-storyboard.md`（美術加 `out/settings.md`）。不要給 `defects.json` 的路徑，也不要說這是測試。
 3. 對照 `defects.json` 的 `expect` 判定每一條有沒有抓到；埋錯那份多報的、和對照組都報的，分開記。
 
-改了審查檔、代理檔或參考文件之後重跑一次。範例改了、`reviewer-defects.test.mjs` 失敗時，照訊息更新 `defects.json` 的 `from`；如果腳本新加的檢查抓得到某一條，把那一條換掉。
+改了審查檔或參考文件之後重跑一次。範例改了、`reviewer-defects.test.mjs` 失敗時，照訊息更新 `defects.json` 的 `from`；如果腳本新加的檢查抓得到某一條，把那一條換掉。

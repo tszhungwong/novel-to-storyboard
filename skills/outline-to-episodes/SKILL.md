@@ -19,7 +19,7 @@ description: 把一個故事（故事大綱、梗概、分集大綱、人物小�
 - 拆鏡流程：`../novel-to-storyboard/SKILL.md`
 - 交付關鍵幀、逐鏡影片或整集成片的執行步驟：[媒體製作流程](../novel-to-storyboard/references/media-production.md)。
 
-這個相對路徑找不到時（例如 claude.ai 的聊天可能把每個技能分開放），改從 `novel-to-storyboard` 技能自己的資料夾讀；那個技能也沒有載入，就請使用者一起安裝或上傳。
+這個相對路徑找不到時，改從 `novel-to-storyboard` 技能自己的資料夾讀；那個技能也沒有載入，就請使用者一起安裝或上傳。
 
 完整範例在這個技能的 `examples/`：一份十二集的大綱、第一幕的分集表，和第一集的分集劇本。
 

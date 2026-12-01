@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 分鏡自動檢查（PostToolUse hook，Claude Code 與 Codex 共用）
+ * 分鏡自動檢查（PostToolUse hook，Codex）
  *
  * 改了 storyboard 資料夾裡的 bible.json、EPxx.json、series.json 或 EPxx-script.md 之後，
  * 自動跑一次 build_storyboard.mjs，把錯誤與警告回給模型。

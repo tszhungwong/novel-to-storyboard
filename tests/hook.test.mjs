@@ -1,5 +1,5 @@
 // hooks/check-storyboard.cjs：改了分鏡檔之後自動檢查，把錯誤與警告回給模型。
-// 每個測試在暫存資料夾建一個專案，餵 hook 和 Claude Code／Codex 一樣的輸入。
+// 每個測試在暫存資料夾建一個專案，餵 hook 和 Codex 一樣的輸入。
 // 執行：node --test（需要 Node 18 以上）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,6 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const HOOK = path.join(ROOT, 'hooks', 'check-storyboard.cjs');
 const BUILD = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const EXAMPLE = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -36,8 +35,17 @@ function project(t, { count = 1, editBible, editEp } = {}) {
 }
 /** 跑一次 hook；回傳給模型的文字（沒有輸出就是空字串）。 */
 function hook(cwd, toolInput, env = {}) {
-  const input = JSON.stringify({ cwd, hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: toolInput });
-  const r = spawnSync(process.execPath, [HOOK], { input, encoding: 'utf8', env: { ...process.env, ...env } });
+  const tool_name = toolInput.command ? 'apply_patch' : 'Edit';
+  const input = JSON.stringify({ cwd, hook_event_name: 'PostToolUse', tool_name, tool_input: toolInput });
+  const manifest = readJson(path.join(ROOT, '.codex-plugin', 'plugin.json'));
+  const config = readJson(path.join(ROOT, manifest.hooks));
+  const handler = config.hooks.PostToolUse.find(entry => new RegExp(entry.matcher).test(tool_name));
+  assert.ok(handler, tool_name);
+  const wrapper = /^node -e "(.*)"$/.exec(handler.hooks[0].command);
+  assert.ok(wrapper, 'Codex Hook wrapper');
+  const r = spawnSync(process.execPath, ['-e', wrapper[1]], {
+    input, encoding: 'utf8', env: { ...process.env, PLUGIN_ROOT: ROOT, ...env },
+  });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '';
 }

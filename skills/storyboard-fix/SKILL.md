@@ -19,7 +19,7 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 - 片段的寫法：`../novel-to-storyboard/references/prompt-writing.md`
 - 換拍法：`../novel-to-storyboard/references/anti-ai-rules.md` 的「替代拍法」
 
-這個相對路徑找不到時（例如 claude.ai 的聊天可能把每個技能分開放），改從 `novel-to-storyboard` 技能自己的資料夾讀。
+這個相對路徑找不到時，改從 `novel-to-storyboard` 技能自己的資料夾讀。
 
 ## 先讀現況
 

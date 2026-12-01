@@ -172,8 +172,8 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.j
 
 - **導演（你自己）** 照 `references/anti-ai-rules.md` 的「導演自己看」，對照場次設計核對高點、揭示順序、主動作和原文覆蓋。關鍵鏡頭要能從提示詞讀出預定的畫面變化，生成後也能在「驗收重點」核對取景、收尾或後製落點。
 - **攝影與連戲、表演、美術**：整集寫完（分批時是這一批）、腳本乾淨之後，三個審查角色集中看一次。攝影核對掛圖、取景與連戲，表演核對動作和聲音，美術核對資產、造型、首尾幀與特效。
-  - **能開子代理時**三個同時開。Claude Code 裝了這個 plugin 時用 `novel-to-storyboard:storyboard-camera-reviewer`、`novel-to-storyboard:storyboard-acting-reviewer`、`novel-to-storyboard:storyboard-art-reviewer`（plugin 的代理名稱前面帶 plugin 名稱）；其他環境（例如 Codex）或找不到時，開一般的子代理。每一個都給完整路徑：它的審查檔（這個技能資料夾裡的 `references/review-camera.md`、`review-acting.md`、`review-art.md`）、`bible.json`、這一集的 `EPxx.json` 與 `out/EPxx-storyboard.md`，有 `series.json` 一併給；說明只回報、不改檔，三個同時改同一個檔案會互相蓋掉。分批時說明這一批是哪幾場、鏡號從哪裡到哪裡。
-  - **不能開子代理時**（例如 claude.ai 的聊天）：自己照三份審查檔各走一遍，一次只帶一個角色的眼光看。
+  - **能開子代理時**，在 Codex 同時開三個一般子代理，分別負責攝影與連戲、表演、美術。每一個都給完整路徑：它的審查檔（這個技能資料夾裡的 `references/review-camera.md`、`review-acting.md`、`review-art.md`）、`bible.json`、這一集的 `EPxx.json` 與 `out/EPxx-storyboard.md`，有 `series.json` 一併給；說明只回報、不改檔，三個同時改同一個檔案會互相蓋掉。分批時說明這一批是哪幾場、鏡號從哪裡到哪裡。
+  - **不能開子代理時**：自己照三份審查檔各走一遍，一次只帶一個角色的眼光看。
 - **收回意見後由你拍板**：照場次設計裡這場戲的目的取捨。兩個角色的意見衝突時（攝影要遠景交代空間、表演要近景看臉），以這一場的目的和高點為準。採用的改分鏡檔或設定檔，改完重跑腳本；沒採用的「必改」項，交付時說明理由。
 - **設定定稿後，審查不直接改設定。** 第一集交付之後，或使用者說資產圖已經定稿時，`bible.json` 既有的外貌、造型、場景描述、光線、色彩與風格鎖定句不因審查意見直接改：能在鏡頭層修的（這一鏡的 `bg`、`light`、`face`）在鏡頭層修；需要新的樣子就新增造型變體或道具狀態；非改不可時先問使用者，說明哪些資產圖和集數要重出。
 
