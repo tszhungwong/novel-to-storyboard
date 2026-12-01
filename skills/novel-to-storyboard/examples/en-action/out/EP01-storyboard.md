@@ -258,10 +258,11 @@ The tall man in the green raincoat tilts his head down a little further and spea
   - 機位：S01-C（地面高度，朝攤車底下拍：鐵盒掉落的位置）
   - 看得到的背景（來自機位）：the dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections
 - 動作：a battered square pale-blue biscuit tin drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it
-- 終點：a battered square pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart
+- 終點：a freshly dented battered pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-C 機位背景圖；2. P01 道具圖
+- 尾幀參考圖（拿首幀圖做圖像編輯時依這個順序上傳）：1. 這一鏡的首幀圖；2. P01 道具圖・凹痕
 - 成片 2 秒，建議生成 3 秒段，只裁開頭、結尾留著（最後一幀就是設計好的尾幀）
-- 驗收重點：背景和 S01-C 機位背景圖一致；首幀構圖符合「the gap under the cart in the right half of the frame」；尾幀與影片收尾符合「a battered square pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart」；風險項見備註，不行就照備案換拍法
+- 驗收重點：背景和 S01-C 機位背景圖一致；首幀構圖符合「the gap under the cart in the right half of the frame」；尾幀與影片收尾符合「a freshly dented battered pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart」；風險項見備註，不行就照備案換拍法
 
 首幀圖像提示詞
 
@@ -272,7 +273,7 @@ A battered square pale-blue biscuit tin (image 2) in mid-air at the top of the f
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: a battered square pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: a freshly dented battered pale-blue biscuit tin (image 2) lies flat on the wet asphalt in the shadow under the cart.
 ```
 
 影片提示詞

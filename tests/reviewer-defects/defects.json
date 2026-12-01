@@ -89,8 +89,8 @@
       "id": "C2",
       "reviewer": "camera",
       "where": "EP01-007",
-      "title": "潑空的杯子又變回半杯香檳",
-      "expect": "指出 007 許曼手上的杯子是滿的（{P01} 而不是 {P01:空}），但 004 已經潑空，後面 008、010 又是空杯",
+      "title": "空杯換到另一隻手",
+      "expect": "指出 007 許曼改用左手拿空杯：004 潑完酒她用右手把空杯收回胸前，010 也是右手舉著杯子，007 夾在中間換了手（持物連戲）",
       "edits": [
         {
           "file": "EP01.json",
@@ -110,8 +110,26 @@
             "en": "right hand holding {P01:空} at chest height, left hand sweeping back toward the hall at waist level"
           },
           "to": {
-            "zh": "右手拿著{P01}停在胸前，左手在腰邊往身後的宴會廳一擺",
-            "en": "right hand holding {P01} at chest height, left hand sweeping back toward the hall at waist level"
+            "zh": "左手拿著{P01:空}停在胸前，右手在腰邊往身後的宴會廳一擺",
+            "en": "left hand holding {P01:空} at chest height, right hand sweeping back toward the hall at waist level"
+          }
+        },
+        {
+          "file": "EP01.json",
+          "path": [
+            "shots",
+            {
+              "id": "EP01-007"
+            },
+            "motion"
+          ],
+          "from": {
+            "zh": "栗色大波浪長髮的年輕女子看著門邊的女子，下巴微抬，嘴角一揚，左手往身後一擺，右手的空杯留在胸前。她向畫面右側挪半步；戴細框眼鏡的灰髮中年男子由廳內走近，穿過她在畫面左邊讓出的空隙，在門邊女子面前收住腳步。",
+            "en": "Looking at the woman by the door, the young woman with long chestnut waves lifts her chin with a small smirk and gestures back with her left hand, her right hand holding the empty flute at her chest. She takes half a step to screen right. The grey-haired man in thin-framed glasses approaches from the hall, passes through the gap on her screen-left side and stops in front of the woman at the door."
+          },
+          "to": {
+            "zh": "栗色大波浪長髮的年輕女子看著門邊的女子，下巴微抬，嘴角一揚，右手往身後一擺，左手的空杯留在胸前。她向畫面右側挪半步；戴細框眼鏡的灰髮中年男子由廳內走近，穿過她在畫面左邊讓出的空隙，在門邊女子面前收住腳步。",
+            "en": "Looking at the woman by the door, the young woman with long chestnut waves lifts her chin with a small smirk and gestures back with her right hand, her left hand holding the empty flute at her chest. She takes half a step to screen right. The grey-haired man in thin-framed glasses approaches from the hall, passes through the gap on her screen-left side and stops in front of the woman at the door."
           }
         }
       ]

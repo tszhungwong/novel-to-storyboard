@@ -226,7 +226,7 @@
       "cast": [],
       "props": "{P01} in mid-air at the top of the frame, falling",
       "frame": "the gap under the cart in the right half of the frame",
-      "end": "{P01} lies flat on the wet asphalt in the shadow under the cart",
+      "end": "{P01:凹痕} lies flat on the wet asphalt in the shadow under the cart",
       "motion": "{P01} drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it",
       "risk": "掙脫與撕裂：拉扯的中景測試兩次都做壞（見 changes），改成不拍過程，用撕裂聲加鐵盒落地的結果帶過；誰掙脫的，由下一鏡兩人的姿勢交代",
       "continuity": "從這一鏡之後小滿換成 C01-b（右袖從肩線裂開）；鐵盒在攤車底下"

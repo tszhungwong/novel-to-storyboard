@@ -780,6 +780,13 @@ const joinS = (parts, l) => {
 /** 表格顯示用：多語言時兩種都列出。 */
 const show = (v) => [...new Set(langs.map((l) => pick(v, l)).filter(Boolean))].join('<br>');
 const zhOf = (v) => pick(v, 'zh');
+/** 分集表的 state 給人看：{P01:缺角} 寫成「玉佩（缺角）」，{P01} 寫成「玉佩」；不認得的編號照原樣。 */
+const stateText = (v) => (typeof v === 'string' ? v : rawPick(v, 'zh')).replace(PROP_RE, (m, id, st) => {
+  const d = defOf(id);
+  if (!d) return m;
+  const name = zhOf(d.name) || id;
+  return st ? `${name}（${st.trim()}）` : name;
+});
 
 /** 把一鏡的景別、鏡頭類型、角度整理成標準用詞；舊寫法（類型寫在 size 裡）在這裡拆開。 */
 function spec(shot) {
@@ -3070,6 +3077,54 @@ if (ep) {
     });
   }
 
+  // 道具狀態連戲：有分狀態的道具，某一鏡把它換成了另一個狀態（end 寫 {P01:缺角}），之後的鏡頭畫面裡卻寫成別的樣子，
+  // 常見的是忘了寫狀態、寫成 {P01}，畫出來又變回 desc 的樣子。換場景、隔好幾鏡也照樣接，伏筆回收的那一鏡最容易漏。
+  // 狀態從分集表接：上一集的 state 寫了 {P01:缺角}，這一集就從缺角開始；這一集結束時的狀態也和這一集的 state 對照。
+  {
+    const stated = (pid) => { const d = propDefs.get(pid); return !!d && isObj(d.states) && Object.keys(d.states).length > 0; };
+    /** 片段裡寫到的有狀態道具：[編號, 狀態]，沒寫狀態是 ''（desc 的樣子）；設定檔沒有的狀態略過（另外會報錯） */
+    const stateRefs = (vals) => vals.flatMap((v) => [...rawPick(v, langs[0]).matchAll(PROP_RE)])
+      .filter((m) => m[1][0] === 'P' && stated(m[1]) && (!m[2] || hasState(propDefs.get(m[1]), m[2].trim())))
+      .map((m) => [m[1], (m[2] || '').trim()]);
+    const frameOf = (s) => [s.props, s.bg, s.frame, ...(Array.isArray(s.cast) ? s.cast : []).flatMap((e) => [e?.pos, e?.gaze, e?.hands, e?.face, e && isPartialText(e) ? e.partial : null])];
+    const nameOf = (pid) => zhOf(propDefs.get(pid)?.name);
+    const label = (pid) => `${pid}${nameOf(pid) ? `（${nameOf(pid)}）` : ''}`;
+    const look = (st) => (st ? `「${st}」` : '原本的樣子（desc）');
+    const tokenOf = (pid, st) => `{${pid}${st ? `:${st}` : ''}}`;
+    // 在畫面外變的：continuity 寫了新的狀態（{P01:缺角}，變回原本的樣子寫 {P01}）。只寫到道具的名字不算，連戲備註常常順口提到它
+    const noted = (s, pid, st) => stateRefs([s.continuity]).some(([p, x]) => p === pid && x === st);
+    const cur = new Map(); // 道具 → { st, from }：目前的狀態，以及從哪裡知道的
+    const first = new Map(); // 這一集一開始的狀態
+    const set = (pid, st, from) => { cur.set(pid, { st, from }); if (!first.has(pid)) first.set(pid, st); };
+    const eps = Array.isArray(seriesForEp?.episodes) ? seriesForEp.episodes : [];
+    const at = epPlan ? eps.indexOf(epPlan) : -1;
+    const prevPlan = at > 0 && isObj(eps[at - 1]) ? eps[at - 1] : null;
+    if (prevPlan) for (const [pid, st] of stateRefs([prevPlan.state])) set(pid, st, `分集表 ${prevPlan.episode || '上一集'} 的 state`);
+    shots.forEach((s) => {
+      if (!isObj(s)) return;
+      for (const [pid, st] of stateRefs(frameOf(s))) {
+        const c = cur.get(pid);
+        if (!c || c.st === st || noted(s, pid, st)) { set(pid, st, s.id); continue; }
+        hint(s.id, `${label(pid)}在 ${c.from} 是${look(c.st)}，這一鏡的畫面寫的是 ${tokenOf(pid, st)}（${look(st)}），中間沒有一鏡交代它變了，前後會接不上。沒有變就寫成 ${tokenOf(pid, c.st)}；在畫面裡變的，在變的那一鏡的 motion 或 end 寫 ${tokenOf(pid, st)}；在畫面外變的（隔了一段時間），在這一鏡的 continuity 寫上 ${tokenOf(pid, st)}`);
+      }
+      // 這一鏡做完之後的狀態：motion 寫到的狀態（「摔成{P01:缺角}」），end 寫的為準
+      for (const [pid, st] of stateRefs([s.motion])) if (st) set(pid, st, `${s.id} 的 motion`);
+      for (const [pid, st] of stateRefs([s.end])) set(pid, st, `${s.id} 的 end`);
+    });
+    if (epPlan) {
+      const said = new Map(stateRefs([epPlan.state]));
+      for (const [pid, st] of said) {
+        const c = cur.get(pid);
+        if (c && c.st !== st) hint('分集表', `${epKey} 的 state 寫 ${label(pid)}結束時是${look(st)}，這一集最後是${look(c.st)}（${c.from}）；改分集表的 state，或補一鏡交代它變了`);
+      }
+      const hasNext = at >= 0 && at < eps.length - 1;
+      for (const [pid, c] of cur) {
+        if (!hasNext || said.has(pid) || first.get(pid) === c.st) continue;
+        hint('分集表', `這一集把 ${label(pid)}從${look(first.get(pid))}換成了${look(c.st)}（${c.from}），分集表 ${epKey} 的 state 沒有寫；寫上 ${tokenOf(pid, c.st)}，下一集才接得上`);
+      }
+    }
+  }
+
   // 節拍與高點：鏡頭有沒有照著場次設計安排
   let unwrittenPlans = 0; // 最後一場有鏡頭的場次之後，還沒有鏡頭的場數（一場一場寫的途中）
   if (plans.length && shots.length) {
@@ -3211,6 +3266,14 @@ if (series) {
     }
 
     if (e.cliff_type && !CLIFF_TYPES.includes(e.cliff_type)) hint(id, `cliff_type「${e.cliff_type}」不在分類裡（${CLIFF_TYPES.join('、')}）`);
+    // state 寫到的道具狀態（{P01:缺角}）是下一集的起點，編號和狀態要對得上設定檔
+    for (const m of rawPick(e.state, langs[0]).matchAll(PROP_RE)) {
+      if (m[1][0] !== 'P') continue;
+      const d = propDefs.get(m[1]);
+      const st = (m[2] || '').trim();
+      if (!d) warn(id, `state 寫到的道具 ${m[1]} 不在設定檔裡；下一集接不上它的狀態，先補進 bible.json 的 props，或寫在 new_assets`);
+      else if (st && !hasState(d, st)) warn(id, `state 寫到 ${m[1]}（${zhOf(d.name) || '道具'}）的「${st}」，設定檔裡沒有這個狀態（有：${Object.keys(isObj(d.states) ? d.states : {}).join('、') || '沒有分狀態'}）；先在 props 的 states 補上`);
+    }
     const cast = Array.isArray(e.cast) ? e.cast : [];
     if (!cast.length) warn(id, '缺少 cast（出場角色的編號）');
     for (const c of cast) if (!chars.has(c)) warn(id, `角色編號 ${c} 不在設定檔裡；拆這一集之前要補進 bible.json，或先寫在 new_assets`);
@@ -4047,7 +4110,7 @@ if (series) {
     L.push(`### ${e.episode || ''}${e.title ? `　${e.title}` : ''}`, '');
     if (e.source) L.push(`- 大綱對應：${e.source}`);
     if (e.thread) L.push(`- 主線推進：${e.thread}`);
-    if (e.state) L.push(`- 結束時的狀態：${e.state}`);
+    if (e.state) L.push(`- 結束時的狀態：${stateText(e.state)}`);
     if (list(e.cast).length) L.push(`- 出場角色：${list(e.cast).map(nameOf).join('、')}`);
     if (list(e.scenes).length) L.push(`- 場景：${list(e.scenes).map(sceneOf).join('、')}`);
     for (const a of list(e.new_assets)) L.push(`- 新增資產：${a}`);
@@ -4191,7 +4254,7 @@ if (ep && !epBlocked) {
       ['鉤子', epPlan.hook || ''],
       ['爽點／核心事件', epPlan.payoff || ''],
       ['卡點', `${epPlan.cliff || ''}${epPlan.cliff_type ? `（${epPlan.cliff_type}）` : ''}`],
-      ['結束時的狀態', epPlan.state || ''],
+      ['結束時的狀態', stateText(epPlan.state)],
     ].filter((r) => r[1])), '');
   }
   if (Array.isArray(ep.changes) && ep.changes.length) {

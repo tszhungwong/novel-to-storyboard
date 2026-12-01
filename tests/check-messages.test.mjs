@@ -409,6 +409,59 @@ const CASES = [
     expect: [/C01：林晚 有台詞，沒有寫 voice/, /project\.narrator_voice：有旁白，沒有寫 narrator_voice/],
   },
   { name: '同一個機位，道具沒交代就不見了', ep: (e) => { shot(e, '006').props = ''; }, expect: [/EP01-006：P01（信）在 EP01-005（同一個機位 S01-C）的畫面裡/] },
+  // 道具狀態連戲：en-action 的鐵盒在 006 落地時摔出凹痕（end 寫 {P01:凹痕}），之後都是凹痕
+  {
+    name: '道具狀態：換了狀態之後，又寫回原本的樣子',
+    example: 'en-action',
+    ep: (e) => { const s = shot(e, '010'); Object.assign(s, JSON.parse(JSON.stringify(s).replace('{P01:凹痕}', '{P01}'))); },
+    expect: [/\[提示\] EP01-010：P01（鐵盒）在 EP01-008 是「凹痕」，這一鏡的畫面寫的是 \{P01\}（原本的樣子（desc））/],
+  },
+  {
+    name: '道具狀態：在畫面外變回來，continuity 寫上新的狀態就不提示',
+    example: 'en-action',
+    ep: (e) => { const s = shot(e, '010'); Object.assign(s, JSON.parse(JSON.stringify(s).replace('{P01:凹痕}', '{P01}'))); s.continuity = '鐵盒被敲平了，變回 {P01}'; },
+    expect: [],
+    absent: [/EP01-010：P01（鐵盒）在/],
+  },
+  {
+    name: '道具狀態：潑空的杯子又變回半杯香檳（原本是審查代理的埋錯 C2，腳本現在抓得到）',
+    example: 'live-action',
+    ep: (e) => { const c = shot(e, '007').cast.find((x) => x.char === 'C02-a'); c.hands = { zh: c.hands.zh.replace('{P01:空}', '{P01}'), en: c.hands.en.replace('{P01:空}', '{P01}') }; },
+    expect: [/EP01-007：P01（香檳杯）在 EP01-004 的 end 是「空」，這一鏡的畫面寫的是 \{P01\}/],
+  },
+  {
+    name: '道具狀態：變了卻沒有一鏡交代',
+    example: 'en-action',
+    ep: (e) => { shot(e, '006').end = shot(e, '006').end.replace('{P01:凹痕}', '{P01}'); },
+    expect: [/EP01-008：P01（鐵盒）在 EP01-006 的 end 是原本的樣子（desc），這一鏡的畫面寫的是 \{P01:凹痕\}/],
+  },
+  {
+    name: '道具狀態：在 motion 裡變的也算交代了',
+    example: 'en-action',
+    ep: (e) => { const s = shot(e, '006'); s.end = s.end.replace('{P01:凹痕}', '{P01}').replace('{P01}', 'the tin'); s.motion += ', its lid buckling into {P01:凹痕}'; },
+    expect: [],
+    absent: [/EP01-008：P01（鐵盒）在/],
+  },
+  {
+    name: '道具狀態：從分集表的上一集接',
+    example: 'en-action',
+    extra: { 'series.json': JSON.stringify({ episodes: [{ episode: 'EP00', state: '{P01:凹痕}' }, { episode: 'EP01', state: '{P01:凹痕}' }] }) },
+    expect: [/EP01-003：P01（鐵盒）在 分集表 EP00 的 state 是「凹痕」，這一鏡的畫面寫的是 \{P01\}/],
+    files: { 'EP01-storyboard.md': [/\| 結束時的狀態 \| 鐵盒（凹痕） \|/] },
+  },
+  {
+    name: '道具狀態：分集表這一集的 state 和最後一鏡對不上',
+    example: 'en-action',
+    extra: { 'series.json': JSON.stringify({ episodes: [{ episode: 'EP01', state: '{P01}還是好的' }] }) },
+    expect: [/分集表：EP01 的 state 寫 P01（鐵盒）結束時是原本的樣子（desc），這一集最後是「凹痕」/],
+    absent: [/分集表：這一集把 P01/],
+  },
+  {
+    name: '道具狀態：這一集換了狀態，分集表沒寫',
+    example: 'en-action',
+    extra: { 'series.json': JSON.stringify({ episodes: [{ episode: 'EP01', state: '小滿被抓走' }, { episode: 'EP02' }] }) },
+    expect: [/分集表：這一集把 P01（鐵盒）從原本的樣子（desc）換成了「凹痕」（EP01-0\d\d.*），分集表 EP01 的 state 沒有寫；寫上 \{P01:凹痕\}/],
+  },
   { name: '鏡頭都沒有填 beat', ep: (e) => { for (const s of e.shots) delete s.beat; }, expect: [/beat：鏡頭都沒有填 beat/] },
   {
     name: '節拍：有的沒填、每個節拍都只有一鏡、順序倒回、沒寫走位、高點對不上',
@@ -441,6 +494,11 @@ const CASES = [
   },
 
   // ---------- 分集表 ----------
+  {
+    name: '分集表：state 寫到的道具或狀態不在設定檔裡',
+    series: (s) => { s.episodes[0].state = '{P09}不見了，{P01:碎}'; },
+    expect: [/\[警告\] EP01：state 寫到的道具 P09 不在設定檔裡/, /\[警告\] EP01：state 寫到 P01（記憶珠）的「碎」，設定檔裡沒有這個狀態（有：沒有分狀態）/],
+  },
   {
     name: '分集表：沒有任何一集、沒有單集長度',
     bible: (b) => { delete b.project.episode_length; },
