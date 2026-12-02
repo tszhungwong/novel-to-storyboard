@@ -1,0 +1,258 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const fixture = (name, variant) => JSON.parse(fs.readFileSync(path.join(skill, 'examples', variant, name), 'utf8'));
+const group = () => ({ id: 'G01', from: 'EP01-002', to: 'EP01-003', why: '跟隨她往下看的視線' });
+const external = () => ({ file: 'frames/confirmed.png', use: { zh: '信的位置', en: 'position of the envelope' } });
+
+function project(t, variant = '') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-merge-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bible = fixture('bible.json', variant), ep = fixture('EP01.json', variant);
+  const p = bible.project;
+  p.tool_limits.multi_shot_reference = true;
+  p.ref_max = 12;
+  ep.merges = [group()];
+  const write = (file, data) => fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
+  const out = (name) => path.join(dir, 'out', name);
+  const read = (name) => fs.readFileSync(out(name), 'utf8');
+  function build(check = false) {
+    write('bible.json', bible);
+    write('EP01.json', ep);
+    const proc = spawnSync(process.execPath, [path.join(skill, 'scripts', 'build_storyboard.mjs'),
+      path.join(dir, 'bible.json'), path.join(dir, 'EP01.json'), ...(check ? ['--check-only'] : ['--production-plan', path.join(dir, 'plan.json')])], { encoding: 'utf8' });
+    return { status: proc.status, text: proc.stdout + proc.stderr };
+  }
+  const plan = () => JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));
+  return { dir, bible, ep, p, out, read, build, plan };
+}
+
+test('共享掛圖、雙語分段、實際任務與原逐鏡素材對得上，3.9 秒用 4 秒生成', (t) => {
+  const { ep, p, build, read, plan } = project(t);
+  const [a, b] = ep.shots.slice(1, 3);
+  a.duration = 2.6; b.duration = 1.3;
+  p.clip_range = [4, 30];
+  p.prompt_langs = ['zh', 'en'];
+  p.video_ref_mode = '混合';
+  p.video_ref_syntax = { zh: '@圖片{n}', en: '@image{n}' };
+  p.style_lock = { zh: '鉛筆線條', en: 'clean pencil lines' };
+  p.audio_plan = '原生音訊';
+  p.speech_lang = { zh: '中文', en: 'Mandarin' };
+  p.video_suffix = { zh: '單一連續鏡頭，中間不切換鏡頭，柔焦 --ar {ar} --duration {dur}', en: 'a single continuous shot, no scene cuts, soft focus --ar {ar} --duration {dur}' };
+  p.negative_global = 'glitches'; a.negative = 'distorted fingers'; b.negative = 'distorted fingers';
+  a.frame = { zh: '靠左站', en: 'stand to the left' };
+  a.cast[0].hands = { zh: '右手移向桌緣', en: 'right hand reaches toward the table' };
+  a.motion = { zh: '她抬眼，整段不切鏡', en: 'she lifts her eyes in a single continuous shot' };
+  a.line = { type: '對白', who: 'C01', text: '有人嗎？' };
+  b.line = null;
+  b.end = { zh: '停在信封上方', en: 'stop just above the envelope' };
+  b.sound = { zh: '門軸聲', en: 'hinge creak' };
+  b.props = { zh: '信封封口向右', en: 'the envelope flap faces right' };
+  b.continuity = '下一鏡反打追兵，牆的位置由 009 的背抵確認';
+  b.transition = '視線剪輯';
+  const references = [
+    { asset: a.id + ' 的首幀圖', use: { zh: '構圖', en: 'opening composition' }, ignore: { zh: '文字', en: 'lettering' } },
+    external(), { asset: 'S01-A 機位背景圖', use: { zh: '空間', en: 'room layout' } },
+  ];
+  delete ep.merges;
+  const single = build();
+  assert.equal(single.status, 0, single.text);
+  const standalone = Object.fromEntries(['EP01-shots.csv', 'EP01-animatic.csv', 'EP01.srt'].map((f) => [f, read(f)]));
+  const basePlan = plan();
+  ep.merges = [{ ...group(), references }];
+  const result = build();
+  assert.equal(result.status, 0, result.text);
+  for (const [f, expected] of Object.entries(standalone)) assert.equal(read(f), expected, f);
+  const data = plan(), g = data.merges[0], v = data.tasks.find((x) => x.id === g.video);
+  assert.equal(g.duration, 3.9); assert.equal(g.generatedDuration, 4);
+  assert.deepEqual(g.shots, [{ id: a.id, start: 0, end: 2.6 }, { id: b.id, start: 2.6, end: 3.9 }]);
+  assert.equal(v.kind, 'video_t2v'); assert.equal(v.duration, 4);
+  assert.deepEqual(v.inputs.map((r) => r.role), ['reference', 'reference', 'reference']);
+  assert.equal(v.inputs[0].taskId, a.id + ':first');
+  assert.equal(data.tasks.find((x) => x.id === v.inputs[1].taskId).sourceFile, 'frames/confirmed.png');
+  assert.equal(v.inputs[2].taskId, 'asset:S01-A 機位背景圖');
+  assert.equal(v.inputs[0].ignore.en, 'lettering');
+  for (const dep of v.inputs) assert.ok(data.tasks.findIndex((x) => x.id === dep.taskId) < data.tasks.indexOf(v));
+  for (const [lang, expected] of Object.entries({
+    zh: ['@圖片1只用於構圖', '@圖片2只用於信的位置', '靠左站', '右手移向桌緣', '她抬眼', '有人嗎？', '門軸聲', '停在信封上方', '信封封口向右', '硬切'],
+    en: ['@image1 for opening composition', 'ignoring lettering', 'stand to the left', 'right hand reaches toward the table', 'she lifts her eyes', '有人嗎？', 'hinge creak', 'stop just above the envelope', 'the envelope flap faces right', 'Hard cut'],
+  })) {
+    for (const str of expected) assert.ok(v.prompts[lang].toLowerCase().includes(str.toLowerCase()), str);
+    for (const t of ['0–2.6s', '2.6–3.9s', '3.9–4s']) assert.ok(v.prompts[lang].includes(t));
+    assert.match(v.prompts[lang], /--ar 9:16 --duration 4$/);
+    assert.doesNotMatch(v.prompts[lang], /連續鏡頭|不切換鏡頭|不切鏡|no scene cuts|single continuous shot|下一鏡|following shot|009/i);
+    assert.deepEqual(v.referenceTemplates[lang].match(/\{\{ref:\d+\}\}/g), ['{{ref:1}}', '{{ref:2}}', '{{ref:3}}']);
+    assert.doesNotMatch(v.prompts[lang], /\{\{ref:/);
+    assert.equal(v.negativePrompts[lang], 'glitches' + (lang === 'zh' ? '，' : ', ') + 'distorted fingers');
+  }
+  assert.equal(v.prompts.en.match(/clean pencil lines/gi).length, 1);
+  assert.equal(v.prompts.en.match(/no subtitles/gi).length, 1);
+  assert.equal(v.prompts.en.match(/soft focus/gi).length, 1);
+  assert.match(v.prompts.en, /2 shots of the same scene in 4 seconds, with 3\.9 seconds of action/);
+  assert.match(v.prompts.zh, /4 秒影片.*2 鏡.*3\.9 秒/);
+  assert.match(v.prompts.en, /carry the existing movement.*without starting another event or shot/);
+  assert.deepEqual(data.tasks.find((x) => x.id === a.id + ':video'), basePlan.tasks.find((x) => x.id === a.id + ':video'));
+  assert.match(basePlan.tasks.find((x) => x.id === a.id + ':video').prompts.en, /single continuous shot/);
+  assert.equal(data.shots.find((s) => s.id === a.id).subtitles[0].text, '有人嗎？');
+  assert.deepEqual(data.shots.find((s) => s.id === b.id).subtitles, []);
+  assert.match(read('EP01-storyboard.md'), /## 合併生成[\s\S]*G01[\s\S]*0–2\.6s/);
+  assert.match(read('EP01-storyboard.md'), /下一鏡反打追兵/);
+  assert.match(read('EP01-merges.csv'), /"來源影片","實際切點（秒）","採用鏡號","重生鏡號"/);
+});
+
+test('i2v 合併自動收齊定稿首尾幀及另掛圖，保留各鏡 use／ignore，同檔與幀圖別名只綁一次', (t) => {
+  const { ep, build, plan } = project(t, 'en-action');
+  const [a, b] = ep.shots.slice(1, 3);
+  const loose = 'Approved neon reflection study';
+  a.video_inputs = { mode: 'first_frame', first: { file: 'frames/puddle.png', use: 'shoe and puddle composition' },
+    references: [{ asset: loose, use: 'neon at shoe level', ignore: 'roof framing' }] };
+  b.video_inputs = { mode: 'first_last', first: { file: 'frames/./puddle.png', use: 'matching reflected color' },
+    last: { file: 'frames/runner.jpg', use: 'runner near the brick wall' }, references: [
+      { asset: loose, use: 'color at the horizon', ignore: 'foreground splashes' },
+      { asset: a.id + ' first frame', use: 'pavement material', ignore: 'tight framing' },
+    ] };
+  const ok = build(); assert.equal(ok.status, 0, ok.text);
+  const data = plan(), task = data.tasks.find((v) => v.id === data.merges[0].video);
+  assert.deepEqual(task.inputs.map((r) => [r.role, r.taskId]),
+    [['reference', a.id + ':first'], ['reference', 'external:' + loose], ['reference', b.id + ':tail']]);
+  assert.match(task.inputs[0].use.en, /EP01-002 shoe and puddle composition.*EP01-003 matching reflected color.*EP01-003 pavement material/);
+  assert.match(task.inputs[0].ignore.en, /EP01-003 tight framing/);
+  assert.match(task.inputs[1].use.en, /EP01-002 neon at shoe level.*EP01-003 color at the horizon/);
+  assert.match(task.inputs[1].ignore.en, /EP01-002 roof framing.*EP01-003 foreground splashes/);
+  assert.match(task.prompts.en, /neon at shoe level/);
+  assert.match(task.prompts.en, /runner near the brick wall/);
+});
+
+test('參考模式可推導全段不重複的資產和各鏡用途；離散秒數向上取最近檔，沒有音訊時保留字幕作後配', (t) => {
+  const { ep, p, build, plan } = project(t);
+  p.video_mode = 't2v'; p.video_ref_mode = '文字'; p.clip_lengths = [4, 8, 12]; delete p.clip_range;
+  p.tool_limits.negative = false;
+  for (const [i, s] of ep.shots.slice(1, 3).entries()) {
+    s.ref_roles = { 'C01-a 設定圖': { use: i ? '衣領' : '髮型' } };
+  }
+  const result = build();
+  assert.equal(result.status, 0, result.text);
+  const data = plan(), g = data.merges[0], v = data.tasks.find((x) => x.id === g.video);
+  assert.equal(g.duration, 5); assert.equal(v.duration, 8);
+  assert.equal(v.inputs.length, new Set(v.inputs.map((x) => x.taskId)).size);
+  assert.ok(v.inputs.some((r) => /EP01-002 髮型.*EP01-003 衣領/.test(r.use.zh)));
+  assert.match(v.prompts.zh, /C01-a 設定圖只用於/);
+  assert.doesNotMatch(v.prompts.zh, /圖1只用於|她不敢拆。|門軸聲從遠處傳來/);
+  assert.deepEqual(v.negativePrompts, {});
+});
+
+test('限制與角色綁定核對發生在寫檔前，--check-only 同樣拒絕失效 DAG', (t) => {
+  const { ep, p, build, out, read } = project(t);
+  ep.merges[0].references = [external()];
+  const ok = build();
+  assert.equal(ok.status, 0, ok.text);
+  const good = read('EP01-merges.csv');
+  const cases = [
+    [{ asset: '不存在的角色圖', use: '衣服' }], [{ asset: 'EP01-002 的最後一幀', use: '角度' }],
+    [{ asset: 'EP01-002 的首幀圖', use: '角度' }, { asset: 'EP01-002 first frame', use: '細節' }],
+    [{ file: 'folder/../frame.png', use: '角度' }, { file: 'frame.png', use: '輪廓' }],
+  ];
+  for (const [i, refs] of cases.entries()) {
+    ep.merges[0].references = refs;
+    const result = build(i % 2 === 1);
+    assert.notEqual(result.status, 0);
+    assert.match(result.text, [ /找不到對應的資產/, /依賴組內影片/, /同一份幀圖或檔案/, /同一份幀圖或檔案/ ][i]);
+    assert.equal(read('EP01-merges.csv'), good);
+  }
+  ep.shots[2].refs.push('EP01-002 的最後一幀');
+  ep.merges[0].references = [{ asset: 'EP01-003 的首幀圖', use: '參考機位' }];
+  assert.match(build(true).text, /依賴組內影片 EP01-002:video/);
+  ep.shots[2].refs.pop();
+  ep.merges = [
+    { ...group(), references: [{ asset: 'EP01-004 的最後一幀', use: '姿勢' }] },
+    { ...group(), id: 'G02', from: 'EP01-004', to: 'EP01-005', references: [{ asset: 'EP01-002 的最後一幀', use: '姿勢' }] },
+  ];
+  assert.match(build(true).text, /製作任務互相依賴/);
+  ep.merges.pop();
+  ep.merges[0].references = [{ asset: 'EP01-003 的尾幀圖', use: '取景' }];
+  assert.match(build(true).text, /不是已規劃的首幀、尾幀或實際末幀/);
+  ep.merges[0].references = [external()];
+  p.style_lock = '{{ref:1}}';
+  assert.match(build(true).text, /保留給執行器/);
+  assert.ok(fs.existsSync(out('EP01-storyboard.md')));
+});
+
+test('手填 source、可用鏡、重生鏡和實際切點在重跑、刪組與恢復均被保留', (t) => {
+  const { ep, build, out, read } = project(t);
+  const g = ep.merges[0];
+  g.references = [external()];
+  const ok = build(); assert.equal(ok.status, 0, ok.text);
+  const csv = read('EP01-merges.csv');
+  fs.writeFileSync(out('EP01-merges.csv'), csv.replace(/(?:,""){5}\r\n$/, ',"take.mov","2.9","EP01-002","EP01-003","縮短停頓"\r\n'));
+  const used = '"take.mov","2.9","EP01-002","EP01-003","縮短停頓"';
+  assert.equal(build().status, 0); assert.ok(read('EP01-merges.csv').includes(used));
+  delete ep.merges;
+  assert.equal(build().status, 0); assert.ok(!read('EP01-merges.csv').includes(used));
+  assert.ok(read('EP01-merges-已移除.csv').includes(used));
+  ep.merges = [g]; assert.equal(build().status, 0); assert.ok(read('EP01-merges.csv').includes(used));
+});
+
+test('拒絕無法使用的範圍、時序、後製或掛圖；完整涵蓋合併欄位診斷', (t) => {
+  const { ep, p, build } = project(t);
+  const base = structuredClone(ep), profile = structuredClone(p);
+  const invalid = (modify, expected) => {
+    Object.assign(ep, structuredClone(base)); Object.assign(p, structuredClone(profile));
+    modify(ep, p, ep.merges[0]);
+    const result = build(true);
+    assert.notEqual(result.status, 0, result.text);
+    for (const re of expected) assert.match(result.text, re);
+  };
+  invalid((e) => { e.merges = {}; }, [/merges 要填合併組清單/]);
+  invalid((e) => { e.merges = [null]; }, [/每個合併組要填物件/]);
+  invalid((_e, _p, g) => { g.id = 'bad/id'; g.why = ''; g.from = g.to; }, [/合併組 id/, /why 需說明/, /既有鏡號/]);
+  invalid((_e, _p, g) => { g.to = 'EP99-099'; }, [/既有鏡號/]);
+  invalid((_e, _p, g) => { [g.from, g.to] = [g.to, g.from]; }, [/既有鏡號/]);
+  invalid((e) => { e.merges.push({ ...group(), to: 'EP01-004' }); }, [/唯一的/, /範圍重疊/, /段內邊界需為硬切/]);
+  invalid((_e, p) => { p.video_tool = ''; }, [/請指定 video_tool/]);
+  invalid((_e, p) => { delete p.tool_limits.multi_shot_reference; }, [/一般首尾幀模式/]);
+  invalid((_e, p) => { p.video_mode = 't2v'; p.tool_limits.multi_shot_reference = false; }, [/請指定 video_tool/]);
+  invalid((_e, p) => { p.video_mode = 't2v'; delete p.tool_limits.multi_shot_reference; }, [/請指定 video_tool/]);
+  invalid((_e, p, g) => { p.ref_max = 0; g.references = []; }, [/正整數 ref_max/, /references 至少一張/]);
+  invalid((_e, p) => { p.ref_max = 1; }, [/整組參考圖.*超過 ref_max/]);
+  invalid((_e, p) => { p.clip_range = [1, 4]; }, [/沒有可容納的 clip_range/]);
+  invalid((_e, p) => { delete p.clip_range; }, [/沒有可容納的 clip_range/]);
+  invalid((e) => { e.shots[2].scene = 'S02'; e.shots[2].action = '次日，人物下樓'; }, [/不能跨場景/, /時間跳躍或回憶/]);
+  invalid((e) => { e.shots[2].transition = '動作剪輯，疊化兩秒'; }, [/段內邊界需為硬切/]);
+  invalid((e) => { e.shots[2].link = '接續'; }, [/段內邊界需為硬切/]);
+  invalid((e) => { e.shots[2].render = '靜幀'; }, [/請保留逐鏡製作/]);
+  invalid((e) => { e.shots[2].video_inputs = { mode: 'reuse', from: 'EP01-002', use: '回用素材' }; }, [/請保留逐鏡製作/]);
+  invalid((e) => { e.shots[2].speed = '定格'; }, [/請保留逐鏡製作/]);
+  invalid((e) => { e.shots[2].post = '加上可讀文字'; }, [/請保留逐鏡製作/]);
+  invalid((e, p) => { p.prompt_langs = ['en']; e.shots[2].post = { zh: '合成淚滴', en: 'fine details' }; }, [/請保留逐鏡製作/]);
+  invalid((e, p) => { p.prompt_langs = ['en']; e.shots[2].frame = { zh: '看清牌子上的字', en: 'sign to one side' }; }, [/請保留逐鏡製作/]);
+  invalid((e, p) => { p.prompt_langs = ['en']; e.shots[2].continuity = { zh: '切入回憶', en: 'soft lighting' }; }, [/時間跳躍或回憶/]);
+  invalid((_e, _p, g) => { g.references = [{ ...external(), asset: 'A' }]; }, [/references 至少一張/]);
+  invalid((_e, _p, g) => { g.references = [{ file: 'f.mp4', use: '錯的素材' }]; }, [/references 至少一張/]);
+  invalid((_e, _p, g) => { g.references = [{ file: 'f.heic', use: '尚未轉檔' }]; }, [/PNG\/JPEG\/WebP/]);
+  invalid((_e, _p, g) => { g.references = [external(), external()]; }, [/只掛一次/]);
+  invalid((_e, _p, g) => { g.references = [{ asset: 'C01-a 設定圖' }]; }, [/必填 use/]);
+});
+
+test('超過四鏡提示、只約束內部轉場；首鏡淡入、硬切及逐鏡 reference 模式有效', (t) => {
+  const { ep, p, build, plan } = project(t);
+  const [a, b] = ep.shots.slice(1, 3);
+  const members = ep.shots.slice(1, 6);
+  ep.merges[0].to = members.at(-1).id;
+  ep.merges[0].references = [external()];
+  for (const s of members) {
+    s.link = '切'; delete s.transition;
+    s.video_inputs = { mode: 'reference', references: [{ asset: 'C01-a 設定圖', use: '造型' }] };
+  }
+  a.transition = '淡入'; b.transition = '動作剪輯';
+  b.post = '不加字幕';
+  const ok = build();
+  assert.equal(ok.status, 0, ok.text);
+  assert.match(ok.text, /合併超過 4 鏡/);
+  assert.equal(plan().merges[0].shots.length, 5);
+});

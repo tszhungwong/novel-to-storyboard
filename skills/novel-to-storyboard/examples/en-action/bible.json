@@ -13,11 +13,13 @@
     "use_last_frame": true,
     "tool_limits": {
       "negative": false,
-      "fast_motion": false
+      "fast_motion": false,
+      "multi_shot_reference": true
     },
     "ref_mode": "參考圖",
     "ref_syntax": "image {n}",
-    "ref_max": 10,
+    "video_ref_mode": "文字",
+    "ref_max": 6,
     "audio_plan": "原生音訊",
     "clip_range": [
       3,

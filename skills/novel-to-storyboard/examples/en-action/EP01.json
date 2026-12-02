@@ -1,6 +1,34 @@
 {
   "episode": "EP01",
   "source_title": "第一章〈鐵盒〉開頭的追逐",
+  "merges": [
+    {
+      "id": "G01",
+      "from": "EP01-002",
+      "to": "EP01-003",
+      "why": "用同一串濺水腳步接兩個機位。鞋尖從右緣出畫才切背影全景，觀眾先看見她踏過水坑，再看清她沿兩排攤車之間的窄巷往遠處逃。",
+      "references": [
+        {
+          "asset": "EP01-002 的首幀圖",
+          "name": "the white sneakers entering the puddle",
+          "use": "the ground-level crop, the shallow puddle and the shoes entering from screen left in the opening insert",
+          "ignore": "this tight crop after the cut"
+        },
+        {
+          "asset": "EP01-003 的首幀圖",
+          "name": "the runner seen from behind between the carts",
+          "use": "the rear wide composition just after the cut, the red hood and the elbows around the tin in front of her chest",
+          "ignore": "the wide framing during the opening shoe insert"
+        },
+        {
+          "asset": "EP01-003 的尾幀圖",
+          "name": "the distant runner near the end of the lane",
+          "use": "the runner's smaller scale and final position farther down the same lane at the end of the wide shot",
+          "ignore": "the distant position at the start of the wide shot"
+        }
+      ]
+    }
+  ],
   "changes": [
     "刪減：小滿撞翻一疊塑膠凳的一句沒有拍",
     "改動：EP01-006 原定的拉扯中景在 Gemini Omni 1.2 Flash 測試兩次，手臂纏在一起、袖子憑空斷開，tool_limits.fast_motion 因此改為 false。005 拍帽兜朝畫面右側繃緊，006 用撕布聲接鐵盒落地，007 才露出兩人的空手與開裂的右肩線。原文寫在男人退走時的鬆手提前到這次掙脫",
