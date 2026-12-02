@@ -320,7 +320,7 @@ backlighting、side lighting、rim light、high-key、low-key、volumetric light
   | 風吹過，頭髮飄動，他轉身離開，門關上 | 拆成兩鏡：一鏡是風吹動頭髮、他抬手按住；一鏡是門在他身後關上 |
   | 兩人激烈爭吵 | 短髮戴眼鏡的高個男子上身前傾，右手食指點了一下桌面；黑髮及肩的年輕女子身體往後靠，其餘保持靜止 |
 
-- 可靈與 Seedance 的官方指南支援在一段提示詞裡用時間碼或鏡頭編號排好幾個動作（「0–3 秒：…」「鏡頭一：…」）。這個 skill 是一鏡一個動作、各自生成，腳本不會產生這種寫法；使用者想把相鄰幾鏡合成一段生成時，再照該工具的指南手動合併。
+- 同場相鄰鏡頭要一次生成時，在本集登記 `merges`。每一鏡仍寫一個主動作。組內按時間碼寫清切在哪個可見動作上，以及切後的景別、運動方向和聲音接點。詳見[合併生成的提示詞](#合併生成的提示詞)。
 
 ### `voice`、`line.tone`、`sound`：聲音
 
@@ -355,6 +355,18 @@ backlighting、side lighting、rim light、high-key、low-key、volumetric light
 `look` 與 `style_lock` 最後才動，而且要動就是改 `bible.json`、全片一起改。只在某一鏡把外貌寫短，那一鏡的角色就會走樣。
 
 工具支援多張參考圖時，改用參考圖模式是縮得最多的做法：整段外貌與服裝都不進提示詞，見「參考圖模式」。
+
+## 合併生成的提示詞
+
+先說這一段有幾個鏡頭、哪些東西跨鏡一致。再依組內時間寫每鏡的主體、構圖、動作、聲音與結束位置，切點寫在下一個鏡頭開頭。每張圖都說清楚「在哪一鏡，借什麼」。同一人兩種景別時，點明特寫只借鞋和水窪，全景才顯示頭身與巷道。鎖定單一連續鏡頭的指令留在逐鏡提示詞。
+
+以 [en-action 的 G01](../examples/en-action/out/EP01-storyboard.md) 為例，`0–1.5s` 是貼地特寫。兩隻白鞋接連踏進水窪，從畫面右緣跑出。`1.5s` 硬切到巷口的背影全景，雨聲延續，鏡頭留在原地，小滿沿兩排攤車跑遠，更重的腳步從鏡頭後方逼近。`3.5s` 時她已縮小到尾圖所示的位置。若生成 4 秒，最後半秒保持遠處背影，留作剪接餘量。
+
+### 在 LibTV 綁定參考圖
+
+從目標畫布讀回三張定稿圖的精確節點 ID，逐一對到製作計畫中該組的參考任務。把三個 ID 依序傳給 `generate_video.referenceImageNodes`，用 `intent: "reference"`。在提示詞介紹鞋子特寫、背影全景與終點的各處，以對應的 `{{Node <nodeId>}}` 指向同一張圖。`<nodeId>` 要換成該畫布實際回傳的 ID。服務會轉換模型的圖序。合併組的首圖、尾圖都走這份參考清單，`startFrameNode` 與 `endFrameNode` 留給單獨使用幀角色的請求。
+
+`node scripts/prepare_libtv_merge.mjs <plan.json> <groupId> <bindings.json> --lang en` 可在技能目錄離線組出完整請求。`bindings.json` 填 `projectId`、`idempotencyKey`、`inputContract` 與 `nodes`。`inputContract` 使用 `get_model` 回傳的完整模型契約，`nodes` 將每個參考任務 ID 對到已回讀的圖片節點 ID。先核對輸出的 `run: false` 請求，再按本次製作授權送件。模型與參數按[目前影片模式的契約](tool-capabilities.md#合併生成前的工具核對)選擇。
 
 ## 參考圖模式
 

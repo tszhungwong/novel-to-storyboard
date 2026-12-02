@@ -139,6 +139,8 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 拆鏡後照[逐鏡製作決策](references/shot-decisions.md)，把要保留的時刻、可用的動作觸發、跨鏡換態、起止構圖與掛圖取捨寫回 `EPxx.json`。新的每一鏡都填 `video_inputs`，寫出影片模式、實際會掛的素材與各自用途，再組合提示詞。
 
+**相鄰鏡頭合成一段影片**　同一場戲裡，若要讓同一串腳步、視線或動作跨過切點，先確認所選影片模式支援多圖參考及組內時長。保留原有鏡號、時長及逐鏡提示詞，在本集登記 `merges`。按組內時間寫清楚何時切、切後看什麼、每張參考圖從何時起生效。只返修其中一鏡時可使用逐鏡版本。見[合併欄位](references/fields-shots.md#merges)及[追逐戲範例](examples/en-action/out/EP01-storyboard.md)。
+
 ### 6. 寫分鏡檔、跑腳本
 
 把分鏡寫成 `storyboard/EPxx.json`，鏡號用 `EP01-001` 這種格式，換集不重號。分鏡檔的 `episode` 要和檔名一致（`EP02.json` 就寫 `EP02`），對不上時腳本報錯、什麼都不寫。然後執行：
@@ -159,6 +161,8 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.j
 產出在 `storyboard/out/`：`settings.md`、`assets.csv`、`EP01-storyboard.md`、`EP01-shots.csv`、`EP01-animatic.csv`（動態分鏡的時間線）、`EP01.srt`（臨時字幕），有機位時另有 `EP01-assets.csv`（這一集的機位背景圖）。使用 `tool_profile` 的集數另產 `EPxx-settings.md` 與 `EPxx-tool-assets.csv`。CSV 留了欄位給使用者記錄生成狀態，重跑不會清掉；怎麼保留、備份在哪裡，見 `references/generation-qa.md` 的「重跑時紀錄怎麼保留」。提示詞欄位不要在 CSV 裡改，改分鏡檔或設定檔再重跑。Markdown 的「各鏡生成資料」把起點、動作和已填的終點放在一起，方便先核對連戲，再使用提示詞。
 
 第二個參數也可以是 `series.json`（產出 `series.md`）或 `EPxx-script.md`（只算台詞長度、不寫檔），見 `fields-bible.md` 的「series.json」「分集劇本（EPxx-script.md）」。
+
+有 `merges` 時，分鏡表的「合併生成」列出預定切點、整組掛圖順序、用途與合併提示詞。`EPxx-merges.csv` 可留存生成來源、實測切點與採用的鏡號。逐鏡 CSV、動態分鏡與臨時字幕仍按分鏡時長排列，成片剪輯用驗收後的實測區間。
 
 **提示詞片段的寫法在拆鏡前就要讀過**（`references/prompt-writing.md` 的「腳本怎麼組合」）：首幀、尾幀、影片提示詞各由哪些片段、照什麼順序組成，寫過的才不會在別的片段重複或矛盾。每種片段怎麼寫（走位、表情、背景、構圖、動作、聲音、英文片段）在同一份的「分鏡檔的片段」「英文片段」；參考圖怎麼指稱在「參考圖模式」。畫幅不在提示詞裡，是生成工具的選項（見 `fields-bible.md`「project」的 `aspect`）。
 

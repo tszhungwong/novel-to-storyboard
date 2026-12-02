@@ -410,6 +410,33 @@ The girl with the short black bob from image 1 (face as in image 2), facing the 
 The girl with the short black bob traces the dent once with her right thumb and lets out a breath. As her thumb stops, the camera backs away. The nearby cart wheel slides toward the right edge against the distant row of lights, revealing her alone with the tin in the empty lane. The girl with the short black bob holds the expression from the first frame: brows pinched, lower lip caught between her teeth. The rain thins to a light drizzle through the light of the bulbs. At the end, the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her. The person in frame is not speaking. Slow pull-out. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: the rain easing, water dripping from the awning, her unsteady breathing. No subtitles, no background music.
 ```
 
+## 合併生成
+
+以參考圖模式一次生成組內鏡頭。按影片中的實際切點逐鏡驗收，可採用的鏡頭保留，其餘按本表的逐鏡提示詞重生。
+
+### G01 · EP01-002 → EP01-003
+
+用同一串濺水腳步接兩個機位。鞋尖從右緣出畫才切背影全景，觀眾先看見她踏過水坑，再看清她沿兩排攤車之間的窄巷往遠處逃。
+
+成片 3.5 秒，建議生成 4 秒。
+
+0–1.5s EP01-002 / 1.5–3.5s EP01-003
+
+**影片參考圖與用途（依序上傳）**
+
+1. EP01-002 的首幀圖 · the ground-level crop, the shallow puddle and the shoes entering from screen left in the opening insert（忽略this tight crop after the cut）
+2. EP01-003 的首幀圖 · the rear wide composition just after the cut, the red hood and the elbows around the tin in front of her chest（忽略the wide framing during the opening shoe insert）
+3. EP01-003 的尾幀圖 · the runner's smaller scale and final position farther down the same lane at the end of the wide shot（忽略the distant position at the start of the wide shot）
+
+合併影片提示詞
+
+```text
+Film 2 shots of the same scene in 4 seconds, with 3.5 seconds of action and hard cuts only where marked. Use the white sneakers entering the puddle for the ground-level crop, the shallow puddle and the shoes entering from screen left in the opening insert, ignoring this tight crop after the cut. Use the runner seen from behind between the carts for the rear wide composition just after the cut, the red hood and the elbows around the tin in front of her chest, ignoring the wide framing during the opening shoe insert. Use the distant runner near the end of the lane for the runner's smaller scale and final position farther down the same lane at the end of the wide shot, ignoring the distant position at the start of the wide shot. The girl with the short black bob, a girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, small slim build, an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers, hair and shoulders damp from rain. Night, steady rain. Saturated red and blue neon accents against deep blue-grey shadows. Audio: steady rain drumming on the canvas awnings. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain. Show only the cast specified in each framing. Maintain costume, eyelines, held props and screen direction across cuts. No subtitles, no background music. With.
+0–1.5s | EP01-002 | Close-up, detail shot, ground-level camera, a shallow puddle in the centre of the frame, shallow depth of field. A pair of white canvas sneakers and bare shins in mid-stride, entering from the left edge of the frame, low in the left third of the frame, moving toward frame right. Wet asphalt with red and blue neon reflections, cart wheels out of focus in the background. Low warm light from the left, neon colours reflected in the puddle. The sneakers land in the puddle one after the other and carry on out of the right edge of the frame, water splashing up and settling into ripples. Static camera. Audio: wet footsteps. At the end, the sneakers have left through the right edge of the frame, ripples spreading in the puddle.
+1.5–3.5s | EP01-003 | Hard cut. Full shot, shot from behind, eye-level shot, the girl is small in the middle of the frame, the two rows of carts lead the eye toward her. The girl with the short black bob, seen from behind, in the centre of the frame, mid-stride, moving away from the camera down the lane, facing down the lane, both arms wrapped around a battered square pale-blue biscuit tin in front of her, elbows showing at her sides. Two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt. Warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts. Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt. The girl with the short black bob runs away from the camera down the lane, her hood bouncing on her back and her sneakers splashing through the shallow puddles. Static camera. Audio: her footsteps fading down the lane, heavier footsteps approaching from behind the camera. At the end, the girl with the short black bob is farther down the lane and smaller in the frame.
+3.5–4s | Keep a settled pose or carry the existing movement through the edit handle, without starting another event or shot. Continue room tone without further dialogue.
+```
+
 ## 動態分鏡
 
 先用已備首幀排粗剪。接續鏡可用標記的暫代圖檢查節奏，正式製作時按相依順序生成前段並抽取最後一幀。

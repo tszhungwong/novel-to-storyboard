@@ -386,7 +386,7 @@ const NO_TEXT = TL.text === false; // 工具寫不好畫面裡的字
 const NO_FAST = TL.fast_motion === false; // 工具做不好快速、劇烈的動作
 const NO_COMPLEX_CAM = TL.complex_camera === false; // 工具做不穩甩鏡、環繞、滑動變焦
 const NO_NEGATIVE = TL.negative === false; // 工具沒有負面詞欄位
-const TL_KEYS = { text: '畫面文字', fast_motion: '快速動作', complex_camera: '複雜運鏡', negative: '負面詞欄位' };
+const TL_KEYS = { text: '畫面文字', fast_motion: '快速動作', complex_camera: '複雜運鏡', negative: '負面詞欄位', multi_shot_reference: '參考圖多鏡頭生成' };
 // 形式與媒材：形式決定節奏與聲音的預設，媒材決定資產圖是插畫設定圖還是真人定妝照
 const FORMATS = ['漫劇', '短劇', '動畫', '真人劇', '影片'];
 const FORMAT = P.format === '正式動畫' ? '動畫' : String(P.format || '').trim(); // 舊檔的「正式動畫」照收
@@ -406,7 +406,7 @@ if (P.ref_mode != null && !REF_MODES.includes(P.ref_mode)) {
 if (P.video_ref_mode != null && !REF_MODES.includes(P.video_ref_mode)) {
   hint('project.video_ref_mode', `video_ref_mode 請填「混合」「參考圖」或「文字」；目前的「${P.video_ref_mode}」當成和 ref_mode 一樣（${RM}）`);
 }
-if (MODE !== 't2v' && (P.video_ref_mode != null || P.video_ref_syntax != null)) {
+if (MODE !== 't2v' && !ep?.merges?.length && (P.video_ref_mode != null || P.video_ref_syntax != null)) {
   hint('project', 'video_ref_mode、video_ref_syntax 只給文字生影片（video_mode 是 t2v）的影片提示詞用；圖生影片的影片提示詞不指稱參考圖，這兩欄用不到');
 }
 if (P.ref_max != null && !REF_MAX) hint('project.ref_max', 'ref_max 要是大於 0 的整數（工具一次最多能掛幾張參考圖）；目前不檢查張數');
@@ -1078,7 +1078,7 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots'];
+const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood'];
 const SETUP_KEYS = ['id', 'scene', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'post', 'cut'];
@@ -2053,7 +2053,7 @@ function onScreenSpeaker(shot) {
   const id = ln ? chars.get(ln.who)?.c.id : null;
   return (id && (shot.cast || []).find((e) => !e.partial && chars.get(e.char)?.c.id === id)) || null;
 }
-function audioParts(shot, l) {
+function audioParts(shot, l, { sound = soundOf(shot, l), globals = true } = {}) {
   if (!NATIVE_SOUND) return [];
   const out = [];
   const ln = shot.line;
@@ -2063,11 +2063,10 @@ function audioParts(shot, l) {
     const { c, v } = chars.get(spk.char);
     out.push(T[l].says(tagOf(c, v, l) || c.name, strip(pick(ln.text, langs[0])), pick(P.speech_lang, l), strip(pick(ln.tone, l)), strip(voiceOf(c, v, l))));
   }
-  const snd = soundOf(shot, l);
-  if (snd) out.push(T[l].sound(snd));
+  if (sound) out.push(T[l].sound(sound));
   // 原生音效：工具只生成環境音與音效，台詞之後另外配
-  if (NATIVE_SFX) out.push(T[l].noVoice);
-  if (pick(AUDIO_SUFFIX, l)) out.push(pick(AUDIO_SUFFIX, l));
+  if (globals && NATIVE_SFX) out.push(T[l].noVoice);
+  if (globals && pick(AUDIO_SUFFIX, l)) out.push(pick(AUDIO_SUFFIX, l));
   return out;
 }
 /** 靜幀鏡頭不跑影片：剪接時怎麼處理那張首幀圖。 */
@@ -2179,16 +2178,19 @@ const HAS_VIDEO_NEG = !NO_NEGATIVE && langs.some((l) => pick(P.negative_video, l
 const videoNegative = (shot, l) => joinC([pick(P.negative_global, l), pick(P.negative_video, l), pick(shot.negative, l)], l);
 const keepEnd = (s) => feedsNext.has(s) || langs.some((l) => rawPick(s.end, l));
 /** 有指定收尾就選最貼近成片的可用檔，避免把首段的動作或人聲誤當餘量。 */
-function genLength(s) {
+function fittingClip(target) {
   if (!HAS_CLIP) return undefined;
-  const d = Number(s.duration) || 0;
-  if (d > MAX_CLIP) return null;
-  const target = keepEnd(s) ? d : Math.min(d + TRIM, MAX_CLIP);
+  if (target > MAX_CLIP) return null;
   if (RANGE) {
     if (target <= RANGE[0]) return RANGE[0];
     return Math.min(RANGE[1], Math.ceil(target));
   }
   return CLIPS.find((c) => c >= target);
+}
+function genLength(s) {
+  const d = Number(s.duration) || 0;
+  if (HAS_CLIP && d > MAX_CLIP) return null;
+  return fittingClip(keepEnd(s) ? d : Math.min(d + TRIM, MAX_CLIP));
 }
 function trimAdvice(s) {
   if (isStill(s)) return '';
@@ -3367,6 +3369,241 @@ if (ep) {
     hint('整體', `${slow}/${shots.length} 鏡的 motion 都強調「緩慢」，成片容易像慢動作；多數鏡頭寫「自然速度、幅度小」即可`);
   }
 }
+// ---------- 多鏡頭合併生成（原逐鏡分鏡仍是驗收與重生依據） ----------
+const mergeRound = (n) => Math.round(n * 1e6) / 1e6;
+const mergeText = (v) => typeof v === 'string' ? !!v.trim() : isObj(v) &&
+  ['zh', 'en'].some((l) => typeof v[l] === 'string' && v[l].trim()) &&
+  Object.values(v).every((x) => typeof x === 'string');
+const HARD_CUT = /^(?:硬切|切|動作剪輯|視線剪輯|匹配剪輯|hard cut|match cut|eyeline match|cut on action)(?:$|[，,。.:：\s])/iu;
+const NON_HARD_CUT = /疊化|溶接|淡入|淡出|黑場|閃白|聲音先入|聲音延後|甩鏡|跳接|\b(?:dissolve|fade|wipe|whip pan|jump cut|[jl][- ]cut)\b/iu;
+const TIME_BREAK = /時間跳[躍轉]|時空跳[轉接]|時間省略|跳時|切[入回到]+回憶|回憶畫面|閃回|闪回|倒敘|隔[天地日]|翌日|次日|數[天年]後|多年[前後]|(?:^|[，。；：\s])回憶(?:$|[，。；：\s])|\b(?:flashback|flash[- ]forward|time (?:jump|skip)|(?:hours|days|years) later|next (?:morning|day))\b/iu;
+const READABLE = /讀得清|讀清|可讀(?:的)?(?:字|文字)|讀出.*(?:字|號碼)|辨讀|看清.*(?:字|號碼)|字幕|花字|畫面文字|字樣|寫著|寫有|\b(?:legible|readable|text reading|with the words|that reads|subtitles?|captions?)\b/iu;
+const POST_VISUAL = /合成|遮罩|摳像|去背|轉描|跟蹤特效|後製特效|疊加(?:光|特效)|\b(?:composit(?:e|ing)|rotoscop\w*|vfx|chroma key|visual effects?|motion tracking)\b/iu;
+const inEitherLanguage = (v, pattern) => ['zh', 'en'].some((l) => pattern.test(rawPick(v, l)));
+const readableVisual = (v) => ['zh', 'en'].some((l) => READABLE.test(rawPick(v, l)
+  .replace(/(?:不要|不用|不需|不加|沒有|無|不顯示)(?:任何|額外|的)?(?:字幕|花字|可讀文字|畫面文字)|\b(?:no|without) (?:any )?(?:subtitles?|captions?|readable (?:text|letters?))\b/giu, '')));
+
+function inferredMergeReferences(members) {
+  const refs = new Map();
+  for (const s of members) {
+    const v = s.video_inputs;
+    const source = v ? [
+      ...[['first', '首幀圖'], ['last', '尾幀圖']].filter(([key]) => isObj(v[key]))
+        .map(([key, label]) => ({ ...v[key], asset: s.id + ' 的' + label })),
+      ...videoReferences(s),
+    ] : refPlan(s).map((r) => ({ asset: r.label, refKey: r.key, ...s.ref_roles?.[r.label] }));
+    for (const r of source) {
+      if (typeof r.asset !== 'string') continue;
+      let asset = r.asset.trim();
+      let file = r.file;
+      // 同一幀的中英文名稱與同一個定稿檔只上傳一次。保留實際幀圖任務，讓執行器檢查其相依。
+      const src = shotNamed(asset, null);
+      if (src && /最後一幀|last frame/i.test(asset)) asset = src.id + ' 的最後一幀';
+      else if (src && /首幀|first frame/i.test(asset)) {
+        asset = src.id + ' 的首幀圖';
+        file = src.video_inputs?.first?.file;
+      } else if (src && /尾幀|tail frame/i.test(asset)) {
+        asset = src.id + ' 的尾幀圖';
+        file = src.video_inputs?.last?.file;
+      } else if (/^(face|expr):/.test(r.refKey || '')) {
+        asset = r.refKey.split(':')[1] + (r.refKey.startsWith('face:') ? ' 頭像' : ' 表情組圖');
+      }
+      const identity = typeof file === 'string' && file.trim() ? 'file:' + path.normalize(file.trim()) : 'asset:' + asset;
+      if (!refs.has(identity)) refs.set(identity, { asset, roles: [] });
+      refs.get(identity).roles.push({ id: s.id, use: mergeText(r.use) ? r.use :
+        Object.fromEntries(langs.map((l) => [l, defaultMergeUse(asset, l)])), ignore: r.ignore });
+    }
+  }
+  return [...refs.values()].map(({ asset, roles }) => {
+    const roleText = (field, l) => {
+      const entries = roles.filter((r) => pick(r[field], l));
+      const values = [...new Set(entries.map((r) => pick(r[field], l)))];
+      if (!values.length) return '';
+      if (values.length === 1 && entries.length === roles.length) return values[0];
+      return [...new Set(entries.map((r) => r.id + ' ' + pick(r[field], l)))].join(T[l].sep);
+    };
+    const use = Object.fromEntries(langs.map((l) => [l, roleText('use', l)]));
+    const ignore = Object.fromEntries(langs.map((l) => [l, roleText('ignore', l)]));
+    return { asset, use, ignore };
+  });
+}
+
+function defaultMergeUse(asset, l) {
+  const id = asset.split(/\s/)[0];
+  const hit = chars.get(id);
+  if (hit) return joinC([tagOf(hit.c, hit.v, l), l === 'zh' ? '臉部特徵與造型' : 'facial identity and costume'], l);
+  if (/機位|場景/.test(asset)) return l === 'zh' ? id + ' 的空間結構與材質' : 'layout and materials of ' + id;
+  if (defOf(id)) return joinC([pick(defOf(id).desc, l), l === 'zh' ? '形狀與材質' : 'shape and material'], l);
+  return l === 'zh' ? asset + ' 的可見細節' : 'the visible detail of ' + id;
+}
+
+function mergeWording(text) {
+  // 資料裡可能在 motion、frame 或工具後綴手寫「一鏡到底」。只刪運鏡指令，原聲台詞原封保留。
+  const oneShot = /(?:全程|全段|整段|保持|維持|維持為|以)?(?:單一|單個|单一|单个)?(?:不間斷的?|不中斷的?)?[連连][續续][鏡镜][頭头]|一[鏡镜]到底|(?:全程|全段|整段|中間|中间|中途)?(?:不要|不准|不|無|无)(?:切換[鏡镜][頭头]|切换镜头|切[鏡镜]|剪接點)|\b(?:(?:in|as) )?(?:(?:a |one )?single (?:continuous |unbroken |uninterrupted )?(?:shot|take)|(?:a |one )?(?:continuous|unbroken|uninterrupted) (?:shot|take)|no (?:scene |camera )?cuts?|without (?:any )?(?:scene |camera )?cuts?|do not cut (?:away|between shots))\b/giu;
+  return text.split(/(“[^”]*”|"[^"]*")/u).map((part, i) => i % 2 ? part : part.replace(oneShot, '')
+    .replace(/([，,。.；;])[ \t]*[，,。.；;]+/gu, '$1').replace(/^[ \t]*[，,。.；;]+[ \t]*/gu, '')).join('').trim();
+}
+function mergeSuffix(group, l) {
+  // 僅移除禁止切鏡的子句，保留同一個 suffix 的畫幅、時長及其他使用者指示。
+  const text = pick(VIDEO_SUFFIX, l).replace(/\{ar\}/g, AR_PARAM).replace(/\{dur\}/g, String(group.generatedDuration));
+  const at = text.search(/(^|\s)--[A-Za-z]/);
+  const wording = at < 0 ? text : text.slice(0, at);
+  return { text: mergeWording(wording), param: at < 0 ? '' : text.slice(at).trim()
+    .replace(/(?:^|\s)--(?:no-cuts?|single-shot|continuous-shot|multi-shot\s+(?:false|off))(?=\s|$)/gi, '').trim() };
+}
+
+function mergedPrompt(group, l, template = false) {
+  const { members, references, segments } = group;
+  const cn = l === 'zh';
+  const sc = scenes.get(members[0].scene) || {};
+  const syntax = pick(P.video_ref_syntax ?? P.ref_syntax, l) || T[l].refDefault;
+  const textual = (P.video_ref_mode || RM) === '文字';
+  const roles = references.map((r, i) => {
+    const token = syntax.includes('{n}') ? syntax.replace(/\{n\}/g, String(i + 1)) : syntax + (i + 1);
+    const sourceName = r.asset || path.basename(r.file);
+    const naturalName = cn ? sourceName : sourceName.replace(/ 的首幀圖$/, ' first frame')
+      .replace(/ 的尾幀圖$/, ' planned end frame').replace(/ 的最後一幀$/, ' last video frame')
+      .replace(/ 設定圖$/, ' character sheet').replace(/ 機位背景圖$/, ' camera background')
+      .replace(/ 場景定稿圖$/, ' scene reference');
+    const name = pick(r.name, l) || (textual ? naturalName : '');
+    const label = [template ? '{{ref:' + (i + 1) + '}}' : textual ? '' : token, name].filter(Boolean).join(' ');
+    return cn ? label + '只用於' + pick(r.use, l) + (pick(r.ignore, l) ? '，忽略' + pick(r.ignore, l) : '') :
+      'Use ' + label + ' for ' + pick(r.use, l) + (pick(r.ignore, l) ? ', ignoring ' + pick(r.ignore, l) : '');
+  });
+  // 一致的環境寫在共用段。機位切換時只在各自的時間段寫實際看到的環境。
+  const environment = members.map((s) => ({
+    bg: bgOf(s, sc, l), light: pick(s.light, l) || pick(setupOf(s).light, l) || sceneLight(s, sc, l), palette: paletteOf(s, sc, l),
+    props: pick(s.props, l),
+    extras: extrasOf(s, l), ambient: ambientOf(s, l),
+    room: NATIVE_SOUND ? layered(s, 'ambient_sound', l) : '',
+  }));
+  const common = Object.keys(environment[0]).filter((k) => environment.every((e) => e[k] === environment[0][k]));
+  const envText = (k, value) => k === 'room' && value ? T[l].sound(value) : value;
+  const castLocks = new Map();
+  for (const s of members) for (const e of s.cast || []) {
+    const h = chars.get(e.char);
+    if (h && !castLocks.has(e.char)) castLocks.set(e.char, joinC([tagOf(h.c, h.v, l), lookOf(h.c, h.v, l), pick(h.v.outfit, l), pick(h.v.state, l)], l));
+  }
+  const suffix = mergeSuffix(group, l);
+  const shared = joinS([cn ? '生成 ' + group.generatedDuration + ' 秒影片，按下列順序拍攝同一場戲的 ' + members.length +
+    ' 鏡，成片動作共 ' + group.duration + ' 秒，僅在標示的切點硬切' :
+    'Film ' + members.length + ' shots of the same scene in ' + group.generatedDuration + ' seconds, with ' + group.duration +
+    ' seconds of action and hard cuts only where marked',
+  ...roles, ...castLocks.values(), pick(sc.time, l), ...common.map((k) => envText(k, environment[0][k])),
+  pick(P.style_lock, l), cn ? '各鏡按其構圖入鏡，保持造型、視線軸、持物和運動方向連戲' :
+    'Show only the cast specified in each framing. Maintain costume, eyelines, held props and screen direction across cuts',
+  NATIVE_SFX && T[l].noVoice, NATIVE_SOUND && pick(AUDIO_SUFFIX, l), suffix.text], l);
+  const lines = members.map((s, i) => {
+    const blocking = castInOrder(s).map((e) => {
+      const h = chars.get(e.char);
+      if (!h) return '';
+      return joinC([isPartialText(e) ? pick(e.partial, l) : tagOf(h.c, h.v, l), FACINGS[zhOf(e.facing)]?.[l] || pick(e.facing, l),
+        pick(e.pos, l), pick(e.gaze, l), pick(e.hands, l), faceFit(e, pick(e.face, l), l, mouthPlan(s), eyeChangers(s))], l);
+    });
+    const body = joinS([framing(s, l), ...blocking, ...Object.entries(environment[i])
+      .filter(([k]) => !common.includes(k)).map(([k, v]) => envText(k, v)),
+    ...fxLooks(s, l), ...fxLights(s, l), pick(s.motion, l), ...fxMotions(s, l),
+    T[l].cam(camTerm(s, l)), speedTerm(s, l), mouthNote(s, l), ...audioParts(s, l, { sound: pick(s.sound, l), globals: false }),
+    pick(s.end, l) && T[l].endsWith(pick(s.end, l))], l);
+    return segments[i].start + '–' + segments[i].end + 's | ' + s.id + (i ? (cn ? '｜硬切 ' : ' | Hard cut. ') : ' | ') + body;
+  });
+  if (group.generatedDuration > group.duration) lines.push(group.duration + '–' + group.generatedDuration + 's | ' +
+    (cn ? '收尾時若已停下便保留姿勢，若仍在動便延續原動勢；不另切鏡或開始新事件' +
+      (NATIVE_SOUND ? '，延續環境聲，不再加台詞。' : '。') :
+      'Keep a settled pose or carry the existing movement through the edit handle, without starting another event or shot' +
+      (NATIVE_SOUND ? '. Continue room tone without further dialogue.' : '.')));
+  return withSuffix(mergeWording([shared, ...lines].join('\n')), suffix.param);
+}
+
+function buildMergeGroups() {
+  if (ep?.merges === undefined) return [];
+  if (!Array.isArray(ep.merges)) {
+    err('merges', 'merges 要填合併組清單 [{id, from, to, why}]');
+    return [];
+  }
+  const groups = [], ids = new Set(), occupied = new Set();
+  for (const [i, g] of ep.merges.entries()) {
+    const where = 'merges[' + i + ']';
+    if (!isObj(g)) { err(where, '每個合併組要填物件 {id, from, to, why}'); continue; }
+    const startIssues = issues.length;
+    checkKeys(where, g, ['id', 'from', 'to', 'why', 'references'], 'merge');
+    if (typeof g.id !== 'string' || !/^[\w-]+$/.test(g.id) || ids.has(g.id) || shots.some((s) => s.id === g.id)) {
+      err(where, '合併組 id 請用唯一的英數、底線或連字號，不能和鏡號重複');
+    }
+    ids.add(g.id);
+    if (!mergeText(g.why)) err(where, 'why 需說明這組鏡頭適合一次生成的連戲理由');
+    const first = shots.findIndex((s) => s.id && s.id === g.from), last = shots.findIndex((s) => s.id && s.id === g.to);
+    if (first < 0 || last <= first) {
+      err(where, 'from、to 必須指向本集不同的既有鏡號，按分鏡順序選至少兩個相鄰鏡頭');
+      continue;
+    }
+    const members = shots.slice(first, last + 1);
+    if (members.some((s) => occupied.has(s.id))) err(where, '合併組範圍重疊；同一鏡只能屬於一組');
+    for (const s of members) occupied.add(s.id);
+    if (typeof P.video_tool !== 'string' || !P.video_tool.trim() || TL.multi_shot_reference !== true) {
+      err(where, '請指定 video_tool 並確認能以文字＋參考圖生成多鏡頭，再設定 tool_limits.multi_shot_reference=true；一般首尾幀模式不支援此組');
+    }
+    if (members.some((s) => s.scene !== members[0].scene)) err(where, '合併生成不能跨場景；請在換場處拆組');
+    const firstBeat = beatOf(members[0])?.pid;
+    for (const [j, s] of members.entries()) {
+      if (j && ((firstBeat && beatOf(s)?.pid && firstBeat !== beatOf(s).pid) ||
+        [s.action, s.continuity, s.transition, s.source, s.post].some((v) => inEitherLanguage(v, TIME_BREAK)))) {
+        err(where, s.id + ' 有場次切換、時間跳躍或回憶；請在此處拆組');
+      }
+      const tr = String(s.transition || '').trim();
+      if (j && (s.link !== '切' || (tr && (!HARD_CUT.test(tr) || NON_HARD_CUT.test(tr))))) {
+        err(where, s.id + ' 的段內邊界需為硬切；接續、時間跳接及後製轉場請移到組外');
+      }
+      const visual = [s.post, s.frame, s.motion, s.action, s.props, s.end, s.bg];
+      if (isStill(s) || reuseClip(s) || speedOf(s)?.post || fxIn(s).some(({ d }) => isPost(d) || d.make === '生成加後製') ||
+        inEitherLanguage(s.post, POST_VISUAL) || visual.some(readableVisual)) {
+        err(where, s.id + ' 含靜幀、回用、後製特效／變速或需讀清的畫面文字，請保留逐鏡製作');
+      }
+    }
+    let duration = 0;
+    const segments = members.map((s) => {
+      const start = duration;
+      duration = mergeRound(start + Number(s.duration));
+      return { id: s.id, start, end: duration };
+    });
+    const generatedDuration = fittingClip(duration);
+    if (!HAS_CLIP || !Number.isFinite(duration) || duration <= 0 || !generatedDuration || generatedDuration > MAX_CLIP) {
+      err(where, '合併成片 ' + duration + ' 秒，沒有可容納的 clip_range／clip_lengths；確認選定工具秒數或縮短此組');
+    }
+    if (!Number.isInteger(REF_MAX) || REF_MAX < 1) err(where, '請填選定影片工具的正整數 ref_max，才能核對整組掛圖上限');
+    const references = g.references === undefined ? inferredMergeReferences(members) : g.references;
+    if (!Array.isArray(references) || !references.length || references.some((r) => !isObj(r) ||
+      [r.asset, r.file].filter((x) => typeof x === 'string' && x.trim()).length !== 1 || (r.asset != null && r.file != null) ||
+      (r.file != null && !/\.(?:png|jpe?g|webp)$/i.test(r.file.trim())) ||
+      !mergeText(r.use) || (r.ignore !== undefined && !mergeText(r.ignore) && g.references !== undefined) ||
+      (r.name !== undefined && !mergeText(r.name)))) {
+      err(where, 'references 至少一張圖，每項只選 asset 或 PNG/JPEG/WebP 圖檔路徑 file，必填 use，可填 name 和 ignore 說明用途');
+      continue;
+    }
+    const labels = references.map((r) => (r.asset || r.file).trim());
+    if (new Set(labels).size !== labels.length) err(where, 'references 同一張參考圖只掛一次，請合併它的用途');
+    if (REF_MAX && references.length > REF_MAX) err(where, '整組參考圖 ' + references.length + ' 張超過 ref_max ' + REF_MAX + '，請挑選必要參考或拆組');
+    if (members.length > 4) warn(where, '合併超過 4 鏡，驗收時逐段核對切點、台詞與連戲；可先拆成兩組');
+    if (issues.slice(startIssues).some((issue) => issue.level === '錯誤')) continue;
+    const group = { id: g.id, from: g.from, to: g.to, why: g.why, members, segments, references, duration, generatedDuration };
+    group.prompts = Object.fromEntries(langs.map((l) => [l, mergedPrompt(group, l)]));
+    if (Object.values(group.prompts).some((s) => /\{\{ref:/i.test(s))) {
+      err(where, '提示詞中 {{ref:…}} 保留給執行器綁定參考圖，請移除自行填寫的佔位詞');
+      continue;
+    }
+    for (const l of langs) checkLimit(g.id, 'video', group.prompts[l], l);
+    groups.push(group);
+  }
+  return groups;
+}
+const mergeGroups = buildMergeGroups();
+// 即使只檢查或只輸出表格，也確認實際 DAG 中存在這些參考，且不必先生成組內影片。
+let preparedMergedPlan;
+if (mergeGroups.length && !issues.some((x) => x.level === '錯誤')) {
+  try { preparedMergedPlan = productionPlan(EP_ID, () => [], () => ''); }
+  catch (e) { err('merges', e.message); }
+}
+
 // ---------- 分集表檢查 ----------
 const CLIFF_TYPES = ['危機', '揭露', '反轉', '抉擇', '登場'];
 // 原文的種類：換新對話接續時，大綱要先寫分集劇本，小說與劇本直接拿原文拆鏡
@@ -3638,7 +3875,7 @@ function productionPlan(episode, focusOf, postNote) {
       label: `${shot.id} 影片的最後一幀`, inputs: [input('source', `${shot.id}:video`)], prompts: {}, aspect });
     return id;
   }
-  function referenceTask(ref, shot) {
+  function referenceTask(ref, shot, requireKnown = false) {
     let label = ref.label.trim();
     if (/^(face|expr):/.test(ref.key)) label = `${ref.key.split(':')[1]} ${ref.key.startsWith('face:') ? '頭像' : '表情組圖'}`;
     const canonical = ref.key.startsWith('extra:') ? null : /^(P[\w-]+)(?::(.+))?$/.exec(ref.key);
@@ -3648,9 +3885,11 @@ function productionPlan(episode, focusOf, postNote) {
     if (src) {
       if (/最後一幀|last frame/i.test(label)) return actualLast(src);
       if (/首幀|first frame/i.test(label)) return firstFrames.get(src.id);
-      if (/尾幀/.test(label) && hasEndFrame(src)) return `${src.id}:tail`;
+      if (/尾幀|tail frame/i.test(label) && hasEndFrame(src)) return `${src.id}:tail`;
+      if (requireKnown) throw new Error('合併參考圖「' + label + '」不是已規劃的首幀、尾幀或實際末幀，請檢查原鏡頭的幀圖清單');
     }
     const id = `external:${label}`;
+    if (requireKnown && !tasks.has(id)) throw new Error('合併參考圖「' + label + '」找不到對應的資產或已規劃幀圖；請填清單的資產全名，或以 file 指定已定稿圖檔');
     if (!tasks.has(id)) add({ id, kind: 'external', stage: 'asset', label, inputs: [], prompts: {}, aspect: null });
     return id;
   }
@@ -3720,23 +3959,70 @@ function productionPlan(episode, focusOf, postNote) {
       video, ...(s.tail_reason ? { tailReason: languageMap((l) => pick(s.tail_reason, l)) } : {}),
       post: postNote(s), acceptance: focusOf(s, i) };
   });
+  const mergeList = mergeGroups.map((g) => {
+    const id = g.id + ':merged-video';
+    const memberVideos = new Set(g.members.map((s) => s.id + ':video'));
+    const memberRefs = g.members.flatMap(refPlan);
+    const inputs = g.references.map((r) => {
+      let taskId;
+      if (r.file) {
+        taskId = 'external:file:' + path.normalize(r.file.trim());
+        if (!tasks.has(taskId)) add({ id: taskId, kind: 'external', stage: 'asset', label: r.file.trim(),
+          sourceFile: r.file.trim(), inputs: [], prompts: {}, aspect: null });
+      } else {
+        const label = r.asset.trim();
+        const ref = memberRefs.find((candidate) => candidate.label === label);
+        taskId = referenceTask(ref || { label, key: 'extra:' + label }, null, true);
+      }
+      return { ...input('reference', taskId), use: languageMap((l) => pick(r.use, l)),
+        ...(langs.some((l) => pick(r.ignore, l)) ? { ignore: languageMap((l) => pick(r.ignore, l)) } : {}) };
+    });
+    if (new Set(inputs.map((r) => r.taskId)).size !== inputs.length) throw new Error(g.id + ' 的不同參考名稱指向同一份幀圖或檔案，請合併其用途');
+    const seen = new Set();
+    function checkDependency(taskId) {
+      if (memberVideos.has(taskId)) throw new Error(g.id + ' 的參考圖依賴組內影片 ' + taskId + '，請用可獨立製作的首尾幀、定稿資產或 file');
+      if (seen.has(taskId)) return;
+      seen.add(taskId);
+      for (const dep of tasks.get(taskId)?.inputs || []) checkDependency(dep.taskId);
+    }
+    inputs.forEach((r) => checkDependency(r.taskId));
+    add({ id, kind: 'video_t2v', stage: 'video', label: g.id + ' 合併生成', mergeId: g.id, videoTool: P.video_tool, aspect, inputs,
+      prompts: g.prompts, referenceTemplates: languageMap((l) => mergedPrompt(g, l, true)),
+      negativePrompts: NO_NEGATIVE ? {} : languageMap((l) => {
+        const exclusions = g.members.map((s) => pick(s.negative, l));
+        const local = exclusions.every((x) => x === exclusions[0]) ? [exclusions[0]] :
+          exclusions.map((x, i) => x && g.segments[i].start + '–' + g.segments[i].end + 's ' + x);
+        return joinC([...new Set([pick(P.negative_global, l), pick(P.negative_video, l), ...local])], l);
+      }),
+      duration: g.generatedDuration, audioPlan: P.audio_plan || null, nativeAudio: NATIVE_SOUND });
+    return { id: g.id, from: g.from, to: g.to, why: g.why, video: id, shots: g.segments, duration: g.duration,
+      generatedDuration: g.generatedDuration };
+  });
   // refs 也可以明寫其他鏡號。將相依項目提前，遇到循環或無對應的圖就指出來。
   const ordered = [];
   const visiting = new Set();
   const done = new Set();
-  function visit(id) {
+  function visit(original, substitutions = null) {
+    const id = substitutions?.get(original) || original;
     if (done.has(id)) return;
     if (visiting.has(id)) throw new Error(`製作任務互相依賴：${[...visiting, id].join(' → ')}`);
     const task = tasks.get(id);
     if (!task) throw new Error(`缺少製作任務：${id}`);
     visiting.add(id);
-    for (const dependency of task.inputs) visit(dependency.taskId);
+    for (const dependency of task.inputs) visit(dependency.taskId, substitutions);
     visiting.delete(id);
     done.add(id);
-    ordered.push(task);
+    if (!substitutions) ordered.push(task);
   }
   for (const id of tasks.keys()) visit(id);
-  return { schemaVersion: 1, episode, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered };
+  if (mergeList.length > 1) {
+    // 分別可生成的兩組，仍可能互相要求對方片段的末幀。驗證同時使用所有替代影片的相依圖。
+    const substitutions = new Map(mergeList.flatMap((g) => g.shots.map((s) => [s.id + ':video', g.video])));
+    done.clear();
+    for (const g of mergeList) visit(g.video, substitutions);
+  }
+  return { schemaVersion: 1, episode, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
+    ...(mergeList.length ? { merges: mergeList } : {}) };
 }
 
 // ---------- 重跑時保留使用者在 CSV 手填的欄位 ----------
@@ -4180,6 +4466,9 @@ function shotUserCol(c, oldHead, head) {
   return shared.some((h) => !langSuffixOf(h) !== !langSuffixOf(c));
 }
 const SHOT_CSV = { keys: ['鏡號'], manual: SHOT_MANUAL, generated: SHOT_GENERATED, isUserCol: shotUserCol, gone: '已經不在分鏡裡' };
+const MERGE_MANUAL = [...SHOT_MANUAL, '來源影片', '實際切點（秒）', '採用鏡號', '重生鏡號', '剪輯備註'];
+const MERGE_CSV = { keys: ['組號', '首鏡', '末鏡'], manual: MERGE_MANUAL, generated: SHOT_GENERATED,
+  isUserCol: shotUserCol, gone: '已經不在合併生成清單裡' };
 const ANIMATIC_CSV = { keys: ['鏡號'], manual: [], gone: '已經不在分鏡裡' };
 // 類型裡的「（由 C01-a 改）」會跟著別的設定變（前面插了一個造型、場景的 space 改了一個字），比對時不算，
 // 不然正常改設定檔，定稿檔名就會被當成「不在資產清單裡」搬走
@@ -4207,7 +4496,7 @@ const refNamesN = (l) => [...new Set([RM !== '文字' ? refToken(1, l) : '', VID
  */
 function toolLimitText() {
   if (!TOOL_SET) return '未套用（工具未定，提示詞照故事需要寫完整；定了工具再填 tool_limits 與秒數、長度上限）';
-  const items = (f) => Object.entries(TL_KEYS).filter(([k]) => f(TL[k])).map(([, n]) => n);
+  const items = (f) => Object.entries(TL_KEYS).filter(([k]) => (k !== 'multi_shot_reference' || TL[k] != null) && f(TL[k])).map(([, n]) => n);
   const weak = items((x) => x === false);
   const ok = items((x) => x === true);
   const unset = items((x) => x !== true && x !== false);
@@ -4687,6 +4976,24 @@ if (ep && !epBlocked) {
       if (pick(s.negative, l)) L.push(`這一鏡額外的負面詞${langLabel(l)}`, '', code(pick(s.negative, l)), '');
     }
   });
+  const mergeCsvName = epId + '-merges.csv';
+  if (mergeGroups.length) L.push('## 合併生成', '', '以參考圖模式一次生成組內鏡頭。按影片中的實際切點逐鏡驗收，可採用的鏡頭保留，其餘按本表的逐鏡提示詞重生。', '');
+  if (mergeGroups.length || fs.existsSync(path.join(outDir, mergeCsvName))) {
+    const rows = [['組號', '首鏡', '末鏡', '合併理由', '成片秒數', '建議生成秒數', '預定切點與鏡號', '參考圖與用途（依序上傳）',
+      ...langs.map((l) => '影片提示詞' + langLabel(l)), ...MERGE_MANUAL]];
+    for (const g of mergeGroups) {
+      const refs = g.references.map((r, i) => (i + 1) + '. ' + (r.asset || r.file) + ' · ' + pick(r.use, HL) +
+        (pick(r.ignore, HL) ? '（忽略' + pick(r.ignore, HL) + '）' : ''));
+      const timeline = g.segments.map((s) => s.start + '–' + s.end + 's ' + s.id).join(' / ');
+      L.push('### ' + g.id + ' · ' + g.from + ' → ' + g.to, '', zhOf(g.why),
+        '', '成片 ' + g.duration + ' 秒，建議生成 ' + g.generatedDuration + ' 秒。', '', timeline, '',
+        '**影片參考圖與用途（依序上傳）**', '', ...refs, '');
+      for (const l of langs) L.push('合併影片提示詞' + langLabel(l), '', code(g.prompts[l]), '');
+      rows.push([g.id, g.from, g.to, zhOf(g.why), g.duration, g.generatedDuration, timeline, refs.join('；'),
+        ...langs.map((l) => g.prompts[l]), ...MERGE_MANUAL.map(() => '')]);
+    }
+    written.push(writeCsv(mergeCsvName, rows, MERGE_CSV));
+  }
   L.push('## 動態分鏡', '', '先用已備首幀排粗剪。接續鏡可用標記的暫代圖檢查節奏，正式製作時按相依順序生成前段並抽取最後一幀。', '');
   L.push(`1. 照 \`${epId}-animatic.csv\` 的順序，把「用哪張圖」放上剪輯軟體的時間線，每張停「秒數」那麼久；「粗剪做法」寫了怎麼模擬動作與運鏡。`);
   L.push(`2. 匯入 \`${epId}.srt\` 當臨時字幕，照「聲線」錄臨時配音，或先用文字轉語音。`);
@@ -4762,7 +5069,7 @@ if (ep && !epBlocked) {
   };
   const subCues = shots.map((s, i) => ({ s, i })).filter(({ s }) => isObj(s.line) && s.line.text).map(({ s, i }) => {
     const a = startOf(i) + 0.2;
-    return { a, b: Math.max(a + 0.8, Math.min(ends[i], a + speakSeconds(s.line.text) + 0.3)), text: rawPick(s.line.text, langs[0]) };
+    return { id: s.id, a, b: Math.max(a + 0.8, Math.min(ends[i], a + speakSeconds(s.line.text) + 0.3)), text: rawPick(s.line.text, langs[0]) };
   });
   // 很短的鏡頭撐不到 0.8 秒的字幕時，截到下一句開始之前，字幕才不會疊在一起
   subCues.forEach((c, k) => {
@@ -4774,7 +5081,16 @@ if (ep && !epBlocked) {
   if (planPath) {
     try {
       if (issues.some((x) => x.level === '錯誤')) throw new Error('請先修正分鏡檢查中的錯誤');
-      writeProductionPlan(productionPlan(epId, focusOf, postNote));
+      if (preparedMergedPlan) {
+        const cues = new Map(subCues.map((c) => [c.id, c]));
+        preparedMergedPlan.shots.forEach((s, i) => {
+          s.post = postNote(shots[i]);
+          s.acceptance = focusOf(shots[i], i);
+          const c = cues.get(s.id);
+          s.subtitles = c ? [{ start: mergeRound(c.a - startOf(i)), end: mergeRound(c.b - startOf(i)), text: c.text }] : [];
+        });
+      }
+      writeProductionPlan(preparedMergedPlan || productionPlan(epId, focusOf, postNote));
     } catch (e) {
       writeFailed.push({ name: planPath, msg: e.message });
     }

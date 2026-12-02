@@ -38,6 +38,38 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 
 舊狀態檔可用原本的清單與狀態目錄繼續。寫回後採用狀態格式第 2 版，之後請沿用新版執行器。`next` 或 `status` 會為舊任務補上穩定的嘗試 ID。在處理尚在服務端的舊工作之前，先以該筆原服務任務 ID 或送件紀錄核對歸屬。舊產物第一次使用時須重新解碼，失敗會顯示 `needs_validation`、原登記路徑與原因。補好解碼器後重讀，或用 `bind` 登記已驗收替代品。若舊生成紀錄缺少可選圖採用明細，請核對成品後綁定，或用本次嘗試 ID 執行 `retry` 後重新選圖生成。受影響的在途任務顯示 `changed_during_job`，核對原服務結果後可用 `failed`、`retry` 重新送件。
 
+## 合併生成、驗收與逐鏡替補
+
+當本集在 `merges` 指定合併段，`--goal clips` 涵蓋整段就會優先傳回一個段落影片任務。照 `next.inputs` 的順序附參考圖，逐張帶上用途與限制。用整段的提示詞、模型秒數和一個 `start` 嘗試提交一次。同一段若已有單鏡送件或定稿，執行器會接續既有進度。只選段內部分鏡號會走那些鏡的個別流程，已驗收的分切片段可直接取用。只要關鍵幀時維持 `--goal frames`。
+
+1. 收到影片後確認可完整播放，照常 `finish`。已有段落來源也能 `bind` 整段的任務 ID。此時 `next.status` 為 `needs_review`，輸出會提供來源檔、`reviewSignature` 和預期區間 `expectedCuts`。
+2. 逐格看片，按動作、構圖、角色、道具、聲音與各鏡驗收條件找出實際切點。填入來源影片的秒數，按原鏡序逐一記錄。可略去過場多出的畫格與片尾停留。不可用的鏡號填具體 `reject` 原因。以下示意兩種紀錄。
+
+   ```json
+   [
+     {"id":"EP01-002","start":0.1,"end":1.6},
+     {"id":"EP01-003","reject":"反應鏡裡道具換手"}
+   ]
+   ```
+
+3. 用剛讀到的 `reviewSignature` 登記。以下命令中的 `<reviewSignature>` 換成實際值。
+
+   ```text
+   node run_production.mjs storyboard/out/EP01-production.json review G01:merged-video cuts.json <reviewSignature> --shots EP01-002,EP01-003
+   node run_production.mjs storyboard/out/EP01-production.json next --shots EP01-002,EP01-003
+   ```
+
+   `review` 會核對鏡序、時間範圍與交疊，按最近的來源影格邊界裁切。每個採用區間用 FFmpeg 的 H.264 與 AAC 編碼器輸出獨立可解碼 MP4，保留第一條音軌。狀態一次寫入各鏡採用結果。相同來源與裁點可重送，已驗收的姊妹鏡會保留；檔案遺失時同一份驗收單能補切。修訂已採用的裁點可將來源綁定到獨立狀態目錄，或綁定另一版本的整段來源後重新看片。
+4. `next` 會把退回鏡號交給原來的逐鏡任務。工具無法受理整段時，在該輪各命令加 `--no-merges` 即可逐鏡生成；已向服務送件的工作先用原嘗試 ID 查詢並處置。服務確認整段失敗並登記 `failed` 後，預設便會安排逐鏡替補。仍要重試整段時，先按原嘗試 ID 執行 `retry`。先前已驗收的單鏡或分切檔可由 `status` 查看。後續需取上一鏡實際末幀時，由相應分切片段執行 `extract`。
+
 ## 整集成片
+
+選定鏡頭都已驗收後，用 `timeline` 匯出實際剪輯表。例如：
+
+```text
+node run_production.mjs storyboard/out/EP01-production.json timeline --goal clips
+```
+
+回傳的 `timelineFile` 列出每鏡本機檔案、實際入出點與集內起訖。合併段另有來源切點 `sourceStart`、`sourceEnd`；剪輯時直接使用已分切的檔案。逐鏡替補取成片需求與可用片長較短者。含字幕資料的製作清單另輸出 `subtitlesFile`，按採用鏡長等比例調整鏡內字幕、重算各鏡開始時間。選取部分鏡頭時，時間線從所選首鏡的零秒開始。混音時依實際發聲位置微調字幕。舊清單可沿用原 SRT。
 
 逐鏡完成後，用原有時間線、成片秒數和字幕，配合專案已配置的剪輯、聲音與後製工具輸出整集。核對鏡序、裁點、字幕、聲音和總時長，實際打開最終媒體。若仍缺配音、合成或匯出能力，交付已驗收片段並標出欠缺工序。既有逐鏡執行器可繼續用同一份狀態復工。
