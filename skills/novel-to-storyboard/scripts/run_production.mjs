@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { checkMedia, getFfmpeg } from './check_media.mjs';
 import { reviewCuts, writeTimeline } from './merged_media.mjs';
+import { prepareImageRequest } from './image_request.mjs';
 
 const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const json = (value) => JSON.stringify(value, null, 2);
@@ -148,6 +149,7 @@ function getView(graph, records, goal) {
       inputs: refs.map(({ dependency, ...input }) => ({ ...input, file: dependency.file })),
       ...(optionalReferences.length ? { optionalReferences } : {}),
       ...(record?.adoptedReferences ? { adoptedReferences: record.adoptedReferences } : {}),
+      ...(record?.imageRequest ? { imageRequest: record.imageRequest } : {}),
       ...(record?.attemptId ? { attemptId: record.attemptId } : {}),
       ...(record?.job ? { job: record.job } : {}),
       ...(validationError ? { registeredFile: record.file, reason: validationError } : record?.reason ? { reason: record.reason } : {}) };
@@ -194,6 +196,8 @@ function main() {
   const runDir = path.resolve(option('--state-dir', planPath + '.run'));
   const provider = option('--provider', null), model = option('--model', null);
   if ((provider || model) && command !== 'start') fail('供應商與模型在 start 時記錄');
+  const imageRequestFile = option('--image-request', null);
+  if (imageRequestFile && command !== 'start') fail('--image-request 只用於圖片任務的 start');
   const attemptId = option('--attempt', null);
   const callback = ['submitted', 'finish', 'failed', 'retry'].includes(command);
   if (callback && !attemptId) fail(command + ' 需要送件時保存的 --attempt 嘗試 ID');
@@ -273,7 +277,8 @@ function main() {
         recipeSignature: current.recipeSignature, status: 'done', file: absolute, digest, origin, mediaValidation,
         ...(origin === 'bound' && graph.groups.has(id) ? { takeId: crypto.randomUUID() } : {}),
         ...(origin === 'generated' ? { provider: old.provider, model: old.model, job: old.job,
-          attemptId: old.attemptId, adoptedReferences: old.adoptedReferences || [] } : {}) });
+          attemptId: old.attemptId, adoptedReferences: old.adoptedReferences || [],
+          ...(old.imageRequest ? { imageRequest: old.imageRequest } : {}) } : {}) });
     }
     switch (command) {
       case 'start': {
@@ -284,8 +289,15 @@ function main() {
         const adoptedReferences = (current.optionalReferences || []).filter(ref => useReferences.has(ref.taskId));
         if (adoptedReferences.length !== useReferences.size) fail('選用的參考圖不在本任務的候選清單');
         for (const ref of adoptedReferences) if (!ref.file || !ref.digest) fail('選用的參考圖尚未驗收：' + ref.taskId);
+        const imageTask = current.kind === 'image' || current.kind === 'image_edit';
+        if (imageRequestFile && !imageTask) fail('--image-request 只用於圖片任務的 start');
+        const imageRequest = imageTask ? prepareImageRequest(current.task,
+          [...current.inputs, ...adoptedReferences].map(input => ({ ...input, digest: view.get(input.taskId).digest })),
+          imageRequestFile ? JSON.parse(fs.readFileSync(imageRequestFile, 'utf8').replace(/^\uFEFF/, '')) : undefined,
+          plan.imageReferenceSyntax, fingerprint) : undefined;
         records.set(id, { signature: generationSignature(current.inputSignature, adoptedReferences),
-          status: 'started', attemptId: crypto.randomUUID(), provider, model, adoptedReferences });
+          status: 'started', attemptId: crypto.randomUUID(), provider, model, adoptedReferences,
+          ...(imageRequest ? { imageRequest } : {}) });
         break;
       }
       case 'submitted': {
@@ -353,7 +365,8 @@ function main() {
     persist();
     const saved = records.get(id);
     return { id, status: saved?.status === 'retry_requested' ? 'reset' : saved?.status || 'reset', file: saved?.file, attemptId: saved?.attemptId,
-      ...(command === 'start' ? { adoptedReferences: saved.adoptedReferences } : {}) };
+      ...(command === 'start' ? { adoptedReferences: saved.adoptedReferences,
+        ...(saved.imageRequest ? { imageRequest: saved.imageRequest } : {}) } : {}) };
   } finally { fs.closeSync(lockFd); fs.unlinkSync(lock); }
 }
 

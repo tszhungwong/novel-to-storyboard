@@ -67,9 +67,72 @@ function setup(t) {
     const result = call(args);
     assert.notEqual(result.status, 0, '應拒絕 ' + args.join(' '));
     assert.ok(result.stderr.trim(), '拒絕時應提供原因');
+    return result.stderr;
   }
   return { dir, plan, savePlan, ok, rejects, write };
 }
+
+test('圖片返修送件攔住殘留圖號、角色附件調換與未驗收的檔案', (t) => {
+  const { dir, plan, savePlan, ok, rejects, write } = setup(t);
+  const white = 'asset:C02-a 白素', lead = 'asset:C01-a 小滿';
+  const refs = [white, lead, 'asset:老錢', 'asset:門檻', 'asset:破包', 'asset:算盤'];
+  const scope = ['--goal', 'frames', '--shots', first];
+  const frame = plan.tasks.find(item => item.id === 'frame-1');
+  frame.inputs = refs.map(id => input(id, 'reference'));
+  frame.prompts = { zh: '圖1定白素，圖2定小滿，圖3定老錢，圖4定門檻；圖5是破包，圖6是算盤。' };
+  plan.tasks.push(...refs.map(id => task(id, 'image')));
+  savePlan();
+  const attachments = refs.map((id, i) => {
+    const file = write('ref-' + i + '.png', i === 1 ? alternatePng : png);
+    ok('bind', id, file, ...scope);
+    return { taskId: id, file };
+  });
+  const job = ok('next', ...scope).next;
+  const start = (prompt, files) => ['start', job.id, job.signature, '--image-request',
+    write('request.json', JSON.stringify({ prompt, attachments: files })), ...scope];
+  // EP01-022 and 023 kept references to six images in their edited prompt.
+  for (const count of [2, 1]) {
+    assert.match(rejects(...start('沿用底圖。' + frame.prompts.zh, attachments.slice(0, count))),
+      new RegExp('只有 ' + count + ' 張附件'));
+  }
+  assert.match(rejects(...start('以 Image 7中的角色為準。', attachments)), /Image 7.*只有 6 張附件/);
+  assert.match(rejects(...start(frame.prompts.zh, [attachments[1], attachments[0], ...attachments.slice(2)])),
+    /圖片附件 1 應為.*白素/);
+  assert.match(rejects(...start(frame.prompts.zh,
+    [attachments[0], { ...attachments[1], file: attachments[0].file }, ...attachments.slice(2)])),
+  /圖片附件 2.*小滿.*檔案與已驗收素材不符/);
+  assert.equal(ok('next', ...scope).next.status, 'ready');
+
+  const revised = '附件1定白素，附件2定小滿。' + frame.prompts.zh;
+  const receipt = ok(...start(revised, attachments));
+  assert.equal(receipt.imageRequest.prompt, revised);
+  assert.deepEqual(receipt.imageRequest.attachments.map(({ taskId, file }) => ({ taskId, file })), attachments);
+  assert.deepEqual(ok('next', ...scope).next.imageRequest, receipt.imageRequest);
+  ok('finish', job.id, write('finished.png', png), '--attempt', receipt.attemptId, ...scope);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'plan.json.run', 'state.json'), 'utf8'));
+  assert.deepEqual(new Map(state.records).get(job.id).imageRequest, receipt.imageRequest);
+});
+
+test('未自訂圖片送件時校驗清單原詞，支援工具自訂圖號與底圖順序', (t) => {
+  const { plan, savePlan, ok, rejects, write } = setup(t);
+  const frame = plan.tasks.find(item => item.id === 'frame-1');
+  frame.inputs[0].role = 'source';
+  frame.prompts = { zh: '以 ref[2]-22 為底圖。' };
+  plan.imageReferenceSyntax = { zh: 'ref[{n}]-{n}2' };
+  savePlan();
+  const scope = ['--goal', 'frames', '--shots', first];
+  const file = write('base.png', png);
+  ok('bind', 'asset', file, ...scope);
+  let job = ok('next', ...scope).next;
+  assert.match(rejects('start', job.id, job.signature, ...scope), /ref\[2\]-22.*只有 1 張附件/);
+  frame.prompts.zh = '以 ref[1]-12 為底圖。';
+  savePlan();
+  job = ok('next', ...scope).next;
+  const { imageRequest } = ok('start', job.id, job.signature, ...scope);
+  assert.equal(imageRequest.prompt, frame.prompts.zh);
+  assert.deepEqual(imageRequest.attachments, [{ taskId: 'asset', file, role: 'source',
+    digest: createHash('sha256').update(png).digest('hex') }]);
+});
 
 test('已定稿的素材跳過自己的上游，送件重啟後按原任務 ID 繼續', (t) => {
   const { dir, ok, rejects, write } = setup(t);

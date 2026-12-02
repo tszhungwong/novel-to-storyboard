@@ -4060,6 +4060,7 @@ function productionPlan(episode, focusOf, postNote) {
     for (const g of mergeList) visit(g.video, substitutions);
   }
   return { schemaVersion: 1, episode, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
+    ...(REF_NUM ? { imageReferenceSyntax: languageMap(l => refToken('{n}', l)) } : {}),
     ...(mergeList.length ? { merges: mergeList } : {}) };
 }
 
