@@ -44,9 +44,9 @@ node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.
 2. 重建受換工具影響的集數。依 `tool-capabilities.md`「秒數與裁頭尾」核對生成檔位及受保護的首尾、動作與台詞。目標超過工具上限才因超長拆鏡。若較長檔位留不出可調停頓，也要重排動作。提示詞超過長度上限時照 `prompt-writing.md` 縮減，參考圖超過張數時減少引用。
 3. `tool_limits` 裡是 `false` 的項目，照 `anti-ai-rules.md` 的「替代拍法」換拍法：快速動作拆成預備、結果與反應；字改成後製；甩鏡改成轉場、環繞改成推近。`risk` 寫了備案的鏡頭，先看備案是不是就是答案。
 4. 提示詞語言變了（中文改英文），片段要重寫成新語言，不是逐字翻譯，見 `prompt-writing.md` 的「英文片段」。
-5. 依 `prompt-writing.md`「生成前審稿」對照將要上傳的實圖與組合提示詞。若手工只掛首幀，本鏡設 `last_frame: false` 後重組，確認影片正文含關鍵 `end`。換聲音方案時核對動作觸發與字尾分工。交付時列出改了哪些鏡頭及原因。
+5. 依 `prompt-writing.md`「生成前審稿」對照將要上傳的實圖與組合提示詞。改為只掛首幀時，按[單首幀的修改方式](../novel-to-storyboard/references/fields-shots.md#從首尾幀改用單首幀)調整 `video_inputs` 或舊鏡頭的 `last_frame`，重組後確認影片正文含關鍵 `end`。換聲音方案時核對動作觸發與字尾分工。交付時列出改了哪些鏡頭及原因。
 
-要把同場相鄰鏡頭合成一次多參考影片生成時，保留每筆 `shots`，把起訖鏡號、理由與掛圖用途寫進本集的 [merges](../novel-to-storyboard/references/fields-shots.md#merges)。換工具後重新核對組內總時長、可選生成秒數、掛圖數量與參考模式。成片若漏切、兩種構圖混在同一格或收尾動作太晚，先對照時間碼、參考圖及用途。需要單獨重拍時，選原鏡號按逐鏡提示詞生成，再用實際可用區間接回去。
+要把同場相鄰鏡頭合成一次多參考影片生成時，保留每筆 `shots`，把起訖鏡號、理由與掛圖用途寫進本集的 [merges](../novel-to-storyboard/references/fields-shots.md#merges)。多參考模式若有獨立張數、秒數限制，在本集工具設定填 `video_ref_max`、`merge_clip_range` 或 `merge_clip_lengths`。換工具後重新核對組內總時長、可選生成秒數、掛圖數量與參考模式。成片若漏切、兩種構圖混在同一格或收尾動作太晚，先對照時間碼、參考圖及用途。需要單獨重拍時，選原鏡號按逐鏡提示詞生成，再用實際可用區間接回去。
 
 ## 修改既有分鏡
 

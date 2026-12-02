@@ -42,11 +42,14 @@ function loadGraph(plan, goal, selected, records, single) {
     const members = merge.shots.map(({ id }) => plan.shots.find(s => s.id === id) || fail('合併段找不到鏡號：' + id));
     const covered = goal === 'clips' && members.every(s => shotIds.has(s.id));
     // Preserve previously commissioned individual takes when returning to a wider scope.
-    const automatic = covered && !single && (records.has(merge.video) || members.every(s => !records.has(s.video)));
+    const awaitingSolo = records.get(merge.video)?.status === 'retry_requested' &&
+      members.some(s => ['started', 'submitted'].includes(records.get(s.video)?.status));
+    const automatic = covered && !single && !awaitingSolo && (records.has(merge.video) || members.every(s => !records.has(s.video)));
     groups.set(merge.video, { merge, covered });
     for (const s of members) {
       if (alternatives.has(s.video)) fail('合併段的鏡號重疊：' + s.id);
-      alternatives.set(s.video, { merge, automatic, shot: s });
+      const individualTake = goal === 'clips' && single && selected.includes(s.id);
+      alternatives.set(s.video, { merge, automatic, individualTake, shot: s });
     }
   }
   const order = [];
@@ -155,13 +158,14 @@ function getView(graph, records, goal) {
     }
     const alt = graph.alternatives.get(t.id);
     const source = alt && byId.get(alt.merge.video);
-    if (source && !['done', 'started', 'submitted', 'changed_during_job', 'failed'].includes(status)) {
+    if (source && !['done', 'started', 'submitted', 'changed_during_job'].includes(status)) {
       const cut = source.review?.find(c => c.id === alt.shot.id);
-      if (cut?.file && exists(cut.file) && fingerprint(cut.file) === cut.digest) {
+      if (!alt.individualTake && cut?.file && exists(cut.file) && fingerprint(cut.file) === cut.digest) {
         Object.assign(item, { status: 'done', file: cut.file, digest: cut.digest, cut, mergeId: alt.merge.id,
+          attemptId: undefined, job: undefined, reason: undefined, registeredFile: undefined, adoptedReferences: undefined,
           signature: hash(JSON.stringify([source.reviewSignature, cut])) });
-      } else if (['started', 'submitted', 'changed_during_job'].includes(source.status) ||
-          (alt.automatic && (cut?.file || !cut) && source.status !== 'failed')) {
+      } else if (status !== 'failed' && (['started', 'submitted', 'changed_during_job'].includes(source.status) ||
+          (alt.automatic && (cut?.file || !cut) && source.status !== 'failed'))) {
         item.status = source.status === 'done' ? 'needs_review' : 'waiting';
         item.reviewTaskId = source.id;
         item.inputs = [{ taskId: source.id, role: 'source', file: source.file }];
@@ -328,7 +332,8 @@ function main() {
       }
       case 'retry':
         expect('failed', 'needs_validation');
-        records.delete(id);
+        if (graph.groups.has(id)) records.set(id, { status: 'retry_requested' });
+        else records.delete(id);
         break;
       case 'extract': {
         expect('ready');
@@ -347,7 +352,7 @@ function main() {
     if (args.length) fail('多餘參數：' + args.join(' '));
     persist();
     const saved = records.get(id);
-    return { id, status: saved?.status || 'reset', file: saved?.file, attemptId: saved?.attemptId,
+    return { id, status: saved?.status === 'retry_requested' ? 'reset' : saved?.status || 'reset', file: saved?.file, attemptId: saved?.attemptId,
       ...(command === 'start' ? { adoptedReferences: saved.adoptedReferences } : {}) };
   } finally { fs.closeSync(lockFd); fs.unlinkSync(lock); }
 }
