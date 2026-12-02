@@ -62,15 +62,14 @@ function assertNoCrash(r) {
 }
 
 // ---------- H2：編號打錯時不當掉 ----------
-test('H2：cast 的角色編號打錯（C01-b），報「不在設定檔裡」，其他產出照常寫', (t) => {
+test('H2：cast 的角色編號打錯（C01-b），報「不在設定檔裡」，有錯誤時什麼都不寫', (t) => {
   const r = run(t, { ep: (e) => { shot(e, '003').cast[0].char = 'C01-b'; } });
   assertNoCrash(r);
   assert.equal(r.code, 1);
   assert.match(r.checks, /\[錯誤\] EP01-003：角色編號 C01-b 不在設定檔裡/);
-  for (const f of OUTPUTS) assert.ok(r.has(f), `沒有寫出 ${f}`);
-  // 打錯的人不會被當成人寫進表情延續與取景
-  const p = promptOf(r.read('EP01-storyboard.md'), 'EP01-003', '影片提示詞');
-  assert.doesNotMatch(p, /表情維持首幀/);
+  assert.match(r.stdout, /有 \d+ 個錯誤，這次沒有寫出任何檔案/);
+  for (const f of OUTPUTS) assert.ok(!r.has(f), `有錯誤時不該寫出 ${f}`);
+  assert.ok(!r.has(''), '有錯誤時連 out/ 都不該建');
 });
 
 const BAD_IDS = (e) => {
@@ -98,7 +97,7 @@ for (const example of ['', 'creature-fx', 'en-action', 'live-action']) {
     assert.match(r.checks, /特效編號 F09 不在設定檔的 effects 裡/);
     assert.match(r.checks, /用了設定檔裡沒有的道具或特效編號.*\{P09\}/);
     assert.match(r.checks, /end：用了設定檔裡沒有的道具或特效編號/);
-    for (const f of OUTPUTS) assert.ok(r.has(f), `沒有寫出 ${f}`);
+    for (const f of OUTPUTS) assert.ok(!r.has(f), `有錯誤時不該寫出 ${f}`);
   });
 }
 for (const project of [{ video_mode: 't2v' }, { ref_mode: '參考圖' }, { ref_mode: '文字' }, { audio_plan: '原生音訊' }, { audio_plan: '原生音效' }, { use_last_frame: false }]) {
@@ -112,7 +111,7 @@ for (const project of [{ video_mode: 't2v' }, { ref_mode: '參考圖' }, { ref_m
     });
     assertNoCrash(r);
     assert.match(r.checks, /角色編號 C01-a-b 不在設定檔裡/);
-    assert.ok(r.has('EP01-storyboard.md'));
+    assert.ok(!r.has('EP01-storyboard.md'));
   });
 }
 
@@ -169,15 +168,13 @@ test('M4：who 寫成角色名字時報錯並說出正確編號；這次照那�
   // 原本對不到人而跳過的檢查會跑
   assert.match(r.checks, /\[警告\] EP01-006：這句台詞之後另外配音、對口型（後配口型），說話的 C01-a 卻側著/);
   assert.match(r.checks, /C01：林晚 有台詞，沒有寫 voice/);
-  // 分鏡表顯示角色名，不是原樣的 who
-  assert.match(r.read('EP01-storyboard.md'), /對白 林晚：「/);
+  assert.ok(!r.has('EP01-storyboard.md'), 'who 寫錯是錯誤，這次不寫檔');
 });
-test('M4：原生音訊時 who 寫成名字，聲線照樣進影片提示詞（en-action）', (t) => {
+test('M4：原生音訊時 who 寫成名字，也照那個角色檢查（en-action）', (t) => {
   const r = run(t, { example: 'en-action', ep: (e) => { shot(e, '005').line.who = '雨衣男'; } });
   assert.match(r.checks, /line\.who「雨衣男」不是角色編號；雨衣男 的編號是 C02/);
-  const p = promptOf(r.read('EP01-storyboard.md'), 'EP01-005', '影片提示詞');
-  assert.doesNotMatch(p, /雨衣男 says/);
-  assert.match(p, /The tall man in the green raincoat says in Mandarin Chinese \(voice: a low, gravelly male voice;/);
+  assert.doesNotMatch(r.checks, /line\.who「雨衣男」不是設定檔裡的角色編號/);
+  assert.ok(!r.has('EP01-storyboard.md'));
 });
 test('M4：who 是短稱、小寫編號或不存在的造型編號，也說出正確編號', (t) => {
   const r = run(t, {
@@ -293,8 +290,32 @@ test('分集表：episodes、acts 裡混了空值或文字時略過並報錯，�
   assertNoCrash(r);
   assert.match(r.checks, /\[錯誤\] 分集表：episodes 裡有 1 筆不是 \{ … \} 的資料/);
   assert.match(r.checks, /\[錯誤\] 分集表：acts 裡有 1 筆不是 \{ … \} 的資料/);
-  assert.ok(r.has('series.md'));
+  assert.ok(!r.has('series.md'), '有錯誤時不寫 series.md');
 });
+test('分集表：episodes 寫成以集數當鍵的物件，照分集表讀（報錯），不會被當成分鏡檔寫出 EP- 開頭的檔案', (t) => {
+  const r = run(t, { series: (s) => { s.episodes = Object.fromEntries(s.episodes.map((e) => [e.episode, e])); } });
+  assertNoCrash(r);
+  assert.match(r.checks, /\[錯誤\] 分集表：episodes 要寫成清單 \[ \{ … \}, \{ … \} \]，目前是以編號當鍵的物件/);
+  assert.doesNotMatch(r.checks, /分鏡檔裡沒有任何鏡頭/);
+  assert.ok(!r.has(''), '有錯誤時不建 out/');
+});
+
+// ---------- M7：角色的 name 寫成清單或物件 ----------
+for (const [label, name] of [['[]', []], ['[""]', ['']], ['{zh, en}', { zh: '林晚', en: 'Lin Wan' }]]) {
+  test(`M7：角色 name 寫成 ${label} 時報錯，不會卡住`, (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-name-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const b = readJson(path.join(EXAMPLES, 'bible.json'));
+    b.characters[0].name = name;
+    fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(b));
+    fs.copyFileSync(path.join(EXAMPLES, 'EP01.json'), path.join(dir, 'EP01.json'));
+    const r = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'bible.json'), path.join(dir, 'EP01.json'), '--out', path.join(dir, 'out')], { encoding: 'utf8', timeout: 30000 });
+    assert.equal(r.error, undefined, '腳本卡住了（被 timeout 停掉）');
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /\[錯誤\] C01\.name：name 是顯示用的角色名，要寫成文字/);
+    assert.doesNotMatch(r.stdout, /\[object Object\]/);
+  });
+}
 
 // ---------- 低：Midjourney 的 --ar 只收整數 ----------
 test('Midjourney：{ar} 遇到 2.39:1 換成 239:100；寫死的小數比例會提示，也不會誤報和畫幅不一樣', (t) => {
