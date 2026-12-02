@@ -141,7 +141,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ### 6. 寫分鏡檔、跑腳本
 
-把分鏡寫成 `storyboard/EPxx.json`，鏡號用 `EP01-001` 這種格式，換集不重號。分鏡檔的 `episode` 要和檔名一致（`EP02.json` 就寫 `EP02`），對不上時腳本報錯、不寫出這一集的產出。然後執行：
+把分鏡寫成 `storyboard/EPxx.json`，鏡號用 `EP01-001` 這種格式，換集不重號。分鏡檔的 `episode` 要和檔名一致（`EP02.json` 就寫 `EP02`），對不上時腳本報錯、什麼都不寫。然後執行：
 
 ```bash
 node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.json storyboard/EP01.json
@@ -164,7 +164,7 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.j
 
 ### 7. 檢查與審查
 
-腳本會檢查機械性的問題，清單見 `references/anti-ai-rules.md` 的「腳本已經檢查的」；和工具有關的檢查（「工具定了才檢查的」）只在填了對應的工具欄位之後才會跑。「錯誤」必須修；「警告」修掉，或有理由保留時在交付中說明；「提示」自行判斷。改完重跑到乾淨為止。
+腳本會檢查機械性的問題，清單見 `references/anti-ai-rules.md` 的「腳本已經檢查的」；和工具有關的檢查（「工具定了才檢查的」）只在填了對應的工具欄位之後才會跑。「錯誤」必須修；「警告」修掉，或有理由保留時在交付中說明；「提示」自行判斷。有任何錯誤時腳本什麼檔案都不寫，`out/` 還是上一版：修好再跑，產出才會更新。改完重跑到乾淨為止。
 
 裝成 plugin、而且工具支援 hook 時，改了 `bible.json`、`EPxx.json`、`series.json` 或分集劇本，腳本會自動跑一次，錯誤與警告直接回到對話裡；沒有錯誤和警告時不會出聲。hook 只檢查、不更新 `out/` 的產出：交給審查角色之前、交付之前，一定自己執行一次腳本。沒有 hook 的環境照樣自己執行；hook 只是保險，有沒有它都要看檢查結果。
 

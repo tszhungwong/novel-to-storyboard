@@ -10,7 +10,7 @@
 
 | 欄位 | 說明 |
 |---|---|
-| `episode` | `EP01`。會用在輸出檔名，要和分鏡檔的檔名一致（`EP02.json` 就寫 `EP02`），鏡號也用它開頭（`EP02-001`）。對不上時腳本報錯、不寫出這一集的產出，免得蓋掉別一集的分鏡表和 CSV 紀錄。複製上一集的檔案來改時最容易忘 |
+| `episode` | `EP01`。會用在輸出檔名，要和分鏡檔的檔名一致（`EP02.json` 就寫 `EP02`），鏡號也用它開頭（`EP02-001`）。和檔名的集數（`EP02.json`、`第2集.json`）對不上，或檔名看不出集數、鏡號卻全是另一集的開頭時，腳本報錯、什麼都不寫，免得蓋掉別一集的分鏡表和 CSV 紀錄。複製上一集的檔案來改時最容易忘。沒填時照檔名開頭的 `EPxx` 用（警告）；檔名也看不出集數就是錯誤 |
 | `tool_profile` | 選填。本集獨立的工具設定快照，省略整個欄位時使用 `bible.json.project`。填入快照後，未列的工具項採插件預設；角色、場景、風格、畫幅與時長仍共用。可填 `image_tool`、`video_tool`、`prompt_langs`、`video_mode`、`audio_plan`、`speech_lang`、`use_last_frame`、`clip_range`、`clip_lengths`、`tool_limits`、`prompt_limits`、`ref_mode`、`ref_syntax`、`video_ref_mode`、`video_ref_syntax`、`ref_max`、`image_suffix`、`asset_suffix`、`video_suffix`、`audio_suffix`、`negative_global`、`negative_video`、`consistency_line`。設定與資產清單產在 `EPxx-settings.md`、`EPxx-tool-assets.csv`。 |
 | `source_title` | 這一集對應的原文範圍 |
 | `changes[]` | 對原文的刪減、合併、新增、調動順序，每項一句話 |
@@ -110,7 +110,7 @@
 
 | 欄位 | 說明 |
 |---|---|
-| `char` | 造型變體編號，例如 `C01-a`。設定檔裡沒有的編號（打錯字）腳本會報錯，這個人不會寫進提示詞，其他產出照常寫出 |
+| `char` | 造型變體編號，例如 `C01-a`。設定檔裡沒有的編號（打錯字）腳本會報錯，修好之前不寫任何產出 |
 | `facing` | 朝向，見 `vocab.md`：正面、半側朝左、半側朝右、側面朝左、側面朝右、背面。左右指臉朝畫面哪一邊。腳本會換成提示詞的寫法，放在 `pos` 前面；同一個機位裡同一個人左右對調會提示 |
 | `pos` | 片段。在畫面的哪裡、什麼姿勢，用畫面座標。`pos`、`gaze`、`hands`、`face` 寫的都是首幀那一刻：「先低頭再抬眼」這種先後兩個動作，首幀畫不出來，後面的變化寫在 `motion` 與 `end`，腳本會提示。人朝哪個方向寫在 `facing`，不寫在這裡；沒有臉的物件（茶壺的壺嘴、牆上的影子）或只入鏡一隻手時，才在這裡寫朝向 |
 | `gaze` | 片段。看誰、看哪裡 |

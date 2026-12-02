@@ -115,7 +115,7 @@ test('#15：清單寫成物件、混了 null，不會當掉', (t) => {
   assert.equal(r.code, 1);
   assert.match(r.checks, /characters 要寫成清單/);
   assert.match(r.checks, /cast 要寫成清單 \[ \{ … \} \]，目前是一個物件；這次當成只有一筆/);
-  assert.ok(fs.existsSync(path.join(r.dir, 'out', 'EP01-storyboard.md')), '還是要產出分鏡表');
+  assert.ok(!fs.existsSync(path.join(r.dir, 'out', 'EP01-storyboard.md')), '有錯誤時不寫分鏡表');
 });
 
 test('#15：腳本停下來時，hook 會把原因回報給模型（這裡用寫壞的 JSON）', (t) => {

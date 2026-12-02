@@ -22,7 +22,8 @@
  *
  * 重跑時：CSV 裡使用者手填的欄位（模型、seed、驗收結果…）、自己加的欄位與沒有欄名的欄按鏡號搬到新檔，
  * 同一個鏡號的好幾列都保留；內容有變才把舊檔備份到 out/備份/；已經不在分鏡裡的鏡頭，紀錄移到 <檔名>-已移除.csv。
- * 分鏡檔的 episode 和檔名的集數對不上時不寫分鏡的產出，免得蓋掉別一集。
+ * 檢查有任何「錯誤」時什麼檔案都不寫，只印檢查結果：out/ 裡原本的產出和 CSV 的手填紀錄都不動。
+ * 分鏡檔的 episode 和檔名（或鏡號）的集數對不上也算錯誤，免得蓋掉別一集。
  *
  * 沒有外部相依，Node 16 以上即可。欄位定義見 references/fields-bible.md（設定檔、分集表、分集劇本）與 references/fields-shots.md（分鏡檔）。
  */
@@ -39,7 +40,8 @@ function usage(code) {
   再給分鏡檔　　：另外產出 <集數>-storyboard.md、<集數>-shots.csv、<集數>-animatic.csv、<集數>.srt 與檢查結果
   再給分集表　　：另外產出 series.md 與檢查結果
   再給分集劇本　：只檢查台詞長度與說話者，結果印在畫面上，不寫檔案
-  --check-only　 ：只印內容診斷，不建立資料夾或寫檔`);
+  --check-only　 ：只印內容診斷，不建立資料夾或寫檔
+  檢查有「錯誤」時什麼檔案都不寫（上一版的產出和 CSV 手填紀錄不動），修好再跑`);
   process.exit(code);
 }
 const argv = process.argv.slice(2);
@@ -52,7 +54,7 @@ for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--production-plan' || argv[i] === '--out') {
     const option = argv[i];
     const value = argv[++i];
-    if (!value || value.startsWith('--')) usage(2);
+    if (!value || !value.trim() || value.startsWith('--')) usage(2);
     if (option === '--production-plan') planPath = path.resolve(value);
     else outDir = value;
   }
@@ -131,12 +133,29 @@ function readText(p) {
   }
   return d.text;
 }
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const bible = readJson(files[0]);
 // 第二個檔案可以是分鏡檔（有 shots）、分集表（有 episodes）或分集劇本（.md）
 const second = files[1] || null;
 const scriptText = second && /\.(md|markdown|txt)$/i.test(second) ? readText(second) : null;
 const secondJson = second && scriptText == null ? readJson(second) : null;
-const series = secondJson && Array.isArray(secondJson.episodes) && !Array.isArray(secondJson.shots) ? secondJson : null;
+// 參數順序反了，或第二個檔案其實是設定檔：照樣跑下去，設定表會變成「未命名專案」、assets.csv 的手填紀錄全被搬走
+if (isObj(bible) && (bible.shots != null || bible.episodes != null) && bible.project == null && bible.characters == null) {
+  console.error(`第一個檔案要是設定檔 bible.json，${files[0]} 看起來是${bible.shots != null ? '分鏡檔' : '分集表'}。照這個順序給：node build_storyboard.mjs <bible.json> <分鏡檔或分集表>`);
+  process.exit(2);
+}
+if (second && scriptText == null) {
+  if (!isObj(secondJson)) {
+    console.error(`第二個檔案的最外層要是 { … } 物件：${second}`);
+    process.exit(2);
+  }
+  if (secondJson.shots == null && secondJson.episodes == null && (secondJson.project != null || secondJson.characters != null)) {
+    console.error(`第二個檔案 ${second} 看起來是設定檔，不是分鏡檔或分集表。只做設定表時只給 bible.json；做分鏡時照這個順序給：node build_storyboard.mjs <bible.json> <EPxx.json>`);
+    process.exit(2);
+  }
+}
+// episodes 寫成物件（以集數當鍵）也算分集表，下面的 normList 會報錯並照順序讀成清單
+const series = isObj(secondJson) && secondJson.episodes != null && secondJson.shots == null ? secondJson : null;
 const ep = secondJson && !series ? secondJson : null;
 if (partial && (planPath || !Array.isArray(ep?.shots))) {
   console.error('--partial 只供尚未完成的分鏡草稿使用，不能同時匯出製作清單。');
@@ -167,7 +186,11 @@ const epPlan = ep && seriesForEp && Array.isArray(seriesForEp.episodes)
   ? seriesForEp.episodes.find((e) => e && e.episode === epKey) || null
   : null;
 outDir = outDir || path.join(path.dirname(path.resolve(files[0])), 'out');
-if (!checkOnly && scriptText == null) fs.mkdirSync(outDir, { recursive: true });
+// 資料夾等檢查完、確定要寫檔時才建（見「有錯誤時不寫檔」）
+if (!checkOnly && scriptText == null && fs.existsSync(outDir) && !fs.statSync(outDir).isDirectory()) {
+  console.error(`--out 指到的是一個檔案，不是資料夾：${outDir}`);
+  process.exit(2);
+}
 
 // ---------- 問題收集 ----------
 const issues = []; // {level: '錯誤'|'警告'|'提示', where, msg}
@@ -179,7 +202,6 @@ const warn = (where, msg) => report('警告', where, msg);
 const hint = (where, msg) => report('提示', where, msg);
 
 // ---------- 結構：清單寫成物件、裡面混了 null 或文字時，先報錯再略過，腳本才不會整個當掉 ----------
-const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 if (!isObj(bible)) {
   console.error(`設定檔的最外層要是 { … } 物件：${files[0]}`);
   process.exit(2);
@@ -950,9 +972,10 @@ const UNSEEN_RE = /臉|眼|嘴|唇|眉|鼻|下巴|表情|神情|淚|笑|前襟|�
  */
 function unseenCue(h, vals) {
   for (const l of langs) {
-    const own = [...new Set([tagOf(h.c, h.v, l), pick(h.c.tag, l), h.c.name].filter(Boolean))].map((t) => String(t).toLowerCase());
+    // 空字串要濾掉：indexOf('') 永遠是 0，下面的迴圈會停不下來
+    const own = [...new Set([tagOf(h.c, h.v, l), pick(h.c.tag, l), h.c.name].filter(Boolean))].map((t) => String(t).toLowerCase()).filter(Boolean);
     const others = charList.flatMap(({ c, vs }) => [pick(c.tag, l), c.name, ...vs.map((x) => pick(x.tag, l))])
-      .filter(Boolean).map((t) => String(t).toLowerCase()).filter((t) => !own.includes(t));
+      .filter(Boolean).map((t) => String(t).toLowerCase()).filter((t) => t && !own.includes(t));
     for (const v of vals) {
       for (const seg of pick(v, l).toLowerCase().split(/[。；;]|\.\s/)) {
         for (const t of own) {
@@ -1188,6 +1211,13 @@ const charList = [];
 for (const c of bible.characters || []) {
   if (!c.id) { err('characters', '有角色缺少 id'); continue; }
   if (chars.has(c.id)) err(c.id, '角色編號重複');
+  // name 是顯示用的文字；寫成清單或物件時，比對台詞說話者、動作裡的人名都會出錯（空字串還會讓比對停不下來）
+  if (c.name != null && typeof c.name !== 'string' && typeof c.name !== 'number') {
+    err(`${c.id}.name`, `name 是顯示用的角色名，要寫成文字（例如 "林晚"），目前是 ${JSON.stringify(c.name)}`);
+    c.name = '';
+  } else if (typeof c.name === 'number') {
+    c.name = String(c.name);
+  }
   if (c.kind != null && !KINDS.includes(c.kind)) hint(c.id, `kind「${c.kind}」不在分類裡（${KINDS.join('、')}），當成「人」處理`);
   const kind = kindOf(c);
   const vs = Array.isArray(c.variants) && c.variants.length
@@ -1566,7 +1596,7 @@ function eyeChangers(shot) {
   const out = new Set();
   for (const l of langs) {
     const names = charList.flatMap(({ c, vs }) => [pick(c.tag, l), c.name, ...vs.map((x) => pick(x.tag, l))]
-      .filter(Boolean).map((t) => [String(t).toLowerCase(), c.id]))
+      .filter(Boolean).map((t) => [String(t).toLowerCase(), c.id]).filter(([t]) => t)) // 空字串會讓 indexOf 停不下來
       .sort((a, b) => b[0].length - a[0].length);
     for (const v of [shot.motion, shot.end]) {
       const txt = pick(v, l).toLowerCase();
@@ -2466,7 +2496,7 @@ for (const [k, s] of [['image_suffix', IMAGE_SUFFIX], ['asset_suffix', ASSET_SUF
 const shots = ep && Array.isArray(ep.shots) ? ep.shots : [];
 const feedsNext = new Set(shots.filter((s, i) => s && shots[i + 1] && reusesLast(shots[i + 1])));
 // 集數決定輸出的檔名。複製 EP01.json 當 EP02、忘了改 episode，會蓋掉 EP01 的分鏡表，
-// EP01 的 CSV 手填紀錄也會被當成「不在分鏡裡」搬走，所以集數和檔名對不上時不寫分鏡的產出。
+// EP01 的 CSV 手填紀錄也會被當成「不在分鏡裡」搬走，所以集數和檔名（檔名看不出集數時看鏡號）對不上時算錯誤，什麼都不寫。
 let EP_ID = null;
 let epBlocked = '';
 if (ep) {
@@ -2474,26 +2504,35 @@ if (ep) {
   const raw = ep.episode == null ? '' : String(ep.episode).trim();
   const base = path.basename(second);
   const stem = base.replace(/\.json$/i, '');
-  // 兩邊都取開頭 EP 後面的數字來比：EP01-2.json 寫 EP01-2、EP101.json 寫 S1E01，都不算對不上
-  const leadNum = (s) => { const m = /^EP(\d+)/i.exec(s || ''); return m ? Number(m[1]) : null; };
+  // 兩邊都取開頭 EP 後面的數字來比：EP01-2.json 寫 EP01-2、EP101.json 寫 S1E01，都不算對不上。檔名也認「第2集」
+  const leadNum = (s) => { const m = /^EP(\d+)/i.exec(s || '') || /^第\s*(\d+)\s*集/.exec(s || ''); return m ? Number(m[1]) : null; };
   if (!raw) {
     EP_ID = epFileId || 'EP';
-    err('分鏡檔', `缺少 episode（集數，例如 EP01）；輸出檔名會用到它${epFileId ? `，這次先照檔名用 ${EP_ID}` : ''}`);
+    if (epFileId) warn('分鏡檔', `缺少 episode（集數，例如 EP01）；這次照檔名用 ${EP_ID}，補上 "episode": "${EP_ID}"`);
+    else err('分鏡檔', '缺少 episode（集數，例如 EP01）；輸出檔名會用到它，檔名也看不出是哪一集');
   } else if (/[\\/:*?"<>|\u0000-\u001f]/.test(raw) || /^\.+$/.test(raw)) {
     epBlocked = `episode「${raw}」有不能放進檔名的字`;
-    err('分鏡檔', `${epBlocked}；改成 EP01 這種寫法。這次沒有寫出分鏡表與 CSV`);
+    err('分鏡檔', `${epBlocked}；改成 EP01 這種寫法`);
   } else {
     EP_ID = raw;
     const a = leadNum(stem);
     const b = leadNum(raw);
     if (stem.toUpperCase() !== raw.toUpperCase() && a != null && b != null && a !== b) {
       epBlocked = `episode 寫的是 ${raw}，檔名卻是 ${base}`;
-      err('分鏡檔', `${epBlocked}；照這樣寫會蓋掉 ${raw} 的分鏡表與 CSV。把 episode 改成 ${epFileId}，或把檔名改成 ${raw}.json。這次沒有寫出分鏡表與 CSV`);
+      err('分鏡檔', `${epBlocked}；照這樣寫會蓋掉 ${raw} 的分鏡表與 CSV。把 episode 改成 ${epFileId || '檔名的那一集'}，或把檔名改成 ${raw}.json`);
     }
   }
   if (EP_ID && EP_ID !== 'EP' && !epBlocked) {
-    const off = shots.filter((s) => s && s.id && !String(s.id).startsWith(`${EP_ID}-`)).map((s) => s.id);
-    if (off.length) {
+    const ids = shots.filter((s) => s && s.id).map((s) => String(s.id));
+    const off = ids.filter((id) => !id.startsWith(`${EP_ID}-`));
+    // 檔名看不出集數（「分鏡.json」「draft.json」）時靠鏡號：鏡號全是另一集的 EPxx- 開頭，多半是 episode 忘了改
+    const nums = [...new Set(ids.map(leadNum))];
+    const theirs = ids.length && nums.length === 1 && nums[0] != null ? nums[0] : null;
+    if (leadNum(stem) == null && theirs != null && leadNum(raw) != null && theirs !== leadNum(raw)) {
+      const prefix = /^EP\d+/i.exec(ids[0])[0];
+      epBlocked = `episode 寫的是 ${raw}，鏡號卻全是 ${prefix}- 開頭`;
+      err('分鏡檔', `${epBlocked}；照這樣寫會蓋掉 ${raw} 的分鏡表與 CSV。把 episode 改成 ${prefix}，或把鏡號改成 ${raw}-001 這種寫法`);
+    } else if (off.length) {
       warn('分鏡檔', `有 ${off.length} 鏡的鏡號不是 ${EP_ID}- 開頭（${off.slice(0, 3).join('、')}${off.length > 3 ? '⋯' : ''}）；換集不重號，這一集要用 ${EP_ID}-001 這種鏡號，CSV 的手填紀錄也是按鏡號對回去的`);
     }
   }
@@ -3397,6 +3436,21 @@ async function finishChecks(writeFailure = false) {
   process.exit(errors || writeFailure ? 1 : 0);
 }
 if (checkOnly) await finishChecks();
+// 有錯誤時什麼都不寫：分鏡檔是空的、集數寫錯、參照斷掉時，照樣寫出來會蓋掉上一版好好的分鏡表，
+// CSV 的手填紀錄也會被當成「不在分鏡裡」搬走。只印檢查結果，修好再跑。
+const errorCount = issues.filter((x) => x.level === '錯誤').length;
+if (errorCount && scriptText == null) {
+  console.log(`有 ${errorCount} 個錯誤，這次沒有寫出任何檔案：${outDir} 裡原本的產出和 CSV 的手填紀錄都沒有動。照下面的清單修好再跑一次。`);
+  await finishChecks();
+}
+if (scriptText == null) {
+  try {
+    fs.mkdirSync(outDir, { recursive: true });
+  } catch (e) {
+    console.error(`建不了輸出資料夾 ${outDir}：${e.message}`);
+    process.exit(2);
+  }
+}
 
 // ---------- 輸出工具 ----------
 const cell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
@@ -3592,40 +3646,62 @@ function productionPlan(episode, focusOf, postNote) {
 // ---------- 重跑時保留使用者在 CSV 手填的欄位 ----------
 // 腳本每次重跑都會重寫 CSV。使用者在「模型、seed、抽卡次數、驗收結果」這類欄位填的紀錄，
 // 和自己加的欄位，要按鏡號（資產按編號＋類型＋語言）搬到新檔，否則改一鏡、重跑一次，紀錄就全沒了。
+/**
+ * 讀 CSV 文字，回傳 { rows, problem }。讀得出來但格子可能被切錯時（引號沒配對好）回傳 problem，不猜：
+ * 猜錯了，後面好幾列的 seed 會被吞進同一格，重寫之後就找不回來。
+ */
 function parseCsv(text) {
   const rows = [];
   let row = [];
   let f = '';
   let q = false;
   const s = text.replace(/^﻿/, '');
+  let fresh = true; // 這一格還沒有任何字：引號只有在格子開頭才算包住整格
+  let line = 1;
+  let openedAt = 0;
+  let multi = false; // 包在引號裡的這一格有換行
+  const bad = (why) => ({ rows: [], problem: `第 ${openedAt} 行${why}，腳本分不出哪些字屬於哪一格` });
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
     if (q) {
-      if (ch !== '"') f += ch;
-      else if (s[i + 1] === '"') { f += '"'; i++; } else q = false;
-    } else if (ch === '"') q = true;
-    else if (ch === ',') { row.push(f); f = ''; }
-    else if (ch === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
-    else if (ch !== '\r') f += ch;
+      if (ch !== '"') {
+        if (ch === '\n' || (ch === '\r' && s[i + 1] !== '\n')) { line++; multi = true; }
+        f += ch;
+      } else if (s[i + 1] === '"') { f += '"'; i++; } else {
+        q = false;
+        // 跨行的一格關上引號後，後面一定是逗號或換行；不是的話，多半是哪一格少了一個引號，把後面幾列吞進來了
+        const next = s[i + 1];
+        if (multi && next !== undefined && next !== ',' && next !== '\n' && next !== '\r') return bad('的引號沒有配對好');
+      }
+    } else if (ch === '"' && fresh) { q = true; fresh = false; openedAt = line; multi = false; }
+    else if (ch === ',') { row.push(f); f = ''; fresh = true; }
+    else if (ch === '\n' || ch === '\r') {
+      // \r\n（Windows）、\n，和只有 \r 的換行（Mac 版 Excel 的「CSV (Macintosh)」）都算一列結束
+      if (ch === '\r' && s[i + 1] === '\n') i++;
+      row.push(f); rows.push(row); row = []; f = ''; fresh = true; line++;
+    } else { f += ch; fresh = false; } // 格子中間的引號（用 5" 螢幕看）照字面留著
   }
+  if (q) return bad('有一個引號一直到檔案結尾都沒有關上');
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
-  return rows.filter((r) => r.some((v) => v.trim() !== ''));
+  return { rows: rows.filter((r) => r.some((v) => v.trim() !== '')), problem: '' };
 }
 /**
- * 讀舊的 CSV，回傳 { table, skipped }；讀不懂回傳 null。
+ * 讀舊的 CSV，回傳 { table, above }；讀不懂回傳 { problem }。
  * Excel 在中文 Windows 上另存時常存成 Big5 或 GBK，UTF-8 讀不懂就換這兩種試。
- * 標題列不一定在第一列（使用者在上面插了一列說明），在前十列裡找；上面那幾列算 skipped。
+ * 標題列不一定在第一列：使用者在上面插了一列說明，或排序時沒勾「有標題列」，標題列被排到中間。
+ * 整個檔案裡找標題列，它上面的列也當成資料（above 是幾列），有手填紀錄的照樣按鍵搬，不會丟掉。
  */
 function readCsvFile(p, mustHave) {
   const buf = fs.readFileSync(p);
   for (const enc of ['utf-8', 'big5', 'gb18030']) {
     let text;
     try { text = new TextDecoder(enc, { fatal: enc === 'utf-8' }).decode(buf); } catch { continue; }
-    const rows = parseCsv(text);
-    const at = rows.slice(0, 10).findIndex((r) => mustHave.every((c) => r.map((h) => h.trim()).includes(c)));
-    if (at >= 0) return { table: rows.slice(at), skipped: at };
+    const { rows, problem } = parseCsv(text);
+    if (problem) return { problem }; // 引號和逗號在三種編碼裡都一樣，換編碼也解不開
+    const at = rows.findIndex((r) => mustHave.every((c) => r.map((h) => h.trim()).includes(c)));
+    if (at >= 0) return { table: [rows[at], ...rows.slice(0, at), ...rows.slice(at + 1)], above: at };
   }
-  return null;
+  return { problem: `找不到「${mustHave.join('、')}」這幾欄的標題列（可能被另存成別的格式）` };
 }
 const stamp = () => {
   const d = new Date();
@@ -3638,8 +3714,10 @@ const BACKUP_DAYS = 7; // 另外保留最近幾個有備份的日子，每天最
  * 覆蓋前把舊檔複製到 out/備份/。
  * 和最新一份備份一模一樣就不再複製，免得「最近五份」全是同一個版本；
  * 除了最近五份，再留最近七個有備份的日子各自的最後一份，同一天重跑很多次也擠不掉前幾天的版本。
+ * keep：這次重寫會拿掉舊檔的欄位（換了設定，舊的產生欄位不再產出）時，另外存一份「-保留」的備份，
+ * 不算在上面的份數裡，永遠不會被自動清掉：那幾欄唯一的副本就在這裡。
  */
-function backup(name) {
+function backup(name, keep = false) {
   const dir = path.join(outDir, '備份');
   const base = name.replace(/\.csv$/i, '');
   // 舊版的檔名沒有毫秒；名字要整個對上，EP01-shots 的備份才不會算到 EP01-shots-已移除 這類檔案
@@ -3647,6 +3725,11 @@ function backup(name) {
   try {
     const src = fs.readFileSync(path.join(outDir, name));
     fs.mkdirSync(dir, { recursive: true });
+    if (keep) {
+      const dest = path.join(dir, `${base}-${stamp()}-保留.csv`);
+      fs.writeFileSync(dest, src);
+      return path.relative(outDir, dest);
+    }
     const list = () => fs.readdirSync(dir)
       .map((x) => [x, re.exec(x)])
       .filter(([, m]) => m)
@@ -3689,19 +3772,24 @@ const SHOT_GENERATED = new Set([
  * 把讀進來的表轉成物件。
  * - 沒有欄名、但有內容的欄，補一個名字（「欄位43」），裡面的字才不會在重跑時不見。
  * - 欄名重複的（自己又加了一欄「備註」），後面的加上「(2)」，兩欄的內容都留著。
+ * 補的名字不能撞到表裡本來就有的欄名（使用者自己有一欄叫「備註(2)」或「欄位43」），撞到就往下數。
  */
 function csvObjects(table) {
   const width = Math.max(0, ...table.map((r) => r.length));
-  const seen = new Map();
-  const head = Array.from({ length: width }, (_, i) => {
-    let n = String(table[0][i] ?? '').trim();
-    if (!n) {
+  const raw = Array.from({ length: width }, (_, i) => String(table[0][i] ?? '').trim());
+  const taken = new Set(raw.filter(Boolean));
+  const used = new Set();
+  const head = raw.map((name, i) => {
+    let n = name;
+    const made = !n; // 腳本補的名字：表裡任何地方本來就有同名的欄都要避開
+    if (made) {
       if (!table.slice(1).some((r) => String(r[i] ?? '').trim() !== '')) return '';
       n = `欄位${i + 1}`;
     }
-    const k = (seen.get(n) || 0) + 1;
-    seen.set(n, k);
-    return k === 1 ? n : `${n}(${k})`;
+    let out = n;
+    for (let k = 2; used.has(out) || ((made || out !== n) && taken.has(out)); k++) out = `${n}(${k})`;
+    used.add(out);
+    return out;
   });
   return {
     head: head.filter(Boolean),
@@ -3713,8 +3801,12 @@ function csvObjects(table) {
  * opt.keys：對應同一列用的欄位；opt.manual：腳本留空給使用者填的欄位；
  * opt.generated：腳本產生、欄名會變的欄位（完整欄名）；
  * opt.loose：主鍵對不上時退一步用的欄位（資產換了提示詞語言，「語言」那一欄就變了）；
+ * opt.norm：比對前先整理某一欄的值（資產的「類型」拿掉會跟著別的設定變的「（由 X 改）」）；
+ * opt.isUserCol(欄名, 舊檔的欄名, 新檔的欄名)：和產生的欄位同名、這次卻不產出的欄，是不是使用者自己加的；
  * opt.gone：對不上的紀錄怎麼說（「已經不在分鏡裡」）。
  * - 舊檔有、新檔沒有的欄位（使用者自己加的、沒有欄名的）也保留，排在最後。
+ * - 和腳本產生的欄位同名、這次卻不產出的欄：使用者自己加的（例如「參考圖」）改名成「參考圖（手填）」保留；
+ *   其餘是換設定前的提示詞，不搬，舊檔另外留一份不會被清掉的備份。
  * - 同一個鍵有好幾列紀錄（使用者複製一列來記第二次抽卡），每一列都保留，接在一起。
  * - 已經不在新檔裡的列（鏡頭刪了或改了鏡號），有手填紀錄的移到「<檔名>-已移除.csv」；鍵回來了，再從那裡搬回來。
  * - 已移除檔裡和舊檔一模一樣的紀錄（上一次寫到一半失敗留下的）不重複算。
@@ -3725,34 +3817,47 @@ function mergeCsv(name, rows, opt) {
   const removedPath = path.join(outDir, removedName);
   const res = {
     rows, removedName, notes: [], oldExists: fs.existsSync(p), removedExists: fs.existsSync(removedPath),
-    unreadable: '', hadData: false, before: null, after: null,
+    unreadable: '', unreadableWhy: '', hadData: false, dropped: [], before: null, after: null,
   };
   if (!res.oldExists && !res.removedExists) return res;
   const head = [...rows[0]];
-  let old = { head: [], objs: [] };
-  let skipped = 0;
-  if (res.oldExists) {
-    const got = readCsvFile(p, opt.keys);
-    if (!got) {
-      res.unreadable = name;
-      return res;
+  const read = (file, label) => {
+    const got = readCsvFile(file, opt.keys);
+    if (got.problem) {
+      res.unreadable = label;
+      res.unreadableWhy = got.problem;
+      return null;
     }
-    old = csvObjects(got.table);
-    skipped = got.skipped;
-  }
-  let rem = { head: [], objs: [] };
-  if (res.removedExists) {
-    const got = readCsvFile(removedPath, opt.keys);
-    if (!got) {
-      res.unreadable = removedName;
-      return res;
-    }
-    rem = csvObjects(got.table);
-  }
+    return { ...csvObjects(got.table), above: got.above };
+  };
+  let old = { head: [], objs: [], above: 0 };
+  if (res.oldExists && !(old = read(p, name))) return res;
+  let rem = { head: [], objs: [], above: 0 };
+  if (res.removedExists && !(rem = read(removedPath, removedName))) return res;
   const generated = opt.generated || new Set();
+  const names = new Set([...head, ...old.head, ...rem.head]);
+  const renamed = new Map(); // 使用者的欄 → 「X（手填）」
+  const adopt = (t, isOld) => {
+    const clash = t.head.filter((c) => generated.has(c) && !head.includes(c));
+    const mine = clash.filter((c) => opt.isUserCol?.(c, t.head, head));
+    if (isOld) res.dropped.push(...clash.filter((c) => !mine.includes(c))); // 換設定前的提示詞欄
+    if (!mine.length) return t;
+    for (const c of mine) {
+      if (renamed.has(c)) continue;
+      let n = `${c}（手填）`;
+      for (let k = 2; names.has(n); k++) n = `${c}（手填）(${k})`;
+      names.add(n);
+      renamed.set(c, n);
+    }
+    const to = (c) => (mine.includes(c) ? renamed.get(c) : c);
+    return { ...t, head: t.head.map(to), objs: t.objs.map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [to(k), v]))) };
+  };
+  old = adopt(old, true);
+  rem = adopt(rem, false);
   const extra = [...new Set([...old.head, ...rem.head])].filter((c) => !head.includes(c) && !generated.has(c));
   const keep = [...opt.manual.filter((c) => head.includes(c)), ...extra];
-  const keyOf = (o, cols = opt.keys) => cols.map((c) => String(o[c] ?? '').trim()).join('|');
+  const norm = (c, v) => (opt.norm?.[c] ? opt.norm[c](String(v ?? '').trim()) : String(v ?? '').trim());
+  const keyOf = (o, cols = opt.keys) => cols.map((c) => norm(c, o[c])).join('|');
   const filled = (o) => keep.some((c) => String(o[c] ?? '').trim() !== '');
   const sig = (o) => [keyOf(o), ...keep.map((c) => String(o[c] ?? '').trim())].join('\u0000');
   const oldRecs = old.objs.filter(filled);
@@ -3764,7 +3869,7 @@ function mergeCsv(name, rows, opt) {
   ];
   res.hadData = oldRecs.length > 0;
   const body = rows.slice(1);
-  const rowKey = (r, cols) => cols.map((c) => String(r[head.indexOf(c)] ?? '').trim()).join('|');
+  const rowKey = (r, cols) => cols.map((c) => norm(c, r[head.indexOf(c)])).join('|');
   const matched = body.map(() => []);
   const used = new Set();
   const group = (pick) => {
@@ -3847,7 +3952,16 @@ function mergeCsv(name, rows, opt) {
       res.notes.push(`${newlyRemoved.length} 列${opt.gone}（${[...new Set(newlyRemoved.map((x) => keyOf(x.o).split('|')[0]))].join('、')}），紀錄移到 ${removedName}`);
     }
   }
-  if (skipped) res.notes.push(`舊檔標題列上面的 ${skipped} 列不是表格內容，沒有搬過來`);
+  for (const [from, to] of renamed) res.notes.push(`「${from}」和腳本產生的欄位同名，改名成「${to}」保留`);
+  if (res.dropped.length) {
+    res.notes.push(`設定換了（提示詞語言、參考圖模式、尾幀或影片負面詞），舊檔的「${res.dropped.join('、')}」這次不再產出，沒有搬過來；那幾欄裡如果有自己寫的字，在下面這份備份裡`);
+  }
+  if (old.above) {
+    const n = old.objs.slice(0, old.above).filter(filled).length;
+    res.notes.push(n
+      ? `舊檔的標題列不在第一列（可能是排序時把它排到下面了），上面 ${old.above} 列裡有 ${n} 列手填紀錄，照樣按${opt.keys[0]}搬了`
+      : `舊檔標題列上面的 ${old.above} 列沒有手填紀錄，沒有搬過來`);
+  }
   res.rows = [newHead, ...out];
   return res;
 }
@@ -3864,9 +3978,10 @@ function probeWrite(p) {
 /**
  * 搬回手填紀錄後寫出 CSV。順序：
  * 1. 試開主檔和已移除檔，寫不進去就什麼都不動。
- * 2. 舊檔內容會變時先備份；舊檔有手填紀錄、卻備份不起來，就不寫。
+ * 2. 舊檔內容會變時先備份；舊檔有手填紀錄、卻備份不起來，就不寫。舊檔有欄位這次不搬時，另外留一份不會被清掉的備份。
+ *    已移除檔要改寫或刪掉時，也先備份。
  * 3. 寫已移除檔的 before（要離開主檔的紀錄先放進去），再寫主檔，主檔寫成功才寫 after（或刪掉已移除檔）。
- * 舊檔或已移除檔讀不懂時不覆蓋，請使用者處理。
+ * 舊檔或已移除檔讀不懂（編碼不對、引號沒配對好、找不到標題列）時不覆蓋，請使用者處理。
  */
 function writeCsv(name, rows, opt) {
   const p = path.join(outDir, name);
@@ -3885,7 +4000,7 @@ function writeCsv(name, rows, opt) {
   if (m.unreadable) {
     writeFailed.push({
       name,
-      msg: `讀不懂 ${m.unreadable}（可能被另存成別的格式，或找不到「${opt.keys.join('、')}」這幾欄的標題列）。為了不蓋掉裡面手填的紀錄，${name} 這次沒有更新：在 Excel 裡把 ${m.unreadable} 另存成「CSV UTF-8」，或把它移到別的資料夾（腳本會重新產生），再跑一次`,
+      msg: `讀不懂 ${m.unreadable}：${m.unreadableWhy}。為了不蓋掉裡面手填的紀錄，${name} 這次沒有更新：在 Excel 裡打開 ${m.unreadable}，檢查那幾列、另存成「CSV UTF-8」，或把它移到別的資料夾（腳本會重新產生），再跑一次`,
     });
     return null;
   }
@@ -3912,12 +4027,17 @@ function writeCsv(name, rows, opt) {
       // 讀不到就照樣備份
     }
     if (!same) {
-      b = backup(name);
-      if (!b && m.hadData) {
-        writeFailed.push({ name, msg: `舊檔有手填的紀錄，但備份不起來（out/備份 建不起來或寫不進去），為了保險這次沒有更新` });
+      // 舊檔有欄位這次不搬：那幾欄唯一的副本在備份裡，存成不會被清掉的「-保留」
+      b = backup(name, m.dropped.length > 0);
+      if (!b && (m.hadData || m.dropped.length)) {
+        writeFailed.push({ name, msg: `舊檔有手填的紀錄或這次不搬的欄位，但備份不起來（out/備份 建不起來或寫不進去），為了保險這次沒有更新` });
         return null;
       }
     }
+  }
+  if (m.removedExists && touchRemoved && !backup(m.removedName)) {
+    writeFailed.push({ name, msg: `${m.removedName} 要改寫，但備份不起來（out/備份 建不起來或寫不進去），為了保險 ${name} 這次也沒有更新` });
+    return null;
   }
   if (m.before && !write(m.removedName, m.before.text)) return null; // 什麼都還沒動
   const done = write(name, text);
@@ -3939,15 +4059,35 @@ function writeCsv(name, rows, opt) {
     }
   }
   if (m.notes.length) {
-    if (b) m.notes.push(`舊檔備份在 ${b}`);
+    if (b) m.notes.push(`舊檔備份在 ${b}${m.dropped.length ? '（不會被自動清掉）' : ''}`);
     csvNotes.push(`${name}：${m.notes.join('；')}`);
   }
   return done;
 }
 const SHOT_MANUAL = ['模型', 'seed', '抽卡次數', '採用版本', '驗收結果', '備註'];
-const SHOT_CSV = { keys: ['鏡號'], manual: SHOT_MANUAL, generated: SHOT_GENERATED, gone: '已經不在分鏡裡' };
+const REF_COLS = ['參考圖', '參考圖（依序上傳）'];
+const langSuffixOf = (c) => LANG_SUFFIXES.find((s) => s && c.endsWith(s)) || '';
+/**
+ * 和產生的欄位同名、這次卻不產出的欄，什麼時候確定是使用者自己加的：舊檔裡同時有一個不能和它並存的產生欄位。
+ * - 參考圖欄一次只會產生其中一個名字；舊檔已經有這次產生的那一個，另一個就是使用者的。
+ * - 提示詞欄整份都沒有語言字尾（單一語言），或整份都有（雙語）；舊檔裡這次產生的欄和它一個有字尾、一個沒有，
+ *   它就是使用者的（雙語專案裡自己加的「影片提示詞」）。
+ * 其他情況（關掉尾幀、換了提示詞語言或參考圖模式）都是換設定前的提示詞。
+ */
+function shotUserCol(c, oldHead, head) {
+  if (REF_COLS.includes(c)) return head.some((h) => REF_COLS.includes(h) && oldHead.includes(h));
+  const shared = head.filter((h) => SHOT_GENERATED.has(h) && !REF_COLS.includes(h) && oldHead.includes(h));
+  return shared.some((h) => !langSuffixOf(h) !== !langSuffixOf(c));
+}
+const SHOT_CSV = { keys: ['鏡號'], manual: SHOT_MANUAL, generated: SHOT_GENERATED, isUserCol: shotUserCol, gone: '已經不在分鏡裡' };
 const ANIMATIC_CSV = { keys: ['鏡號'], manual: [], gone: '已經不在分鏡裡' };
-const ASSET_CSV = { keys: ['編號', '類型', '語言'], loose: ['編號', '類型'], manual: ['模型', 'seed', '定稿檔名', '備註'], gone: '已經不在資產清單裡（資產刪了或改了編號）' };
+// 類型裡的「（由 C01-a 改）」會跟著別的設定變（前面插了一個造型、場景的 space 改了一個字），比對時不算，
+// 不然正常改設定檔，定稿檔名就會被當成「不在資產清單裡」搬走
+const ASSET_CSV = {
+  keys: ['編號', '類型', '語言'], loose: ['編號', '類型'], manual: ['模型', 'seed', '定稿檔名', '備註'],
+  norm: { 類型: (v) => v.replace(/（由 .+ 改）$/, '') },
+  gone: '已經不在資產清單裡（資產刪了、改了編號，或狀態改了名字）',
+};
 
 const lenText = EP_LEN ? `${EP_LEN[0]} 到 ${EP_LEN[1]} 秒` : '';
 /** 設定表的「參考圖模式」：照正在用的指稱寫法（影片的那一列用 asVideoRefs 包起來）。 */
@@ -4178,10 +4318,7 @@ if (series) {
   console.log(`分集表：${eps.length} 集，預估約 ${minSec(sum)}`);
 }
 
-// ---------- 分鏡輸出 ----------
-if (ep && epBlocked) {
-  writeFailed.push({ name: '分鏡表與 CSV', msg: `${epBlocked}，為了不蓋掉別一集的產出，這次沒有寫出（見檢查結果）` });
-}
+// ---------- 分鏡輸出（集數對不上是錯誤，走不到這裡） ----------
 if (ep && !epBlocked) {
   const epId = EP_ID;
   const total = shots.reduce((n, s) => n + (Number(s.duration) || 0), 0);
