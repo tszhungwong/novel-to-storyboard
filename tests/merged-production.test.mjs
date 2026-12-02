@@ -153,6 +153,82 @@ test('保留既有單鏡與全段退回，完整狀態仍可讀取退回原因',
   assert.match(reject('next',...scope),/找不到鏡號/);
 });
 
+test('指定已採用的單鏡返修，保留同段鄰鏡並以新版重排時間線與下游末幀', t => {
+  const {ok, reject, scope, source, review, plan, save} = setup(t);
+  const firstB = plan.tasks.find(task => task.id === 'firstB');
+  firstB.kind = 'extract_last_frame';
+  firstB.inputs = [{role:'source',taskId:'Avideo'}];
+  save();
+  ok('bind',group,source,...scope);
+  const token = ok('next',...scope).next.reviewSignature;
+  ok(...review([{id:'A',start:0.2,end:1.4},{id:'B',start:1.4,end:3.5}],token));
+  const [kept,replaced] = ok('next',...scope).outputs;
+  const downstream = ['--goal','frames','--shots','C'];
+  ok('extract','lastB',...downstream);
+  assert.deepEqual(ok('next','--shots','B').outputs,[replaced]);
+  assert.equal(ok('status','--no-merges').tasks.find(task => task.id === 'Bvideo').file,replaced);
+
+  const repair = ['--shots','B','--no-merges'];
+  const frame = ok('next',...repair).next;
+  assert.equal(frame.id,'firstB');
+  assert.equal(frame.inputs[0].file,kept);
+  ok('extract','firstB',...repair);
+  const solo = ok('next',...repair).next;
+  assert.equal(solo.id,'Bvideo');
+  const attempt = ok('start',solo.id,solo.signature,...repair).attemptId;
+  ok('submitted',solo.id,'replacement-job','--attempt',attempt,...repair);
+  assert.equal(ok('next',...scope).next.job,'replacement-job');
+  assert.match(reject('start',solo.id,solo.signature,...repair),/submitted/);
+  ok('failed',solo.id,'返修送件失敗','--attempt',attempt,...repair);
+  assert.deepEqual(ok('next',...scope).outputs,[kept,replaced]);
+  const adoptedB = ok('status',...scope).tasks.find(task => task.id === 'Bvideo');
+  assert.equal(adoptedB.reason,undefined);
+  assert.equal(adoptedB.job,undefined);
+  assert.equal(ok('next',...repair).next.reason,'返修送件失敗');
+  ok('retry',solo.id,'--attempt',attempt,...repair);
+  const again = ok('next',...repair).next;
+  const newAttempt = ok('start',solo.id,again.signature,...repair).attemptId;
+  ok('finish',solo.id,source,'--attempt',newAttempt,...repair);
+  assert.match(reject('timeline',...scope),/B 逐鏡檔為 4 秒.*bind Bvideo/);
+  ok('bind',solo.id,stillClip,...repair);
+  assert.deepEqual(ok('next',...scope).outputs,[kept,stillClip]);
+  assert.deepEqual(ok('next',...repair).outputs,[stillClip]);
+  const timeline = ok('timeline',...scope);
+  assert.equal(timeline.shots[0].mergeId,'G01');
+  assert.equal(timeline.shots[1].mergeId,undefined);
+  assert.equal(timeline.shots[1].start,1.2);
+  assert.equal(timeline.duration,2.2);
+  assert.match(fs.readFileSync(timeline.subtitlesFile,'utf8'),/00:00:01,400 --> 00:00:02,000\nline B/);
+  assert.equal(ok('next',...downstream).next.inputs[0].file,stillClip);
+});
+
+test('明確重試合併段時先續查在途單鏡，再補其餘鏡並保留已採用單鏡', t => {
+  const {ok, reject, scope, source, review} = setup(t);
+  ok('bind','char',image,...scope);
+  ok('bind','set',image,...scope);
+  const step = ok('next',...scope).next;
+  const first = ok('start',group,step.signature,...scope).attemptId;
+  ok('failed',group,'整段送件失敗','--attempt',first,...scope);
+  ok('bind','firstA',image,...scope);
+  const solo = ok('next','--shots','A').next;
+  const soloAttempt = ok('start',solo.id,solo.signature,'--shots','A').attemptId;
+  ok('submitted',solo.id,'running-A','--attempt',soloAttempt,...scope);
+  ok('retry',group,'--attempt',first,...scope);
+  assert.equal(ok('next',...scope).next.job,'running-A');
+  assert.match(reject('start',group,step.signature,...scope),/不需要/);
+  ok('finish',solo.id,stillClip,'--attempt',soloAttempt,...scope);
+  const retried = ok('next',...scope).next;
+  assert.equal(retried.id,group);
+  const second = ok('start',group,retried.signature,...scope).attemptId;
+  assert.notEqual(second,first);
+  ok('finish',group,source,'--attempt',second,...scope);
+  const token = ok('next',...scope).next.reviewSignature;
+  ok(...review([{id:'A',reject:'沿用已驗收單鏡'},{id:'B',start:1,end:2}],token));
+  const delivery = ok('next',...scope);
+  assert.equal(delivery.complete,true);
+  assert.equal(delivery.outputs[0],stillClip);
+});
+
 test('限制範圍、逐鏡覆寫與服務失敗不擴大生成；配方變更使依賴失效', t => {
   const {ok, reject, source, scope, plan, save, review} = setup(t);
   assert.equal(ok('next','--shots','A').next.id,'firstA');

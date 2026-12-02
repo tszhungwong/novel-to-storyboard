@@ -90,6 +90,9 @@ test('共享掛圖、雙語分段、實際任務與原逐鏡素材對得上，3.
     assert.deepEqual(v.referenceTemplates[lang].match(/\{\{ref:\d+\}\}/g), ['{{ref:1}}', '{{ref:2}}', '{{ref:3}}']);
     assert.doesNotMatch(v.prompts[lang], /\{\{ref:/);
     assert.equal(v.negativePrompts[lang], 'glitches' + (lang === 'zh' ? '，' : ', ') + 'distorted fingers');
+    const groupSection = read('EP01-storyboard.md').split('## 合併生成')[1];
+    assert.ok(groupSection.includes(v.negativePrompts[lang]), '文件需保留製作清單的負面詞');
+    assert.ok(read('EP01-merges.csv').includes(v.negativePrompts[lang]), 'CSV 與清單應一致');
   }
   assert.equal(v.prompts.en.match(/clean pencil lines/gi).length, 1);
   assert.equal(v.prompts.en.match(/no subtitles/gi).length, 1);
@@ -153,6 +156,11 @@ test('限制與角色綁定核對發生在寫檔前，--check-only 同樣拒絕�
   const ok = build();
   assert.equal(ok.status, 0, ok.text);
   const good = read('EP01-merges.csv');
+  ep.merges[0].references = [{ ...external(), use: 'costume for {P999}' }];
+  const unknown = build(true);
+  assert.notEqual(unknown.status, 0);
+  assert.match(unknown.text, /references\[0\]\.use.*P999/);
+  assert.equal(read('EP01-merges.csv'), good);
   const cases = [
     [{ asset: '不存在的角色圖', use: '衣服' }], [{ asset: 'EP01-002 的最後一幀', use: '角度' }],
     [{ asset: 'EP01-002 的首幀圖', use: '角度' }, { asset: 'EP01-002 first frame', use: '細節' }],
@@ -169,6 +177,7 @@ test('限制與角色綁定核對發生在寫檔前，--check-only 同樣拒絕�
   ep.merges[0].references = [{ asset: 'EP01-003 的首幀圖', use: '參考機位' }];
   assert.match(build(true).text, /依賴組內影片 EP01-002:video/);
   ep.shots[2].refs.pop();
+  ep.shots[3].link = '切';
   ep.merges = [
     { ...group(), references: [{ asset: 'EP01-004 的最後一幀', use: '姿勢' }] },
     { ...group(), id: 'G02', from: 'EP01-004', to: 'EP01-005', references: [{ asset: 'EP01-002 的最後一幀', use: '姿勢' }] },
@@ -225,6 +234,15 @@ test('拒絕無法使用的範圍、時序、後製或掛圖；完整涵蓋合�
   invalid((e) => { e.shots[2].scene = 'S02'; e.shots[2].action = '次日，人物下樓'; }, [/不能跨場景/, /時間跳躍或回憶/]);
   invalid((e) => { e.shots[2].transition = '動作剪輯，疊化兩秒'; }, [/段內邊界需為硬切/]);
   invalid((e) => { e.shots[2].link = '接續'; }, [/段內邊界需為硬切/]);
+  invalid((e) => { e.shots[1].link = '接續'; }, [/前鏡的實際末幀接續/]);
+  invalid((e) => {
+    e.merges[0].to = e.shots[3].id;
+    e.plan.push({ ...e.plan[0], id: '2', beats: ['另一場對話'] });
+    delete e.shots[1].beat;
+    e.shots[2].beat = '1.1';
+    e.shots[3].link = '切';
+    e.shots[3].beat = '2.1';
+  }, [/時間跳躍或回憶/]);
   invalid((e) => { e.shots[2].render = '靜幀'; }, [/請保留逐鏡製作/]);
   invalid((e) => { e.shots[2].video_inputs = { mode: 'reuse', from: 'EP01-002', use: '回用素材' }; }, [/請保留逐鏡製作/]);
   invalid((e) => { e.shots[2].speed = '定格'; }, [/請保留逐鏡製作/]);

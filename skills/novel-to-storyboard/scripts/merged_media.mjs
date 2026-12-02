@@ -91,7 +91,17 @@ export function writeTimeline(runDir, episode, shots, view) {
     const item = view.get(shot.video);
     if (!Number.isFinite(shot.duration) || shot.duration <= 0) throw new Error(shot.id + ' 缺少正確的剪輯秒數');
     const range = item.cut;
-    const duration = range ? seconds(range.end - range.start) : Math.min(frameEdges(program, item.file).at(-1), shot.duration);
+    let duration;
+    if (range) {
+      duration = seconds(range.end - range.start);
+    } else {
+      const edges = frameEdges(program, item.file);
+      duration = edges.at(-1);
+      if (duration > shot.duration && nearest(edges, shot.duration) !== duration) {
+        throw new Error(shot.id + ' 逐鏡檔為 ' + duration + ' 秒，成片預計 ' + shot.duration +
+          ' 秒。請按本鏡裁切指示保留動作、台詞與銜接幀，再用 bind ' + shot.video + ' 登記實際採用的剪輯檔');
+      }
+    }
     const start = at;
     at = seconds(start + duration);
     for (const cue of shot.subtitles || []) {

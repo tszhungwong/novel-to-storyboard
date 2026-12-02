@@ -25,7 +25,7 @@
 
 針對實際帳戶、模型及參考輸入模式核對三件事：模型能否在一次生成內照指令切鏡、這個模式容許的參考圖片數、以及單次時長檔位。同一平台的首尾幀、素材參考與純文字生成可能有不同的檔位。先依組內剪輯時長加總，再選能容納它的檔位。拿不到適用檔位、參考數超額或內容需要嚴格首尾錨定時，減少參考、縮小組或按逐鏡提示詞製作。
 
-確認這種組合可用後，在本集採用的工具設定明填 `tool_limits.multi_shot_reference: true`、`video_tool`、`ref_max` 與 `clip_range` 或 `clip_lengths`。逐鏡預設可繼續用 `i2v`。
+確認這種組合可用後，在本集採用的工具設定明填 `tool_limits.multi_shot_reference: true`、`video_tool`、圖數上限及支援秒數。影片圖數可另填 `video_ref_max`，沒填就沿用 `ref_max`。多鏡頭模式的秒數和逐鏡不同時，擇一填 `merge_clip_range` 或 `merge_clip_lengths`；未另設時沿用 `clip_range` 或 `clip_lengths`。例如首幀模式支援 4、6、8 秒，多參考模式只支援 8 秒，請分別填 `"clip_lengths": [4, 6, 8]` 與 `"merge_clip_lengths": [8]`。逐鏡預設可繼續用 `i2v`。
 
 LibTV 用 `search_models` 查模型，`get_model` 讀取當前 `inputContract`。全能參考要有 `parameterSchemas.reference`，用該模式的時長、畫幅及其他可選規格填 `generate_video.params`。畫布連線與提示詞中的節點引用要逐一對應，見[在 LibTV 綁定參考圖](prompt-writing.md#在-libtv-綁定參考圖)。若確認需固定兩張不同的首尾幀，改獨立使用該模型支援的 `interpolate` 與幀角色。
 
@@ -60,7 +60,7 @@ LibTV 用 `search_models` 查模型，`get_model` 讀取當前 `inputContract`�
 | Wan 3.0、Grok Imagine 1.5 | 未查證 | 未查證，先 `false` | 上限只有新聞稿或第三方的數字，先不填，測過再填 | 未查證 |
 | Runway Gen-4.5 | `["en"]` | `false` | `"clip_range": [2, 10]` | `"negative": false`；其餘未查證。在 Runway 上選的是別家的模型時，照那個模型的列填 |
 
-`use_last_frame` 是圖生影片的首尾幀。改用全能參考這類只吃文字加參考圖的模式（`video_mode: "t2v"`）時，影片工具不吃首幀圖，也就沒有尾幀：`use_last_frame` 填什麼都不用，腳本不出尾幀提示詞，`end` 寫進影片提示詞的「結束時」，「接續」的鏡頭也照樣列參考圖。這時首幀圖給圖像工具、影片提示詞給影片工具，兩邊稱呼參考圖的寫法不同（Seedream 的「圖1」、Seedance 全能參考的「@图片1」）時，影片的寫法填 `video_ref_mode`、`video_ref_syntax`，見下面「參考圖模式的設定」。
+以下說明省略 `video_inputs` 的專案預設。指定逐鏡輸入時照[影片輸入](fields-shots.md#影片輸入)取用幀圖。舊鏡頭改用全能參考這類只吃文字加參考圖的模式（`video_mode: "t2v"`）時，影片工具不吃首幀圖，也就沒有尾幀：`use_last_frame` 填什麼都不用，腳本不出尾幀提示詞，`end` 寫進影片提示詞的「結束時」，「接續」的鏡頭也照樣列參考圖。這時首幀圖給圖像工具、影片提示詞給影片工具，兩邊稱呼參考圖的寫法不同（Seedream 的「圖1」、Seedance 全能參考的「@图片1」）時，影片的寫法填 `video_ref_mode`、`video_ref_syntax`，見下面「參考圖模式的設定」。
 
 ### 填 `tool_limits`
 
@@ -92,7 +92,7 @@ LibTV 用 `search_models` 查模型，`get_model` 讀取當前 `inputContract`�
 
 ### 參考圖模式的設定
 
-`ref_mode` 與 `ref_syntax` 作用在首幀，所以看的是**圖像工具**。`video_mode` 是 `t2v` 時，影片提示詞照影片工具的列填 `video_ref_mode` 與 `video_ref_syntax`（沒填就和首幀一樣）；`ref_max` 兩邊共用，填兩個工具裡比較小的上限，因為同一份參考圖清單兩邊都要掛。指稱語法是查證時官方文件寫的寫法，介面版本可能不同，第一次用先生成一兩鏡確認編號有被認出來。`ref_max` 填的是**參考圖的張數**：工具的上限是「素材總數」（圖、影片、元素加起來）時，填其中圖的上限。
+`ref_mode`、`ref_syntax` 與 `ref_max` 依圖像工具設定。逐鏡 `t2v` 自動整理掛圖或製作 `merges` 合併段時，照影片工具填 `video_ref_mode` 與 `video_ref_syntax`，未填沿用首幀寫法。逐鏡自行列入 `video_inputs.references` 的圖以資產名交代用途。影片加掛圖數另有上限時填 `video_ref_max`，例如 FLUX 設 `ref_max: 10`、Gemini 設 `video_ref_max: 6`。專用首幀、尾幀使用各自的輸入欄位；同一張圖改為合併段的參考圖時，計入影片圖數。工具列出「素材總數」時，應確認其中可用的圖數。指稱語法依查證時的官方文件，介面版本可能不同，第一次用先確認編號有被認出來。
 
 | 工具 | `ref_mode` | `ref_syntax` | `ref_max` |
 |---|---|---|---|

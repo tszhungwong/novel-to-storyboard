@@ -19,7 +19,8 @@
     "ref_mode": "參考圖",
     "ref_syntax": "image {n}",
     "video_ref_mode": "文字",
-    "ref_max": 6,
+    "ref_max": 10,
+    "video_ref_max": 6,
     "audio_plan": "原生音訊",
     "clip_range": [
       3,

@@ -106,6 +106,19 @@ test('沒有錯誤也沒有警告：不輸出（提示不算）', (t) => {
   assert.equal(hook(dir, { file_path: path.join(dir, 'bible.json') }), '');
 });
 
+test('儲存合併分鏡會回報無效的鏡號範圍，保留上版已交付文件', t => {
+  const dir = project(t, { editEp(ep) {
+    ep.merges = [{ id: 'G01', from: 'EP01-002', to: 'EP01-001', why: '追逐' }];
+  } });
+  const out = path.join(dir, 'out');
+  fs.mkdirSync(out);
+  fs.writeFileSync(path.join(out, 'EP01-merges.csv'), '手填選片紀錄');
+  const message = hook(dir, { file_path: path.join(dir, 'EP01.json') });
+  assert.match(message, /merges\[0\].*from、to/);
+  assert.deepEqual(fs.readdirSync(out), ['EP01-merges.csv']);
+  assert.equal(fs.readFileSync(path.join(out, 'EP01-merges.csv'), 'utf8'), '手填選片紀錄');
+});
+
 test('無關的檔案、旁邊沒有分鏡用的 bible.json：不輸出', (t) => {
   const dir = project(t, { editEp: unknownChar('C99') });
   fs.writeFileSync(path.join(dir, 'notes.md'), '筆記');

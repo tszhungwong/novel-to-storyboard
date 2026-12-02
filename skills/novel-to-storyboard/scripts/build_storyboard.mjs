@@ -243,8 +243,8 @@ const profile = ep?.tool_profile;
 if (profile !== undefined) {
   const toolFields = [
     'image_tool', 'video_tool', 'prompt_langs', 'video_mode', 'audio_plan', 'speech_lang',
-    'use_last_frame', 'clip_range', 'clip_lengths', 'tool_limits', 'prompt_limits',
-    'ref_mode', 'ref_syntax', 'video_ref_mode', 'video_ref_syntax', 'ref_max',
+    'use_last_frame', 'clip_range', 'clip_lengths', 'merge_clip_range', 'merge_clip_lengths', 'tool_limits', 'prompt_limits',
+    'ref_mode', 'ref_syntax', 'video_ref_mode', 'video_ref_syntax', 'ref_max', 'video_ref_max',
     'image_suffix', 'asset_suffix', 'video_suffix', 'audio_suffix', 'negative_global',
     'negative_video', 'consistency_line',
   ];
@@ -327,6 +327,16 @@ const RANGE = Array.isArray(P.clip_range) && P.clip_range.length === 2 && P.clip
   : null;
 const HAS_CLIP = CLIPS.length > 0 || !!RANGE;
 const MAX_CLIP = RANGE ? RANGE[1] : CLIPS[CLIPS.length - 1];
+const customMergeClips = P.merge_clip_range != null || P.merge_clip_lengths != null;
+const positiveSeconds = (n) => Number.isFinite(n) && n > 0;
+const mergeRange = customMergeClips ? P.merge_clip_range ?? null : RANGE;
+const mergeLengths = customMergeClips ? P.merge_clip_lengths ?? [] : CLIPS;
+const validMergeClips = !customMergeClips || (mergeRange != null
+  ? P.merge_clip_lengths == null && Array.isArray(mergeRange) && mergeRange.length === 2 &&
+    mergeRange.every(positiveSeconds) && mergeRange[0] <= mergeRange[1]
+  : Array.isArray(mergeLengths) && mergeLengths.length > 0 && mergeLengths.every(positiveSeconds));
+if (!validMergeClips) err('project.merge_clip_range / merge_clip_lengths', '合併秒數只能選一種：由小到大的正數範圍 [最短, 最長]，或非空的正數檔位清單');
+const orderedMergeLengths = customMergeClips && validMergeClips ? [...mergeLengths].sort((a, b) => a - b) : mergeLengths;
 const LIMITS = P.prompt_limits || {}; // {"image": {"zh": 300, "en": 600}, "video": {...}}；zh 算字數，en 算詞數
 const TRIM = 1; // 有可裁餘量時，預留一秒剪接空間
 const RATE = Number(P.speech_rate) > 0 ? Number(P.speech_rate) : 4.5; // 中文每秒字數
@@ -351,7 +361,13 @@ function asVideoRefs(fn) {
   [REF_MODE, REF_NUM, REF_SYNTAX] = [VRM === '參考圖', VRM !== '文字', VIDEO_SYNTAX];
   try { return fn(); } finally { [REF_MODE, REF_NUM, REF_SYNTAX] = keep; }
 }
-const REF_MAX = Number(P.ref_max) > 0 ? Number(P.ref_max) : 0; // 工具一次最多能掛幾張參考圖
+const REF_MAX = Number.isInteger(Number(P.ref_max)) && Number(P.ref_max) > 0 ? Number(P.ref_max) : 0;
+const VIDEO_REF_FIELD = P.video_ref_max == null ? 'ref_max' : 'video_ref_max';
+// 舊檔 0 表示尚未設定上限。只有新版的影片專用欄明填 0 才表示這個模式不能加掛參考圖。
+const VIDEO_REF_MAX = P.video_ref_max == null ? REF_MAX || null : P.video_ref_max;
+if (P.video_ref_max != null && (!Number.isSafeInteger(VIDEO_REF_MAX) || VIDEO_REF_MAX < 0)) {
+  err('project.video_ref_max', 'video_ref_max 請填非負整數；0 表示不能加掛影片參考圖，省略時沿用 ref_max');
+}
 // 寫在提示詞最後的工具參數：Midjourney 的畫幅、版本、負面詞都寫在提示詞裡（--ar 9:16 --no text）
 /**
  * {ar} 代入的畫幅。Midjourney 的 --ar 只收整數（官方文件：用 139:100，不要寫 1.39:1），
@@ -1921,6 +1937,9 @@ function checkVideoInputs(s, earlier) {
     if (new Set(refs.map((r) => r.asset.trim())).size !== refs.length) err(id, 'video_inputs.references 不可重複掛同一資產');
     if (v.mode === 'reference' && !refs.length) err(id, 'reference 模式至少需掛一份參考素材');
     if (['still', 'reuse'].includes(v.mode) && refs.length) err(id, '後製鏡的素材用途請寫在 post');
+    if (['first_frame', 'first_last', 'reference'].includes(v.mode) && VIDEO_REF_MAX != null && refs.length > VIDEO_REF_MAX) {
+      err(id, 'video_inputs.references 要掛 ' + refs.length + ' 張，超過影片 ' + VIDEO_REF_FIELD + ' ' + VIDEO_REF_MAX + '；請刪減加掛圖。專用首尾幀不計入');
+    }
   }
   if (isStill(s) !== (v.mode === 'still')) err(id, 'video_inputs.mode 與 render 的靜幀設定不相容');
   if (v.mode === 'first_last' && !hasEndFrame(s)) err(id, '首尾幀模式需要可製作的 end 或已定稿的 last.file');
@@ -2178,14 +2197,14 @@ const HAS_VIDEO_NEG = !NO_NEGATIVE && langs.some((l) => pick(P.negative_video, l
 const videoNegative = (shot, l) => joinC([pick(P.negative_global, l), pick(P.negative_video, l), pick(shot.negative, l)], l);
 const keepEnd = (s) => feedsNext.has(s) || langs.some((l) => rawPick(s.end, l));
 /** 有指定收尾就選最貼近成片的可用檔，避免把首段的動作或人聲誤當餘量。 */
-function fittingClip(target) {
-  if (!HAS_CLIP) return undefined;
-  if (target > MAX_CLIP) return null;
-  if (RANGE) {
-    if (target <= RANGE[0]) return RANGE[0];
-    return Math.min(RANGE[1], Math.ceil(target));
+function fittingClip(target, range = RANGE, lengths = CLIPS) {
+  if (!range && !lengths.length) return undefined;
+  if (target > (range ? range[1] : lengths[lengths.length - 1])) return null;
+  if (range) {
+    if (target <= range[0]) return range[0];
+    return Math.min(range[1], Math.ceil(target));
   }
-  return CLIPS.find((c) => c >= target);
+  return lengths.find((c) => c >= target);
 }
 function genLength(s) {
   const d = Number(s.duration) || 0;
@@ -2725,9 +2744,16 @@ if (ep) {
       const src = /尾幀圖/.test(r) ? shotNamed(r, s) : null;
       if (src && !hasEndFrame(src)) hint(id, `refs 的「${r}」不存在：${src.id} 不出尾幀圖（${MODE === 't2v' ? '文字生影片沒有尾幀' : '這一鏡沒有尾幀'}）。要接它的結尾就寫「${src.id} 的最後一幀」，從生成的影片截出來`);
     }
-    if (LIST_NUM && !reusesLast(s) && REF_MAX) {
-      const n = refLabels(s).length;
+    if (!reusesLast(s) && !s.video_inputs?.first?.file && REF_MAX) {
+      const n = refPlan(s).filter((r) => !r.end).length + (s.first_edit ? 1 : 0);
       if (n > REF_MAX) warn(id, `參考圖模式下這一鏡要掛 ${n} 張參考圖，超過工具上限 ${REF_MAX} 張；把背影角色改成 partial 片段、少引用一件道具，或拆成兩鏡`);
+    }
+    if (REF_MAX && hasEndFrame(s) && endMode(s) !== 'existing' && 1 + endRefs(s).length > REF_MAX) {
+      warn(id, '尾幀圖像編輯需掛首幀底圖和狀態圖共 ' + (1 + endRefs(s).length) + ' 張，超過圖像 ref_max ' + REF_MAX);
+    }
+    if (!s.video_inputs && !isStill(s) && MODE === 't2v' && VIDEO_REF_MAX != null &&
+      refPlan(s).length > VIDEO_REF_MAX) {
+      warn(id, '自動影片參考圖 ' + refPlan(s).length + ' 張超過影片 ' + VIDEO_REF_FIELD + ' ' + VIDEO_REF_MAX + '；請用 video_inputs 明列能掛的素材');
     }
     if (s.cut != null && s.cut !== true && s.cut !== false && typeof s.cut !== 'string') warn(id, 'cut 要寫成一句理由（例如「懸念：她看見訊息」）');
     if (s.cut && i === shots.length - 1) hint(id, '最後一鏡本來就是結尾，不用標 cut');
@@ -3439,7 +3465,7 @@ function defaultMergeUse(asset, l) {
 
 function mergeWording(text) {
   // 資料裡可能在 motion、frame 或工具後綴手寫「一鏡到底」。只刪運鏡指令，原聲台詞原封保留。
-  const oneShot = /(?:全程|全段|整段|保持|維持|維持為|以)?(?:單一|單個|单一|单个)?(?:不間斷的?|不中斷的?)?[連连][續续][鏡镜][頭头]|一[鏡镜]到底|(?:全程|全段|整段|中間|中间|中途)?(?:不要|不准|不|無|无)(?:切換[鏡镜][頭头]|切换镜头|切[鏡镜]|剪接點)|\b(?:(?:in|as) )?(?:(?:a |one )?single (?:continuous |unbroken |uninterrupted )?(?:shot|take)|(?:a |one )?(?:continuous|unbroken|uninterrupted) (?:shot|take)|no (?:scene |camera )?cuts?|without (?:any )?(?:scene |camera )?cuts?|do not cut (?:away|between shots))\b/giu;
+  const oneShot = /(?:全程|全段|整段|保持|維持|維持為|以)?(?:單一|單個|单一|单个)?(?:不間斷的?|不中斷的?)?[連连][續续][鏡镜][頭头]|一[鏡镜]到底|(?:全程|全段|整段|中間|中间|中途)?(?:不要|不准|不|無|无)(?:切換[鏡镜][頭头]|切换镜头|切[鏡镜]|剪接點)|\b(?:(?:in|as) )?(?:(?:a |one )?single (?:continuous |unbroken |uninterrupted )?(?:shot|take)|(?:a |one )?(?:continuous|unbroken|uninterrupted) (?:shot|take)|(?:with )?no (?:scene |camera )?cuts?|without (?:any )?(?:scene |camera )?cuts?|do not cut (?:away|between shots))\b/giu;
   return text.split(/(“[^”]*”|"[^"]*")/u).map((part, i) => i % 2 ? part : part.replace(oneShot, '')
     .replace(/([，,。.；;])[ \t]*[，,。.；;]+/gu, '$1').replace(/^[ \t]*[，,。.；;]+[ \t]*/gu, '')).join('').trim();
 }
@@ -3480,9 +3506,13 @@ function mergedPrompt(group, l, template = false) {
   const common = Object.keys(environment[0]).filter((k) => environment.every((e) => e[k] === environment[0][k]));
   const envText = (k, value) => k === 'room' && value ? T[l].sound(value) : value;
   const castLocks = new Map();
-  for (const s of members) for (const e of s.cast || []) {
-    const h = chars.get(e.char);
-    if (h && !castLocks.has(e.char)) castLocks.set(e.char, joinC([tagOf(h.c, h.v, l), lookOf(h.c, h.v, l), pick(h.v.outfit, l), pick(h.v.state, l)], l));
+  for (const e of members[0].cast || []) {
+    if (e.partial) continue;
+    const description = subject(e, members[0], l, false);
+    if (description && members.every(s => {
+      const entry = s.cast?.find(person => person.char === e.char);
+      return entry && !entry.partial && subject(entry, s, l, false) === description;
+    })) castLocks.set(e.char, description);
   }
   const suffix = mergeSuffix(group, l);
   const shared = joinS([cn ? '生成 ' + group.generatedDuration + ' 秒影片，按下列順序拍攝同一場戲的 ' + members.length +
@@ -3497,6 +3527,7 @@ function mergedPrompt(group, l, template = false) {
     const blocking = castInOrder(s).map((e) => {
       const h = chars.get(e.char);
       if (!h) return '';
+      if (!castLocks.has(e.char)) return subject(e, s, l, true, null, { mp: mouthPlan(s), eyes: eyeChangers(s) });
       return joinC([isPartialText(e) ? pick(e.partial, l) : tagOf(h.c, h.v, l), FACINGS[zhOf(e.facing)]?.[l] || pick(e.facing, l),
         pick(e.pos, l), pick(e.gaze, l), pick(e.hands, l), faceFit(e, pick(e.face, l), l, mouthPlan(s), eyeChangers(s))], l);
     });
@@ -3538,13 +3569,14 @@ function buildMergeGroups() {
       continue;
     }
     const members = shots.slice(first, last + 1);
+    if (reusesLast(members[0])) err(where, members[0].id + ' 須從前鏡的實際末幀接續，普通參考圖無法鎖定首格。請保留此鏡獨立生成，從下一個切點開始合併。');
     if (members.some((s) => occupied.has(s.id))) err(where, '合併組範圍重疊；同一鏡只能屬於一組');
     for (const s of members) occupied.add(s.id);
     if (typeof P.video_tool !== 'string' || !P.video_tool.trim() || TL.multi_shot_reference !== true) {
       err(where, '請指定 video_tool 並確認能以文字＋參考圖生成多鏡頭，再設定 tool_limits.multi_shot_reference=true；一般首尾幀模式不支援此組');
     }
     if (members.some((s) => s.scene !== members[0].scene)) err(where, '合併生成不能跨場景；請在換場處拆組');
-    const firstBeat = beatOf(members[0])?.pid;
+    const firstBeat = members.map(s => beatOf(s)?.pid).find(Boolean);
     for (const [j, s] of members.entries()) {
       if (j && ((firstBeat && beatOf(s)?.pid && firstBeat !== beatOf(s).pid) ||
         [s.action, s.continuity, s.transition, s.source, s.post].some((v) => inEitherLanguage(v, TIME_BREAK)))) {
@@ -3566,11 +3598,11 @@ function buildMergeGroups() {
       duration = mergeRound(start + Number(s.duration));
       return { id: s.id, start, end: duration };
     });
-    const generatedDuration = fittingClip(duration);
-    if (!HAS_CLIP || !Number.isFinite(duration) || duration <= 0 || !generatedDuration || generatedDuration > MAX_CLIP) {
-      err(where, '合併成片 ' + duration + ' 秒，沒有可容納的 clip_range／clip_lengths；確認選定工具秒數或縮短此組');
+    const generatedDuration = validMergeClips && fittingClip(duration, mergeRange, orderedMergeLengths);
+    if (!Number.isFinite(duration) || duration <= 0 || !generatedDuration) {
+      err(where, '合併成片 ' + duration + ' 秒，沒有可容納的 ' + (customMergeClips ? 'merge_clip_range／merge_clip_lengths' : 'clip_range／clip_lengths') + '；確認選定模式的秒數或縮短此組');
     }
-    if (!Number.isInteger(REF_MAX) || REF_MAX < 1) err(where, '請填選定影片工具的正整數 ref_max，才能核對整組掛圖上限');
+    if (!Number.isInteger(VIDEO_REF_MAX) || VIDEO_REF_MAX < 1) err(where, '請填選定影片工具的正整數 ' + VIDEO_REF_FIELD + '，才能核對整組掛圖上限');
     const references = g.references === undefined ? inferredMergeReferences(members) : g.references;
     if (!Array.isArray(references) || !references.length || references.some((r) => !isObj(r) ||
       [r.asset, r.file].filter((x) => typeof x === 'string' && x.trim()).length !== 1 || (r.asset != null && r.file != null) ||
@@ -3580,13 +3612,24 @@ function buildMergeGroups() {
       err(where, 'references 至少一張圖，每項只選 asset 或 PNG/JPEG/WebP 圖檔路徑 file，必填 use，可填 name 和 ignore 說明用途');
       continue;
     }
+    for (const [refIndex, ref] of references.entries()) {
+      for (const field of ['name', 'use', 'ignore']) {
+        if (ref[field]) checkFrag(where + '.references[' + refIndex + '].' + field, ref[field]);
+      }
+    }
     const labels = references.map((r) => (r.asset || r.file).trim());
     if (new Set(labels).size !== labels.length) err(where, 'references 同一張參考圖只掛一次，請合併它的用途');
-    if (REF_MAX && references.length > REF_MAX) err(where, '整組參考圖 ' + references.length + ' 張超過 ref_max ' + REF_MAX + '，請挑選必要參考或拆組');
+    if (VIDEO_REF_MAX > 0 && references.length > VIDEO_REF_MAX) err(where, '整組參考圖 ' + references.length + ' 張超過 ' + VIDEO_REF_FIELD + ' ' + VIDEO_REF_MAX + '，請挑選必要參考或拆組');
     if (members.length > 4) warn(where, '合併超過 4 鏡，驗收時逐段核對切點、台詞與連戲；可先拆成兩組');
     if (issues.slice(startIssues).some((issue) => issue.level === '錯誤')) continue;
     const group = { id: g.id, from: g.from, to: g.to, why: g.why, members, segments, references, duration, generatedDuration };
     group.prompts = Object.fromEntries(langs.map((l) => [l, mergedPrompt(group, l)]));
+    group.negativePrompts = NO_NEGATIVE ? {} : Object.fromEntries(langs.map(l => {
+      const exclusions = members.map(s => pick(s.negative, l));
+      const local = exclusions.every(x => x === exclusions[0]) ? [exclusions[0]] :
+        exclusions.map((x, i) => x && segments[i].start + '–' + segments[i].end + 's ' + x);
+      return [l, joinC([...new Set([pick(P.negative_global, l), pick(P.negative_video, l), ...local])], l)];
+    }));
     if (Object.values(group.prompts).some((s) => /\{\{ref:/i.test(s))) {
       err(where, '提示詞中 {{ref:…}} 保留給執行器綁定參考圖，請移除自行填寫的佔位詞');
       continue;
@@ -3988,12 +4031,7 @@ function productionPlan(episode, focusOf, postNote) {
     inputs.forEach((r) => checkDependency(r.taskId));
     add({ id, kind: 'video_t2v', stage: 'video', label: g.id + ' 合併生成', mergeId: g.id, videoTool: P.video_tool, aspect, inputs,
       prompts: g.prompts, referenceTemplates: languageMap((l) => mergedPrompt(g, l, true)),
-      negativePrompts: NO_NEGATIVE ? {} : languageMap((l) => {
-        const exclusions = g.members.map((s) => pick(s.negative, l));
-        const local = exclusions.every((x) => x === exclusions[0]) ? [exclusions[0]] :
-          exclusions.map((x, i) => x && g.segments[i].start + '–' + g.segments[i].end + 's ' + x);
-        return joinC([...new Set([pick(P.negative_global, l), pick(P.negative_video, l), ...local])], l);
-      }),
+      negativePrompts: g.negativePrompts,
       duration: g.generatedDuration, audioPlan: P.audio_plan || null, nativeAudio: NATIVE_SOUND });
     return { id: g.id, from: g.from, to: g.to, why: g.why, video: id, shots: g.segments, duration: g.duration,
       generatedDuration: g.generatedDuration };
@@ -4480,9 +4518,9 @@ const ASSET_CSV = {
 
 const lenText = EP_LEN ? `${EP_LEN[0]} 到 ${EP_LEN[1]} 秒` : '';
 /** 設定表的「參考圖模式」：照正在用的指稱寫法（影片的那一列用 asVideoRefs 包起來）。 */
-function refModeText(rm) {
-  if (rm === '混合') return `混合（外貌照文字完整寫，再標上「${langs.map((l) => T[l].refSee(refToken(1, l)).trim()).join('」「')}」這類編號；有掛圖就照分鏡表列的順序上傳${REF_MAX ? `，一次最多 ${REF_MAX} 張` : ''}，沒掛圖文字也完整）`;
-  if (rm === '參考圖') return `參考圖（提示詞用「${langs.map((l) => refToken(1, l)).join('」「')}」這類編號指向參考圖，每一鏡依分鏡表列的順序上傳${REF_MAX ? `，一次最多 ${REF_MAX} 張` : ''}）`;
+function refModeText(rm, max = REF_MAX) {
+  if (rm === '混合') return `混合（外貌照文字完整寫，再標上「${langs.map((l) => T[l].refSee(refToken(1, l)).trim()).join('」「')}」這類編號；有掛圖就照分鏡表列的順序上傳${max ? `，一次最多 ${max} 張` : ''}，沒掛圖文字也完整）`;
+  if (rm === '參考圖') return `參考圖（提示詞用「${langs.map((l) => refToken(1, l)).join('」「')}」這類編號指向參考圖，每一鏡依分鏡表列的順序上傳${max ? `，一次最多 ${max} 張` : ''}）`;
   return '文字（外貌與造型完整寫進每一鏡的提示詞，參考圖是加強）';
 }
 // 文字生影片的影片提示詞另有寫法（video_ref_mode、video_ref_syntax 和首幀的不一樣）：設定表另列一行，清單標出兩種編號
@@ -4502,8 +4540,10 @@ function toolLimitText() {
   const unset = items((x) => x !== true && x !== false);
   const nums = [
     HAS_CLIP ? `單次秒數 ${RANGE ? `${RANGE[0]} 到 ${RANGE[1]}` : CLIPS.join(' / ')}` : '',
+    customMergeClips && validMergeClips ? '合併生成秒數 ' + (mergeRange ? mergeRange.join(' 到 ') : orderedMergeLengths.join(' / ')) : '',
     Object.keys(LIMITS).length ? '提示詞長度上限' : '',
-    LIST_NUM && REF_MAX ? `參考圖最多 ${REF_MAX} 張` : '',
+    P.video_ref_max != null && REF_MAX ? '圖像參考圖最多 ' + REF_MAX + ' 張' : LIST_NUM && REF_MAX ? `參考圖最多 ${REF_MAX} 張` : '',
+    P.video_ref_max != null ? '影片加掛參考圖最多 ' + VIDEO_REF_MAX + ' 張' : '',
   ].filter(Boolean);
   return [
     ...nums,
@@ -4535,7 +4575,7 @@ if (scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
     ['聲音方案', P.audio_plan ? `${P.audio_plan}${{ 原生音效: '（環境音與音效由影片工具生成，台詞之後另外配音、對口型）', 原生音訊: '（台詞、環境音與音效都由影片工具生成）' }[P.audio_plan] || ''}` : ''],
     ['提示詞語言', langs.map((l) => T[l].name).join('＋')],
     ['參考圖模式', refModeText(RM)],
-    ...(VIDEO_REFS_OWN ? [['影片提示詞的參考圖模式', asVideoRefs(() => refModeText(VRM))]] : []),
+    ...(VIDEO_REFS_OWN ? [['影片提示詞的參考圖模式', asVideoRefs(() => refModeText(VRM, VIDEO_REF_MAX))]] : []),
     ['單次可生成秒數', RANGE ? `${RANGE[0]} 到 ${RANGE[1]}` : CLIPS.length ? CLIPS.join(' / ') : '未填'],
     ...(EP_LEN ? [['單集長度', lenText]] : []),
     ...(P.narration ? [['旁白', P.narration]] : []),
@@ -4979,8 +5019,9 @@ if (ep && !epBlocked) {
   const mergeCsvName = epId + '-merges.csv';
   if (mergeGroups.length) L.push('## 合併生成', '', '以參考圖模式一次生成組內鏡頭。按影片中的實際切點逐鏡驗收，可採用的鏡頭保留，其餘按本表的逐鏡提示詞重生。', '');
   if (mergeGroups.length || fs.existsSync(path.join(outDir, mergeCsvName))) {
+    const negativeLangs = langs.filter(l => mergeGroups.some(g => g.negativePrompts[l]));
     const rows = [['組號', '首鏡', '末鏡', '合併理由', '成片秒數', '建議生成秒數', '預定切點與鏡號', '參考圖與用途（依序上傳）',
-      ...langs.map((l) => '影片提示詞' + langLabel(l)), ...MERGE_MANUAL]];
+      ...langs.map((l) => '影片提示詞' + langLabel(l)), ...negativeLangs.map(l => '負面詞' + langLabel(l)), ...MERGE_MANUAL]];
     for (const g of mergeGroups) {
       const refs = g.references.map((r, i) => (i + 1) + '. ' + (r.asset || r.file) + ' · ' + pick(r.use, HL) +
         (pick(r.ignore, HL) ? '（忽略' + pick(r.ignore, HL) + '）' : ''));
@@ -4988,9 +5029,12 @@ if (ep && !epBlocked) {
       L.push('### ' + g.id + ' · ' + g.from + ' → ' + g.to, '', zhOf(g.why),
         '', '成片 ' + g.duration + ' 秒，建議生成 ' + g.generatedDuration + ' 秒。', '', timeline, '',
         '**影片參考圖與用途（依序上傳）**', '', ...refs, '');
-      for (const l of langs) L.push('合併影片提示詞' + langLabel(l), '', code(g.prompts[l]), '');
+      for (const l of langs) {
+        L.push('合併影片提示詞' + langLabel(l), '', code(g.prompts[l]), '');
+        if (g.negativePrompts[l]) L.push('合併影片負面詞' + langLabel(l), '', code(g.negativePrompts[l]), '');
+      }
       rows.push([g.id, g.from, g.to, zhOf(g.why), g.duration, g.generatedDuration, timeline, refs.join('；'),
-        ...langs.map((l) => g.prompts[l]), ...MERGE_MANUAL.map(() => '')]);
+        ...langs.map((l) => g.prompts[l]), ...negativeLangs.map(l => g.negativePrompts[l] || ''), ...MERGE_MANUAL.map(() => '')]);
     }
     written.push(writeCsv(mergeCsvName, rows, MERGE_CSV));
   }

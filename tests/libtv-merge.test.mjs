@@ -102,6 +102,8 @@ test('en-action compiles a production request with shot-specific compositions in
   fs.writeFileSync(path.join(dir, 'bindings.json'), JSON.stringify(bindings));
   const payload = JSON.parse(execute(script, ['plan.json', 'G01', 'bindings.json']));
   assert.deepEqual(payload.referenceImageNodes, ['i-low-angle', 'i-chase', 'i-final-position']);
+  assert.doesNotMatch(payload.prompt, /\bwith\s*\.|single continuous shot|no scene cuts/i);
+  assert.doesNotMatch(payload.prompt, /round face|large dark eyes/i);
   assert.deepEqual([...payload.prompt.matchAll(/\{\{Node ([^}]+)\}\}/g)].map(m => m[1]), payload.referenceImageNodes);
   assert.equal(payload.params.duration, 4);
   assert.equal(group.duration, 3.5);
