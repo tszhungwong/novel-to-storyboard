@@ -49,7 +49,7 @@ test('H5：space 一字不差的後一個場景，場景定稿圖改成拿前一
   const r = run(t, { editBible: nightScene });
   const md = r.file('settings.md');
   const p = block(md, 'S02　場景定稿圖（由 S01 改）');
-  assert.match(p, /^以 S01 的場景定稿圖為底圖做圖像編輯，空間格局、門窗、家具、陳設與取景都保持不變，只把光線與時間改成：桌上一盞檯燈的暖黃光/);
+  assert.match(p, /^以 圖1（S01 的場景定稿圖）為底圖做圖像編輯，空間格局、門窗、家具、陳設與取景都保持不變，只把光線與時間改成：桌上一盞檯燈的暖黃光/);
   assert.doesNotMatch(p, /老舊公寓的小客廳/); // 不從文字重新生成
   assert.doesNotMatch(p, /陳設的變化/); // 沒有自己的 detail：沿用 S01 的
   assert.match(md, /標題寫「由 X 改」的圖照這裡的順序做/);
@@ -77,15 +77,15 @@ test('H5：機位背景圖寫明和場景定稿圖是同一個空間，並列出
   const r = run(t);
   const md = r.file('EP01-storyboard.md');
   for (const id of ['S01-A', 'S01-B', 'S01-C']) {
-    assert.match(block(md, `${id}　機位背景圖`), /^與 S01 場景定稿圖是同一個空間：拿它當參考圖/);
+    assert.match(block(md, `${id}　機位背景圖`), /^與 圖1（S01 場景定稿圖）是同一個空間：拿它當參考圖/);
     assert.match(md.split(`### ${id}　機位背景圖`)[1].split('```')[0], /參考圖：S01 場景定稿圖/);
   }
   assert.match(md, /先定稿本集設定表裡這個場景的場景定稿圖，再拿它當參考圖生成機位背景圖/);
-  assert.match(r.file('EP01-assets.csv'), /與 S01 場景定稿圖是同一個空間/);
+  assert.match(r.file('EP01-assets.csv'), /與 圖1（S01 場景定稿圖）是同一個空間/);
   // 鏡頭的參考圖清單不變：有機位就只掛機位背景圖
   assert.match(md, /參考圖（依這個順序上傳[^\n]*：1\. C01-a 設定圖；2\. S01-A 機位背景圖；3\. P01 道具圖\n/);
   const en = run(t, { example: 'en-action' });
-  assert.match(block(en.file('EP01-storyboard.md'), 'S01-A　機位背景圖'), /^The same space as the S01 scene master: use it as a reference image/);
+  assert.match(block(en.file('EP01-storyboard.md'), 'S01-A　機位背景圖'), /^The same space as image 1 \(the S01 scene master\): use it as a reference image/);
 });
 
 // ---------- H6：背景的臨時演員 ----------
@@ -300,10 +300,10 @@ test('#52：道具圖的 detail 第一句和 desc 同一個名詞時只留多出
 test('#52：道具狀態圖寫明只改狀態寫到的部位；和 desc 只差中間一段時，寫出改哪一段', (t) => {
   const r = run(t, { editBible: (b) => { b.props[0].states = { 拆開: '一個封口翻起的白色信封', 皺: '一團揉皺的紙' }; } });
   const md = r.file('settings.md');
-  assert.match(block(md, 'P01　道具圖・拆開'), /^以 P01 的道具圖為底圖做圖像編輯，只把「沒有拆開」改成「封口翻起」，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：一個封口翻起的白色信封。$/);
-  assert.match(block(md, 'P01　道具圖・皺'), /^以 P01 的道具圖為底圖做圖像編輯，只改下面這句寫到的部位，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：一團揉皺的紙。$/);
+  assert.match(block(md, 'P01　道具圖・拆開'), /^以 圖1（P01 的道具圖）為底圖做圖像編輯，只把「沒有拆開」改成「封口翻起」，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：一個封口翻起的白色信封。$/);
+  assert.match(block(md, 'P01　道具圖・皺'), /^以 圖1（P01 的道具圖）為底圖做圖像編輯，只改下面這句寫到的部位，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：一團揉皺的紙。$/);
   const en = run(t, { example: 'en-action' });
-  assert.match(block(en.file('settings.md'), 'P01　道具圖・凹痕'), /^Edit the P01 prop image: change only the parts this description mentions and keep everything else \(size, shape, materials, colours and angle\) unchanged\. Result: /);
+  assert.match(block(en.file('settings.md'), 'P01　道具圖・凹痕'), /^Edit image 1 \(the P01 prop image\): change only the parts this description mentions and keep everything else \(size, shape, materials, colours and angle\) unchanged\. Result: /);
   const en2 = run(t, { example: 'en-action', editBible: (b) => { b.props[0].states = { 凹痕: 'a dented pale-blue biscuit tin' }; b.props[0].desc = 'a battered pale-blue biscuit tin'; } });
   assert.match(block(en2.file('settings.md'), 'P01　道具圖・凹痕'), /change only "battered" to "dented"/);
 });

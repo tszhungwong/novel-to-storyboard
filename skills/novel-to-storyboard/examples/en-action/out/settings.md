@@ -15,6 +15,7 @@
 | 聲音方案 | 原生音訊（台詞、環境音與音效都由影片工具生成） |
 | 提示詞語言 | English |
 | 參考圖模式 | 參考圖（提示詞用「image 1」這類編號指向參考圖，每一鏡依分鏡表列的順序上傳，一次最多 10 張） |
+| 影片提示詞的參考圖模式 | 文字（外貌與造型完整寫進每一鏡的提示詞，參考圖是加強） |
 | 單次可生成秒數 | 3 到 10 |
 | 影片提示詞最後的短指令 | a single continuous shot with no scene cuts（Gemini Omni 1.2 Flash 會自己切鏡頭，預設加上；不要就填 "video_suffix": ""） |
 | 聲音的短指令 | no subtitles, no background music（預設加上，配樂剪接時統一鋪；不要就填 "audio_suffix": ""） |
@@ -82,7 +83,7 @@ A girl of about sixteen, round face, chin-length black bob with blunt bangs, lar
 - 驗收重點：臉與體型和 C01-a 對得上，服裝與其他部位只改這個造型指定的地方
 
 ```text
-Edit the C01-a character reference sheet: keep the face and build unchanged; change the look to: an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers, hair and shoulders wet from rain, the right sleeve torn open along the shoulder seam.
+Edit image 1 (the C01-a character reference sheet): keep the face and build unchanged; change the look to: an oversized brick-red hooded sweatshirt, dark denim shorts, white canvas sneakers, hair and shoulders wet from rain, the right sleeve torn open along the shoulder seam.
 ```
 
 ### C01　頭像（畫幅 3:2）
@@ -138,7 +139,7 @@ A battered square pale-blue biscuit tin, about twenty centimetres across, dented
 - 驗收重點：「凹痕」的狀態已到位，其餘部位的形狀、材質與 P01 道具底圖對得上
 
 ```text
-Edit the P01 prop image: change only the parts this description mentions and keep everything else (size, shape, materials, colours and angle) unchanged. Result: a freshly dented battered pale-blue biscuit tin.
+Edit image 1 (the P01 prop image): change only the parts this description mentions and keep everything else (size, shape, materials, colours and angle) unchanged. Result: a freshly dented battered pale-blue biscuit tin.
 ```
 
 ## 進度紀錄

@@ -43,13 +43,13 @@
 中文
 
 ```text
-與 S01 場景定稿圖是同一個空間：拿它當參考圖，牆面、門窗、家具與陳設的樣子和材質都照它，只換成這個機位看到的方向與取景。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，吊燈的水晶串在光下閃著細小的光點，桌上擺著高腳杯與白色餐巾。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。純背景空景照片，取景比這個機位的鏡頭略寬，前後景都清楚，平視角度。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+與 圖1（S01 場景定稿圖）是同一個空間：拿它當參考圖，牆面、門窗、家具與陳設的樣子和材質都照它，只換成這個機位看到的方向與取景。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，吊燈的水晶串在光下閃著細小的光點，桌上擺著高腳杯與白色餐巾。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。純背景空景照片，取景比這個機位的鏡頭略寬，前後景都清楚，平視角度。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 English
 
 ```text
-The same space as the S01 scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, chandelier crystals glinting with tiny points of light, stemware and white napkins set on the tables. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Empty background plate photo, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, eye-level shot. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+The same space as image 1 (the S01 scene master): use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, chandelier crystals glinting with tiny points of light, stemware and white napkins set on the tables. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Empty background plate photo, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, eye-level shot. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 ### S01-B　機位背景圖（畫幅 9:16）
@@ -61,13 +61,13 @@ The same space as the S01 scene master: use it as a reference image and keep its
 中文
 
 ```text
-與 S01 場景定稿圖是同一個空間：拿它當參考圖，牆面、門窗、家具與陳設的樣子和材質都照它，只換成這個機位看到的方向與取景。敞開的雙開木門，門外是深紅地毯的走廊，門框是深色的實木，黃銅把手磨得發亮，走廊牆上有一排壁燈。吊燈的暖黃光從上方照下，門外的走廊偏暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。純背景空景照片，取景比這個機位的鏡頭略寬，前後景都清楚，平視角度，中長焦鏡頭，約 85mm。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+與 圖1（S01 場景定稿圖）是同一個空間：拿它當參考圖，牆面、門窗、家具與陳設的樣子和材質都照它，只換成這個機位看到的方向與取景。敞開的雙開木門，門外是深紅地毯的走廊，門框是深色的實木，黃銅把手磨得發亮，走廊牆上有一排壁燈。吊燈的暖黃光從上方照下，門外的走廊偏暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。純背景空景照片，取景比這個機位的鏡頭略寬，前後景都清楚，平視角度，中長焦鏡頭，約 85mm。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 English
 
 ```text
-The same space as the S01 scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The open double wooden doors and the deep red carpeted corridor beyond, dark solid-wood door frames, brass handles polished bright with use, a row of wall sconces along the corridor. Warm chandelier light from above, the corridor beyond the doors darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Empty background plate photo, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, eye-level shot, 85mm lens. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+The same space as image 1 (the S01 scene master): use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The open double wooden doors and the deep red carpeted corridor beyond, dark solid-wood door frames, brass handles polished bright with use, a row of wall sconces along the corridor. Warm chandelier light from above, the corridor beyond the doors darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Empty background plate photo, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, eye-level shot, 85mm lens. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 ## 精簡表
@@ -139,7 +139,7 @@ The same space as the S01 scene master: use it as a reference image and keep its
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以這一鏡的首幀圖為底圖：先照「緩慢推近」之後的取景裁切放大，保留原圖的細節，不要重新構圖；再做圖像編輯，沒有提到的部分保持不變。結束時的畫面：取景推近到她的臉與肩膀，栗色大波浪長髮的年輕女子下巴抬得更高，冷笑更明顯。
+以圖1（這一鏡的首幀圖）為底圖：先照「緩慢推近」之後的取景裁切放大，保留原圖的細節，不要重新構圖；再做圖像編輯，沒有提到的部分保持不變。結束時的畫面：取景推近到她的臉與肩膀，栗色大波浪長髮的年輕女子下巴抬得更高，冷笑更明顯。
 ```
 
 影片提示詞（中文）
@@ -157,7 +157,7 @@ Medium close-up, framed from the chest up, over-the-shoulder shot, 85mm lens. A 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Crop and enlarge the first-frame image of this shot to the framing after the camera move (slow push-in), keeping the original detail rather than recomposing; then edit it, keeping everything not mentioned here unchanged. End state: the framing has pushed in to her face and shoulders; the young woman with long chestnut waves has her chin raised higher, the sneer more pronounced.
+Crop and enlarge image 1 (the first-frame image of this shot) to the framing after the camera move (slow push-in), keeping the original detail rather than recomposing; then edit it, keeping everything not mentioned here unchanged. End state: the framing has pushed in to her face and shoulders; the young woman with long chestnut waves has her chin raised higher, the sneer more pronounced.
 ```
 
 影片提示詞（English）
@@ -190,7 +190,7 @@ The young woman with long chestnut waves lifts her chin a little higher and look
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以這一鏡的首幀圖為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：附近的幾個賓客轉頭看著她們，栗色大波浪長髮的年輕女子把重心換到了一隻腳上。
+以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：附近的幾個賓客轉頭看著她們，栗色大波浪長髮的年輕女子把重心換到了一隻腳上。
 ```
 
 影片提示詞（中文）
@@ -208,7 +208,7 @@ Full shot, full body in frame, over-the-shoulder shot, wide-angle 24mm lens, the
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: a few guests nearby have turned to watch the two women; the young woman with long chestnut waves has shifted her weight onto one hip.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: a few guests nearby have turned to watch the two women; the young woman with long chestnut waves has shifted her weight onto one hip.
 ```
 
 影片提示詞（English）
@@ -326,7 +326,7 @@ The young woman with long chestnut waves curls one corner of her mouth and flick
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以這一鏡的首幀圖為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：翻領尖的酒珠已落下，在下半幅的白布接出一小片淡金色濕痕，仍可看見濕痕的下緣。
+以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：翻領尖的酒珠已落下，在下半幅的白布接出一小片淡金色濕痕，仍可看見濕痕的下緣。
 ```
 
 影片提示詞（中文）
@@ -344,7 +344,7 @@ The tip of the right lapel (colours and textures as in image 1) on a white wool 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: the drop has fallen from the lapel tip and joined a pale gold patch on the white wool in the lower half of frame; the lower edge of the patch stays in view.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: the drop has fallen from the lapel tip and joined a pale gold patch on the white wool in the lower half of frame; the lower edge of the patch stays in view.
 ```
 
 影片提示詞（English）
@@ -374,7 +374,7 @@ A bead of champagne slides off the right lapel tip onto the jacket front below; 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以這一鏡的首幀圖為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：黑色及肩直髮的高瘦女子的下巴稍抬，雙眼直視畫外右側，眉頭平展。
+以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：黑色及肩直髮的高瘦女子的下巴稍抬，雙眼直視畫外右側，眉頭平展。
 ```
 
 影片提示詞（中文）
@@ -392,7 +392,7 @@ A woman of about twenty-eight (as in image 1) (face as in image 2), oval face, s
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: The tall slim woman with straight shoulder-length black hair holds her chin slightly raised, eyes fixed offscreen right, brows level.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: The tall slim woman with straight shoulder-length black hair holds her chin slightly raised, eyes fixed offscreen right, brows level.
 ```
 
 影片提示詞（English）
@@ -428,7 +428,7 @@ The tall slim woman with straight shoulder-length black hair holds her gaze on t
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以這一鏡的首幀圖為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：戴細框眼鏡的灰髮中年男子站在畫面中央偏右，面對左前景的女子，雙手已交疊在腰前。栗色大波浪長髮的年輕女子在他右後方，臉與胸前的空杯露在他的輪廓之外。
+以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：戴細框眼鏡的灰髮中年男子站在畫面中央偏右，面對左前景的女子，雙手已交疊在腰前。栗色大波浪長髮的年輕女子在他右後方，臉與胸前的空杯露在他的輪廓之外。
 ```
 
 影片提示詞（中文）
@@ -446,7 +446,7 @@ A woman of about twenty-five (as in image 2), pointed chin, long chestnut waves 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: The grey-haired man in thin-framed glasses stands just right of centre, facing the woman in the left foreground with his hands folded at his waist. Behind and to his screen right, the young woman with long chestnut waves and the empty flute at her chest are clear of his silhouette.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: The grey-haired man in thin-framed glasses stands just right of centre, facing the woman in the left foreground with his hands folded at his waist. Behind and to his screen right, the young woman with long chestnut waves and the empty flute at her chest are clear of his silhouette.
 ```
 
 影片提示詞（English）
@@ -484,7 +484,7 @@ The young woman with long chestnut waves holds a three-quarter angle toward the 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以這一鏡的首幀圖為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：戴細框眼鏡的灰髮中年男子已彎腰，朝著左前景白西裝的肩背。他右後方的栗髮女子仍站直，右手的空杯停在胸前，杯緣露在他肩線外。
+以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：戴細框眼鏡的灰髮中年男子已彎腰，朝著左前景白西裝的肩背。他右後方的栗髮女子仍站直，右手的空杯停在胸前，杯緣露在他肩線外。
 ```
 
 影片提示詞（中文）
@@ -502,7 +502,7 @@ Medium shot, framed from the waist up, over-the-shoulder shot, standard 50mm len
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: The grey-haired man in thin-framed glasses holds his bow toward the white jacket shoulder in the left foreground. The chestnut-haired woman stands upright behind him on screen right, her right hand holding the empty flute at her chest, its rim clear of his shoulder.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: The grey-haired man in thin-framed glasses holds his bow toward the white jacket shoulder in the left foreground. The chestnut-haired woman stands upright behind him on screen right, her right hand holding the empty flute at her chest, its rim clear of his shoulder.
 ```
 
 影片提示詞（English）
@@ -536,7 +536,7 @@ The grey-haired middle-aged man in thin-framed glasses faces the woman at the do
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以這一鏡的首幀圖為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：黑色及肩直髮的高瘦女子下巴微抬，視線定在畫外右側拿空杯的栗髮女子身上。
+以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：黑色及肩直髮的高瘦女子下巴微抬，視線定在畫外右側拿空杯的栗髮女子身上。
 ```
 
 影片提示詞（中文）
@@ -554,7 +554,7 @@ A woman of about twenty-eight (as in image 1) (face as in image 2), oval face, s
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: The tall slim woman with straight shoulder-length black hair holds her chin slightly raised, eyes fixed on the chestnut-haired woman with the empty glass offscreen right.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: The tall slim woman with straight shoulder-length black hair holds her chin slightly raised, eyes fixed on the chestnut-haired woman with the empty glass offscreen right.
 ```
 
 影片提示詞（English）
@@ -586,7 +586,7 @@ The tall slim woman with straight shoulder-length black hair lifts her chin. Her
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
 
 ```text
-以這一鏡的首幀圖為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：栗色大波浪長髮的年輕女子嘴角向下，嘴唇微張。她的右手指節停在胸前的杯柄上，透明的空杯腹與嘴角仍同框，身後的賓客望著她。
+以圖1（這一鏡的首幀圖）為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：栗色大波浪長髮的年輕女子嘴角向下，嘴唇微張。她的右手指節停在胸前的杯柄上，透明的空杯腹與嘴角仍同框，身後的賓客望著她。
 ```
 
 影片提示詞（中文）
@@ -604,7 +604,7 @@ A woman of about twenty-five (as in image 1) (face as in image 2), pointed chin,
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: The young woman with long chestnut waves holds her lips slightly parted, the corners turned down. Her right fingers stay frozen around the stem at her chest, the empty glass bowl and the corners of her mouth both in frame. The guests behind her are watching.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: The young woman with long chestnut waves holds her lips slightly parted, the corners turned down. Her right fingers stay frozen around the stem at her chest, the empty glass bowl and the corners of her mouth both in frame. The guests behind her are watching.
 ```
 
 影片提示詞（English）

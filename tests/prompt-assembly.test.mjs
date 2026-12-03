@@ -604,7 +604,7 @@ test('參照標放在第一句後面：英文的第一句是「名詞 with 修�
 test('造型的設定圖從第一個造型改：改到頭髮時不再要求髮型不變', (t) => {
   // live-action 的 C01-b 只改衣服：臉、髮型與體型都不變
   const a = run(t, { example: 'live-action' });
-  assert.match(a.file('settings.md'), /以 C01-a 的定妝照為底圖做圖像編輯，臉、髮型與體型保持不變/);
+  assert.match(a.file('settings.md'), /以 圖1（C01-a 的定妝照）為底圖做圖像編輯，臉、髮型與體型保持不變/);
   // 狀態加了濕髮：只留臉與體型
   const b = run(t, {
     example: 'live-action',
@@ -613,9 +613,9 @@ test('造型的設定圖從第一個造型改：改到頭髮時不再要求髮�
       v.state = { zh: `${v.state.zh}，一縷濕髮貼在右臉頰上`, en: `${v.state.en}, a damp strand of hair stuck to her right cheek` };
     },
   });
-  assert.match(b.file('settings.md'), /以 C01-a 的定妝照為底圖做圖像編輯，臉與體型保持不變/);
-  assert.match(b.file('settings.md'), /Edit the C01-a costume test photos: keep the face and build unchanged/);
+  assert.match(b.file('settings.md'), /以 圖1（C01-a 的定妝照）為底圖做圖像編輯，臉與體型保持不變/);
+  assert.match(b.file('settings.md'), /Edit image 1 \(the C01-a costume test photos\): keep the face and build unchanged/);
   // en-action 的 C01-b 淋濕了頭髮
   const c = run(t, { example: 'en-action' });
-  assert.match(c.file('settings.md'), /Edit the C01-a character reference sheet: keep the face and build unchanged/);
+  assert.match(c.file('settings.md'), /Edit image 1 \(the C01-a character reference sheet\): keep the face and build unchanged/);
 });

@@ -47,7 +47,8 @@ test('單首幀可保留另製的尾圖，影片只用列出的素材', (t) => {
   assert.deepEqual(clip.inputs.map((i) => i.role), ['first_frame', 'reference']);
   assert.deepEqual(clip.inputs[1].use, { zh: '鎖杯口形狀' });
   assert.match(clip.prompts.zh, /最後人物把右手穩穩停在櫃檯上/);
-  assert.match(clip.prompts.zh, /外部制作圖只用於鎖杯口形狀/);
+  assert.match(clip.prompts.zh, /圖1只用於鎖杯口形狀/);
+  assert.doesNotMatch(clip.prompts.zh, /外部制作圖只用於/);
   assert.match(result.out('EP01-storyboard.md'), /影片輸入｜單首幀.*鎖杯口形狀/u);
   assert.match(result.out('EP01-shots.csv'), /"影片輸入模式","影片掛圖與用途"/u);
 });

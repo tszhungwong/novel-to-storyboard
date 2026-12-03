@@ -107,6 +107,7 @@ node --test
 - `refs-t2v.test.mjs`：參考圖的指稱（混合模式標在哪裡、局部入鏡、影子的輪廓參照、`refs` 去重）、文字生影片（t2v）的做法、結束狀態的參考圖。
 - `workflow-checks.test.mjs`：分集表的 `source_type`、一場一場寫的途中不叫人補鏡頭、usage 說明。
 - `prompt-interactions.test.mjs`：上面幾項之間的交互：t2v 的表情子句、眼睛按人判斷、拉遠露出的人、驗收重點、影片的參考圖寫法（`video_ref_mode`）等。
+- `reference-citations.test.mjs`：掛上去的每份素材都要在提示詞裡被指名：逐鏡影片加掛的圖寫圖號（文字模式用 `name`）、製作清單頂層的 `referenceTemplates` 涵蓋每張編號素材，以及 `prepare_libtv_prompt.mjs` 換成 LibTV 節點時的各種拒絕情況。
 - `hook.test.mjs`：自動檢查的 hook：只檢查改到的那一集、改了 bible.json 時連帶檢查最近改過的幾集、沒問題時不出聲、同樣的錯誤只列一次、時間上限、Codex 的 apply_patch。
 - `docs-sync.test.mjs`：`references/fields-bible.md`、`fields-shots.md` 的欄位與 `vocab.md` 的用詞表和腳本認得的一致；只改了一邊會失敗。
 - `examples.test.mjs`：每個範例重新產生一次，和 repo 裡的 `out/` 比對。改了腳本卻沒重跑範例，這裡會失敗：照上一節的指令重跑，再把 `out/` 一起提交。

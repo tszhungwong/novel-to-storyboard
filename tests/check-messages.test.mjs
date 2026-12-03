@@ -276,6 +276,12 @@ const CASES = [
   },
   { name: '參考圖超過工具一次能掛的張數', bible: (b) => { b.project.ref_max = 1; }, expect: [/這一鏡要掛 \d+ 張參考圖，超過工具上限 1 張/] },
   {
+    name: '影片參考圖用文字模式，加掛的圖沒填 name',
+    bible: (b) => { b.project.video_ref_mode = '文字'; },
+    ep: (e) => { shot(e, '002').video_inputs = { mode: 'first_frame', first: { use: '起始構圖' }, references: [{ asset: 'C01 頭像', use: '眼型與髮型' }] }; },
+    expect: [/影片參考圖模式是「文字」.*C01 頭像 沒填 name/],
+  },
+  {
     name: 'cut：寫錯型別、標在最後一鏡；有切點時分鏡表列出建議切點',
     ep: (e) => { shot(e, '003').cut = 5; shot(e, '008').cut = '結尾'; shot(e, '004').cut = '懸念：門開了'; },
     expect: [/\[警告\] EP01-003：cut 要寫成一句理由/, /EP01-008：最後一鏡本來就是結尾，不用標 cut/],

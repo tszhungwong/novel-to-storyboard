@@ -369,7 +369,7 @@ test('19：video_ref_syntax、video_ref_mode 只用在 t2v 的影片提示詞，
   assert.match(sectionOf(mix.md, 'EP01-004'), /- 參考圖（依這個順序上傳，提示詞裡的「@图片N」就是第 N 張）：1\. /);
 
   const i2v = run(t, { editBible: (b) => { Object.assign(b.project, { video_ref_mode: '參考圖' }); } });
-  assert.match(i2v.checks, /video_ref_mode、video_ref_syntax 只給文字生影片/);
+  assert.match(i2v.checks, /video_ref_mode、video_ref_syntax 只給會指稱參考圖的影片提示詞用/);
   const bad = run(t, { editBible: (b) => { Object.assign(b.project, { video_mode: 't2v', video_ref_mode: '圖片' }); } });
   assert.match(bad.checks, /video_ref_mode 請填「混合」「參考圖」或「文字」/);
 });

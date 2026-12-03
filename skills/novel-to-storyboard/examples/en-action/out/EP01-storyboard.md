@@ -39,7 +39,7 @@
 - 驗收重點：固定陳設與場景定稿圖對得上，門窗、取景方向和主光符合此機位，背景清楚且無人
 
 ```text
-The same space as the S01 scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. Two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt, awning fringes dripping, plastic stools stacked beside the carts, puddles catching the bulb light. Warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+The same space as image 1 (the S01 scene master): use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. Two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt, awning fringes dripping, plastic stools stacked beside the carts, puddles catching the bulb light. Warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### S01-B　機位背景圖（畫幅 16:9）
@@ -49,7 +49,7 @@ The same space as the S01 scene master: use it as a reference image and keep its
 - 驗收重點：固定陳設與場景定稿圖對得上，門窗、取景方向和主光符合此機位，背景清楚且無人
 
 ```text
-The same space as the S01 scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The side of a food cart with a canvas awning, warm bulbs behind, the cart's steel counter dented and dulled with grease, a coil of extension cord hanging on a hook. Warm bulbs glowing behind the awning, a red neon glow reflected on the wet ground, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, eye-level shot. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+The same space as image 1 (the S01 scene master): use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The side of a food cart with a canvas awning, warm bulbs behind, the cart's steel counter dented and dulled with grease, a coil of extension cord hanging on a hook. Warm bulbs glowing behind the awning, a red neon glow reflected on the wet ground, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, eye-level shot. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### S01-C　機位背景圖（畫幅 16:9）
@@ -59,7 +59,7 @@ The same space as the S01 scene master: use it as a reference image and keep its
 - 驗收重點：固定陳設與場景定稿圖對得上，門窗、取景方向和主光符合此機位，背景清楚且無人
 
 ```text
-The same space as the S01 scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections, a rusted axle and spokes, crushed paper cups on the asphalt. A strip of red neon reflected on the asphalt in the foreground, the underside of the cart in deep shadow, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, ground-level camera. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+The same space as image 1 (the S01 scene master): use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position. The dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections, a rusted axle and spokes, crushed paper cups on the asphalt. A strip of red neon reflected on the asphalt in the foreground, the underside of the cart in deep shadow, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus, ground-level camera. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ## 精簡表
@@ -145,7 +145,7 @@ A pair of white canvas sneakers and bare shins (colours and textures as in image
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: the sneakers have left through the right edge of the frame, ripples spreading in the puddle.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: the sneakers have left through the right edge of the frame, ripples spreading in the puddle.
 ```
 
 影片提示詞
@@ -176,7 +176,7 @@ The girl with the short black bob from image 1, seen from behind, in the centre 
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: the girl with the short black bob is farther down the lane and smaller in the frame.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: the girl with the short black bob is farther down the lane and smaller in the frame.
 ```
 
 影片提示詞
@@ -209,7 +209,7 @@ The girl with the short black bob from image 1, in profile, facing frame right, 
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Crop and enlarge the first-frame image of this shot to the framing after the camera move (gentle handheld push-in), keeping the original detail rather than recomposing; then edit it, keeping everything not mentioned here unchanged. End state: the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right.
+Crop and enlarge image 1 (the first-frame image of this shot) to the framing after the camera move (gentle handheld push-in), keeping the original detail rather than recomposing; then edit it, keeping everything not mentioned here unchanged. End state: the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right.
 ```
 
 影片提示詞
@@ -242,7 +242,7 @@ The tall man in the green raincoat from image 1 (face as in image 2), facing the
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: the tall man in the green raincoat has his mouth closed and his head tilted down. The red hood stretches taut from his right fist toward the lower right edge.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: the tall man in the green raincoat has his mouth closed and his head tilted down. The red hood stretches taut from his right fist toward the lower right edge.
 ```
 
 影片提示詞
@@ -306,7 +306,7 @@ The tall man in the green raincoat from image 1, about 185 cm tall, in profile, 
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: both figures hold still; the tall man in the green raincoat has lowered his right arm.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: both figures hold still; the tall man in the green raincoat has lowered his right arm.
 ```
 
 影片提示詞
@@ -340,7 +340,7 @@ A freshly dented battered pale-blue biscuit tin (image 2) lying flat on the wet 
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Crop and enlarge the first-frame image of this shot to the framing after the camera move (slow push-in), keeping the original detail rather than recomposing; then edit it, keeping everything not mentioned here unchanged. End state: the framing is slightly tighter on the tin, a bead of water running across its lid.
+Crop and enlarge image 1 (the first-frame image of this shot) to the framing after the camera move (slow push-in), keeping the original detail rather than recomposing; then edit it, keeping everything not mentioned here unchanged. End state: the framing is slightly tighter on the tin, a bead of water running across its lid.
 ```
 
 影片提示詞
@@ -374,7 +374,7 @@ The tall man in the green raincoat from image 1, three-quarter view, facing fram
 尾幀提示詞（拿首幀圖做圖像編輯）
 
 ```text
-Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light.
+Edit image 1 (the first-frame image of this shot) and keep everything not mentioned here unchanged. End state: the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light.
 ```
 
 影片提示詞

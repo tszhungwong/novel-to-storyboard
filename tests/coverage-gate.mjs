@@ -11,8 +11,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
-// 真的測不到的檢查：寫訊息開頭的一段字，並說明為什麼。目前沒有
-const ALLOW = [];
+// 真的測不到的檢查：寫訊息開頭的一段字，並說明為什麼。
+const ALLOW = [
+  // 提示詞組合本來就替每張掛上的圖寫圖號；這一關防的是之後改壞組合程式碼，分鏡資料觸發不了。
+  // reference-citations.test.mjs 改用綁定腳本驗證同一套「每張都要被指到」的規則。
+  { text: 'err(g.id, g.msg)', why: '引用缺漏的防呆，資料無法觸發' },
+];
 
 const covDir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-cov-'));
 try {
