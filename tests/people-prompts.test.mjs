@@ -348,11 +348,11 @@ test('造型變體改了頭髮時，底圖不寫「髮型保持不變」', (t) =
     editBible: (b) => { char(b, 'C01').variants[1].state = { zh: '白色西裝的前襟被香檳潑濕，一縷濕髮貼在臉頰上', en: 'the front of the white jacket soaked with champagne, a damp strand of hair stuck to her cheek' }; },
   }).file('settings.md');
   const zh = s.split('### C01-b　設定圖')[1].split('```text\n')[1].split('\n```')[0];
-  assert.match(zh, /以 C01-a 的定妝照為底圖做圖像編輯，臉與體型保持不變，造型改成：/);
+  assert.match(zh, /以 圖1（C01-a 的定妝照）為底圖做圖像編輯，臉與體型保持不變，造型改成：/);
   assert.match(s.split('### C01-b　設定圖')[1].split('```text\n')[2].split('\n```')[0], /keep the face and build unchanged/);
   const dry = run(t, {
     example: 'live-action',
     editBible: (b) => { char(b, 'C01').variants[1].state = { zh: '白色西裝的前襟被香檳潑濕', en: 'the front of the white jacket soaked with champagne' }; },
   }).file('settings.md');
-  assert.match(dry, /以 C01-a 的定妝照為底圖做圖像編輯，臉、髮型與體型保持不變/);
+  assert.match(dry, /以 圖1（C01-a 的定妝照）為底圖做圖像編輯，臉、髮型與體型保持不變/);
 });

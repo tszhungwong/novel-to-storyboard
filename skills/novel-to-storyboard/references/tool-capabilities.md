@@ -27,7 +27,7 @@
 
 確認這種組合可用後，在本集採用的工具設定明填 `tool_limits.multi_shot_reference: true`、`video_tool`、圖數上限及支援秒數。影片圖數可另填 `video_ref_max`，沒填就沿用 `ref_max`。多鏡頭模式的秒數和逐鏡不同時，擇一填 `merge_clip_range` 或 `merge_clip_lengths`；未另設時沿用 `clip_range` 或 `clip_lengths`。例如首幀模式支援 4、6、8 秒，多參考模式只支援 8 秒，請分別填 `"clip_lengths": [4, 6, 8]` 與 `"merge_clip_lengths": [8]`。逐鏡預設可繼續用 `i2v`。
 
-LibTV 用 `search_models` 查模型，`get_model` 讀取當前 `inputContract`。全能參考要有 `parameterSchemas.reference`，用該模式的時長、畫幅及其他可選規格填 `generate_video.params`。畫布連線與提示詞中的節點引用要逐一對應，見[在 LibTV 綁定參考圖](prompt-writing.md#在-libtv-綁定參考圖)。若確認需固定兩張不同的首尾幀，改獨立使用該模型支援的 `interpolate` 與幀角色。
+LibTV 用 `search_models` 查模型，`get_model` 讀取當前 `inputContract`。全能參考要有 `parameterSchemas.reference`，用該模式的時長、畫幅及其他可選規格填 `generate_video.params`。畫布連線與提示詞中的節點引用要逐一對應，首幀、尾幀、資產改圖與逐鏡影片也一樣，見[在 LibTV 綁定參考圖](prompt-writing.md#在-libtv-綁定參考圖)。若確認需固定兩張不同的首尾幀，改獨立使用該模型支援的 `interpolate` 與幀角色。
 
 ## 影片工具
 
@@ -92,7 +92,7 @@ LibTV 用 `search_models` 查模型，`get_model` 讀取當前 `inputContract`�
 
 ### 參考圖模式的設定
 
-`ref_mode`、`ref_syntax` 與 `ref_max` 依圖像工具設定。逐鏡 `t2v` 自動整理掛圖或製作 `merges` 合併段時，照影片工具填 `video_ref_mode` 與 `video_ref_syntax`，未填沿用首幀寫法。逐鏡自行列入 `video_inputs.references` 的圖以資產名交代用途。影片加掛圖數另有上限時填 `video_ref_max`，例如 FLUX 設 `ref_max: 10`、Gemini 設 `video_ref_max: 6`。專用首幀、尾幀使用各自的輸入欄位；同一張圖改為合併段的參考圖時，計入影片圖數。工具列出「素材總數」時，應確認其中可用的圖數。指稱語法依查證時的官方文件，介面版本可能不同，第一次用先確認編號有被認出來。
+`ref_mode`、`ref_syntax` 與 `ref_max` 依圖像工具設定。逐鏡 `t2v` 自動整理掛圖、逐鏡明填 `video_inputs.references` 或製作 `merges` 合併段時，照影片工具填 `video_ref_mode` 與 `video_ref_syntax`，未填沿用首幀寫法。逐鏡加掛的圖依序從 1 起編號，專用首尾幀不計，提示詞用圖號交代每張的用途；文字模式改用 `name`。影片加掛圖數另有上限時填 `video_ref_max`，例如 FLUX 設 `ref_max: 10`、Gemini 設 `video_ref_max: 6`。專用首幀、尾幀使用各自的輸入欄位；同一張圖改為合併段的參考圖時，計入影片圖數。工具列出「素材總數」時，應確認其中可用的圖數。指稱語法依查證時的官方文件，介面版本可能不同，第一次用先確認編號有被認出來。
 
 | 工具 | `ref_mode` | `ref_syntax` | `ref_max` |
 |---|---|---|---|

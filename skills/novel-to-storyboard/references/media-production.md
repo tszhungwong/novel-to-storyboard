@@ -25,12 +25,14 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 |---|---|
 | `image` | 全新圖用圖像生成。有 `reference` 輸入時，使用能接收這些圖片的生成或編輯工具，按清單順序掛圖。 |
 | `image_edit` | 以 `source` 為底圖，按 `editMode` 執行局部編輯、裁切或擴圖。首幀派生使用較早鏡頭的已確認首幀，尾幀編輯使用本鏡首幀。按每項輸入的 `use`、`ignore` 限定參考用途。結尾才出現的狀態圖在尾幀階段加入。 |
-| `video_i2v`、`video_t2v` | 用已選影片工具。按 `inputs` 的角色與順序掛 `first_frame`、`last_frame` 或 `reference`，按各項的 `use` 核對用途。若有 `sourceFile`，先綁定該定稿。核對所選模型接受整組輸入後再建連線。 |
+| `video_i2v`、`video_t2v` | 用已選影片工具。按 `inputs` 的角色與順序掛 `first_frame`、`last_frame` 或 `reference`，按各項的 `use` 核對用途。`reference` 依出現順序就是提示詞的圖號，專用首尾幀不編號。若有 `sourceFile`，先綁定該定稿。核對所選模型接受整組輸入後再建連線。 |
 | `extract_last_frame` | 執行 `extract 任務ID`，逐幀解碼上一段完成影片並保存最後顯示的一幀。需要支援該來源編碼及 PNG 輸出的 FFmpeg，可用 `FFMPEG_PATH` 指定程式。 |
 | `still_post` | 用可用的本機剪輯或合成工具，照 `render`、`camera`、`instructions` 和時長製成片段並驗收。 |
 | `external` 或 `needs_file` | 核對已有素材後 `bind`；缺少檔案時記下具體任務 ID 和用途。 |
 
 所有命令均為 `node run_production.mjs 清單路徑 命令 [參數] [--goal ...] [--shots ...]`。同一輪沿用選定範圍。預設狀態目錄是清單路徑加 `.run`。同一清單若要保留不同服務或不同渲染版本，分別給 `--state-dir 目錄`，並在交付說明標明採用的版本。寫入期間另個程序如遇鎖定，等現有命令退出再讀；異常退出留下的鎖包含主機和 PID，可於確認該程序已終止後移除。
+
+平台以畫布節點引用圖片時（例如 LibTV），用清單頂層的 `referenceTemplates` 換成節點：`node prepare_libtv_prompt.mjs 清單路徑 任務ID bindings.json --lang zh` 輸出已換好 `{{Node}}` 的提示詞與依圖號排列的節點，見 `prompt-writing.md`「在 LibTV 綁定參考圖」。
 
 若選定入口只接收一般圖片附件，按清單順序加圖，並在提示詞明寫哪張控制起點、哪張控制終點。驗收時實際檢查第一幀、動作中段與最後一幀。若交付要求精確鎖定端點，需選用有專用端點欄位的模式，或驗收輸出與定稿圖的差異。
 

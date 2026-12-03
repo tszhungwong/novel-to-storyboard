@@ -111,11 +111,11 @@ A woman of about twenty-eight, oval face, straight shoulder-length black hair tu
 - 驗收重點：臉與體型和 C01-a 對得上，服裝與其他部位只改這個造型指定的地方
 
 ```text
-以 C01-a 的定妝照為底圖做圖像編輯，臉、髮型與體型保持不變，造型改成：白色羊毛西裝外套與同色西裝褲，裡面是黑色絲質上衣，黑色尖頭低跟鞋，淡金色酒漬只在右翻領與正下方的前襟，白色羊毛在濕邊處顏色較深。
+以 圖1（C01-a 的定妝照）為底圖做圖像編輯，臉、髮型與體型保持不變，造型改成：白色羊毛西裝外套與同色西裝褲，裡面是黑色絲質上衣，黑色尖頭低跟鞋，淡金色酒漬只在右翻領與正下方的前襟，白色羊毛在濕邊處顏色較深。
 ```
 
 ```text
-Edit the C01-a costume test photos: keep the face, hairstyle and build unchanged; change the look to: a white wool suit jacket and matching trousers over a black silk top, black pointed low heels, a faint gold champagne stain confined to the right lapel and the jacket front immediately below it, the white wool darker at the wet edge.
+Edit image 1 (the C01-a costume test photos): keep the face, hairstyle and build unchanged; change the look to: a white wool suit jacket and matching trousers over a black silk top, black pointed low heels, a faint gold champagne stain confined to the right lapel and the jacket front immediately below it, the white wool darker at the wet edge.
 ```
 
 ### C01　頭像（畫幅 3:2）
@@ -231,9 +231,9 @@ A tall flute half full of champagne, thin clear glass, a long slender stem, a fa
 - 驗收重點：「空」的狀態已到位，其餘部位的形狀、材質與 P01 道具底圖對得上
 
 ```text
-以 P01 的道具照為底圖做圖像編輯，只把「盛著半杯香檳」改成「空了」，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：一只空了的細長高腳杯。
+以 圖1（P01 的道具照）為底圖做圖像編輯，只把「盛著半杯香檳」改成「空了」，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：一只空了的細長高腳杯。
 ```
 
 ```text
-Edit the P01 prop photo: change only the parts this description mentions and keep everything else (size, shape, materials, colours and angle) unchanged. Result: an empty tall champagne flute.
+Edit image 1 (the P01 prop photo): change only the parts this description mentions and keep everything else (size, shape, materials, colours and angle) unchanged. Result: an empty tall champagne flute.
 ```

@@ -364,13 +364,20 @@ backlighting、side lighting、rim light、high-key、low-key、volumetric light
 
 ### 在 LibTV 綁定參考圖
 
-按該組清單從目標畫布逐張讀回定稿圖的精確節點 ID，對到各自的參考任務。把這些 ID 依序傳給 `generate_video.referenceImageNodes`，用 `intent: "reference"`。例如夜市 G01 有三張，提示詞介紹鞋子特寫、背影全景與終點時，分別用對應的 `{{Node <nodeId>}}` 指向該圖。`<nodeId>` 要換成該畫布實際回傳的 ID。服務會轉換模型的圖序。合併組的首圖、尾圖都走這份參考清單，`startFrameNode` 與 `endFrameNode` 留給單獨使用幀角色的請求。
+LibTV 的提示詞用 `{{Node <nodeId>}}` 指向畫布上的圖片節點，畫布連線和提示詞裡的節點引用要逐一對應。`<nodeId>` 要換成該畫布實際回傳的 ID。從目標畫布逐張讀回定稿圖的精確節點 ID，對到製作清單裡各自的任務 ID。參考模式要用編號：`ref_mode`、`video_ref_mode` 填 `混合` 或 `參考圖`。文字模式的提示詞沒有圖號，無法綁定節點。
 
-`node scripts/prepare_libtv_merge.mjs <plan.json> <groupId> <bindings.json> --lang en` 可在技能目錄離線組出完整請求。`bindings.json` 填 `projectId`、`idempotencyKey`、`inputContract` 與 `nodes`。`inputContract` 使用 `get_model` 回傳的完整模型契約，`nodes` 將每個參考任務 ID 對到已回讀的圖片節點 ID。先核對輸出的 `run: false` 請求，再按本次製作授權送件。模型與參數按[目前影片模式的契約](tool-capabilities.md#合併生成前的工具核對)選擇。
+製作清單頂層的 `referenceTemplates` 以任務 ID 為鍵，`inputs` 依圖號列出該任務的編號素材，`prompts` 是同一段提示詞、圖號換成 `{{ref:N}}` 的版本。首幀、尾幀、資產改圖、機位背景圖、逐鏡影片與合併段，只要掛了編號素材就有一筆。圖片任務的每張附件都編號，編輯底圖是第 1 張；影片任務只有參考圖編號，專用首尾幀另走幀角色欄位。
+
+- **單一任務**：`node scripts/prepare_libtv_prompt.mjs <plan.json> <任務ID或合併組號> <bindings.json> --lang zh` 在技能目錄離線換好節點。`bindings.json` 的 `nodes` 把每個輸入任務 ID 對到圖片節點 ID。輸出 `prompt`（已換成 `{{Node}}`）、依圖號排列的 `referenceImageNodes`、影片的 `frameNodes`（`first_frame`、`last_frame`），以及負面詞、秒數與畫幅。請求的其他欄位，例如 `intent`、幀角色欄位名稱與 `params`，按該模型 `get_model` 回傳的契約填。輸出的 `optionalReferencesIgnored` 列出沒有綁定的可選參考。
+- **合併段的完整請求**：`node scripts/prepare_libtv_merge.mjs <plan.json> <groupId> <bindings.json> --lang en` 另外核對全能參考契約，直接組出 `generate_video` 請求。`bindings.json` 再填 `projectId`、`idempotencyKey`、`inputContract`。`inputContract` 使用 `get_model` 回傳的完整模型契約。例如夜市 G01 有三張，提示詞介紹鞋子特寫、背影全景與終點時，分別用對應的 `{{Node <nodeId>}}` 指向該圖，節點依序傳給 `referenceImageNodes`，用 `intent: "reference"`。合併組的首圖、尾圖都走這份參考清單，`startFrameNode` 與 `endFrameNode` 留給單獨使用幀角色的請求。模型與參數按[目前影片模式的契約](tool-capabilities.md#合併生成前的工具核對)選擇。
+
+兩個腳本都會拒絕越界的編號、沒被指到的素材、同一個節點綁到兩張圖，以及來源提示詞裡手填的 `{{Node}}`。先核對輸出的 `run: false` 請求或提示詞，再按本次製作授權送件。
 
 ## 參考圖模式
 
 三種模式：**混合**（預設）把整段外貌寫進每一鏡，再在後面標上參照第幾張圖；**參考圖**把外貌換成「圖1中的…」；**文字**只寫文字、不標編號。
+
+**掛上去的每份素材都要在提示詞裡指名。** 首幀、尾幀、資產改圖、機位背景圖、逐鏡影片與合併段，各有自己的素材清單；只把圖掛上去、提示詞卻不提，工具不知道那張圖管什麼。編號模式下，腳本為每張掛上的圖寫出圖號與用途：人物、背景、道具後面標圖號，尾幀與資產改圖標出底圖是圖1，逐鏡影片加掛的圖寫「@图片1只用於…」。建置時逐一核對，任何一張沒被指到就報錯，訊息會寫出任務 ID 與漏掉的素材。這時用 `ref_roles` 寫出用途，或填 `false` 把不需要的圖拿掉。文字模式不編號，靠文字描述與 `name` 指稱。
 
 混合模式的寫法：「二十五歲左右的男性（參照圖1），臉型偏長⋯⋯」「背景是⋯⋯（背景參照圖3）」「一個白色信封（圖4）」，特效也一樣；近景以內、正面入鏡的人再加「（臉部參照圖2）」指向頭像；`refs` 加的表情組圖接在那個人的表情後面（「（表情參照圖6）」）。掛了好幾張圖、提示詞卻沒說哪張是誰，工具只能猜，最常見的是把 A 的設定圖套到 B 身上、或兩個人的服裝互換。混合模式在沒掛圖時文字照樣完整，所以工具未定時用它。
 
@@ -393,7 +400,7 @@ backlighting、side lighting、rim light、high-key、low-key、volumetric light
 - **張數上限**填 `ref_max`。影片模式有自己的參考張數時填 `video_ref_max`。超出上限時，依建置訊息減少該階段的參考，或從可獨立剪接的位置拆組。
 - **短稱更重要了。** 提示詞裡只剩短稱和編號在指人，兩個角色的短稱要用不同種類的特徵（一個靠髮型、一個靠眼鏡）。
 - **設定圖的姿勢會被照抄。** 設定圖用自然站姿，`pos` 寫具體的姿勢與朝向，工具才不會把設定圖的站姿直接搬進每一鏡。
-- 逐鏡圖生影片用幀圖鎖定外貌。逐鏡 `t2v` 自動整理掛圖時，影片的圖序與描述依 `video_ref_mode`、`video_ref_syntax` 編寫，含前一鏡畫面和 `refs` 裡的圖。若逐鏡明填 `video_inputs.references`，每項以資產名稱說明 `use` 與 `ignore`。合併段另按整組掛圖的次序與用途寫名稱或圖序，即使逐鏡使用圖生影片也一樣。見[合併生成的提示詞](#合併生成的提示詞)。
+- 逐鏡圖生影片用幀圖鎖定外貌。逐鏡 `t2v` 自動整理掛圖時，影片的圖序與描述依 `video_ref_mode`、`video_ref_syntax` 編寫，含前一鏡畫面和 `refs` 裡的圖。若逐鏡明填 `video_inputs.references`，每張加掛的圖依序從 1 起編號（專用首尾幀不計），提示詞用圖號說明 `use` 與 `ignore`；文字模式改用 `name`。合併段另按整組掛圖的次序與用途寫名稱或圖序，即使逐鏡使用圖生影片也一樣。見[合併生成的提示詞](#合併生成的提示詞)。
 
 不確定工具能不能用編號指稱參考圖時，用預設的混合模式：文字完整，編號只是多出來的指引。確定工具不認得編號（Midjourney 這類把參考圖放在介面上的），才改文字模式。
 

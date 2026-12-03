@@ -346,16 +346,23 @@ const RATE = Number(P.speech_rate) > 0 ? Number(P.speech_rate) : 4.5; // 中文�
 // - 文字：只寫文字、不標編號，給不能在提示詞裡用編號指稱參考圖的工具（Midjourney）
 const REF_MODES = ['混合', '參考圖', '文字'];
 const RM = REF_MODES.includes(P.ref_mode) ? P.ref_mode : '混合';
-// 文字生影片的影片提示詞給影片工具，指稱的寫法可以和圖像工具不同（Seedream 的「图1」、Seedance 全能參考的「@图片1」）：
-// video_ref_mode、video_ref_syntax，沒填就和 ref_mode、ref_syntax 一樣。圖生影片的影片提示詞不指稱參考圖，用不到
-const VRM = MODE === 't2v' && REF_MODES.includes(P.video_ref_mode) ? P.video_ref_mode : RM;
-const VIDEO_SYNTAX = MODE === 't2v' && P.video_ref_syntax != null ? P.video_ref_syntax : P.ref_syntax;
+// 影片提示詞給影片工具，指稱的寫法可以和圖像工具不同（Seedream 的「图1」、Seedance 全能參考的「@图片1」）：
+// video_ref_mode、video_ref_syntax，沒填就和 ref_mode、ref_syntax 一樣。文字生影片、逐鏡明填的 video_inputs.references
+// 與合併段會用到；圖生影片的專用首尾幀不編號。
+const VRM = REF_MODES.includes(P.video_ref_mode) ? P.video_ref_mode : RM;
+const VIDEO_SYNTAX = P.video_ref_syntax != null ? P.video_ref_syntax : P.ref_syntax;
+// 影片提示詞會指稱參考圖：文字生影片、合併段，或有鏡頭明填加掛的影片參考
+const VIDEO_REFS_USED = MODE === 't2v' || !!ep?.merges?.length || (Array.isArray(ep?.shots) ? ep.shots : []).some((s) =>
+  s?.video_inputs?.mode === 'reference' || (Array.isArray(s?.video_inputs?.references) && s.video_inputs.references.length > 0));
 // 正在寫的提示詞用哪一種指稱：平常是圖像工具的，寫文字生影片的影片提示詞時換成影片工具的（asVideoRefs）
 let REF_MODE = RM === '參考圖';
 let REF_NUM = RM !== '文字'; // 提示詞裡有編號：參考圖要照分鏡表列的順序上傳
 let REF_SYNTAX = P.ref_syntax;
+// 產生 referenceTemplates 時，refToken 改寫成 {{ref:N}}（見 templated）
+const REF_MARK = '{{ref:{n}}}';
+let MARK_REFS = false;
 // 分鏡表與表格的參考圖清單要不要編號：首幀或影片其中一種提示詞有編號就要
-const LIST_NUM = RM !== '文字' || VRM !== '文字';
+const LIST_NUM = RM !== '文字' || (VIDEO_REFS_USED && VRM !== '文字');
 function asVideoRefs(fn) {
   const keep = [REF_MODE, REF_NUM, REF_SYNTAX];
   [REF_MODE, REF_NUM, REF_SYNTAX] = [VRM === '參考圖', VRM !== '文字', VIDEO_SYNTAX];
@@ -422,8 +429,8 @@ if (P.ref_mode != null && !REF_MODES.includes(P.ref_mode)) {
 if (P.video_ref_mode != null && !REF_MODES.includes(P.video_ref_mode)) {
   hint('project.video_ref_mode', `video_ref_mode 請填「混合」「參考圖」或「文字」；目前的「${P.video_ref_mode}」當成和 ref_mode 一樣（${RM}）`);
 }
-if (MODE !== 't2v' && !ep?.merges?.length && (P.video_ref_mode != null || P.video_ref_syntax != null)) {
-  hint('project', 'video_ref_mode、video_ref_syntax 只給文字生影片（video_mode 是 t2v）的影片提示詞用；圖生影片的影片提示詞不指稱參考圖，這兩欄用不到');
+if (!VIDEO_REFS_USED && (P.video_ref_mode != null || P.video_ref_syntax != null)) {
+  hint('project', 'video_ref_mode、video_ref_syntax 只給會指稱參考圖的影片提示詞用（文字生影片、合併段、逐鏡明填的 video_inputs.references）；本集的影片只吃專用首尾幀，這兩欄用不到');
 }
 if (P.ref_max != null && !REF_MAX) hint('project.ref_max', 'ref_max 要是大於 0 的整數（工具一次最多能掛幾張參考圖）；目前不檢查張數');
 if (seriesReadError) hint('series.json', `bible.json 旁邊的 series.json 不是合法的 JSON，分鏡表不會列出這一集的鉤子與卡點：${seriesReadError}`);
@@ -446,6 +453,8 @@ if (String(P.video_tool || '').trim() && !(Array.isArray(P.clip_lengths) || Arra
 }
 
 // ---------- 文字工具 ----------
+/** 有圖號時在素材名稱前標上圖號：「圖1（C01-a 的角色設定圖）」；沒有圖號照原名。 */
+const citeRef = (tok, phrase, l) => (tok ? (l === 'en' ? `${tok} (${phrase})` : `${tok}（${phrase}）`) : phrase);
 const T = {
   zh: {
     name: '中文',
@@ -493,12 +502,12 @@ const T = {
     face: '同一角色的頭部特寫，正面與四分之三側面並排，表情平靜，純淺灰背景，均勻柔光',
     group: (n, pose) => `群體角色設定圖，${n} 個人一組，${pose || `${n} 人並排站立的正面全身圖，另附其中一人的側面與背面全身圖，自然站姿，表情平靜`}，純淺灰背景，均勻柔光`,
     // 道具的狀態：只改狀態寫到的部位。diff 是看得出來時改了哪一段（「沒有拆開」→「封口翻起」）
-    propEdit: (baseId, change, diff) => `以 ${baseId} 的道具圖為底圖做圖像編輯，${diff ? `只把「${diff[0]}」改成「${diff[1]}」` : '只改下面這句寫到的部位'}，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：${change}`,
+    propEdit: (baseId, change, diff, tok) => `以 ${citeRef(tok, `${baseId} 的道具圖`, 'zh')}為底圖做圖像編輯，${diff ? `只把「${diff[0]}」改成「${diff[1]}」` : '只改下面這句寫到的部位'}，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：${change}`,
     // 同一個空間換了時段：拿第一個場景的定稿圖改，格局與陳設才對得上
-    sceneEdit: (baseId, change, extra) => `以 ${baseId} 的場景定稿圖為底圖做圖像編輯，空間格局、門窗、家具、陳設與取景都保持不變，只把光線與時間改成：${change}${extra ? `。陳設的變化：${extra}` : ''}`,
-    plateRef: (id) => `與 ${id} 場景定稿圖是同一個空間：拿它當參考圖，牆面、門窗、家具與陳設的樣子和材質都照它，只換成這個機位看到的方向與取景`,
+    sceneEdit: (baseId, change, extra, tok) => `以 ${citeRef(tok, `${baseId} 的場景定稿圖`, 'zh')}為底圖做圖像編輯，空間格局、門窗、家具、陳設與取景都保持不變，只把光線與時間改成：${change}${extra ? `。陳設的變化：${extra}` : ''}`,
+    plateRef: (id, tok) => `與 ${citeRef(tok, `${id} 場景定稿圖`, 'zh')}是同一個空間：拿它當參考圖，牆面、門窗、家具與陳設的樣子和材質都照它，只換成這個機位看到的方向與取景`,
     fx: '特效參考圖，單獨呈現，置於畫面中央，純黑背景',
-    variantEdit: (baseId, change, keepHair = true) => `以 ${baseId} 的角色設定圖為底圖做圖像編輯，${keepHair ? '臉、髮型與體型' : '臉與體型'}保持不變，造型改成：${change}`,
+    variantEdit: (baseId, change, keepHair = true, tok) => `以 ${citeRef(tok, `${baseId} 的角色設定圖`, 'zh')}為底圖做圖像編輯，${keepHair ? '臉、髮型與體型' : '臉與體型'}保持不變，造型改成：${change}`,
     // 組圖寫明幾格、怎麼排（g：gridOf），工具才不會少畫一格或排成一長條
     faces: (expr, g) => `同一角色的半身表情組圖，${g ? `${g.text}，` : ''}相同角度，表情${g ? g.order : ''}依序是：${expr}，純淺灰背景，均勻柔光`,
     expr: '平靜、微笑、難過、生氣',
@@ -564,11 +573,11 @@ const T = {
     poseScale: 'front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, with a plain grey adult human silhouette standing beside it for scale',
     face: 'head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting',
     group: (n, pose) => `group character sheet of ${n} people, ${pose || `the ${n} of them standing side by side in a front full-body view, plus side and back full-body views of one of them, natural standing pose, calm expression`}, plain light grey background, soft even lighting`,
-    propEdit: (baseId, change, diff) => `Edit the ${baseId} prop image: ${diff ? `change only "${diff[0]}" to "${diff[1]}"` : 'change only the parts this description mentions'} and keep everything else (size, shape, materials, colours and angle) unchanged. Result: ${change}`,
-    sceneEdit: (baseId, change, extra) => `Edit the ${baseId} scene master image: keep the layout, doors and windows, furniture, fittings and framing unchanged; change only the light and time of day to: ${change}${extra ? `. Changes to the fittings: ${extra}` : ''}`,
-    plateRef: (id) => `the same space as the ${id} scene master: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position`,
+    propEdit: (baseId, change, diff, tok) => `Edit ${citeRef(tok, `the ${baseId} prop image`, 'en')}: ${diff ? `change only "${diff[0]}" to "${diff[1]}"` : 'change only the parts this description mentions'} and keep everything else (size, shape, materials, colours and angle) unchanged. Result: ${change}`,
+    sceneEdit: (baseId, change, extra, tok) => `Edit ${citeRef(tok, `the ${baseId} scene master image`, 'en')}: keep the layout, doors and windows, furniture, fittings and framing unchanged; change only the light and time of day to: ${change}${extra ? `. Changes to the fittings: ${extra}` : ''}`,
+    plateRef: (id, tok) => `the same space as ${citeRef(tok, `the ${id} scene master`, 'en')}: use it as a reference image and keep its walls, doors and windows, furniture, fittings and materials, seen from this camera position`,
     fx: 'visual effect reference, shown on its own, centred in frame, plain black background',
-    variantEdit: (baseId, change, keepHair = true) => `Edit the ${baseId} character reference sheet: keep the ${keepHair ? 'face, hairstyle and build' : 'face and build'} unchanged; change the look to: ${change}`,
+    variantEdit: (baseId, change, keepHair = true, tok) => `Edit ${citeRef(tok, `the ${baseId} character reference sheet`, 'en')}: keep the ${keepHair ? 'face, hairstyle and build' : 'face and build'} unchanged; change the look to: ${change}`,
     faces: (expr, g) => `expression sheet of the same character, bust view, ${g ? `${g.text}, ` : ''}same angle, expressions in order${g ? ` ${g.order}` : ''}: ${expr}, plain light grey background, soft even lighting`,
     expr: 'calm, smiling, sad, angry',
     states: (expr, g) => `state sheet of the same character, ${g ? `${g.text}, ` : ''}same angle, in order${g ? ` ${g.order}` : ''}: ${expr}, plain light grey background, soft even lighting`,
@@ -602,8 +611,8 @@ if (PHOTO) {
     poseScale: '正面、四分之三側面、側面、背面全身照，四張同一比例、頭頂與腳底對齊，長焦鏡頭平視拍攝、沒有透視變形，旁邊站著一個灰色的成年人剪影作為比例參考',
     face: '同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光',
     group: (n, pose) => `群體定妝照，${n} 位演員一組，${pose || `${n} 人並排站立的正面全身照，另附其中一人的側面與背面全身照，自然站姿`}，純灰色攝影棚背景，柔和均勻的棚拍光`,
-    propEdit: (baseId, change, diff) => `以 ${baseId} 的道具照為底圖做圖像編輯，${diff ? `只把「${diff[0]}」改成「${diff[1]}」` : '只改下面這句寫到的部位'}，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：${change}`,
-    variantEdit: (baseId, change, keepHair = true) => `以 ${baseId} 的定妝照為底圖做圖像編輯，${keepHair ? '臉、髮型與體型' : '臉與體型'}保持不變，造型改成：${change}`,
+    propEdit: (baseId, change, diff, tok) => `以 ${citeRef(tok, `${baseId} 的道具照`, 'zh')}為底圖做圖像編輯，${diff ? `只把「${diff[0]}」改成「${diff[1]}」` : '只改下面這句寫到的部位'}，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：${change}`,
+    variantEdit: (baseId, change, keepHair = true, tok) => `以 ${citeRef(tok, `${baseId} 的定妝照`, 'zh')}為底圖做圖像編輯，${keepHair ? '臉、髮型與體型' : '臉與體型'}保持不變，造型改成：${change}`,
     faces: (expr, g) => `同一位演員的胸像表情測試照，${g ? `${g.text}，` : ''}相同角度，表情${g ? g.order : ''}依序是：${expr}，純灰色攝影棚背景，柔和均勻的棚拍光`,
     states: (expr, g) => `同一角色的狀態參考照，${g ? `${g.text}，` : ''}相同角度，${g ? g.order : ''}依序是：${expr}，純灰色攝影棚背景，柔和均勻的棚拍光`,
     master: '實景勘景照，純場景空鏡，全景，平視',
@@ -616,8 +625,8 @@ if (PHOTO) {
     poseScale: 'front, three-quarter, side and back full-body photos at the same scale, tops of the heads and soles of the feet aligned, shot at eye level with a long lens so there is no perspective distortion, with a plain grey adult human silhouette standing beside it for scale',
     face: 'headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting',
     group: (n, pose) => `group costume test photos of ${n} actors, ${pose || `the ${n} of them standing side by side in a front full-body shot, plus side and back full-body photos of one of them, natural standing pose`}, plain grey studio backdrop, soft even studio lighting`,
-    propEdit: (baseId, change, diff) => `Edit the ${baseId} prop photo: ${diff ? `change only "${diff[0]}" to "${diff[1]}"` : 'change only the parts this description mentions'} and keep everything else (size, shape, materials, colours and angle) unchanged. Result: ${change}`,
-    variantEdit: (baseId, change, keepHair = true) => `Edit the ${baseId} costume test photos: keep the ${keepHair ? 'face, hairstyle and build' : 'face and build'} unchanged; change the look to: ${change}`,
+    propEdit: (baseId, change, diff, tok) => `Edit ${citeRef(tok, `the ${baseId} prop photo`, 'en')}: ${diff ? `change only "${diff[0]}" to "${diff[1]}"` : 'change only the parts this description mentions'} and keep everything else (size, shape, materials, colours and angle) unchanged. Result: ${change}`,
+    variantEdit: (baseId, change, keepHair = true, tok) => `Edit ${citeRef(tok, `the ${baseId} costume test photos`, 'en')}: keep the ${keepHair ? 'face, hairstyle and build' : 'face and build'} unchanged; change the look to: ${change}`,
     faces: (expr, g) => `expression test photos of the same actor, head and shoulders, ${g ? `${g.text}, ` : ''}same angle, expressions in order${g ? ` ${g.order}` : ''}: ${expr}, plain grey studio backdrop, soft even studio lighting`,
     states: (expr, g) => `state reference photos of the same character, ${g ? `${g.text}, ` : ''}same angle, in order${g ? ` ${g.order}` : ''}: ${expr}, plain grey studio backdrop, soft even studio lighting`,
     master: 'location scouting photo, scenery only, unoccupied, wide shot, eye level',
@@ -1848,8 +1857,33 @@ function userRefs(s) {
 }
 /** 第 n 張參考圖在提示詞裡怎麼稱呼：照 ref_syntax（文字生影片的影片提示詞照 video_ref_syntax，例如 "@图片{n}"），沒填就是「圖1」「image 1」。 */
 function refToken(n, l) {
-  const pat = pick(REF_SYNTAX, l) || T[l].refDefault;
+  const pat = MARK_REFS ? REF_MARK : pick(REF_SYNTAX, l) || T[l].refDefault;
   return pat.includes('{n}') ? pat.replace(/\{n\}/g, String(n)) : `${pat}${n}`;
+}
+/**
+ * 製作清單的 referenceTemplates：同一段提示詞，圖號換成 {{ref:N}}，N 對應該筆 inputs 清單的第 N 個任務 ID。
+ * LibTV 這類平台用它換成畫布節點引用；也用來核對每張掛上的素材在提示詞裡都被指到。
+ */
+function templated(fn) {
+  const keep = MARK_REFS;
+  MARK_REFS = true;
+  try { return fn(); } finally { MARK_REFS = keep; }
+}
+/** 由另一張資產改出或參照另一張資產時，那張唯一的來源圖是第 1 張。 */
+function srcTok(l) {
+  return REF_NUM ? refToken(1, l) : undefined;
+}
+/** 資產提示詞與它的 {{ref:N}} 模板（有圖號時才有模板）。 */
+function assetPrompt(build) {
+  return { prompt: build(), ...(REF_NUM ? { template: templated(build) } : {}) };
+}
+/** 模板裡沒有被指到的編號素材（1 起算），以及越界的編號。 */
+function uncitedRefs(template, count) {
+  const cited = new Set([...String(template).matchAll(/\{\{ref:(\d+)\}\}/g)].map((m) => Number(m[1])));
+  return {
+    missing: Array.from({ length: count }, (_, i) => i + 1).filter((n) => !cited.has(n)),
+    extra: [...cited].filter((n) => n < 1 || n > count),
+  };
 }
 /** 參考圖的指稱表：key → 「圖2」。文字模式回傳 null，提示詞不標編號。 */
 function refTokens(s, l, offset = 0) {
@@ -1897,14 +1931,34 @@ const videoUsesTail = (s) => s.video_inputs ? s.video_inputs.mode === 'first_las
 const reuseClip = (s) => s.video_inputs?.mode === 'reuse';
 const reusesLast = (s) => s.link === '接續' && videoKind(s) === 'i2v' && !reuseClip(s);
 const videoReferences = (s) => Array.isArray(s.video_inputs?.references) ? s.video_inputs.references.filter(isObj) : [];
+/**
+ * 逐鏡加掛的第 k 張影片參考在提示詞裡怎麼稱呼。專用首尾幀走自己的欄位、不編號，加掛的圖依序從 1 起，
+ * 照 video_ref_syntax（例如 @图片1）；文字模式不編號，用 name，沒填才用資產名稱。
+ */
+function videoRefName(shot, k, l) {
+  if (VRM !== '文字') return asVideoRefs(() => refToken(k + 1, l));
+  const ref = videoReferences(shot)[k];
+  return pick(ref.name, l) || String(ref.asset).trim();
+}
+/** 明填參考模式的圖號表：加掛的設定圖、頭像、背景、道具圖，在人物與背景描述裡也標同一個圖號。 */
+function videoInputTokens(shot, l) {
+  if (VRM === '文字') return null;
+  const plan = refPlan(shot), tok = new Map();
+  videoReferences(shot).forEach((ref, k) => {
+    const r = plan.find((x) => x.label === String(ref.asset).trim());
+    if (r && r.key !== 'frame' && !r.key.startsWith('extra:') && !tok.has(r.key)) tok.set(r.key, videoRefName(shot, k, l));
+  });
+  return tok;
+}
 
 function videoInputText(s) {
   const v = s.video_inputs;
   if (v.mode === 'reuse') return `等待 ${v.from} 的影片驗收後回用。操作：${zhOf(v.use)}`;
   const frame = (label, info) => info
     ? `${label}${info.file ? `（${info.file}）` : ''} · ${zhOf(info.use)}` : '';
-  const refs = videoReferences(s).map((ref) =>
-    `${ref.asset} · ${zhOf(ref.use)}${ref.ignore ? `（忽略${zhOf(ref.ignore)}）` : ''}`);
+  // 加掛的圖依序上傳；有圖號時標出提示詞用哪個圖號指它
+  const refs = videoReferences(s).map((ref, k) =>
+    `${VRM !== '文字' ? videoRefName(s, k, langs[0]) + '＝' : ''}${ref.asset} · ${zhOf(ref.use)}${ref.ignore ? `（忽略${zhOf(ref.ignore)}）` : ''}`);
   return [frame('首幀', v.first), frame('尾幀', v.last),
     refs.length ? `加掛參考 ${refs.join('、')}` : '無額外參考',
     v.model ? `模型 ${v.model}` : '', zhOf(v.reason)].filter(Boolean).join('；');
@@ -1931,9 +1985,15 @@ function checkVideoInputs(s, earlier) {
   }
   if (v.first?.file && reusesLast(s)) err(id, '接續鏡的首幀來自上一鏡實際末幀，請省略 first.file');
   const refs = v.references ?? [];
-  if (!Array.isArray(refs) || refs.some((r) => !isObj(r) || typeof r.asset !== 'string' || !r.asset.trim() || !hasText(r.use))) {
-    err(id, 'video_inputs.references 每項需填資產名稱 asset 和用途 use');
+  if (!Array.isArray(refs) || refs.some((r) => !isObj(r) || typeof r.asset !== 'string' || !r.asset.trim() || !hasText(r.use) ||
+    (r.name !== undefined && !hasText(r.name)))) {
+    err(id, 'video_inputs.references 每項需填資產名稱 asset 和用途 use；name 選填，要填就寫文字');
   } else {
+    // 文字模式不編號，提示詞用 name 指這張圖；沒填就只剩資產編號，影片工具對不上是哪個附件
+    if (VRM === '文字') {
+      const unnamed = refs.filter((r) => !hasText(r.name)).map((r) => r.asset.trim());
+      if (unnamed.length) hint(id, `影片參考圖模式是「文字」，提示詞不寫圖號，改用 name 指稱加掛的圖；${unnamed.join('、')} 沒填 name，提示詞只能寫資產名稱，工具看不懂。用看得見的特徵命名，例如「穿米白毛衣的女子正面照」`);
+    }
     if (new Set(refs.map((r) => r.asset.trim())).size !== refs.length) err(id, 'video_inputs.references 不可重複掛同一資產');
     if (v.mode === 'reference' && !refs.length) err(id, 'reference 模式至少需掛一份參考素材');
     if (['still', 'reuse'].includes(v.mode) && refs.length) err(id, '後製鏡的素材用途請寫在 post');
@@ -2059,7 +2119,8 @@ function lastFramePrompt(shot, l) {
     : mode === 'widen' ? T[l].lastFrameWiden(end, cam)
       : mode === 'shift' ? T[l].lastFrameShift(end, cam, END_SHIFT[parseCam(shot).base])
         : T[l].lastFrame(end, cam);
-  if (etok) text = text.replace(T[l].firstImg, T[l].firstImgRef(refToken(1, l)));
+  // 底圖（本鏡首幀）也是附件，有圖號時一律標成圖1，即使沒有另外掛狀態圖
+  if (REF_NUM) text = text.replace(T[l].firstImg, T[l].firstImgRef(refToken(1, l)));
   const roles = referenceDirections(shot, er, l, etok);
   return withSuffix(roles.length ? joinS([text, ...roles], l) : text + T[l].stop.trim(), IMAGE_SUFFIX);
 }
@@ -2141,11 +2202,12 @@ function videoPromptOf(shot, l) {
   const sfx = videoSuffixParts(shot, l); // 工具參數（--ar）接在最後，不進句子
   // 文字生影片：影片工具自己掛參考圖，參考圖模式的指稱寫在這裡（end 用到的狀態圖也在清單裡）
   const v = shot.video_inputs;
-  const tok = !v && videoKind(shot) === 't2v' ? refTokens(shot, l) : null;
-  const refDirections = videoReferences(shot).map((ref) => {
-    const use = pick(ref.use, l), ignore = pick(ref.ignore, l);
-    return l === 'zh' ? `${ref.asset}只用於${use}${ignore ? `，忽略${ignore}` : ''}`
-      : `Use ${ref.asset} only for ${use}${ignore ? `, ignoring ${ignore}` : ''}`;
+  const tok = videoKind(shot) === 't2v' ? (v ? videoInputTokens(shot, l) : refTokens(shot, l)) : null;
+  // 每張加掛的圖都用圖號（或文字模式的名稱）指名，工具才知道哪個附件管什麼
+  const refDirections = videoReferences(shot).map((ref, k) => {
+    const use = pick(ref.use, l), ignore = pick(ref.ignore, l), name = videoRefName(shot, k, l);
+    return l === 'zh' ? `${name}只用於${use}${ignore ? `，忽略${ignore}` : ''}`
+      : `Use ${name} only for ${use}${ignore ? `, ignoring ${ignore}` : ''}`;
   });
   // 沒有尾幀圖（運鏡改變透視、工具只吃首幀、這一鏡關掉尾幀、文字生影片）時，結束的樣子寫進影片提示詞，工具才知道動作與運鏡停在哪裡
   const ends = !videoUsesTail(shot) && pick(shot.end, l) ? T[l].endsWith(joinC([markRevealed(strip(pick(shot.end, l, tok)), revealedChars(shot).map(({ v, hit }) => ({ key: v.id, hit })), tok, l), ...endGlows(shot, l)], l)) : '';
@@ -2319,7 +2381,7 @@ for (const { c, vs } of charList) {
         assets.push({
           id: v.id, kind: `設定圖（由 ${vs[0].id} 改）`, lang: l, ar: AR.sheet,
           assetKind: '設定圖', editSource: `${vs[0].id} 設定圖`,
-          prompt: T[l].variantEdit(vs[0].id, change, keepHair) + T[l].stop.trim(),
+          ...assetPrompt(() => T[l].variantEdit(vs[0].id, change, keepHair, srcTok(l)) + T[l].stop.trim()),
           focus: `臉與體型和 ${vs[0].id} 對得上，服裝與其他部位只改這個造型指定的地方`,
         });
       } else {
@@ -2381,7 +2443,7 @@ for (const s of scenes.values()) {
       assets.push({
         id: s.id, kind: `場景定稿圖（由 ${base.id} 改）`, lang: l, ar: AR.master,
         assetKind: '場景定稿圖', editSource: `${base.id} 場景定稿圖`,
-        prompt: T[l].sceneEdit(base.id, change, own && own !== pick(base.detail, l) ? strip(own) : '') + T[l].stop.trim(),
+        ...assetPrompt(() => T[l].sceneEdit(base.id, change, own && own !== pick(base.detail, l) ? strip(own) : '', srcTok(l)) + T[l].stop.trim()),
         focus: `格局與固定陳設和 ${base.id} 對得上，時段、光色與指定變化符合本場，場景保持無人`,
       });
       continue;
@@ -2457,7 +2519,7 @@ for (const u of setups.values()) {
       id: u.id, kind: '機位背景圖', lang: l, ar: AR.plate,
       reference: scenes.has(u.scene) ? `${u.scene} 場景定稿圖` : null,
       // 和場景定稿圖是同一個空間：拿定稿圖當參考，正打和反打的牆面、門窗、家具才像同一個房間
-      prompt: joinS([scenes.has(u.scene) ? T[l].plateRef(u.scene) : '', joinC([plateBg(pick(u.bg, l), l), pick(u.detail, l)], l), joinC([light, pick(sc.palette, l)], l), joinC([T[l].plate, ang ? ang[l] : '', hgt ? hgt[l] : '', lensOf(l)], l), pick(P.style_lock, l)], l),
+      ...assetPrompt(() => joinS([scenes.has(u.scene) ? T[l].plateRef(u.scene, srcTok(l)) : '', joinC([plateBg(pick(u.bg, l), l), pick(u.detail, l)], l), joinC([light, pick(sc.palette, l)], l), joinC([T[l].plate, ang ? ang[l] : '', hgt ? hgt[l] : '', lensOf(l)], l), pick(P.style_lock, l)], l)),
     });
   }
   if (ep && !used.length) hint(u.id, '沒有任何鏡頭用到這個機位；用不到就刪掉，免得多生成一張背景圖');
@@ -2544,7 +2606,7 @@ for (const p of propDefs.values()) {
       assets.push({
         id: p.id, kind: `道具圖・${st}`, lang: l, ar: AR.prop,
         editSource: `${p.id} 道具圖`,
-        prompt: T[l].propEdit(p.id, change, stateDiff(strip(pick(p.desc, l)), change, l)) + T[l].stop.trim(),
+        ...assetPrompt(() => T[l].propEdit(p.id, change, stateDiff(strip(pick(p.desc, l)), change, l), srcTok(l)) + T[l].stop.trim()),
         focus: `「${st}」的狀態已到位，其餘部位的形狀、材質與 ${p.id} 道具底圖對得上`,
       });
     }
@@ -2568,8 +2630,14 @@ for (const f of fxDefs.values()) {
 // 工具參數接在每一張圖的提示詞最後
 // asset_suffix 與 image_suffix 裡的 {ar} 換成這一張圖的建議畫幅（Midjourney 寫成 "--ar {ar}"；小數比例換成整數）
 const withAr = (sfx, ar) => sfx.replace(/\{ar\}/g, intRatio(ar));
-for (const a of assets) a.prompt = withSuffix(a.prompt, withAr(ASSET_SUFFIX, a.ar));
-for (const a of plateAssets) a.prompt = withSuffix(a.prompt, withAr(IMAGE_SUFFIX, a.ar));
+for (const a of assets) {
+  a.prompt = withSuffix(a.prompt, withAr(ASSET_SUFFIX, a.ar));
+  if (a.template) a.template = withSuffix(a.template, withAr(ASSET_SUFFIX, a.ar));
+}
+for (const a of plateAssets) {
+  a.prompt = withSuffix(a.prompt, withAr(IMAGE_SUFFIX, a.ar));
+  if (a.template) a.template = withSuffix(a.template, withAr(IMAGE_SUFFIX, a.ar));
+}
 if (/--(?:ar|aspect)\s+\d+(?:\.\d+)?:\d+/.test(ASSET_SUFFIX)) {
   hint('project.asset_suffix', 'asset_suffix 把畫幅寫死了；設定圖、頭像、道具圖的建議畫幅不一樣（見資產提示詞標題後的畫幅），改寫成 "--ar {ar}"，腳本會照每一張圖換');
 }
@@ -3642,10 +3710,17 @@ function buildMergeGroups() {
 const mergeGroups = buildMergeGroups();
 // 即使只檢查或只輸出表格，也確認實際 DAG 中存在這些參考，且不必先生成組內影片。
 let preparedMergedPlan;
+// productionPlan 核對每個任務的提示詞是否指到全部編號素材，缺漏收在這裡，每次建置都報
+const citationGaps = [];
 if (mergeGroups.length && !issues.some((x) => x.level === '錯誤')) {
   try { preparedMergedPlan = productionPlan(EP_ID, () => [], () => ''); }
   catch (e) { err('merges', e.message); }
+} else if (ep && shots.length && !issues.some((x) => x.level === '錯誤')) {
+  // 只為了核對引用；製作清單本身的其他問題在匯出 --production-plan 時回報
+  try { productionPlan(EP_ID, () => [], () => ''); } catch { /* 同上 */ }
 }
+for (const g of new Map(citationGaps.map((x) => [x.id + x.msg, x])).values()) err(g.id, g.msg);
+citationGaps.length = 0;
 
 // ---------- 分集表檢查 ----------
 const CLIFF_TYPES = ['危機', '揭露', '反轉', '抉擇', '登場'];
@@ -3892,6 +3967,14 @@ function productionPlan(episode, focusOf, postNote) {
     if (tasks.has(task.id)) throw new Error(`重複的製作任務：${task.id}`);
     tasks.set(task.id, task);
   };
+  // 每個任務提示詞裡的圖號對應哪些輸入，以及圖號換成 {{ref:N}} 的模板。放在清單頂層，不改任務本身：
+  // 執行器以整個任務判斷配方是否改變，加欄位會讓已生成的成品全部失效。
+  const promptRefs = {};
+  const noteRefs = (taskId, inputs, numbered, gen) => {
+    const order = inputs.filter(numbered).map((x) => x.taskId);
+    if (order.length) promptRefs[taskId] = { inputs: order, prompts: languageMap((l) => templated(() => gen(l))) };
+  };
+  const assetTemplates = new Map();
   for (const a of [...assets, ...plateAssets]) {
     const label = `${a.id} ${a.assetKind || a.kind}`;
     const id = `asset:${label}`;
@@ -3906,7 +3989,9 @@ function productionPlan(episode, focusOf, postNote) {
     const task = tasks.get(id);
     if (task.kind !== kind || (a.lang in task.prompts)) throw new Error(`資產定義或不同語言的底圖不一致：${label}`);
     task.prompts[a.lang] = a.prompt;
+    if (a.template && task.inputs.length) assetTemplates.set(id, { ...assetTemplates.get(id), [a.lang]: a.template });
   }
+  for (const [id, prompts] of assetTemplates) promptRefs[id] = { inputs: tasks.get(id).inputs.map((x) => x.taskId), prompts };
   const firstFrames = new Map();
   for (const [i, shot] of shots.entries()) {
     const previous = shots[i - 1];
@@ -3962,14 +4047,19 @@ function productionPlan(episode, focusOf, postNote) {
       if (edit) inputs.unshift(input('source', firstFrames.get(edit.from)));
       add({ ...fields, id: firstFrame, kind: edit ? 'image_edit' : 'image', stage: 'first_frame', label: `${shotId} 首幀`,
         ...(edit ? { editMode: 'edit' } : {}), inputs, prompts: languageMap((l) => imagePrompt(s, l)), negativePrompts: imageNegatives });
+      // 圖片的圖號涵蓋全部附件：編輯底圖是圖1，參考圖接著排
+      if (REF_NUM) noteRefs(firstFrame, inputs, () => true, (l) => imagePrompt(s, l));
     }
     const tailRefs = references(endRefs(s));
     if (tailFrame && endMode(s) === 'existing') {
       add({ ...fields, id: tailFrame, kind: 'external', stage: 'last_frame', label: `${shotId} 尾幀`,
         sourceFile: v.last.file, inputs: [], prompts: {} });
-    } else if (tailFrame) add({ ...fields, id: tailFrame, kind: 'image_edit', stage: 'last_frame', label: `${shotId} 尾幀`,
-      editMode: endMode(s), inputs: [input('source', firstFrame), ...tailRefs],
-      prompts: languageMap((l) => lastFramePrompt(s, l)), negativePrompts: imageNegatives });
+    } else if (tailFrame) {
+      add({ ...fields, id: tailFrame, kind: 'image_edit', stage: 'last_frame', label: `${shotId} 尾幀`,
+        editMode: endMode(s), inputs: [input('source', firstFrame), ...tailRefs],
+        prompts: languageMap((l) => lastFramePrompt(s, l)), negativePrompts: imageNegatives });
+      if (REF_NUM) noteRefs(tailFrame, tasks.get(tailFrame).inputs, () => true, (l) => lastFramePrompt(s, l));
+    }
     const duration = Number(s.duration);
     const frameInput = (role, taskId, frame) => ({
       ...input(role, taskId),
@@ -3996,6 +4086,8 @@ function productionPlan(episode, focusOf, postNote) {
         optionalReferences: !v && !tailFrame ? tailRefs : [], prompts: languageMap((l) => videoPrompt(s, l)),
         negativePrompts: NO_NEGATIVE ? {} : languageMap((l) => videoNegative(s, l)), duration: generated ?? duration,
         audioPlan: P.audio_plan || null, nativeAudio: NATIVE_SOUND });
+      // 影片的專用首尾幀走自己的欄位、不編號；參考圖依序編號
+      if (VRM !== '文字') noteRefs(video, inputs, (x) => x.role === 'reference', (l) => videoPrompt(s, l));
     }
     return { id: shotId, scene: s.scene, setup: s.setup || null, render: reuseClip(s) ? '回用片段' : renderOf(s), duration, firstFrame, tailFrame,
       ...(v ? { videoInputMode: v.mode } : {}),
@@ -4033,6 +4125,7 @@ function productionPlan(episode, focusOf, postNote) {
       prompts: g.prompts, referenceTemplates: languageMap((l) => mergedPrompt(g, l, true)),
       negativePrompts: g.negativePrompts,
       duration: g.generatedDuration, audioPlan: P.audio_plan || null, nativeAudio: NATIVE_SOUND });
+    promptRefs[id] = { inputs: inputs.map((x) => x.taskId), prompts: tasks.get(id).referenceTemplates };
     return { id: g.id, from: g.from, to: g.to, why: g.why, video: id, shots: g.segments, duration: g.duration,
       generatedDuration: g.generatedDuration };
   });
@@ -4059,8 +4152,18 @@ function productionPlan(episode, focusOf, postNote) {
     done.clear();
     for (const g of mergeList) visit(g.video, substitutions);
   }
+  // 掛上去的每張編號素材都要在提示詞裡被指到；缺漏記下來，由建置檢查報成錯誤
+  for (const [id, entry] of Object.entries(promptRefs)) {
+    for (const l of langs) {
+      const { missing, extra } = uncitedRefs(entry.prompts[l], entry.inputs.length);
+      const lang = langs.length > 1 ? `（${T[l].name}）` : '';
+      if (missing.length) citationGaps.push({ id, msg: `${lang}提示詞沒有指到第 ${missing.join('、')} 張素材（${missing.map((n) => entry.inputs[n - 1]).join('、')}）。掛上去的素材都要在提示詞裡用圖號指名，工具才知道它管什麼；不需要就從掛圖拿掉（ref_roles 填 false），需要就寫進 ref_roles、refs 或 video_inputs.references 的用途` });
+      if (extra.length) citationGaps.push({ id, msg: `${lang}提示詞引用了不存在的第 ${extra.join('、')} 張素材` });
+    }
+  }
   return { schemaVersion: 1, episode, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
     ...(REF_NUM ? { imageReferenceSyntax: languageMap(l => refToken('{n}', l)) } : {}),
+    ...(Object.keys(promptRefs).length ? { referenceTemplates: promptRefs } : {}),
     ...(mergeList.length ? { merges: mergeList } : {}) };
 }
 
@@ -4525,7 +4628,7 @@ function refModeText(rm, max = REF_MAX) {
   return '文字（外貌與造型完整寫進每一鏡的提示詞，參考圖是加強）';
 }
 // 文字生影片的影片提示詞另有寫法（video_ref_mode、video_ref_syntax 和首幀的不一樣）：設定表另列一行，清單標出兩種編號
-const VIDEO_REFS_OWN = MODE === 't2v' && (VRM !== RM || JSON.stringify(VIDEO_SYNTAX ?? null) !== JSON.stringify(P.ref_syntax ?? null));
+const VIDEO_REFS_OWN = VIDEO_REFS_USED && (VRM !== RM || JSON.stringify(VIDEO_SYNTAX ?? null) !== JSON.stringify(P.ref_syntax ?? null));
 /** 參考圖清單說明裡「提示詞裡的圖N」：首幀與影片的寫法不一樣時兩種都列。 */
 const refNamesN = (l) => [...new Set([RM !== '文字' ? refToken(1, l) : '', VIDEO_REFS_OWN && VRM !== '文字' ? asVideoRefs(() => refToken(1, l)) : ''].filter(Boolean))]
   .map((x) => x.replace(/1/, 'N'));

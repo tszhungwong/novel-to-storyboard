@@ -153,8 +153,8 @@ test('M11：end 的狀態圖列在尾幀底下、尾幀提示詞標編號，不�
   // refs 沒寫也一樣：腳本從 end 找出來
   const auto = run(t, { example: 'creature-fx', editEp: (e) => { delete shot(e, 'EP01-008').refs; } });
   assert.equal(promptOf(auto.md, 'EP01-008', '尾幀提示詞'), last);
-  // 沒有狀態圖的尾幀照舊
-  assert.match(promptOf(r.md, 'EP01-006', '尾幀提示詞'), /^以這一鏡的首幀圖為底圖/);
+  // 沒有狀態圖的尾幀，底圖也標成圖1
+  assert.match(promptOf(r.md, 'EP01-006', '尾幀提示詞'), /^以圖1（這一鏡的首幀圖）為底圖/);
 });
 
 test('M11：沒有尾幀圖時，狀態圖寫進影片提示詞的「結束時」（t2v 標編號，圖生影片只列出來）', (t) => {
