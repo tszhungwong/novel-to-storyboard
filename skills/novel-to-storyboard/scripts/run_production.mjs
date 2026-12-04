@@ -15,6 +15,11 @@ const fail = (message) => { throw new Error(message); };
 const exists = fs.existsSync;
 const kinds = new Set(['image', 'image_edit', 'video_i2v', 'video_t2v', 'extract_last_frame', 'still_post', 'external']);
 const isVideo = (kind) => ['video_i2v', 'video_t2v', 'still_post'].includes(kind);
+// 驗收時照什麼解碼：已有的參考素材檔標了 media（video、audio），其餘照任務種類
+const mediaKind = (t) => t.media || (isVideo(t.kind) ? 'video' : 'image');
+// 生成紀錄：送件與完成（或登記、失敗）的時間，status 會一併列出供應商與模型
+const now = () => new Date().toISOString();
+const logOf = (r) => Object.fromEntries(['provider', 'model', 'startedAt', 'finishedAt'].filter(k => r?.[k]).map(k => [k, r[k]]));
 const mediaValidation = 1;
 
 function fingerprint(file) {
@@ -116,7 +121,7 @@ function getView(graph, records, goal) {
     let validationError;
     if (intact && record.mediaValidation !== mediaValidation) {
       try {
-        checkMedia(record.file, isVideo(t.kind));
+        checkMedia(record.file, mediaKind(t));
         intact = fingerprint(record.file) === record.digest;
         if (intact) {
           record.mediaValidation = mediaValidation;
@@ -260,7 +265,7 @@ function main() {
         return { complete, next: complete ? null : next, outputs: complete ? [...graph.targets].map(id => view.get(id).file) : [] };
       }
       return { complete, tasks: tasks.map(({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review }) =>
-        ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review })) };
+        ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, ...logOf(records.get(id)) })) };
     }
     const id = args.shift(), current = view.get(id);
     if (!current) fail('任務不在所選範圍內：' + id);
@@ -271,12 +276,12 @@ function main() {
     function saveFile(file, origin) {
       const absolute = path.resolve(file);
       const digest = fingerprint(absolute);
-      checkMedia(absolute, isVideo(current.kind));
+      checkMedia(absolute, mediaKind(current.task));
       if (digest !== fingerprint(absolute)) fail('驗收期間檔案已改動，請等寫入完成');
       records.set(id, { signature: origin === 'bound' ? current.recipeSignature : signature,
-        recipeSignature: current.recipeSignature, status: 'done', file: absolute, digest, origin, mediaValidation,
+        recipeSignature: current.recipeSignature, status: 'done', file: absolute, digest, origin, mediaValidation, finishedAt: now(),
         ...(origin === 'bound' && graph.groups.has(id) ? { takeId: crypto.randomUUID() } : {}),
-        ...(origin === 'generated' ? { provider: old.provider, model: old.model, job: old.job,
+        ...(origin === 'generated' ? { provider: old.provider, model: old.model, job: old.job, startedAt: old.startedAt,
           attemptId: old.attemptId, adoptedReferences: old.adoptedReferences || [],
           ...(old.imageRequest ? { imageRequest: old.imageRequest } : {}) } : {}) });
     }
@@ -296,7 +301,7 @@ function main() {
           imageRequestFile ? JSON.parse(fs.readFileSync(imageRequestFile, 'utf8').replace(/^\uFEFF/, '')) : undefined,
           plan.imageReferenceSyntax, fingerprint) : undefined;
         records.set(id, { signature: generationSignature(current.inputSignature, adoptedReferences),
-          status: 'started', attemptId: crypto.randomUUID(), provider, model, adoptedReferences,
+          status: 'started', attemptId: crypto.randomUUID(), provider, model, adoptedReferences, startedAt: now(),
           ...(imageRequest ? { imageRequest } : {}) });
         break;
       }
@@ -339,7 +344,7 @@ function main() {
         const reason = args.shift() || fail('缺少失敗原因');
         if (current.status === 'failed' && old.reason === reason) break;
         expect('started', 'submitted', 'changed_during_job');
-        records.set(id, { ...old, status: 'failed', reason });
+        records.set(id, { ...old, status: 'failed', reason, finishedAt: now() });
         break;
       }
       case 'retry':

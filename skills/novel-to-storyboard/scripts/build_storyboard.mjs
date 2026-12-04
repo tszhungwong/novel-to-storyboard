@@ -29,7 +29,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -245,6 +245,7 @@ if (profile !== undefined) {
     'image_tool', 'video_tool', 'prompt_langs', 'video_mode', 'audio_plan', 'speech_lang',
     'use_last_frame', 'clip_range', 'clip_lengths', 'merge_clip_range', 'merge_clip_lengths', 'tool_limits', 'prompt_limits',
     'ref_mode', 'ref_syntax', 'video_ref_mode', 'video_ref_syntax', 'ref_max', 'video_ref_max',
+    'video_ref_video_syntax', 'video_ref_audio_syntax', 'video_ref_video_max', 'video_ref_audio_max',
     'image_suffix', 'asset_suffix', 'video_suffix', 'audio_suffix', 'negative_global',
     'negative_video', 'consistency_line',
   ];
@@ -288,13 +289,19 @@ if (P.audio_plan != null && !AUDIO_PLANS.includes(String(P.audio_plan).trim())) 
 } else if (P.audio_plan != null) {
   P.audio_plan = String(P.audio_plan).trim();
 }
-const VIDEO_MODES = { i2v: 'i2v', t2v: 't2v', 圖生影片: 'i2v', 文生影片: 't2v', 'image-to-video': 'i2v', 'text-to-video': 't2v' };
+// 三種影片輸入：i2v 吃首幀圖；t2v 吃文字加參考素材（參考生影片，R2V）；text 只吃文字，不掛任何圖
+const VIDEO_MODES = {
+  i2v: 'i2v', t2v: 't2v', text: 'text', 圖生影片: 'i2v', 文生影片: 't2v', 'image-to-video': 'i2v', 'text-to-video': 't2v',
+  r2v: 't2v', 參考生影片: 't2v', 'reference-to-video': 't2v', 純文字: 'text', 純文生影片: 'text', 'text-only': 'text',
+};
 let MODE = 'i2v';
+// 純文字：影片提示詞照 t2v 寫完整，但不掛參考圖、不標圖號
+let TEXT_ONLY = false;
 if (P.video_mode != null) {
   const raw = String(P.video_mode).trim();
   const m = VIDEO_MODES[raw.toLowerCase()] || VIDEO_MODES[raw];
-  if (m) MODE = m;
-  else warn('project.video_mode', `video_mode「${raw}」請填 i2v（圖生影片）或 t2v（文生影片）；這次當成 i2v`);
+  if (m) [MODE, TEXT_ONLY] = m === 'text' ? ['t2v', true] : [m, false];
+  else warn('project.video_mode', `video_mode「${raw}」請填 i2v（圖生影片）、t2v（文字＋參考素材）或 text（純文字）；這次當成 i2v`);
   if (m && m !== raw) hint('project.video_mode', `video_mode「${raw}」當成「${m}」；請改成「${m}」`);
 }
 // 提示詞語言：["zh"]、["en"] 或 ["zh", "en"]。寫成字串或用了 zh-TW、English 這類寫法也照讀
@@ -352,7 +359,7 @@ const RM = REF_MODES.includes(P.ref_mode) ? P.ref_mode : '混合';
 const VRM = REF_MODES.includes(P.video_ref_mode) ? P.video_ref_mode : RM;
 const VIDEO_SYNTAX = P.video_ref_syntax != null ? P.video_ref_syntax : P.ref_syntax;
 // 影片提示詞會指稱參考圖：文字生影片、合併段，或有鏡頭明填加掛的影片參考
-const VIDEO_REFS_USED = MODE === 't2v' || !!ep?.merges?.length || (Array.isArray(ep?.shots) ? ep.shots : []).some((s) =>
+const VIDEO_REFS_USED = (MODE === 't2v' && !TEXT_ONLY) || !!ep?.merges?.length || (Array.isArray(ep?.shots) ? ep.shots : []).some((s) =>
   s?.video_inputs?.mode === 'reference' || (Array.isArray(s?.video_inputs?.references) && s.video_inputs.references.length > 0));
 // 正在寫的提示詞用哪一種指稱：平常是圖像工具的，寫文字生影片的影片提示詞時換成影片工具的（asVideoRefs）
 let REF_MODE = RM === '參考圖';
@@ -374,6 +381,50 @@ const VIDEO_REF_FIELD = P.video_ref_max == null ? 'ref_max' : 'video_ref_max';
 const VIDEO_REF_MAX = P.video_ref_max == null ? REF_MAX || null : P.video_ref_max;
 if (P.video_ref_max != null && (!Number.isSafeInteger(VIDEO_REF_MAX) || VIDEO_REF_MAX < 0)) {
   err('project.video_ref_max', 'video_ref_max 請填非負整數；0 表示不能加掛影片參考圖，省略時沿用 ref_max');
+}
+// 參考素材分三種：圖、影片、聲音。影片工具多半各自編號（@图片1、@视频1、@音频1），上限也分開算。
+// asset 指的是製作清單裡的圖；file 依副檔名判斷種類
+const MEDIA_EXT = { image: /\.(?:png|jpe?g|webp)$/i, video: /\.(?:mp4|mov|webm)$/i, audio: /\.(?:mp3|wav|m4a|aac|flac|ogg)$/i };
+const MEDIA_NAME = { image: '圖', video: '影片', audio: '聲音' };
+const MEDIA_FILES = 'PNG/JPEG/WebP 圖、MP4/MOV/WebM 影片或 MP3/WAV/M4A/AAC/FLAC/OGG 聲音';
+/** 參考素材的種類；file 的副檔名認不得時回傳 null。 */
+function mediaOf(ref) {
+  if (typeof ref?.file !== 'string') return 'image';
+  return Object.keys(MEDIA_EXT).find((k) => MEDIA_EXT[k].test(ref.file.trim())) || null;
+}
+/** 參考素材的來源名稱：資產全名，或檔名。 */
+const refSource = (r) => (typeof r?.asset === 'string' && r.asset.trim() ? r.asset.trim() : path.basename(String(r?.file ?? '').trim()));
+const VIDEO_KIND_FIELD = { video: 'video_ref_video_max', audio: 'video_ref_audio_max' };
+const VIDEO_KIND_MAX = { video: P.video_ref_video_max, audio: P.video_ref_audio_max };
+for (const [kind, field] of Object.entries(VIDEO_KIND_FIELD)) {
+  const max = VIDEO_KIND_MAX[kind];
+  if (max != null && (!Number.isSafeInteger(max) || max < 0)) err('project.' + field, field + ' 請填非負整數；0 表示這種素材不能加掛，省略時不檢查張數');
+}
+/** 各種素材在提示詞裡的寫法：圖照 video_ref_syntax，影片與聲音各有自己的欄位，沒填用「影片1」「音訊1」。 */
+function kindToken(kind, n, l) {
+  const own = { image: VIDEO_SYNTAX, video: P.video_ref_video_syntax, audio: P.video_ref_audio_syntax }[kind];
+  const pat = pick(own, l) || (kind === 'image' ? T[l].refDefault : kind === 'video' ? T[l].videoRefDefault : T[l].audioRefDefault);
+  return pat.includes('{n}') ? pat.replace(/\{n\}/g, String(n)) : `${pat}${n}`;
+}
+/**
+ * 清單裡第 k 個參考素材（0 起算）在提示詞裡的稱呼：每種素材各自從 1 數起。
+ * 製作清單的模板一律用整份清單的序號 {{ref:k+1}}，執行器照 inputs 的順序綁定。
+ */
+function mediaToken(list, k, l) {
+  if (MARK_REFS) return REF_MARK.replace('{n}', String(k + 1));
+  const kind = mediaOf(list[k]) || 'image';
+  return kindToken(kind, list.slice(0, k + 1).filter((r) => (mediaOf(r) || 'image') === kind).length, l);
+}
+/** 一份參考清單的張數有沒有超過各種素材的上限：圖照 video_ref_max（或 ref_max），影片與聲音照各自的欄位。 */
+function mediaOverLimit(list) {
+  const out = [];
+  for (const kind of Object.keys(MEDIA_EXT)) {
+    const n = list.filter((r) => (mediaOf(r) || 'image') === kind).length;
+    const max = kind === 'image' ? VIDEO_REF_MAX : VIDEO_KIND_MAX[kind];
+    const field = kind === 'image' ? VIDEO_REF_FIELD : VIDEO_KIND_FIELD[kind];
+    if (n && Number.isSafeInteger(max) && n > max) out.push({ kind, n, max, field });
+  }
+  return out;
 }
 // 寫在提示詞最後的工具參數：Midjourney 的畫幅、版本、負面詞都寫在提示詞裡（--ar 9:16 --no text）
 /**
@@ -431,6 +482,19 @@ if (P.video_ref_mode != null && !REF_MODES.includes(P.video_ref_mode)) {
 }
 if (!VIDEO_REFS_USED && (P.video_ref_mode != null || P.video_ref_syntax != null)) {
   hint('project', 'video_ref_mode、video_ref_syntax 只給會指稱參考圖的影片提示詞用（文字生影片、合併段、逐鏡明填的 video_inputs.references）；本集的影片只吃專用首尾幀，這兩欄用不到');
+}
+// 加掛了參考影片或聲音、卻沒填它們的寫法：提示詞只能寫「影片1」「音訊1」，工具多半認不得
+if (VRM !== '文字') {
+  const rawRefs = [
+    ...(Array.isArray(ep?.shots) ? ep.shots : []).flatMap((s) => (Array.isArray(s?.video_inputs?.references) ? s.video_inputs.references : [])),
+    ...(Array.isArray(ep?.merges) ? ep.merges : []).flatMap((g) => (Array.isArray(g?.references) ? g.references : [])),
+  ].filter(isObj);
+  for (const [kind, field, set, said, eg] of [['video', 'video_ref_video_syntax', P.video_ref_video_syntax, '影片1／video 1', '@视频{n}、@Video{n}'],
+    ['audio', 'video_ref_audio_syntax', P.video_ref_audio_syntax, '音訊1／audio 1', '@音频{n}']]) {
+    if (set == null && rawRefs.some((r) => mediaOf(r) === kind)) {
+      hint('project.' + field, `加掛了參考${MEDIA_NAME[kind]}，但沒填 ${field}，提示詞寫成「${said}」；照影片工具的寫法填（例如 ${eg}），第一次用先確認工具認得`);
+    }
+  }
 }
 if (P.ref_max != null && !REF_MAX) hint('project.ref_max', 'ref_max 要是大於 0 的整數（工具一次最多能掛幾張參考圖）；目前不檢查張數');
 if (seriesReadError) hint('series.json', `bible.json 旁邊的 series.json 不是合法的 JSON，分鏡表不會列出這一集的鉤子與卡點：${seriesReadError}`);
@@ -517,6 +581,8 @@ const T = {
     plate: '純背景空景，取景比這個機位的鏡頭略寬，前後景都清楚',
     // 參考圖模式：用工具的指稱語法（預設「圖1」）指出每樣東西參照哪一張圖
     refDefault: '圖{n}',
+    videoRefDefault: '影片{n}',
+    audioRefDefault: '音訊{n}',
     refWho: (t, tag) => `${t}中的${tag}`,
     refTag: (t) => `（${t}）`,
     refPart: (t) => `（顏色與質感參照${t}）`,
@@ -585,6 +651,8 @@ const T = {
     prop: 'a single object centred in frame, plain light grey background, soft even lighting',
     plate: 'empty background plate, scenery only, unoccupied, framed slightly wider than the shot, everything in sharp focus',
     refDefault: 'image {n}',
+    videoRefDefault: 'video {n}',
+    audioRefDefault: 'audio {n}',
     refWho: (t, tag) => `${tag} from ${t}`,
     refTag: (t) => ` (${t})`,
     refPart: (t) => ` (colours and textures as in ${t})`,
@@ -1149,6 +1217,8 @@ if (langs.some((l) => /頭身|heads?[- ]tall/i.test(pick(P.style_lock, l)))) {
 }
 checkFrag('project.ref_syntax', P.ref_syntax);
 checkFrag('project.video_ref_syntax', P.video_ref_syntax);
+checkFrag('project.video_ref_video_syntax', P.video_ref_video_syntax);
+checkFrag('project.video_ref_audio_syntax', P.video_ref_audio_syntax);
 checkFrag('project.negative_global', P.negative_global);
 if (NO_NEGATIVE && langs.some((l) => pick(P.negative_global, l))) {
   warn('project.negative_global', '選定的工具沒有負面詞欄位（tool_limits.negative 是 false），通用負面詞用不到；清空它，要避開的東西改寫成正面描述（「空蕩的街道」，不寫「沒有人」）');
@@ -1823,7 +1893,7 @@ function refPlan(s) {
     add(key, r);
   }
   // 文字生影片沒有尾幀：結束時的狀態圖排在最後，影片提示詞的「結束時」指向它
-  if (MODE === 't2v') for (const x of end) add(x.key, x.label, true);
+  if (MODE === 't2v' && !textOnly(s)) for (const x of end) add(x.key, x.label, true);
   return out;
 }
 /** 圖生影片的 end 另外要參照的圖（尾幀底下列出）；文字生影片已經併進 refPlan。 */
@@ -1921,12 +1991,17 @@ const VIDEO_INPUT_MODES = {
   first_frame: '單首幀',
   first_last: '首尾幀',
   reference: '文字＋參考素材',
+  text: '純文字',
   still: '靜幀後製',
   reuse: '回用片段',
 };
 const videoKind = (s) => s.video_inputs
-  ? (s.video_inputs.mode === 'reference' ? 't2v' : 'i2v')
+  ? (['reference', 'text'].includes(s.video_inputs.mode) ? 't2v' : 'i2v')
   : MODE;
+/** 純文字生影片：影片提示詞照 t2v 寫完整，但不掛任何參考素材、不標圖號。 */
+function textOnly(s) {
+  return s?.video_inputs ? s.video_inputs.mode === 'text' : TEXT_ONLY;
+}
 const videoUsesTail = (s) => s.video_inputs ? s.video_inputs.mode === 'first_last' : hasEndFrame(s);
 const reuseClip = (s) => s.video_inputs?.mode === 'reuse';
 const reusesLast = (s) => s.link === '接續' && videoKind(s) === 'i2v' && !reuseClip(s);
@@ -1936,16 +2011,17 @@ const videoReferences = (s) => Array.isArray(s.video_inputs?.references) ? s.vid
  * 照 video_ref_syntax（例如 @图片1）；文字模式不編號，用 name，沒填才用資產名稱。
  */
 function videoRefName(shot, k, l) {
-  if (VRM !== '文字') return asVideoRefs(() => refToken(k + 1, l));
-  const ref = videoReferences(shot)[k];
-  return pick(ref.name, l) || String(ref.asset).trim();
+  const list = videoReferences(shot);
+  if (VRM !== '文字') return mediaToken(list, k, l);
+  return pick(list[k].name, l) || refSource(list[k]);
 }
 /** 明填參考模式的圖號表：加掛的設定圖、頭像、背景、道具圖，在人物與背景描述裡也標同一個圖號。 */
 function videoInputTokens(shot, l) {
   if (VRM === '文字') return null;
   const plan = refPlan(shot), tok = new Map();
   videoReferences(shot).forEach((ref, k) => {
-    const r = plan.find((x) => x.label === String(ref.asset).trim());
+    if (typeof ref.asset !== 'string') return; // 素材檔不是清單裡的資產，人物與背景不標它的號
+    const r = plan.find((x) => x.label === ref.asset.trim());
     if (r && r.key !== 'frame' && !r.key.startsWith('extra:') && !tok.has(r.key)) tok.set(r.key, videoRefName(shot, k, l));
   });
   return tok;
@@ -1958,7 +2034,7 @@ function videoInputText(s) {
     ? `${label}${info.file ? `（${info.file}）` : ''} · ${zhOf(info.use)}` : '';
   // 加掛的圖依序上傳；有圖號時標出提示詞用哪個圖號指它
   const refs = videoReferences(s).map((ref, k) =>
-    `${VRM !== '文字' ? videoRefName(s, k, langs[0]) + '＝' : ''}${ref.asset} · ${zhOf(ref.use)}${ref.ignore ? `（忽略${zhOf(ref.ignore)}）` : ''}`);
+    `${VRM !== '文字' ? videoRefName(s, k, langs[0]) + '＝' : ''}${ref.asset || ref.file} · ${zhOf(ref.use)}${ref.ignore ? `（忽略${zhOf(ref.ignore)}）` : ''}`);
   return [frame('首幀', v.first), frame('尾幀', v.last),
     refs.length ? `加掛參考 ${refs.join('、')}` : '無額外參考',
     v.model ? `模型 ${v.model}` : '', zhOf(v.reason)].filter(Boolean).join('；');
@@ -1968,7 +2044,7 @@ function checkVideoInputs(s, earlier) {
   const v = s.video_inputs;
   const id = s.id;
   if (!isObj(v) || !Object.prototype.hasOwnProperty.call(VIDEO_INPUT_MODES, v.mode)) {
-    err(id, 'video_inputs.mode 請填 first_frame、first_last、reference、still 或 reuse');
+    err(id, 'video_inputs.mode 請填 first_frame、first_last、reference、text、still 或 reuse');
     return;
   }
   const hasText = (value) => langs.some((l) => rawPick(value, l));
@@ -1985,20 +2061,29 @@ function checkVideoInputs(s, earlier) {
   }
   if (v.first?.file && reusesLast(s)) err(id, '接續鏡的首幀來自上一鏡實際末幀，請省略 first.file');
   const refs = v.references ?? [];
-  if (!Array.isArray(refs) || refs.some((r) => !isObj(r) || typeof r.asset !== 'string' || !r.asset.trim() || !hasText(r.use) ||
+  // 每項只選一種來源：清單裡的資產（asset），或已有的素材檔（file：圖、影片或聲音）
+  const oneSource = (r) => [r.asset, r.file].filter((x) => typeof x === 'string' && x.trim()).length === 1 && (r.asset == null || r.file == null);
+  if (!Array.isArray(refs) || refs.some((r) => !isObj(r) || !oneSource(r) || !hasText(r.use) ||
     (r.name !== undefined && !hasText(r.name)))) {
-    err(id, 'video_inputs.references 每項需填資產名稱 asset 和用途 use；name 選填，要填就寫文字');
+    err(id, 'video_inputs.references 每項需填用途 use，並在資產名稱 asset 與素材檔 file 之中只選一個；name 選填，要填就寫文字');
+  } else if (refs.some((r) => !mediaOf(r))) {
+    err(id, `video_inputs.references 的 file 請用 ${MEDIA_FILES}：${refs.filter((r) => !mediaOf(r)).map((r) => r.file.trim()).join('、')}`);
   } else {
-    // 文字模式不編號，提示詞用 name 指這張圖；沒填就只剩資產編號，影片工具對不上是哪個附件
+    // 文字模式不編號，提示詞用 name 指這份素材；沒填就只剩資產編號或檔名，影片工具對不上是哪個附件
     if (VRM === '文字') {
-      const unnamed = refs.filter((r) => !hasText(r.name)).map((r) => r.asset.trim());
-      if (unnamed.length) hint(id, `影片參考圖模式是「文字」，提示詞不寫圖號，改用 name 指稱加掛的圖；${unnamed.join('、')} 沒填 name，提示詞只能寫資產名稱，工具看不懂。用看得見的特徵命名，例如「穿米白毛衣的女子正面照」`);
+      const unnamed = refs.filter((r) => !hasText(r.name)).map(refSource);
+      if (unnamed.length) hint(id, `影片參考圖模式是「文字」，提示詞不寫圖號，改用 name 指稱加掛的素材；${unnamed.join('、')} 沒填 name，提示詞只能寫資產名稱或檔名，工具看不懂。用看得見（聽得見）的特徵命名，例如「穿米白毛衣的女子正面照」`);
     }
-    if (new Set(refs.map((r) => r.asset.trim())).size !== refs.length) err(id, 'video_inputs.references 不可重複掛同一資產');
+    if (new Set(refs.map((r) => (r.asset ?? r.file).trim())).size !== refs.length) err(id, 'video_inputs.references 不可重複掛同一資產');
     if (v.mode === 'reference' && !refs.length) err(id, 'reference 模式至少需掛一份參考素材');
+    if (v.mode === 'text' && refs.length) err(id, 'text（純文字）模式不掛參考素材；要掛圖、影片或聲音就改用 reference');
     if (['still', 'reuse'].includes(v.mode) && refs.length) err(id, '後製鏡的素材用途請寫在 post');
-    if (['first_frame', 'first_last', 'reference'].includes(v.mode) && VIDEO_REF_MAX != null && refs.length > VIDEO_REF_MAX) {
-      err(id, 'video_inputs.references 要掛 ' + refs.length + ' 張，超過影片 ' + VIDEO_REF_FIELD + ' ' + VIDEO_REF_MAX + '；請刪減加掛圖。專用首尾幀不計入');
+    if (['first_frame', 'first_last', 'reference'].includes(v.mode)) {
+      for (const o of mediaOverLimit(refs)) {
+        err(id, o.kind === 'image'
+          ? 'video_inputs.references 要掛 ' + o.n + ' 張，超過影片 ' + o.field + ' ' + o.max + '；請刪減加掛圖。專用首尾幀不計入'
+          : `video_inputs.references 要掛 ${o.n} 段${MEDIA_NAME[o.kind]}，超過 ${o.field} ${o.max}；請刪減`);
+      }
     }
   }
   if (isStill(s) !== (v.mode === 'still')) err(id, 'video_inputs.mode 與 render 的靜幀設定不相容');
@@ -2194,15 +2279,22 @@ function mouthNote(shot, l) {
 }
 /** 文字生影片的影片提示詞給影片工具：參考圖的指稱照 video_ref_mode、video_ref_syntax 寫。 */
 function videoPrompt(shot, l) {
+  if (textOnly(shot)) return asTextRefs(() => videoPromptOf(shot, l));
   return videoKind(shot) === 't2v' ? asVideoRefs(() => videoPromptOf(shot, l)) : videoPromptOf(shot, l);
+}
+/** 純文字生影片：不掛圖，外貌與場景照文字完整寫，不標任何編號。 */
+function asTextRefs(fn) {
+  const keep = [REF_MODE, REF_NUM];
+  [REF_MODE, REF_NUM] = [false, false];
+  try { return fn(); } finally { [REF_MODE, REF_NUM] = keep; }
 }
 function videoPromptOf(shot, l) {
   if (isStill(shot) || reuseClip(shot)) return '';
   const cam = joinC([T[l].cam(camTerm(shot, l)), speedTerm(shot, l)], l);
   const sfx = videoSuffixParts(shot, l); // 工具參數（--ar）接在最後，不進句子
-  // 文字生影片：影片工具自己掛參考圖，參考圖模式的指稱寫在這裡（end 用到的狀態圖也在清單裡）
+  // 文字生影片：影片工具自己掛參考圖，參考圖模式的指稱寫在這裡（end 用到的狀態圖也在清單裡）；純文字不掛圖、不標號
   const v = shot.video_inputs;
-  const tok = videoKind(shot) === 't2v' ? (v ? videoInputTokens(shot, l) : refTokens(shot, l)) : null;
+  const tok = videoKind(shot) === 't2v' && !textOnly(shot) ? (v ? videoInputTokens(shot, l) : refTokens(shot, l)) : null;
   // 每張加掛的圖都用圖號（或文字模式的名稱）指名，工具才知道哪個附件管什麼
   const refDirections = videoReferences(shot).map((ref, k) => {
     const use = pick(ref.use, l), ignore = pick(ref.ignore, l), name = videoRefName(shot, k, l);
@@ -2247,7 +2339,7 @@ function videoPromptOf(shot, l) {
     frameRefText(shot, l, tok),
     joinC([framing(shot, l, false), cam], l),
     extraRefText(l, tok),
-    ...(v ? refDirections : referenceDirections(shot, refPlan(shot), l, tok)),
+    ...(v || textOnly(shot) ? refDirections : referenceDirections(shot, refPlan(shot), l, tok)),
     pick(P.style_lock, l),
     sfx.text,
     ...audioParts(shot, l),
@@ -2819,7 +2911,7 @@ if (ep) {
     if (REF_MAX && hasEndFrame(s) && endMode(s) !== 'existing' && 1 + endRefs(s).length > REF_MAX) {
       warn(id, '尾幀圖像編輯需掛首幀底圖和狀態圖共 ' + (1 + endRefs(s).length) + ' 張，超過圖像 ref_max ' + REF_MAX);
     }
-    if (!s.video_inputs && !isStill(s) && MODE === 't2v' && VIDEO_REF_MAX != null &&
+    if (!s.video_inputs && !isStill(s) && MODE === 't2v' && !TEXT_ONLY && VIDEO_REF_MAX != null &&
       refPlan(s).length > VIDEO_REF_MAX) {
       warn(id, '自動影片參考圖 ' + refPlan(s).length + ' 張超過影片 ' + VIDEO_REF_FIELD + ' ' + VIDEO_REF_MAX + '；請用 video_inputs 明列能掛的素材');
     }
@@ -3553,7 +3645,10 @@ function mergedPrompt(group, l, template = false) {
   const syntax = pick(P.video_ref_syntax ?? P.ref_syntax, l) || T[l].refDefault;
   const textual = (P.video_ref_mode || RM) === '文字';
   const roles = references.map((r, i) => {
-    const token = syntax.includes('{n}') ? syntax.replace(/\{n\}/g, String(i + 1)) : syntax + (i + 1);
+    // 圖、影片、聲音各自編號（@图片1、@视频1）；圖照 syntax，影片與聲音照各自的欄位
+    const kind = mediaOf(r) || 'image';
+    const n = references.slice(0, i + 1).filter((x) => (mediaOf(x) || 'image') === kind).length;
+    const token = kind !== 'image' ? kindToken(kind, n, l) : syntax.includes('{n}') ? syntax.replace(/\{n\}/g, String(n)) : syntax + n;
     const sourceName = r.asset || path.basename(r.file);
     const naturalName = cn ? sourceName : sourceName.replace(/ 的首幀圖$/, ' first frame')
       .replace(/ 的尾幀圖$/, ' planned end frame').replace(/ 的最後一幀$/, ' last video frame')
@@ -3674,10 +3769,14 @@ function buildMergeGroups() {
     const references = g.references === undefined ? inferredMergeReferences(members) : g.references;
     if (!Array.isArray(references) || !references.length || references.some((r) => !isObj(r) ||
       [r.asset, r.file].filter((x) => typeof x === 'string' && x.trim()).length !== 1 || (r.asset != null && r.file != null) ||
-      (r.file != null && !/\.(?:png|jpe?g|webp)$/i.test(r.file.trim())) ||
+      (r.file != null && !mediaOf(r)) ||
       !mergeText(r.use) || (r.ignore !== undefined && !mergeText(r.ignore) && g.references !== undefined) ||
       (r.name !== undefined && !mergeText(r.name)))) {
-      err(where, 'references 至少一張圖，每項只選 asset 或 PNG/JPEG/WebP 圖檔路徑 file，必填 use，可填 name 和 ignore 說明用途');
+      err(where, `references 至少一張圖，每項只選 asset 或素材檔 file（${MEDIA_FILES}），必填 use，可填 name 和 ignore 說明用途`);
+      continue;
+    }
+    if (!references.some((r) => mediaOf(r) === 'image')) {
+      err(where, 'references 至少一張圖（資產或定稿圖檔）；只掛影片或聲音時，工具看不到每一鏡的構圖');
       continue;
     }
     for (const [refIndex, ref] of references.entries()) {
@@ -3687,7 +3786,11 @@ function buildMergeGroups() {
     }
     const labels = references.map((r) => (r.asset || r.file).trim());
     if (new Set(labels).size !== labels.length) err(where, 'references 同一張參考圖只掛一次，請合併它的用途');
-    if (VIDEO_REF_MAX > 0 && references.length > VIDEO_REF_MAX) err(where, '整組參考圖 ' + references.length + ' 張超過 ' + VIDEO_REF_FIELD + ' ' + VIDEO_REF_MAX + '，請挑選必要參考或拆組');
+    for (const o of mediaOverLimit(references)) {
+      if (o.kind === 'image' && !(VIDEO_REF_MAX > 0)) continue; // 沒填上限已在上面報過
+      err(where, o.kind === 'image' ? '整組參考圖 ' + o.n + ' 張超過 ' + o.field + ' ' + o.max + '，請挑選必要參考或拆組'
+        : `整組參考${MEDIA_NAME[o.kind]} ${o.n} 段超過 ${o.field} ${o.max}，請挑選必要參考或拆組`);
+    }
     if (members.length > 4) warn(where, '合併超過 4 鏡，驗收時逐段核對切點、台詞與連戲；可先拆成兩組');
     if (issues.slice(startIssues).some((issue) => issue.level === '錯誤')) continue;
     const group = { id: g.id, from: g.from, to: g.to, why: g.why, members, segments, references, duration, generatedDuration };
@@ -4021,6 +4124,15 @@ function productionPlan(episode, focusOf, postNote) {
     if (!tasks.has(id)) add({ id, kind: 'external', stage: 'asset', label, inputs: [], prompts: {}, aspect: null });
     return id;
   }
+  // 已有的素材檔（定稿圖、參考影片、聲音樣本）：登記後由執行器驗收。不是圖的標上 media，執行器照影片或聲音解碼
+  const mediaField = (r) => (mediaOf(r) === 'image' ? {} : { media: mediaOf(r) });
+  function fileTask(file) {
+    const f = file.trim();
+    const id = 'external:file:' + path.normalize(f);
+    if (!tasks.has(id)) add({ id, kind: 'external', stage: 'asset', label: f, sourceFile: f, inputs: [], prompts: {}, aspect: null,
+      ...mediaField({ file: f }) });
+    return id;
+  }
   const shotList = shots.map((s, i) => {
     const shotId = s.id;
     const v = s.video_inputs;
@@ -4074,11 +4186,13 @@ function productionPlan(episode, focusOf, postNote) {
       const generated = genLength(s);
       if (generated === null) throw new Error(`${shotId} 成片 ${duration} 秒超過工具上限 ${MAX_CLIP} 秒，請先拆鏡`);
       const kind = videoKind(s);
-      const inputs = kind === 'i2v' ? [frameInput('first_frame', firstFrame, v?.first)] : v ? [] : references(refs);
+      const inputs = kind === 'i2v' ? [frameInput('first_frame', firstFrame, v?.first)] : v || textOnly(s) ? [] : references(refs);
       if (videoUsesTail(s)) inputs.push(frameInput('last_frame', tailFrame, v?.last));
       for (const ref of v?.references || []) {
-        const asset = ref.asset.trim();
-        inputs.push({ ...input('reference', referenceTask(refs.find((r) => r.label === asset) || { label: asset, key: 'extra:' + asset }, s)),
+        const asset = ref.asset?.trim();
+        const taskId = ref.file ? fileTask(ref.file)
+          : referenceTask(refs.find((r) => r.label === asset) || { label: asset, key: 'extra:' + asset }, s);
+        inputs.push({ ...input('reference', taskId), ...mediaField(ref),
           use: languageMap((l) => pick(ref.use, l)), ...(ref.ignore ? { ignore: languageMap((l) => pick(ref.ignore, l)) } : {}) });
       }
       add({ ...fields, id: video, kind: `video_${kind}`, stage: 'video', label: `${shotId} 影片`, inputs,
@@ -4101,15 +4215,13 @@ function productionPlan(episode, focusOf, postNote) {
     const inputs = g.references.map((r) => {
       let taskId;
       if (r.file) {
-        taskId = 'external:file:' + path.normalize(r.file.trim());
-        if (!tasks.has(taskId)) add({ id: taskId, kind: 'external', stage: 'asset', label: r.file.trim(),
-          sourceFile: r.file.trim(), inputs: [], prompts: {}, aspect: null });
+        taskId = fileTask(r.file);
       } else {
         const label = r.asset.trim();
         const ref = memberRefs.find((candidate) => candidate.label === label);
         taskId = referenceTask(ref || { label, key: 'extra:' + label }, null, true);
       }
-      return { ...input('reference', taskId), use: languageMap((l) => pick(r.use, l)),
+      return { ...input('reference', taskId), ...mediaField(r), use: languageMap((l) => pick(r.use, l)),
         ...(langs.some((l) => pick(r.ignore, l)) ? { ignore: languageMap((l) => pick(r.ignore, l)) } : {}) };
     });
     if (new Set(inputs.map((r) => r.taskId)).size !== inputs.length) throw new Error(g.id + ' 的不同參考名稱指向同一份幀圖或檔案，請合併其用途');
@@ -4283,6 +4395,14 @@ function backup(name, keep = false) {
     return '';
   }
 }
+/** 提示詞版本：同一份提示詞（含掛圖清單）永遠算出同一個六位碼，改了一個字就不同。 */
+const promptVersion = (parts) => createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 6);
+/** 一鏡的提示詞版本：首幀、尾幀、影片提示詞、負面詞、掛圖清單與影片輸入。生成秒數這類參數不算，記在「生成參數」。 */
+function shotVersion(s, i) {
+  return promptVersion([s.video_inputs ? videoInputText(s) : '', refLabels(s), tailRefLabels(s),
+    ...langs.map((l) => [reusesLast(s) && shots[i - 1] ? T[l].reuse(shots[i - 1].id) : imagePrompt(s, l), lastFramePrompt(s, l) || '', videoPrompt(s, l), negativePrompt(s, l), isStill(s) ? '' : videoNegative(s, l)])]);
+}
+const mergeVersion = (g, refs) => promptVersion([refs, g.prompts, g.negativePrompts]);
 // 腳本產生、而且欄名會跟著設定變的欄位（提示詞語言、ref_mode、use_last_frame）。
 // 換了設定之後，舊的欄名不能當成「使用者自己加的欄位」一直留下來，也不能把只有這些欄的列算成有手填紀錄。
 // 要整個欄名完全相符才算：使用者自己加的「參考圖路徑」「影片提示詞（改）」不能被當成產生的欄位刪掉。
@@ -4437,6 +4557,7 @@ function mergeCsv(name, rows, opt) {
   const newHead = [...head, ...extra];
   const out = [];
   const multi = [];
+  const stale = [];
   let restored = 0;
   body.forEach((r, n) => {
     if (!matched[n].length) {
@@ -4449,6 +4570,11 @@ function mergeCsv(name, rows, opt) {
       for (const c of keep) {
         const i = newHead.indexOf(c);
         if (i >= 0 && !String(row[i] ?? '').trim()) row[i] = rec.o[c] ?? '';
+      }
+      // 照舊提示詞生成的素材：手填的「生成用提示詞版本」和這次算出來的不同。測試變體本來就和定案的不同，不算
+      if (opt.version) {
+        const [now, used] = opt.version.map((c) => String(row[newHead.indexOf(c)] ?? '').trim());
+        if (used && now && used !== now && !String(rec.o['測試變體'] ?? '').trim()) stale.push(rowKey(r, opt.keys).split('|')[0]);
       }
       out.push(row);
       restored++;
@@ -4475,6 +4601,7 @@ function mergeCsv(name, rows, opt) {
   if (res.hadData || restored) {
     res.notes.push(res.hadData ? `搬回 ${restored} 列手填的紀錄` : `從 ${removedName} 搬回 ${restored} 列紀錄`);
     if (multi.length) res.notes.push(`${[...new Set(multi)].join('、')} 有不只一列紀錄，每一列都保留了`);
+    if (stale.length) res.notes.push(`${[...new Set(stale)].join('、')} 的「生成用提示詞版本」和這次的「提示詞版本」不同：提示詞改過，這些素材是照舊提示詞生成的，看驗收結果決定要不要重生`);
     if (extra.length) res.notes.push(`保留自己加的欄位：${extra.join('、')}`);
     if (newlyRemoved.length) {
       res.notes.push(`${newlyRemoved.length} 列${opt.gone}（${[...new Set(newlyRemoved.map((x) => keyOf(x.o).split('|')[0]))].join('、')}），紀錄移到 ${removedName}`);
@@ -4592,7 +4719,11 @@ function writeCsv(name, rows, opt) {
   }
   return done;
 }
-const SHOT_MANUAL = ['模型', 'seed', '抽卡次數', '採用版本', '驗收結果', '備註'];
+// 生成紀錄：哪一天、在哪個平台（端點）、用哪個模型與參數、照哪一版提示詞生成，測試的是哪個變體，結果與失敗原因
+const SHOT_MANUAL = ['生成日期', '平台', '模型', 'seed', '生成參數', '生成用提示詞版本', '測試變體', '抽卡次數', '採用版本', '驗收結果', '失敗原因', '備註'];
+const ASSET_MANUAL = ['生成日期', '平台', '模型', 'seed', '生成用提示詞版本', '定稿檔名', '備註'];
+// 提示詞版本：腳本按這一列的提示詞算出來，提示詞一改就變。重跑時拿它和手填的「生成用提示詞版本」比，找出照舊提示詞生成的素材
+const VERSION_COLS = ['提示詞版本', '生成用提示詞版本'];
 const REF_COLS = ['參考圖', '參考圖（依序上傳）'];
 const langSuffixOf = (c) => LANG_SUFFIXES.find((s) => s && c.endsWith(s)) || '';
 /**
@@ -4607,15 +4738,15 @@ function shotUserCol(c, oldHead, head) {
   const shared = head.filter((h) => SHOT_GENERATED.has(h) && !REF_COLS.includes(h) && oldHead.includes(h));
   return shared.some((h) => !langSuffixOf(h) !== !langSuffixOf(c));
 }
-const SHOT_CSV = { keys: ['鏡號'], manual: SHOT_MANUAL, generated: SHOT_GENERATED, isUserCol: shotUserCol, gone: '已經不在分鏡裡' };
+const SHOT_CSV = { keys: ['鏡號'], manual: SHOT_MANUAL, generated: SHOT_GENERATED, isUserCol: shotUserCol, gone: '已經不在分鏡裡', version: VERSION_COLS };
 const MERGE_MANUAL = [...SHOT_MANUAL, '來源影片', '實際切點（秒）', '採用鏡號', '重生鏡號', '剪輯備註'];
 const MERGE_CSV = { keys: ['組號', '首鏡', '末鏡'], manual: MERGE_MANUAL, generated: SHOT_GENERATED,
-  isUserCol: shotUserCol, gone: '已經不在合併生成清單裡' };
+  isUserCol: shotUserCol, gone: '已經不在合併生成清單裡', version: VERSION_COLS };
 const ANIMATIC_CSV = { keys: ['鏡號'], manual: [], gone: '已經不在分鏡裡' };
 // 類型裡的「（由 C01-a 改）」會跟著別的設定變（前面插了一個造型、場景的 space 改了一個字），比對時不算，
 // 不然正常改設定檔，定稿檔名就會被當成「不在資產清單裡」搬走
 const ASSET_CSV = {
-  keys: ['編號', '類型', '語言'], loose: ['編號', '類型'], manual: ['模型', 'seed', '定稿檔名', '備註'],
+  keys: ['編號', '類型', '語言'], loose: ['編號', '類型'], manual: ASSET_MANUAL, version: VERSION_COLS,
   norm: { 類型: (v) => v.replace(/（由 .+ 改）$/, '') },
   gone: '已經不在資產清單裡（資產刪了、改了編號，或狀態改了名字）',
 };
@@ -4674,7 +4805,9 @@ if (scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
     ['圖像工具', P.image_tool || '未定'],
     ['影片工具', P.video_tool || '未定'],
     ['工具限制', toolLimitText()],
-    ['影片生成方式', MODE === 'i2v' ? '圖生影片（先出首幀圖）' : '文字生影片（影片工具吃文字與參考圖，不吃首幀圖；首幀圖用來排動態分鏡、確認構圖）'],
+    ['影片生成方式', MODE === 'i2v' ? '圖生影片（先出首幀圖）' : TEXT_ONLY
+      ? '純文字生影片（影片工具只吃文字，不掛首幀圖也不掛參考圖；外貌與場景照文字完整寫，首幀圖只用來排動態分鏡、確認構圖）'
+      : '文字生影片（影片工具吃文字與參考圖，不吃首幀圖；首幀圖用來排動態分鏡、確認構圖）'],
     ['首尾幀', USE_LAST ? '使用' : MODE === 't2v' ? '不使用（文字生影片沒有首幀圖可以接；結束的樣子寫進影片提示詞的「結束時」）' : '不使用'],
     ['聲音方案', P.audio_plan ? `${P.audio_plan}${{ 原生音效: '（環境音與音效由影片工具生成，台詞之後另外配音、對口型）', 原生音訊: '（台詞、環境音與音效都由影片工具生成）' }[P.audio_plan] || ''}` : ''],
     ['提示詞語言', langs.map((l) => T[l].name).join('＋')],
@@ -4789,8 +4922,8 @@ if (scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
   if (!ep && !series) L.push('## 檢查結果', '', issueTable(), '');
   written.push(write(settingsName, L.join('\n')));
   written.push(writeCsv(profile === undefined ? 'assets.csv' : `${EP_ID}-tool-assets.csv`, [
-    ['編號', '類型', '建議畫幅', '語言', '提示詞', '模型', 'seed', '定稿檔名', '備註'],
-    ...assets.map((a) => [a.id, a.kind, a.ar, T[a.lang].name, a.prompt, '', '', '', '']),
+    ['編號', '類型', '建議畫幅', '語言', '提示詞', '提示詞版本', ...ASSET_MANUAL],
+    ...assets.map((a) => [a.id, a.kind, a.ar, T[a.lang].name, a.prompt, promptVersion(a.prompt), ...ASSET_MANUAL.map(() => '')]),
   ], ASSET_CSV));
 }
 
@@ -5095,7 +5228,7 @@ if (ep && !epBlocked) {
     if (speakerVoice(s)) L.push(`- 聲線：${speakerVoice(s)}`);
     if (s.music) L.push(`- 音樂：${zhOf(s.music)}`);
     const refs = refLabels(s);
-    const imageRefHeading = s.video_inputs ? '首幀製作用參考圖' : '參考圖';
+    const imageRefHeading = s.video_inputs || textOnly(s) ? '首幀製作用參考圖' : '參考圖';
     if (LIST_NUM && !reusesLast(s) && refs.length) {
       L.push(`- ${imageRefHeading}（依這個順序上傳，提示詞裡的「${refNamesN(langs[0]).join('」「')}」就是第 N 張）：${refs.map((r, k) => `${k + 1}. ${r}`).join('；')}`);
     } else if (!LIST_NUM && refs.length) L.push(`- ${imageRefHeading}：${refs.join('＋')}`);
@@ -5108,6 +5241,7 @@ if (ep && !epBlocked) {
     if (noEndNote(s, 'zh')) L.push(`- 尾幀：${noEndNote(s, 'zh')}`);
     const focus = focusOf(s, i);
     if (focus.length) L.push(`- 驗收重點：${focus.join('；')}`);
+    if (!reuseClip(s)) L.push(`- 提示詞版本：${shotVersion(s, i)}（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）`);
     L.push('');
     if (s.video_inputs && (isStill(s) || reuseClip(s))) L.push(`**影片輸入｜${VIDEO_INPUT_MODES[s.video_inputs.mode]}** · ${videoInputText(s)}`, '');
     for (const l of langs) {
@@ -5125,20 +5259,22 @@ if (ep && !epBlocked) {
   if (mergeGroups.length || fs.existsSync(path.join(outDir, mergeCsvName))) {
     const negativeLangs = langs.filter(l => mergeGroups.some(g => g.negativePrompts[l]));
     const rows = [['組號', '首鏡', '末鏡', '合併理由', '成片秒數', '建議生成秒數', '預定切點與鏡號', '參考圖與用途（依序上傳）',
-      ...langs.map((l) => '影片提示詞' + langLabel(l)), ...negativeLangs.map(l => '負面詞' + langLabel(l)), ...MERGE_MANUAL]];
+      ...langs.map((l) => '影片提示詞' + langLabel(l)), ...negativeLangs.map(l => '負面詞' + langLabel(l)), '提示詞版本', ...MERGE_MANUAL]];
     for (const g of mergeGroups) {
-      const refs = g.references.map((r, i) => (i + 1) + '. ' + (r.asset || r.file) + ' · ' + pick(r.use, HL) +
+      // 影片、聲音另外標出提示詞裡的編號（「影片1」），和圖的編號分開數
+      const refs = g.references.map((r, i) => (i + 1) + '. ' + (r.asset || r.file) +
+        (mediaOf(r) !== 'image' ? `（${mediaToken(g.references, i, HL)}）` : '') + ' · ' + pick(r.use, HL) +
         (pick(r.ignore, HL) ? '（忽略' + pick(r.ignore, HL) + '）' : ''));
       const timeline = g.segments.map((s) => s.start + '–' + s.end + 's ' + s.id).join(' / ');
       L.push('### ' + g.id + ' · ' + g.from + ' → ' + g.to, '', zhOf(g.why),
-        '', '成片 ' + g.duration + ' 秒，建議生成 ' + g.generatedDuration + ' 秒。', '', timeline, '',
+        '', '成片 ' + g.duration + ' 秒，建議生成 ' + g.generatedDuration + ' 秒。提示詞版本 ' + mergeVersion(g, refs) + '。', '', timeline, '',
         '**影片參考圖與用途（依序上傳）**', '', ...refs, '');
       for (const l of langs) {
         L.push('合併影片提示詞' + langLabel(l), '', code(g.prompts[l]), '');
         if (g.negativePrompts[l]) L.push('合併影片負面詞' + langLabel(l), '', code(g.negativePrompts[l]), '');
       }
       rows.push([g.id, g.from, g.to, zhOf(g.why), g.duration, g.generatedDuration, timeline, refs.join('；'),
-        ...langs.map((l) => g.prompts[l]), ...negativeLangs.map(l => g.negativePrompts[l] || ''), ...MERGE_MANUAL.map(() => '')]);
+        ...langs.map((l) => g.prompts[l]), ...negativeLangs.map(l => g.negativePrompts[l] || ''), mergeVersion(g, refs), ...MERGE_MANUAL.map(() => '')]);
     }
     written.push(writeCsv(mergeCsvName, rows, MERGE_CSV));
   }
@@ -5159,8 +5295,8 @@ if (ep && !epBlocked) {
     head.push(`影片提示詞${langLabel(l)}`, `負面詞${langLabel(l)}`);
     if (HAS_VIDEO_NEG) head.push(`影片負面詞${langLabel(l)}`);
   }
-  const refHeading = shots.every((s) => s.video_inputs) ? '幀圖製作用參考圖' : '參考圖';
-  head.push(LIST_NUM ? `${refHeading}（依序上傳）` : refHeading, '風險', '連戲備註', '後製', '驗收重點', '模型', 'seed', '抽卡次數', '採用版本', '驗收結果', '備註');
+  const refHeading = shots.every((s) => s.video_inputs || textOnly(s)) ? '幀圖製作用參考圖' : '參考圖';
+  head.push(LIST_NUM ? `${refHeading}（依序上傳）` : refHeading, '風險', '連戲備註', '後製', '驗收重點', '提示詞版本', ...SHOT_MANUAL);
   const rows = shots.map((s, i) => {
     const sp = spec(s);
     const gen = isStill(s) || reuseClip(s) ? '' : genLength(s) ?? '';
@@ -5181,14 +5317,14 @@ if (ep && !epBlocked) {
       tail.length ? `尾幀：${REF_NUM ? tail.map((x, k) => `${k + 1}. ${x}`).join('；') : tail.join('＋')}` : '',
       endOnly.length ? `結束時另外參考：${endOnly.join('＋')}` : '',
     ].filter(Boolean).join('｜');
-    r.push(refCell, s.risk || '', s.continuity || '', postNote(s), focusOf(s, i).join('；'), '', '', '', '', '', '');
+    r.push(refCell, s.risk || '', s.continuity || '', postNote(s), focusOf(s, i).join('；'), shotVersion(s, i), ...SHOT_MANUAL.map(() => ''));
     return r;
   });
   written.push(writeCsv(`${epId}-shots.csv`, [head, ...rows], SHOT_CSV));
   if (plateAssets.length) {
     written.push(writeCsv(`${epId}-assets.csv`, [
-      ['編號', '類型', '建議畫幅', '語言', '提示詞', '模型', 'seed', '定稿檔名', '備註'],
-      ...plateAssets.map((a) => [a.id, a.kind, a.ar, T[a.lang].name, a.prompt, '', '', '', '']),
+      ['編號', '類型', '建議畫幅', '語言', '提示詞', '提示詞版本', ...ASSET_MANUAL],
+      ...plateAssets.map((a) => [a.id, a.kind, a.ar, T[a.lang].name, a.prompt, promptVersion(a.prompt), ...ASSET_MANUAL.map(() => '')]),
     ], ASSET_CSV));
   }
 

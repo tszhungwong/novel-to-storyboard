@@ -149,7 +149,7 @@ test('prepare_libtv_prompt 把圖號換成畫布節點，影片首尾幀另列�
   delete missing['asset:C01 頭像'];
   assert.match(bind('EP01-002:video', missing).err, /缺少節點綁定：asset:C01 頭像/);
   assert.match(bind('EP01-002:video', { ...nodes, 'asset:C01 頭像': nodes['EP01-002:first'] }).err, /相同節點/);
-  assert.match(bind('EP01-002:video', { ...nodes, 'asset:C01 頭像': 'has space' }).err, /畫布讀回的圖片節點 ID/);
+  assert.match(bind('EP01-002:video', { ...nodes, 'asset:C01 頭像': 'has space' }).err, /畫布讀回的素材節點 ID/);
   assert.match(bind('no-such-task', nodes).err, /找不到任務/);
 
   // 模板被改壞：漏掉一張、越界、手填節點

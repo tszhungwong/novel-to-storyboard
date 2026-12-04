@@ -36,7 +36,7 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 
 若選定入口只接收一般圖片附件，按清單順序加圖，並在提示詞明寫哪張控制起點、哪張控制終點。驗收時實際檢查第一幀、動作中段與最後一幀。若交付要求精確鎖定端點，需選用有專用端點欄位的模式，或驗收輸出與定稿圖的差異。
 
-在 `start` 加上 `--provider` 和 `--model` 可記錄服務與模型。`bind`、`finish` 和 `extract` 用 FFmpeg 解碼驗收，圖片須有可讀像素，影片須有可完整解碼的影格。可設定 `FFMPEG_PATH`，或使用 PATH 中的 FFmpeg、Python 已安裝的 imageio-ffmpeg。驗收失敗會顯示原因，這次產物仍待完成。
+在 `start` 加上 `--provider` 和 `--model` 可記錄服務與模型，執行器同時記下送件時間；完成、登記或失敗時再記完成時間。`status` 逐筆列出供應商、模型與這兩個時間，CSV 的生成紀錄可以照抄。`bind`、`finish` 和 `extract` 用 FFmpeg 解碼驗收，圖片須有可讀像素，影片須有可完整解碼的影格。分鏡用 `file` 加掛的參考影片與聲音，在製作清單裡是 `media` 為 `video` 或 `audio` 的 `external` 任務，`bind` 時照影片或聲音解碼（聲音須能完整解碼出長度大於零的內容）；任務輸入也帶著 `media`，送件時放進影片或聲音的欄位，不要當成圖片上傳。可設定 `FFMPEG_PATH`，或使用 PATH 中的 FFmpeg、Python 已安裝的 imageio-ffmpeg。驗收失敗會顯示原因，這次產物仍待完成。
 
 舊狀態檔可用原本的清單與狀態目錄繼續。寫回後採用狀態格式第 2 版，之後請沿用新版執行器。`next` 或 `status` 會為舊任務補上穩定的嘗試 ID。在處理尚在服務端的舊工作之前，先以該筆原服務任務 ID 或送件紀錄核對歸屬。舊產物第一次使用時須重新解碼，失敗會顯示 `needs_validation`、原登記路徑與原因。補好解碼器後重讀，或用 `bind` 登記已驗收替代品。若舊生成紀錄缺少可選圖採用明細，請核對成品後綁定，或用本次嘗試 ID 執行 `retry` 後重新選圖生成。受影響的在途任務顯示 `changed_during_job`，核對原服務結果後可用 `failed`、`retry` 重新送件。
 

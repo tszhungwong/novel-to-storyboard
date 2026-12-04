@@ -110,6 +110,7 @@ The same space as image 1 (the S01 scene master): use it as a reference image an
 - 成片 3 秒，建議生成 3 秒段；保留設計的收尾落點；按成片秒數回看關鍵動作與聲音節拍
 - 尾幀：不出尾幀：「緩慢垂直下降」會改變透視，圖像編輯做不出結束的畫面。只用首幀生成，結束的樣子已經寫進影片提示詞
 - 驗收重點：背景和 S01-A 機位背景圖一致；首幀構圖符合「the lane runs straight away from the camera, vanishing point in the centre of the frame」；運鏡的方向、取景與主體相對位置符合「緩慢下降」；影片收尾符合「the camera has lowered to cart height and looks straight down the lane」
+- 提示詞版本：26934c（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -135,6 +136,7 @@ Rain falls steadily through the light of the bulbs, the canvas awnings ripple in
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. S01 場景定稿圖
 - 成片 1.5 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：人物在畫面的左右位置和分鏡一致（軸線）；首幀構圖符合「a shallow puddle in the centre of the frame, shallow depth of field」；尾幀與影片收尾符合「the sneakers have left through the right edge of the frame, ripples spreading in the puddle」；風險項見備註，不行就照備案換拍法
+- 提示詞版本：3baf63（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -166,6 +168,7 @@ The sneakers land in the puddle one after the other and carry on out of the righ
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. S01-A 機位背景圖；3. P01 道具圖；4. EP01-001 的最後一幀
 - 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景與光線和 EP01-001 一致；首幀構圖符合「the girl is small in the middle of the frame, the two rows of carts lead the eye toward her」；尾幀與影片收尾符合「the girl with the short black bob is farther down the lane and smaller in the frame」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
+- 提示詞版本：5f68f8（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -199,6 +202,7 @@ The girl with the short black bob runs away from the camera down the lane, her h
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. C02-a 設定圖；3. S01-B 機位背景圖；4. P01 道具圖
 - 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量，手上拿的東西沒有變形；背景和 S01-B 機位背景圖一致；首幀構圖符合「the girl's head in the upper right third of the frame, open space behind her on the left for the hand to enter」；運鏡的方向、取景與主體相對位置符合「輕微手持推近」；尾幀與影片收尾符合「the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
+- 提示詞版本：56cb93（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -232,6 +236,7 @@ The girl with the short black bob takes one more step toward frame right, should
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. C02 頭像；3. S01 場景定稿圖
 - 成片 3 秒，建議生成 3 秒段；保留設計的收尾落點；配上成片聲軌，保留完整音節、對應表演與必要停頓
 - 驗收重點：首幀構圖符合「his face in the upper half, his fist and the strip of red hood running from it to the lower right edge both in view」；尾幀與影片收尾符合「the tall man in the green raincoat has his mouth closed and his head tilted down. The red hood stretches taut from his right fist toward the lower right edge」；台詞一字不差、嘴型對得上，聲線和這個角色前面的鏡頭一致，沒有自己加字幕或配樂；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
+- 提示詞版本：d00523（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -264,6 +269,7 @@ The tall man in the green raincoat looks down and speaks. As his mouth closes, t
 - 尾幀參考圖（拿首幀圖做圖像編輯時依這個順序上傳）：1. 這一鏡的首幀圖；2. P01 道具圖・凹痕
 - 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景和 S01-C 機位背景圖一致；首幀構圖符合「the gap under the cart in the right half of the frame」；尾幀與影片收尾符合「a freshly dented battered pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart」；風險項見備註，不行就照備案換拍法
+- 提示詞版本：700ad8（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -296,6 +302,7 @@ A battered square pale-blue biscuit tin drops in from the top of the frame, land
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. C01-b 設定圖；3. S01-B 機位背景圖；4. EP01-004 的首幀圖
 - 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：人數正確，兩人的髮色與服裝沒有互串；手指數量正確；背景與光線和 EP01-004 一致；首幀構圖符合「a clear gap of empty space between the two figures in the centre of the frame」；尾幀與影片收尾符合「both figures hold still; the tall man in the green raincoat has lowered his right arm」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
+- 提示詞版本：ef5b36（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -330,6 +337,7 @@ The tall man in the green raincoat and the girl with the short black bob both st
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-C 機位背景圖；2. P01 道具圖・凹痕；3. EP01-006 的尾幀圖
 - 成片 4.5 秒，建議生成 5 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景與光線和 EP01-006 一致；首幀構圖符合「the tin in the centre of the frame」；運鏡的方向、取景與主體相對位置符合「緩慢推近」；尾幀與影片收尾符合「the framing is slightly tighter on the tin, a bead of water running across its lid」；整段都是慢動作，沒有忽快忽慢
+- 提示詞版本：114466（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -364,6 +372,7 @@ Raindrops land on the lid of the tin and run off its edge, the neon reflection o
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. S01 場景定稿圖
 - 成片 2.5 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量正確；首幀構圖符合「the gap between the carts fills the centre of the frame behind him, the blurred aisle at its far end」；尾幀與影片收尾符合「the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light」；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；後製完成後核對「在雨衣帽隱沒時從畫外攤車一側帶入一聲金屬刮地，讓尾音跨進 010 抱盒的畫面」；風險項見備註，不行就照備案換拍法
+- 提示詞版本：e1cc5e（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -397,6 +406,7 @@ The tall man in the green raincoat glances toward frame left, then backs away th
 - 首尾幀取捨：從拇指摸凹痕拉到整條空巷，近處車輪與遠處燈泡的位置會錯開。由首幀生成這段視差，照收尾取景核對
 - 成片 4 秒，建議生成 4 秒段；保留設計的收尾落點；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量，手上拿的東西沒有變形；首幀構圖符合「her face in the upper middle of the frame, the tin just below it」；運鏡的方向、取景與主體相對位置符合「緩慢拉遠」；影片收尾符合「the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
+- 提示詞版本：3d6362（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -418,7 +428,7 @@ The girl with the short black bob traces the dent once with her right thumb and 
 
 用同一串濺水腳步接兩個機位。鞋尖從右緣出畫才切背影全景，觀眾先看見她踏過水坑，再看清她沿兩排攤車之間的窄巷往遠處逃。
 
-成片 3.5 秒，建議生成 4 秒。
+成片 3.5 秒，建議生成 4 秒。提示詞版本 d6cee5。
 
 0–1.5s EP01-002 / 1.5–3.5s EP01-003
 

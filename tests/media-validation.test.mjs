@@ -105,3 +105,29 @@ test('指定的 FFmpeg 無法啟動時保留原檔並告知如何啟用解碼器
     assert.deepEqual(fs.readFileSync(file), original);
   }
 });
+
+test('參考聲音實際解碼：WAV 與 M4A 可讀，空的聲音拒收', (t) => {
+  const dir = scratch(t);
+  // 0.2 秒 8 kHz 16-bit 單聲道的靜音
+  const wav = (samples) => {
+    const data = samples * 2;
+    const head = Buffer.alloc(44);
+    head.write('RIFF', 0, 'latin1'); head.writeUInt32LE(36 + data, 4); head.write('WAVE', 8, 'latin1');
+    head.write('fmt ', 12, 'latin1'); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+    head.writeUInt32LE(8000, 24); head.writeUInt32LE(16000, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34);
+    head.write('data', 36, 'latin1'); head.writeUInt32LE(data, 40);
+    return Buffer.concat([head, Buffer.alloc(data)]);
+  };
+  const voice = path.join(dir, 'voice.wav');
+  fs.writeFileSync(voice, wav(1600));
+  checkMedia(voice, 'audio');
+  const m4a = path.join(dir, 'voice.m4a');
+  const made = spawnSync(getFfmpeg(), ['-nostdin', '-v', 'error', '-y', '-i', voice, '-c:a', 'aac', m4a], { encoding: 'utf8' });
+  assert.equal(made.status, 0, made.stderr);
+  checkMedia(m4a, 'audio');
+  const empty = path.join(dir, 'empty.wav');
+  fs.writeFileSync(empty, wav(0));
+  assert.throws(() => checkMedia(empty, 'audio'));
+  // 影片檔不能當聲音登記
+  assert.throws(() => checkMedia(webm, 'audio'), /預期本機 MP3/u);
+});
