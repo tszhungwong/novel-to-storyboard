@@ -80,14 +80,35 @@ function hasJpegEnd(fd, end) {
   return false;
 }
 
-function inputFormat(file, video) {
+// Reference audio (voice or sound samples) is checked by its container signature, then decoded like the rest.
+function audioFormat(fd, head, end) {
+  if (head.toString('latin1', 4, 8) === 'ftyp') {
+    checkMovieBoxes(fd, end);
+    return 'mov';
+  }
+  if (head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WAVE') {
+    if (head.readUInt32LE(4) + 8 > end) throw new Error('WAV 容器不完整');
+    return 'wav';
+  }
+  if (head.toString('latin1', 0, 4) === 'fLaC') return 'flac';
+  if (head.toString('latin1', 0, 4) === 'OggS') return 'ogg';
+  if (head.toString('latin1', 0, 3) === 'ID3') return 'mp3';
+  // Frame sync: ADTS AAC has layer bits 00, MPEG audio (MP3) does not.
+  if (head[0] === 0xff && (head[1] & 0xe0) === 0xe0) return (head[1] & 0x06) === 0 ? 'aac' : 'mp3';
+  return null;
+}
+
+function inputFormat(file, kind) {
   const fd = fs.openSync(file, 'r');
   try {
     const head = Buffer.alloc(12);
     const end = fs.fstatSync(fd).size;
     if (fs.readSync(fd, head, 0, head.length, 0) === head.length) {
       const hex = head.toString('hex');
-      if (video) {
+      if (kind === 'audio') {
+        const format = audioFormat(fd, head, end);
+        if (format) return format;
+      } else if (kind === 'video') {
         if (head.toString('latin1', 4, 8) === 'ftyp') {
           checkMovieBoxes(fd, end);
           return 'mov';
@@ -105,22 +126,27 @@ function inputFormat(file, video) {
         }
       }
     }
-    throw new Error(video ? '預期本機 MP4/MOV/WebM 影片' : '預期本機 PNG/JPEG/WebP 圖片');
+    throw new Error({ video: '預期本機 MP4/MOV/WebM 影片', audio: '預期本機 MP3/WAV/M4A/AAC/FLAC/OGG 聲音' }[kind] || '預期本機 PNG/JPEG/WebP 圖片');
   } finally { fs.closeSync(fd); }
 }
 
-export function checkMedia(file, video) {
-  const format = inputFormat(file, video);
+// media: 'image'、'video' 或 'audio'；舊的呼叫傳 true／false 代表影片／圖片
+export function checkMedia(file, media) {
+  const kind = media === true ? 'video' : media === false || media == null ? 'image' : media;
+  const format = inputFormat(file, kind);
+  const audio = kind === 'audio';
   const result = spawnSync(getFfmpeg(), ['-nostdin', '-nostats', '-v', 'error', '-xerror',
     '-err_detect', 'crccheck+explode', '-f', format, '-i', path.resolve(file),
-    '-map', '0:V:0', '-progress', 'pipe:1', '-f', 'null', '-'], options);
+    '-map', audio ? '0:a:0' : '0:V:0', '-progress', 'pipe:1', '-f', 'null', '-'], options);
   if (result.error) {
     if (['ENOENT', 'EACCES'].includes(result.error.code)) throw unavailable();
     throw result.error;
   }
   // Demuxers can report truncation and still exit successfully after outputting frames.
   if (result.status !== 0 || result.stderr.trim()) throw new Error(result.stderr.trim() || '媒體解碼失敗');
-  if (!/^frame=\s*[1-9]\d*\s*$/m.test(result.stdout) || !/^progress=end\s*$/m.test(result.stdout)) {
-    throw new Error('媒體沒有可完整解碼的影格');
+  // Audio has no frames in the progress report; it must still decode to a positive length.
+  const decoded = audio ? /^out_time_us=\s*[1-9]\d*\s*$/m : /^frame=\s*[1-9]\d*\s*$/m;
+  if (!decoded.test(result.stdout) || !/^progress=end\s*$/m.test(result.stdout)) {
+    throw new Error(audio ? '聲音沒有可完整解碼的內容' : '媒體沒有可完整解碼的影格');
   }
 }

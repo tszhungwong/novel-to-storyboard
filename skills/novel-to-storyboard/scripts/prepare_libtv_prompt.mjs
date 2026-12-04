@@ -11,7 +11,7 @@ const FRAME_ROLES = ['first_frame', 'last_frame'];
 function nodeOf(bindings, taskId) {
   const id = bindings.nodes?.[taskId];
   if (typeof id !== 'string' || !id.trim()) throw new Error('缺少節點綁定：' + taskId);
-  if (/[\s{}]/u.test(id)) throw new Error('請填入畫布讀回的圖片節點 ID：' + taskId);
+  if (/[\s{}]/u.test(id)) throw new Error('請填入畫布讀回的素材節點 ID：' + taskId);
   return id.trim();
 }
 
@@ -58,7 +58,8 @@ export function prepare(plan, target, bindings, selectedLanguage) {
   const negative = task.negativePrompts?.[language]?.trim();
   return {
     taskId, kind: task.kind, language, prompt,
-    inputs: task.inputs.map(input => ({ taskId: input.taskId, role: input.role,
+    // 參考影片、聲音標上 media，接上畫布時選對節點種類
+    inputs: task.inputs.map(input => ({ taskId: input.taskId, role: input.role, ...(input.media ? { media: input.media } : {}),
       ...(numberedInputs.includes(input) ? { ref: numberedInputs.indexOf(input) + 1, node: referenceImageNodes[numberedInputs.indexOf(input)] } : {}),
       ...(FRAME_ROLES.includes(input.role) && isVideo ? { node: frameNodes[input.role] } : {}) })),
     referenceImageNodes,

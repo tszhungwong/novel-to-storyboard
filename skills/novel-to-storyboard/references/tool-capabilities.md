@@ -106,6 +106,16 @@ LibTV 用 `search_models` 查模型，`get_model` 讀取當前 `inputContract`�
 | Veo 3.1（素材生影片，`t2v` 時） | `文字` | 未查到編號語法 | `3` |
 | 表裡沒有的工具 | `混合` | 先用預設的 `"圖{n}"`，不認得再改 | |
 
+**參考影片與聲音。** 全能參考這類模式也收影片（動作、運鏡參考）和聲音（聲線、音效參考）。在 `video_inputs.references` 或 `merges` 用 `file` 掛上素材檔，三種素材各自編號：圖照 `video_ref_syntax`，影片照 `video_ref_video_syntax`，聲音照 `video_ref_audio_syntax`。張數上限分別填 `video_ref_max`、`video_ref_video_max`、`video_ref_audio_max`。
+
+| 工具 | `video_ref_video_syntax` | `video_ref_audio_syntax` | 上限 |
+|---|---|---|---|
+| 可靈 4.0 全能參考 | `"@Video{n}"`（寫「Edit @Video1」是編輯那段影片，「Reference @Video1」是拿它當參考） | 未查到編號語法 | 影片 `5`（合計 30 秒），聲音 `3`（每段 5 到 30 秒） |
+| 即夢 Seedance 2.5 全能參考 | `"@视频{n}"` | `"@音频{n}"` | 影片 `10`、聲音 `10`（聲音加影片合計 30 秒）；Flash 各 `5` |
+| 表裡沒有的工具 | 先用預設的「影片1」，不認得再改 | 先用預設的「音訊1」 | 照官方文件 |
+
+每段的秒數上限腳本不量，掛之前自己確認。只要文字、不收任何素材的端點，`video_mode` 填 `text`。
+
 可靈 4.0 的文件說它能穩定生成畫面中的文字。短的字（招牌上的兩三個字）照寫，在 `risk` 註明要檢查字有沒有寫對；長的文字（訊息、信件）仍然建議後製加，好改也好讀。
 
 ## 圖像工具

@@ -11,7 +11,7 @@
 | 欄位 | 說明 |
 |---|---|
 | `episode` | `EP01`。會用在輸出檔名，要和分鏡檔的檔名一致（`EP02.json` 就寫 `EP02`），鏡號也用它開頭（`EP02-001`）。和檔名的集數（`EP02.json`、`第2集.json`）對不上，或檔名看不出集數、鏡號卻全是另一集的開頭時，腳本報錯、什麼都不寫，免得蓋掉別一集的分鏡表和 CSV 紀錄。複製上一集的檔案來改時最容易忘。沒填時照檔名開頭的 `EPxx` 用（警告）；檔名也看不出集數就是錯誤 |
-| `tool_profile` | 選填。本集獨立的工具設定快照，省略整個欄位時使用 `bible.json.project`。填入快照後，未列的工具項採插件預設；角色、場景、風格、畫幅與時長仍共用。可填 `image_tool`、`video_tool`、`prompt_langs`、`video_mode`、`audio_plan`、`speech_lang`、`use_last_frame`、`clip_range`、`clip_lengths`、`merge_clip_range`、`merge_clip_lengths`、`tool_limits`、`prompt_limits`、`ref_mode`、`ref_syntax`、`video_ref_mode`、`video_ref_syntax`、`ref_max`、`video_ref_max`、`image_suffix`、`asset_suffix`、`video_suffix`、`audio_suffix`、`negative_global`、`negative_video`、`consistency_line`。設定與資產清單產在 `EPxx-settings.md`、`EPxx-tool-assets.csv`。 |
+| `tool_profile` | 選填。本集獨立的工具設定快照，省略整個欄位時使用 `bible.json.project`。填入快照後，未列的工具項採插件預設；角色、場景、風格、畫幅與時長仍共用。可填 `image_tool`、`video_tool`、`prompt_langs`、`video_mode`、`audio_plan`、`speech_lang`、`use_last_frame`、`clip_range`、`clip_lengths`、`merge_clip_range`、`merge_clip_lengths`、`tool_limits`、`prompt_limits`、`ref_mode`、`ref_syntax`、`video_ref_mode`、`video_ref_syntax`、`video_ref_video_syntax`、`video_ref_audio_syntax`、`ref_max`、`video_ref_max`、`video_ref_video_max`、`video_ref_audio_max`、`image_suffix`、`asset_suffix`、`video_suffix`、`audio_suffix`、`negative_global`、`negative_video`、`consistency_line`。設定與資產清單產在 `EPxx-settings.md`、`EPxx-tool-assets.csv`。 |
 | `source_title` | 這一集對應的原文範圍 |
 | `changes[]` | 對原文的刪減、合併、新增、調動順序，每項一句話 |
 | `plan[]` | 場次設計：每場戲的目的、視點、節拍、高點。拆鏡前先寫，見下表 |
@@ -25,7 +25,7 @@
 
 挑同一場、連續時間內靠硬切銜接的鏡頭。要從上一段影片的實際末幀無縫接續時，這一鏡須獨立製作，即使它排在合併段的第一鏡。完成這鏡後，再從下一個硬切開始選組。合併段的普通參考圖只能引導起點構圖。換場、回憶、時間跳躍、需讀清的字、靜幀、片段回用與後製變速或特效都留在組外。超過四鏡會提示逐段檢查，實際張數與秒數上限按所選工具設定。
 
-可在 `references` 依實際掛圖順序為整組指定參考。每項用 `asset` 指向製作清單中的資產或某鏡的幀圖，例如 `EP01-003 的尾幀圖`，或用 `file` 指向已有的 PNG、JPEG 或 WebP 定稿圖檔。二者擇一。`use` 寫它在哪個子鏡控制什麼，`ignore` 可寫要捨棄的姿勢、背景或裁切。`name` 可提供提示詞語言裡容易對照實圖的名稱。省略整組 `references` 時，核對腳本從各鏡整理出的掛圖清單，尤其留意同一張圖跨鏡是否仍適用。
+可在 `references` 依實際掛圖順序為整組指定參考。每項用 `asset` 指向製作清單中的資產或某鏡的幀圖，例如 `EP01-003 的尾幀圖`，或用 `file` 指向已有的素材檔：PNG、JPEG 或 WebP 定稿圖，也可以是參考影片（MP4/MOV/WebM）或聲音（MP3/WAV/M4A/AAC/FLAC/OGG）。二者擇一。整組至少要有一張圖；影片與聲音各自編號，寫法與上限見 `video_ref_video_syntax`、`video_ref_video_max` 這幾欄。`use` 寫它在哪個子鏡控制什麼，`ignore` 可寫要捨棄的姿勢、背景或裁切。`name` 可提供提示詞語言裡容易對照實圖的名稱。省略整組 `references` 時，核對腳本從各鏡整理出的掛圖清單，尤其留意同一張圖跨鏡是否仍適用。
 
 幀圖在這裡可當構圖或動作落點的普通參考。所選素材必須在這段影片生成前就能取得。可以指定組內某鏡預製的尾幀圖，若指定從組內成片截取的實際末幀，會造成循環依賴。逐鏡若要以首幀或首尾幀鎖住畫面，按下方「影片輸入」獨立製作。
 
@@ -130,15 +130,16 @@
 | --- | --- |
 | `first_frame` | `first.use` 說明首幀鎖住的起點。用 `end` 交代影片收尾。 |
 | `first_last` | `first.use` 和 `last.use` 分別交代起止構圖、位置或道具狀態。尾幀可依 `end` 製作，或在 `last.file` 指定定稿檔。 |
-| `reference` | `references` 列出至少一張影片直接使用的參考圖，依實際掛圖順序列。 |
+| `reference` | 文字加參考素材（參考生影片）。`references` 列出至少一份影片直接使用的參考素材（圖、影片或聲音），依實際掛上的順序列。 |
+| `text` | 純文字生影片：不掛首幀，也不掛任何參考素材，影片提示詞把外貌與場景照文字完整寫。不能填 `references`。 |
 | `still` | 配合靜幀的 `render`，以 `first.use` 交代供剪接使用的畫面。 |
 | `reuse` | `from` 填較早的影片鏡號，`use` 寫要取用的動作和裁切要求。 |
 
 `first.file` 和 `last.file` 可填已定稿圖檔的專案相對路徑。這兩個欄位在製作清單指向待綁定的既有圖檔。接續鏡依上一段實際末幀綁定首幀。
 
-對影片確實要加掛的圖寫 `references: [{ "asset": "C02 頭像", "use": "眼型與眼鏡", "ignore": "看向鏡頭的姿勢" }]`。沿用掛圖清單的完整資產名稱，外部圖也用可辨識的名稱登記。選填 `model` 可記錄此鏡使用的模型，`reason` 可記錄採用這種掛法的原因。工具定了後，核對當前模型是否接收該組合，再依清單掛圖。
+對影片確實要加掛的圖寫 `references: [{ "asset": "C02 頭像", "use": "眼型與眼鏡", "ignore": "看向鏡頭的姿勢" }]`。沿用掛圖清單的完整資產名稱，外部圖也用可辨識的名稱登記。已經有的素材檔改用 `file`（和 `asset` 二選一），可以是 PNG/JPEG/WebP 圖、MP4/MOV/WebM 影片或 MP3/WAV/M4A/AAC/FLAC/OGG 聲音，例如動作參考 `{ "file": "refs/turn.mp4", "use": "轉身的節奏與重心", "ignore": "影片裡的人和場地" }`、聲線樣本 `{ "file": "voice/C01.wav", "use": "C01 的聲線與語速" }`。選填 `model` 可記錄此鏡使用的模型，`reason` 可記錄採用這種掛法的原因。工具定了後，核對當前模型是否接收該組合，再依清單掛圖。
 
-加掛的圖依列出的順序從 1 起編號，專用首尾幀不計。影片提示詞用 `video_ref_syntax` 的寫法逐張指名，例如「@图片1只用於眼型與眼鏡，忽略看向鏡頭的姿勢」；`reference` 模式下，若加掛的是這一鏡的角色設定圖、頭像、背景或道具圖，人物與背景描述也標上同一個圖號。`video_ref_mode` 是 `文字` 時不編號，改用選填的 `name` 指稱，寫看得見的特徵（「穿米白毛衣的女子正面照」），不要只寫編號；沒填 `name` 時腳本會提示。分鏡表與 CSV 的「影片掛圖與用途」照上傳順序列出每張圖對應的圖號。
+加掛的圖依列出的順序從 1 起編號，專用首尾幀不計；影片和聲音不佔圖的編號，各自從 1 數起，寫法照 `video_ref_video_syntax`、`video_ref_audio_syntax`（「@视频1只用於轉身的節奏與重心」）。影片提示詞用 `video_ref_syntax` 的寫法逐張指名，例如「@图片1只用於眼型與眼鏡，忽略看向鏡頭的姿勢」；`reference` 模式下，若加掛的是這一鏡的角色設定圖、頭像、背景或道具圖，人物與背景描述也標上同一個圖號。`video_ref_mode` 是 `文字` 時不編號，改用選填的 `name` 指稱，寫看得見的特徵（「穿米白毛衣的女子正面照」），不要只寫編號；沒填 `name` 時腳本會提示。分鏡表與 CSV 的「影片掛圖與用途」照上傳順序列出每張圖對應的圖號。
 
 `ref_roles` 沿用原有的製圖用途。顯式影片輸入下，`last_frame` 與專案設定仍可控制另外製作的尾圖。只有 `first_last` 把那張圖接進影片。舊分鏡省略 `video_inputs` 時沿用原有規則。
 
