@@ -64,7 +64,7 @@ jobs:
           set -e
           S=skills/novel-to-storyboard/scripts/build_storyboard.mjs
           E=skills/novel-to-storyboard/examples
-          O=skills/outline-to-episodes/examples
+          O=skills/story-to-script/examples
           node "$S" "$E/bible.json" "$E/EP01.json" --out "$RUNNER_TEMP/main"
           for x in creature-fx en-action live-action; do
             node "$S" "$E/$x/bible.json" "$E/$x/EP01.json" --out "$RUNNER_TEMP/$x"

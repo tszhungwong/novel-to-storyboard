@@ -3872,7 +3872,7 @@ if (series) {
     if (!e.source) warn(id, '缺少 source（對應大綱的哪一段）；沒有它，使用者很難核對有沒有漏劇情');
     if (!e.logline) warn(id, '缺少 logline（一句話劇情）');
     for (const [k, name] of [['hook', 'hook（鉤子：前三秒的畫面）'], ['payoff', 'payoff（爽點或核心事件）'], ['cliff', 'cliff（結尾畫面：懸念或衝突的結果）']]) {
-      if (!e[k]) warn(id, `缺少 ${name}；每一集都要回答這一題，見 outline-to-episodes 技能的「每一集回答四個問題」`);
+      if (!e[k]) warn(id, `缺少 ${name}；每一集都要回答這一題，見 story-to-script 技能 references/episodes.md 的「每一集回答四個問題」`);
     }
 
     if (e.cliff_type && !CLIFF_TYPES.includes(e.cliff_type)) hint(id, `cliff_type「${e.cliff_type}」不在分類裡（${CLIFF_TYPES.join('、')}）`);
@@ -3935,7 +3935,7 @@ if (scriptText != null) {
     if (!names.has(who)) hint(where, `說話者「${who}」不是設定檔裡的角色名稱，也不是「旁白」；名字打錯了，或這個角色還沒寫進 bible.json（只出聲音、不入鏡的角色可以不登記）`);
     if (sec > 5) hint(where, `「${[...text].slice(0, 12).join('')}…」約需 ${sec.toFixed(1)} 秒，一鏡講不完；拆成兩句，中間插一個反應鏡頭`);
   });
-  const fmt = 'outline-to-episodes 技能的「分集劇本」';
+  const fmt = 'story-to-script 技能 references/script-format.md 的「單集劇本檔」';
   if (!scriptStats.lines && !scriptStats.visuals) err('劇本', `沒有讀到任何畫面（△ 開頭）或台詞（角色名：台詞）；格式見 ${fmt}`);
   else if (!scriptStats.scenes) warn('劇本', `沒有讀到場標（## 第 1 場　地點　時段　內外）；格式見 ${fmt}`);
   const missingTop = ['鉤子', '爽點', '卡點'].filter((k) => !new RegExp(`^\\s*[-*]\\s*${k}[：:]`, 'm').test(scriptText));
@@ -3948,7 +3948,7 @@ if (scriptText != null) {
       warn('劇本', `台詞與旁白約需 ${Math.round(s)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒的四分之三；鉤子畫面、反應鏡頭和停頓沒有空間，拆鏡後幾乎一定超長，先刪句子`);
     }
     else if (s < EP_LEN[0] * 0.6) {
-      hint('劇本', `台詞與旁白約 ${Math.round(s)} 秒，單集至少 ${EP_LEN[0]} 秒；台詞大約要佔單集的四分之三（約 ${Math.round(EP_LEN[0] * 0.75)} 秒，見 outline-to-episodes 技能的「一集裝得下多少」）。太短的話拆鏡後撐不到下限：補一段戲、反應或台詞，不要用放慢的鏡頭撐`);
+      hint('劇本', `台詞與旁白約 ${Math.round(s)} 秒，單集至少 ${EP_LEN[0]} 秒；台詞大約要佔單集的四分之三（約 ${Math.round(EP_LEN[0] * 0.75)} 秒，見 story-to-script 技能 references/episodes.md 的「一集裝得下多少」）。太短的話拆鏡後撐不到下限：補一段戲、反應或台詞，不要用放慢的鏡頭撐`);
     }
   } else {
     hint('project.episode_length', '設定檔沒有 episode_length（單集長度）；填了才能比較台詞長度和單集長度');

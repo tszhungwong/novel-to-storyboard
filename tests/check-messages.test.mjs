@@ -13,14 +13,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const EXAMPLES = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
-const OUTLINE = path.join(ROOT, 'skills', 'outline-to-episodes', 'examples');
+const OUTLINE = path.join(ROOT, 'skills', 'story-to-script', 'examples');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 /**
  * 跑一次腳本。
  * - 分鏡：example 是範例資料夾（'' 是主範例），bible、ep 是改設定檔與分鏡檔的函式
- * - 分集表：series 是改 series.json 的函式（用 outline-to-episodes 的範例）
- * - 分集劇本：script 是劇本的文字（用 outline-to-episodes 的設定檔）
+ * - 分集表：series 是改 series.json 的函式（用 story-to-script 的範例）
+ * - 分集劇本：script 是劇本的文字（用 story-to-script 的設定檔）
  * - extra：另外放在設定檔旁邊的檔案
  */
 function run(t, { example = '', bible, ep, series, script, extra = {} }) {

@@ -22,7 +22,7 @@
 - **跨集換工具與收束**　`multi-scene/` 的 EP01 用共用設定，EP02 用本集 `tool_profile`。分鏡表會指向採用的設定表，EP01 與 EP02 可任意順序重建。EP02 最後用以安把結束營業告示收進抽屜的動作收束，不另加懸念。範例中的版本與參數用於重現本案。
 - **驗收**　在插件根目錄跑 `node --test tests/examples.test.mjs tests/stamp-counter.test.mjs tests/workflow-checks.test.mjs tests/reviewer-defects.test.mjs`，核對產出、生成依賴、單集設定隔離、正反例與埋錯資料。真實生成的片段另做媒體與內容驗收。
 
-分集表與分集劇本的範例在 `outline-to-episodes` 技能的 `examples/`。
+分集表與分集劇本的範例在 `story-to-script` 技能的 `examples/`。
 
 ### 只用文件驗證合併生成
 
