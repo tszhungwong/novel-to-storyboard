@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const EXAMPLES = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
-const OUTLINE = path.join(ROOT, 'skills', 'outline-to-episodes', 'examples');
+const OUTLINE = path.join(ROOT, 'skills', 'story-to-script', 'examples');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const OUTPUTS = ['settings.md', 'assets.csv', 'EP01-storyboard.md', 'EP01-shots.csv', 'EP01-animatic.csv', 'EP01.srt'];
 

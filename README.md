@@ -24,12 +24,13 @@
 
 ## 裡面有什麼
 
-**三個技能**，照你在哪個階段進來分：
+**四個技能**，照你在哪個階段進來分：
 
 | 技能 | 什麼時候用 |
 |---|---|
-| `outline-to-episodes` | 手上只有大綱，或要切成每集幾十秒的短集：排分集表、寫分集劇本 |
-| `novel-to-storyboard` | 統一入口。從故事、素材或設定開始，交付分鏡、關鍵幀、逐鏡影片或整集。 |
+| `story-to-script` | 只有一句話、題材或大綱：寫出劇本說明（故事核心、分幕、規則、角色）、分集表與一幕一個檔的劇本；也能把大綱或小說切成短集。短劇、漫劇、劇集、電影都適用 |
+| `script-to-performance` | 有劇本、要拍或拆鏡之前：寫表演稿，補上每場戲人物想要什麼、潛台詞、反應、停頓、光與聲音，情節與台詞不改 |
+| `novel-to-storyboard` | 統一入口。從故事、素材或設定開始，交付分鏡、關鍵幀、逐鏡影片或整集。拿到劇本時先接表演稿再拆鏡 |
 | `storyboard-fix` | 分鏡做好之後：選定或換了生成工具、要修改、生成出來的結果不對 |
 
 **三個審查角色**：攝影與連戲、表演、美術。拆完一集、腳本檢查乾淨之後，三個角色各從自己的角度挑問題，只回報不改檔，由主流程（導演）決定改不改。
@@ -57,14 +58,17 @@ codex plugin add novel-to-storyboard@novel-to-storyboard
 .agents/plugins/      Codex 的 marketplace 設定
 skills/
   novel-to-storyboard/  核心技能、參考文件、範例、scripts/build_storyboard.mjs 與 scripts/run_production.mjs
-  outline-to-episodes/  大綱轉分集：SKILL.md、examples/
+  story-to-script/       一句話或大綱寫成劇本：SKILL.md、references/、examples/
+  script-to-performance/ 劇本寫成表演稿：SKILL.md、references/、examples/
   storyboard-fix/       換工具、修改、生成結果不對：SKILL.md
 hooks/                codex-hooks.json、check-storyboard.cjs
 tests/                腳本的測試（node --test）
 .github/workflows/    GitHub Actions：每個 PR 自動跑測試
 ```
 
-其他兩個技能共用核心技能的腳本與參考文件，用相對路徑 `../novel-to-storyboard/` 指過去，所以三個技能要一起安裝。
+其他技能共用核心技能的腳本與參考文件，用相對路徑 `../novel-to-storyboard/` 指過去，所以四個技能要一起安裝。
+
+從一句話到影片的順序：`story-to-script`（劇本）→ `script-to-performance`（表演稿）→ `novel-to-storyboard`（分鏡與媒體）→ `storyboard-fix`（返修）。從哪一步進來都可以：已經有劇本就從表演稿開始。
 
 ## 分鏡盲審
 
@@ -82,7 +86,7 @@ node skills/novel-to-storyboard/scripts/build_storyboard.mjs <bible.json> [<EPxx
 node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/bible.json skills/novel-to-storyboard/examples/EP01.json
 node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/multi-scene/bible.json skills/novel-to-storyboard/examples/multi-scene/EP01.json
 node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/multi-scene/bible.json skills/novel-to-storyboard/examples/multi-scene/EP02.json
-node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/outline-to-episodes/examples/bible.json skills/outline-to-episodes/examples/series.json
+node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/story-to-script/examples/bible.json skills/story-to-script/examples/series.json
 ```
 
 `creature-fx`、`en-action`、`live-action` 三個範例照第一行的寫法跑。`multi-scene` 有兩集，EP01、EP02 都要跑，產到同一個 `out/`。
@@ -112,6 +116,7 @@ node --test
 - `hook.test.mjs`：自動檢查的 hook：只檢查改到的那一集、改了 bible.json 時連帶檢查最近改過的幾集、沒問題時不出聲、同樣的錯誤只列一次、時間上限、Codex 的 apply_patch。
 - `docs-sync.test.mjs`：`references/fields-bible.md`、`fields-shots.md` 的欄位與 `vocab.md` 的用詞表和腳本認得的一致；只改了一邊會失敗。
 - `examples.test.mjs`：每個範例重新產生一次，和 repo 裡的 `out/` 比對。改了腳本卻沒重跑範例，這裡會失敗：照上一節的指令重跑，再把 `out/` 一起提交。
+- `script-tools.test.mjs`：劇本與表演稿的檢查腳本（`check_script.mjs`、`check_performance.mjs`）：範例劇本專案與範例表演稿要通過，每一種必修的錯（缺段落、沒有分集表、場號對不上、原文改了字、多了台詞、★ 不是一個⋯）都要抓得到。
 - `plugin.test.mjs`：Codex 插件與市場的版號一致，技能名稱及 Hook 入口能對到實際檔案。發新版時兩份的 `version` 要一起改。
 - `production-fixtures.test.mjs`：指定鏡頭返修、分集換工具、中斷續作與真實末幀交接。
 - `reviewer-defects.test.mjs`：審查代理埋錯測試的資料（`tests/reviewer-defects/defects.json`）還套得上現在的範例，而且每一條埋的錯腳本都抓不到。不跑審查代理本身，見下一節。

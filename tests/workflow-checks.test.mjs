@@ -12,10 +12,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const EXAMPLES = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
-const OUTLINE = path.join(ROOT, 'skills', 'outline-to-episodes', 'examples');
+const OUTLINE = path.join(ROOT, 'skills', 'story-to-script', 'examples');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
-/** 跑一次腳本：有 series 就用 outline-to-episodes 的範例跑分集表，否則用主範例跑分鏡。 */
+/** 跑一次腳本：有 series 就用 story-to-script 的範例跑分集表，否則用主範例跑分鏡。 */
 function run(t, { bible, ep, series }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-r1128d-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
