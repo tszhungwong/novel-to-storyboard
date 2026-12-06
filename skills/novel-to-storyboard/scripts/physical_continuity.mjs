@@ -14,7 +14,8 @@ const propFields = {
   state: ['外觀狀態', 'condition'], facing: ['朝向', 'orientation'], direction: ['移動方向', 'movement direction'],
   screen_direction: ['畫面動向', 'screen direction'],
 };
-const recordKeys = ['subject', 'inherit_from', 'start', 'end', 'changes_at_cut', 'visible', 'end_includes'];
+const recordKeys = ['subject', 'inherit_from', 'start', 'end', 'changes_at_cut', 'visible', 'start_includes', 'end_includes'];
+export const startProseSources = ['first_use', 'motion'];
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const has = (record, key) => Object.prototype.hasOwnProperty.call(record, key);
 const isText = (value) => typeof value === 'string' && Boolean(value.trim());
@@ -116,6 +117,19 @@ function visibleKeys(list, snapshot, where, report) {
   return keys;
 }
 
+function startCoverage(value, visible, start, where, report) {
+  if (value === undefined) return {};
+  if (!isRecord(value)) { report(where, '要用 first_use 或 motion 指定已寫出的可見起態'); return {}; }
+  const snapshot = Object.fromEntries(visible.map(key => [key, start[key]]));
+  const out = {};
+  for (const [source, list] of Object.entries(value)) {
+    if (!startProseSources.includes(source)) { report(where, '不認得起態文字來源 ' + source); continue; }
+    const keys = visibleKeys(list, snapshot, where + '.' + source, report);
+    if (keys.length) out[source] = keys;
+  }
+  return out;
+}
+
 /** Each shot resolves once in edit order. The stage masks never carry over from a different framing. */
 export function resolvePhysicalContinuity(shots, { characters, props, reusesLast, report }) {
   const resolved = new Map();
@@ -170,6 +184,7 @@ export function resolvePhysicalContinuity(shots, { characters, props, reusesLast
       for (const key of Object.keys(masks)) if (!['start', 'end'].includes(key)) report(at + '.visible', '不認得階段 ' + key);
       const visible = { start: visibleKeys(masks.start, start, at + '.visible.start', report),
         end: visibleKeys(masks.end, end, at + '.visible.end', report) };
+      const startIncludes = startCoverage(row.start_includes, visible.start, start, at + '.start_includes', report);
       const endIncludes = row.end_includes === undefined ? [] :
         visibleKeys(row.end_includes, Object.fromEntries(visible.end.map(key => [key, end[key]])), at + '.end_includes', report);
       const castEntry = actor && (shot.cast || []).find(e => characters.get(e.char)?.c.id === id);
@@ -177,7 +192,8 @@ export function resolvePhysicalContinuity(shots, { characters, props, reusesLast
         report(at, '可見的角色 ' + id + ' 須列入 cast，局部入鏡可填 partial');
       }
       entries.push({ subject: id, displayId: castEntry?.char || id, kind: actor ? 'character' : 'prop',
-        start, end, visible, ...(endIncludes.length ? { endIncludes } : {}), ...(previous ? { inherit_from: previous.shot } : {}) });
+        start, end, visible, ...(Object.keys(startIncludes).length ? { startIncludes } : {}),
+        ...(endIncludes.length ? { endIncludes } : {}), ...(previous ? { inherit_from: previous.shot } : {}) });
       history.set(id, { shot: shot.id, setup: shot.setup, index, end });
     }
     checkHands(shot, entries, characters, where, report);
@@ -186,16 +202,25 @@ export function resolvePhysicalContinuity(shots, { characters, props, reusesLast
   return resolved;
 }
 
-export function physicalPromptKeys(entry, stage, endProse) {
-  const visible = entry.visible[stage];
-  return endProse && stage === 'end' ? visible.filter(key => !entry.endIncludes?.includes(key)) : visible;
+export function changesVisibleHand(entries = []) {
+  return entries.some(({ kind, start, end, visible }) => {
+    const keys = kind === 'character' ? ['left_hand', 'right_hand'] : ['holder', 'hand'];
+    return keys.some(key => (visible.start.includes(key) || visible.end.includes(key)) &&
+      has(start, key) && has(end, key) && !sameValue(start[key], end[key], key));
+  });
 }
 
-export function visiblePhysicalFacts(entries, stage, lang, { subjectName, render, endProse = false }) {
+export function physicalPromptKeys(entry, stage, { endProse = false, startSources = [] } = {}) {
+  const visible = entry.visible[stage];
+  if (stage === 'start') return visible.filter(key => !startSources.some(source => entry.startIncludes?.[source]?.includes(key)));
+  return endProse ? visible.filter(key => !entry.endIncludes?.includes(key)) : visible;
+}
+
+export function visiblePhysicalFacts(entries, stage, lang, { subjectName, render, ...coverage }) {
   const out = [];
   for (const entry of entries || []) {
     const fields = entry.kind === 'character' ? characterFields : propFields;
-    const parts = physicalPromptKeys(entry, stage, endProse).map(key => fields[key][lang === 'en' ? 1 : 0] +
+    const parts = physicalPromptKeys(entry, stage, coverage).map(key => fields[key][lang === 'en' ? 1 : 0] +
       (lang === 'en' ? ': ' : '：') + render(entry[stage][key], key));
     if (parts.length) out.push(subjectName(entry) + (lang === 'en' ? ' — ' : '，') + parts.join(lang === 'en' ? ', ' : '，'));
   }

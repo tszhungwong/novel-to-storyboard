@@ -31,7 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sceneGuide, shotGuide, guideLegend, guideRole, drawGuide } from './spatial_layout.mjs';
 import { randomUUID, createHash } from 'node:crypto';
-import { physicalPromptKeys, resolvePhysicalContinuity, visiblePhysicalFacts } from './physical_continuity.mjs';
+import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
 import { selectReferences } from './reference_selection.mjs';
 
 // ---------- 參數 ----------
@@ -452,7 +452,8 @@ const ASSET_SUFFIX = sfxText(P.asset_suffix); // 角色設定圖、場景定稿�
 const withSuffix = (p, sfx) => (sfx && p ? `${p.trim()} ${sfx}` : p);
 // 會自己把一段影片切成好幾個鏡頭的工具（可靈的多鏡頭、Gemini Omni）：沒填 video_suffix 時預設寫「單一連續鏡頭」
 const AUTO_CUT = /可靈|可灵|kling|keling|omni/i.test(String(P.video_tool || ''));
-const VIDEO_SUFFIX = P.video_suffix ?? (AUTO_CUT ? { zh: '單一連續鏡頭，中間不切換鏡頭', en: 'a single continuous shot with no scene cuts' } : '');
+const ONE_TAKE = { zh: '單一連續鏡頭，中間不切換鏡頭', en: 'a single continuous shot with no scene cuts' };
+const VIDEO_SUFFIX = P.video_suffix ?? (AUTO_CUT ? ONE_TAKE : '');
 // 工具會生成聲音時，沒填 audio_suffix 就預設擋掉字幕與配樂：配樂一鏡各生一段接不起來，剪接時再統一鋪
 const AUDIO_SUFFIX = P.audio_suffix ?? (NATIVE_SOUND ? { zh: '不要字幕，不要背景音樂', en: 'no subtitles, no background music' } : '');
 // 工具限制：使用者定了圖像或影片工具之後才填，只檢查那個工具確定做不好的事。沒填＝不套用任何工具限制，
@@ -535,6 +536,7 @@ const T = {
       const how = [voice ? `聲線：${voice}` : '', tone ? `語氣：${tone}` : ''].filter(Boolean).join('；');
       return `${who}${how ? `（${how}）` : ''}${lang ? `用${lang}` : ''}說：“${text}”`;
     },
+    continues: (who, text) => `${who}接著說：“${text}”`,
     sound: (s) => `聲音：${s}`,
     lastFrame: (end, cam) =>
       `以這一鏡的首幀圖為底圖做圖像編輯，沒有提到的部分保持不變。結束時的畫面：${end}${cam ? `。構圖依運鏡調整（${cam}）` : ''}`,
@@ -559,7 +561,8 @@ const T = {
     faceHold: (who, face) => `${who}的表情維持首幀的樣子：${face}`,
     fxGlow: '照在周圍的光也跟著明暗晃動',
     // 入鏡的是什麼（keepKind）：人（true 也算）、只有手、只有其他身體局部、沒有人
-    keep: (what) => `除了上面寫到的變化，${{ hands: '手的形狀、衣袖與畫面裡的其他東西', part: '入鏡的身體局部、衣著與畫面裡的其他東西' }[what] || (what ? '人物的長相、服裝與背景' : '畫面裡的東西與背景')}都和首幀一致`,
+    keep: (what) => what === 'sleeves' ? '衣袖與背景沿用首幀' :
+      `除了上面寫到的變化，${{ hands: '手的形狀、衣袖與畫面裡的其他東西', part: '入鏡的身體局部、衣著與畫面裡的其他東西' }[what] || (what ? '人物的長相、服裝與背景' : '畫面裡的東西與背景')}都和首幀一致`,
     noVoice: '沒有人聲對白',
     reuse: (id) => `沿用 ${id} 的最後一幀當首幀，不另外生成。`,
     sheet: (pose) => `角色設定圖，同一角色的${pose}，純淺灰背景，均勻柔光`,
@@ -616,6 +619,7 @@ const T = {
       const how = [voice ? `voice: ${voice.replace(/^in\s+/i, '')}` : '', tone ? `tone: ${tone}` : ''].filter(Boolean).join('; ');
       return `${who} says${lang ? ` in ${lang}` : ''}${how ? ` (${how})` : ''}: "${text}"`;
     },
+    continues: (who, text) => `${who} continues: "${text}"`,
     sound: (s) => `Audio: ${s}`,
     lastFrame: (end, cam) =>
       `Edit the first-frame image of this shot and keep everything not mentioned here unchanged. End state: ${end}${cam ? `. Adjust the framing for the camera move (${cam})` : ''}`,
@@ -634,7 +638,8 @@ const T = {
     quietNamed: (who) => (who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]} are not speaking` : `${who[0]} is not speaking`),
     faceHold: (who, face) => `${who} holds the expression from the first frame: ${face}`,
     fxGlow: 'the light it casts flickers along with it',
-    keep: (what) => `apart from the changes described, ${{ hands: 'the hands, sleeves and everything else in frame', part: 'the visible body parts, clothing and everything else in frame' }[what] || (what ? 'faces, outfits and the background' : 'objects and the background')} stay as in the first frame`,
+    keep: (what) => what === 'sleeves' ? 'keep the sleeves and background as in the first frame' :
+      `apart from the changes described, ${{ hands: 'the hands, sleeves and everything else in frame', part: 'the visible body parts, clothing and everything else in frame' }[what] || (what ? 'faces, outfits and the background' : 'objects and the background')} stay as in the first frame`,
     noVoice: 'no dialogue or voices',
     reuse: (id) => `Use the last frame of ${id} as the first frame.`,
     sheet: (pose) => `character reference sheet, the same character shown as ${pose}, plain light grey background, soft even lighting`,
@@ -897,11 +902,14 @@ function pick(v, l, tok = null) {
 const looksOf = (d, st, l) => (st && hasState(d, st) ? pick(d.states[st], l) : pick(d.desc, l));
 const strip = (s) => String(s || '').trim().replace(/[，,。.；;、\s]+$/u, '');
 const joinC = (parts, l) => parts.map(strip).filter(Boolean).join(T[l].sep);
-const joinS = (parts, l) => {
-  let s = parts.map(strip).filter(Boolean);
-  if (l === 'en') s = s.map((x) => x.charAt(0).toUpperCase() + x.slice(1));
-  return s.length ? s.join(T[l].stop) + T[l].stop.trim() : '';
-};
+const joinS = (parts, l) => parts.map(part => {
+  const quoted = part?.quoted;
+  const text = strip(quoted ?? part);
+  if (!text) return '';
+  const sentence = l === 'en' ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  // 卡字台詞保留引號內的句末標點，避免在閉引號外再補一次。
+  return quoted && /[。！？.!?…—][”"]$/u.test(sentence) ? sentence : sentence + T[l].stop.trim();
+}).filter(Boolean).join(l === 'en' ? ' ' : '');
 /** 表格顯示用：多語言時兩種都列出。 */
 const show = (v) => [...new Set(langs.map((l) => pick(v, l)).filter(Boolean))].join('<br>');
 const zhOf = (v) => pick(v, 'zh');
@@ -1123,6 +1131,11 @@ const lightSide = (text) => String(text || '').split(/[，,。.；;：:（）()]
 const NO_HANDS_RE = /不在畫面|看不到|看不見|畫面外|out of (the )?frame|not visible|below the frame|out of shot/i;
 // 手上拿著東西：道具編號，或拿、握、端、捏這類動詞（握拳不算）
 const HOLD_RE = /\{P|拿|握(?!拳|成拳|緊拳)|端|捏|提著|抓|捧|拎|攥|夾著|舉著|\b(hold\w*|grip\w*|clutch\w*|carr(?:y|ies|ying)|pinch\w*|grasp\w*|cradl\w*)\b/i;
+
+function hasTextInAllLanguages(value) {
+  const present = text => typeof text === 'string' && Boolean(text.trim());
+  return present(value) || (isObj(value) && langs.every(l => present(value[l])));
+}
 
 /** 檢查一段提示詞片段：語言是否齊全、有沒有指代、未知道具或要求可讀文字。 */
 function checkFrag(where, v, required = false) {
@@ -1726,13 +1739,15 @@ const eyeChange = (s) => EYE_CHANGE_RE.test(s.replace(/眼鏡|glasses/g, '').rep
  */
 const gazeChange = (s) => /(?:眼神|視線|目光|瞳孔)[^，。；;]{0,10}(?:轉|移|改|換|挪|落向|落到|離開)|\b(?:shift|move|turn|avert|redirect)\w*\b[^,.;]{0,20}\b(?:gaze|eyes)\b/i.test(s);
 const STATIC_GAZE_RE = /兩眼看同一點|(?:目光|視線|眼神)[^，。；;]{0,8}(?:不動|不變|定住|固定)|\b(?:steady|fixed|unchanging) (?:gaze|eyeline)\b|\b(?:gaze|eyeline) (?:stays|remains) fixed\b/i;
+const lineCues = shot => Array.isArray(shot.line?.cues) ? shot.line.cues : [];
+const motionTextParts = shot => [shot.motion, ...lineCues(shot).map(cue => cue?.action), shot.end];
 function eyeChangers(shot, changes = eyeChange) {
   const out = new Set();
   for (const l of langs) {
     const names = charList.flatMap(({ c, vs }) => [pick(c.tag, l), c.name, ...vs.map((x) => pick(x.tag, l))]
       .filter(Boolean).map((t) => [String(t).toLowerCase(), c.id]).filter(([t]) => t)) // 空字串會讓 indexOf 停不下來
       .sort((a, b) => b[0].length - a[0].length);
-    for (const v of [shot.motion, shot.end]) {
+    for (const v of motionTextParts(shot)) {
       const txt = pick(v, l).toLowerCase();
       const hits = [];
       for (const [t, id] of names) {
@@ -1764,6 +1779,14 @@ function faceFit(e, text, l, mp, eyes, gazes) {
   });
   return keep.length === parts.length ? text : keep.join(T[l].sep);
 }
+function videoPersonLabel(shot, cast, l) {
+  const { c, v } = chars.get(cast.char);
+  const tag = tagOf(c, v, l);
+  const opening = pick(shot.motion, l);
+  // 動作開頭已用短稱與名字介紹過，後續可直接叫名字。
+  if (c.name && tag && opening.includes(tag) && opening.includes(c.name)) return c.name;
+  return tag || c.name;
+}
 /**
  * 表情延續：表情只畫在首幀上，影片提示詞只寫身體的動作時，工具常讓臉凍住，或慢慢變回沒有表情。
  * 中景以內看得清楚臉，motion 與 end 都沒寫表情本身的變化（眨眼、吞嚥、視線移動不算）時，帶上首幀的表情。
@@ -1772,16 +1795,15 @@ function faceFit(e, text, l, mp, eyes, gazes) {
 function faceHolds(shot, l) {
   const sp = spec(shot);
   if ((SIZE_RANK[sp.size] ?? -1) < SIZE_RANK['中景'] || sp.type === '插入') return [];
-  if (faceCue(shot.motion, EXPR_RE) || faceCue(shot.end, EXPR_RE)) return [];
+  if (motionTextParts(shot).some(part => faceCue(part, EXPR_RE))) return [];
   const eyes = eyeChangers(shot);
   const gazes = eyeChangers(shot, gazeChange);
   const mp = mouthPlan(shot);
   return (shot.cast || [])
     .filter((e) => !e.partial && e.face && zhOf(e.facing) !== '背面' && isPerson(e))
     .map((e) => {
-      const h = chars.get(e.char);
       const face = faceFit(e, strip(pick(e.face, l)), l, mp, eyes, gazes);
-      return face ? T[l].faceHold(tagOf(h.c, h.v, l) || h.c.name, face) : '';
+      return face ? T[l].faceHold(videoPersonLabel(shot, e, l), face) : '';
     })
     .filter(Boolean);
 }
@@ -1794,7 +1816,8 @@ function keepKind(shot) {
   if (ps.some((e) => !isPartialText(e))) return 'people';
   const parts = ps.map((e) => langs.map((l) => pick(e.partial, l)).join(' ')).filter((x) => !IMAGE_ONLY_RE.test(x));
   if (!parts.length) return '';
-  return parts.some((x) => HAND_PART_RE.test(x)) ? 'hands' : 'part';
+  if (!parts.some((x) => HAND_PART_RE.test(x))) return 'part';
+  return changesVisibleHand(physicalByShot.get(shot)) ? 'sleeves' : 'hands';
 }
 /** 一致性提醒：圖生影片時，工具越往後越容易改掉長相、服裝與背景。project.consistency_line 填 false 關掉。 */
 const keepLine = (shot, l) => (P.consistency_line === false ? '' : T[l].keep(keepKind(shot)));
@@ -1810,6 +1833,17 @@ function videoSuffixParts(shot, l) {
   const s = videoSuffix(shot, l);
   const at = s.search(/(^|\s)--[A-Za-z]/);
   return at < 0 ? { text: s, param: '' } : { text: s.slice(0, at).trim(), param: s.slice(at).trim() };
+}
+
+function standaloneCamera(shot, l) {
+  const suffix = videoSuffixParts(shot, l);
+  const move = camTerm(shot, l);
+  const take = strip(suffix.text).toLowerCase();
+  const oneTake = l === 'zh' ? ['單一連續鏡頭', '一鏡到底', '中間不切換鏡頭'] :
+    ['a single continuous shot', 'one continuous shot', 'no scene cuts'];
+  const compact = move === MOVES['固定'][l] && (take === ONE_TAKE[l] || oneTake.includes(take));
+  const label = compact ? (l === 'zh' ? '固定鏡頭，一鏡到底' : 'locked camera, single continuous shot') : T[l].cam(move);
+  return { camera: joinC([label, speedTerm(shot, l)], l), text: compact ? '' : suffix.text, param: suffix.param };
 }
 
 /**
@@ -2254,20 +2288,20 @@ const castInOrder = (shot) => [...(shot.cast || [])].sort((a, b) => (a.partial ?
 const framingFirst = (shot) => spec(shot).type === '過肩';
 function physicalFragments(shot, stage) {
   return (physicalByShot.get(shot) || []).flatMap(entry => {
-    const keys = physicalPromptKeys(entry, stage, !!pick(shot.end, langs[0]));
+    const keys = physicalPromptKeys(entry, stage, { endProse: !!pick(shot.end, langs[0]) });
     if (!keys.length) return [];
     const values = keys.map(key => entry[stage][key]);
     if (entry.kind === 'prop') values.push('{' + entry.subject + '}');
     return values;
   });
 }
-function physicalText(shot, stage, l, tok = null, endProse = false) {
+function physicalText(shot, stage, l, tok = null, coverage = {}) {
   const nameOf = (id) => {
     const actor = chars.get(id);
     return actor ? tagOf(actor.c, actor.v, l) || actor.c.name || id : id;
   };
   return visiblePhysicalFacts(physicalByShot.get(shot), stage, l, {
-    endProse,
+    ...coverage,
     subjectName: entry => {
       if (entry.kind === 'character') return nameOf(entry.displayId);
       const name = pick(propDefs.get(entry.subject)?.name, l) || entry.subject;
@@ -2276,8 +2310,8 @@ function physicalText(shot, stage, l, tok = null, endProse = false) {
     render: (value, key) => key === 'holder' && chars.has(value) ? nameOf(value) : pick(value, l, tok),
   });
 }
-function physicalMoment(shot, stage, l, tok = null, endProse = false) {
-  const description = physicalText(shot, stage, l, tok, endProse);
+function physicalMoment(shot, stage, l, tok = null, coverage = {}) {
+  const description = physicalText(shot, stage, l, tok, coverage);
   if (!description) return '';
   if (stage === 'end') return T[l].endsWith(description);
   return (l === 'zh' ? '起始時，' : 'At the start, ') + description;
@@ -2359,7 +2393,7 @@ function lastFramePrompt(shot, l) {
   const glow = endGlows(shot, l);
   const mode = endMode(shot);
   // 拉遠、搖移要先擴圖：擴出來的那一塊沒有首幀可以照，背景的臨時演員要再寫一次，否則那一塊是空的
-  end = joinC([end, physicalText(shot, 'end', l, etok, !!end), ...glow, mode === 'widen' || mode === 'shift' ? extrasOf(shot, l) : ''], l);
+  end = joinC([end, physicalText(shot, 'end', l, etok, { endProse: !!end }), ...glow, mode === 'widen' || mode === 'shift' ? extrasOf(shot, l) : ''], l);
   const cam = isStatic(shot) ? '' : camTerm(shot, l);
   let text = mode === 'crop' ? T[l].lastFrameCrop(end, cam)
     : mode === 'widen' ? T[l].lastFrameWiden(end, cam)
@@ -2379,12 +2413,67 @@ function onScreenSpeaker(shot) {
   const id = ln ? chars.get(ln.who)?.c.id : null;
   return (id && (shot.cast || []).find((e) => !e.partial && chars.get(e.char)?.c.id === id)) || null;
 }
+
+// 電影同一句台詞可按字詞卡動作；分段時保留原字、空白和標點。
+function splitDialogue(line) {
+  const text = rawPick(line.text, langs[0]).trim();
+  const parts = [];
+  let start = 0;
+  for (const [index, cue] of line.cues.entries()) {
+    const anchor = typeof cue?.after === 'string' ? cue.after.trim() : '';
+    const at = anchor ? text.indexOf(anchor, start) : -1;
+    if (at < 0 || text.indexOf(anchor, at + 1) >= 0) return { invalidAnchor: index };
+    const end = at + anchor.length;
+    parts.push({ text: text.slice(start, end), action: cue.action });
+    start = end;
+  }
+  if (start < text.length) parts.push({ text: text.slice(start) });
+  return { parts };
+}
+
+function checkDialogueCues(shot) {
+  const line = shot.line;
+  if (line?.cues === undefined) return;
+  const where = `${shot.id}.line.cues`;
+  if (!lineCues(shot).length) { err(where, '要填非空的 {after, action} 清單。沒有卡字動作時省略欄位'); return; }
+  if (isStill(shot) || reuseClip(shot) || !onScreenSpeaker(shot)) {
+    err(where, '卡字動作用於需要生成影片且說話者入鏡的對白');
+    return;
+  }
+  const { invalidAnchor } = splitDialogue(line);
+  if (invalidAnchor !== undefined) {
+    err(`${where}[${invalidAnchor}].after`, '必須按台詞順序逐字引用 line.text，且在尚未分段的台詞中只出現一次');
+  }
+  for (const [index, cue] of line.cues.entries()) {
+    const action = cue?.action;
+    if (!hasTextInAllLanguages(action)) {
+      err(`${where}[${index}].action`, '須提供各提示詞語言的可見動作');
+    } else checkFrag(`${where}[${index}].action`, action, true);
+  }
+}
+
+function timedDialogue(shot, l, tok = null) {
+  if (!lineCues(shot).length) return [];
+  const spk = onScreenSpeaker(shot);
+  const line = shot.line;
+  const { parts } = splitDialogue(line);
+  if (!spk || !parts) return [];
+  if (!NATIVE_AUDIO) return parts.map(({ action }) => pick(action, l, tok));
+  const { c, v } = chars.get(spk.char);
+  const who = videoPersonLabel(shot, spk, l);
+  return parts.flatMap(({ text, action }, index) => {
+    const quoted = index === 0 ? T[l].says(who, text, pick(P.speech_lang, l), strip(pick(line.tone, l)), strip(voiceOf(c, v, l))) :
+      T[l].continues(who, text);
+    return [{ quoted }, pick(action, l, tok)];
+  });
+}
+
 function audioParts(shot, l, { sound = soundOf(shot, l), globals = true } = {}) {
   if (!NATIVE_SOUND) return [];
   const out = [];
   const ln = shot.line;
   const spk = NATIVE_AUDIO ? onScreenSpeaker(shot) : null;
-  if (spk) {
+  if (spk && !lineCues(shot).length) {
     // 說話的人在這一鏡是哪個形態，就用那個形態的短稱
     const { c, v } = chars.get(spk.char);
     out.push(T[l].says(tagOf(c, v, l) || c.name, strip(pick(ln.text, langs[0])), pick(P.speech_lang, l), strip(pick(ln.tone, l)), strip(voiceOf(c, v, l))));
@@ -2454,8 +2543,7 @@ function asTextRefs(fn) {
   try { return fn(); } finally { [REF_MODE, REF_NUM] = keep; }
 }
 function videoPromptOf(shot, l) {
-  const cam = joinC([T[l].cam(camTerm(shot, l)), speedTerm(shot, l)], l);
-  const sfx = videoSuffixParts(shot, l); // 工具參數（--ar）接在最後，不進句子
+  const { camera, text: suffix, param } = standaloneCamera(shot, l);
   // 文字生影片：影片工具自己掛參考圖，參考圖模式的指稱寫在這裡（end 用到的狀態圖也在清單裡）；純文字不掛圖、不標號
   const v = shot.video_inputs;
   const refs = !v && videoKind(shot) === 't2v' && !textOnly(shot) ? videoRefsFor(shot) : [];
@@ -2463,47 +2551,51 @@ function videoPromptOf(shot, l) {
   // 沒有尾幀圖（運鏡改變透視、工具只吃首幀、這一鏡關掉尾幀、文字生影片）時，結束的樣子寫進影片提示詞，工具才知道動作與運鏡停在哪裡
   const ends = !videoUsesTail(shot) && pick(shot.end, l) ? T[l].endsWith(joinC([markRevealed(strip(pick(shot.end, l, tok)), revealedChars(shot).map(({ v, hit }) => ({ key: v.id, hit })), tok, l), ...endGlows(shot, l)], l)) : '';
   const endCovered = !!ends || (videoUsesTail(shot) && endMode(shot) !== 'existing' && !!pick(shot.end, l));
+  const startSources = ['motion'];
   if (videoKind(shot) === 'i2v') {
+    if (pick(v?.first?.use, l)) startSources.push('first_use');
     // 圖生影片：首幀圖已經決定了外貌與場景，這裡寫「怎麼動」：動作、特效、表情、環境，再加運鏡與一致性提醒
     return withSuffix(joinS([
-      physicalMoment(shot, 'start', l),
+      physicalMoment(shot, 'start', l, null, { startSources }),
       pick(shot.motion, l),
       ...fxMotions(shot, l),
       ...faceHolds(shot, l),
       ambientOf(shot, l),
+      ...timedDialogue(shot, l),
       ends,
-      physicalMoment(shot, 'end', l, null, endCovered),
+      physicalMoment(shot, 'end', l, null, { endProse: endCovered }),
       mouthNote(shot, l),
-      cam,
+      camera,
       keepLine(shot, l),
-      sfx.text,
+      suffix,
       ...audioParts(shot, l),
-    ], l), sfx.param);
+    ], l), param);
   }
   const sc = scenes.get(shot.scene) || {};
   const fit = { mp: mouthPlan(shot), eyes: eyeChangers(shot), gazes: eyeChangers(shot, gazeChange) };
   const subs = castInOrder(shot).map((e) => subject(e, shot, l, true, tok, fit));
   return withSuffix(joinS([
     ...subs,
-    physicalMoment(shot, 'start', l, tok),
+    physicalMoment(shot, 'start', l, tok, { startSources }),
     pick(shot.props, l, tok),
     ...fxLooks(shot, l, tok),
     pick(shot.motion, l),
     ...fxMotions(shot, l),
+    ...timedDialogue(shot, l, tok),
     ends,
-    physicalMoment(shot, 'end', l, tok, !!ends),
+    physicalMoment(shot, 'end', l, tok, { endProse: !!ends }),
     mouthNote(shot, l),
     bgOf(shot, sc, l, tok),
     extrasOf(shot, l, tok),
     ambientOf(shot, l),
     joinC([lightOf(shot, sc, l), ...fxLights(shot, l), paletteOf(shot, sc, l)], l),
     frameRefText(shot, l, tok, refs),
-    joinC([framing(shot, l, false), cam], l),
+    joinC([framing(shot, l, false), camera], l),
     extraRefText(l, tok),
     pick(P.style_lock, l),
-    sfx.text,
+    suffix,
     ...audioParts(shot, l),
-  ], l), sfx.param);
+  ], l), param);
 }
 /** 負面詞：通用＋這一鏡的，首幀與尾幀用。影片另外加 negative_video（閃爍、變臉這類影片才有的毛病）。 */
 const negativePrompt = (shot, l) => joinC([pick(P.negative_global, l), pick(shot.negative, l)], l);
@@ -3109,6 +3201,12 @@ if (ep) {
         langs.some(l => !pick(s.end, l))) {
       err(id, 'physical_continuity.end_includes 需要每種提示詞語言都有對應的鏡頭 end 正文');
     }
+    const startProse = { first_use: s.video_inputs?.first?.use, motion: s.motion };
+    for (const source of startProseSources) {
+      if (physicalByShot.get(s)?.some(row => row.startIncludes?.[source]) && !hasTextInAllLanguages(startProse[source])) {
+        err(id, `physical_continuity.start_includes.${source} 需要每種提示詞語言都有對應的${source === 'first_use' ? ' video_inputs.first.use' : ' motion'} 正文`);
+      }
+    }
     for (const match of zhOf(s.post).matchAll(/(?:沿用|共用|複用|重用|用)\s*((?:EP\d{2,}-)?\d{3}[a-z]?)\s*的[^，。；;\n]{0,14}?(?:遮罩|底片)/gi)) {
       const sourceId = /^EP/i.test(match[1]) ? match[1] : `${id.split('-')[0]}-${match[1]}`;
       const sourceShot = shots.find(shot => shot.id === sourceId);
@@ -3489,6 +3587,7 @@ if (ep) {
       }
       checkFrag(`${id}.line.tone`, s.line.tone);
     }
+    checkDialogueCues(s);
     if (HAS_CLIP && !still && !reuseClip(s) && genLength(s) === null) {
       warn(id, `成片 ${d} 秒超過工具單次可生成的 ${MAX_CLIP} 秒；請拆鏡`);
     }
@@ -3895,9 +3994,10 @@ function mergedPrompt(group, l, template = false) {
     });
     const body = joinS([framing(s, l), ...blocking, ...Object.entries(environment[i])
       .filter(([k]) => !common.includes(k)).map(([k, v]) => envText(k, v)),
-    physicalMoment(s, 'start', l), ...fxLooks(s, l), ...fxLights(s, l), pick(s.motion, l), ...fxMotions(s, l),
+    physicalMoment(s, 'start', l, null, { startSources: ['motion'] }), ...fxLooks(s, l), ...fxLights(s, l), pick(s.motion, l), ...fxMotions(s, l),
+    ...timedDialogue(s, l),
     T[l].cam(camTerm(s, l)), speedTerm(s, l), mouthNote(s, l), ...audioParts(s, l, { sound: pick(s.sound, l), globals: false }),
-    pick(s.end, l) && T[l].endsWith(pick(s.end, l)), physicalMoment(s, 'end', l, null, !!pick(s.end, l))], l);
+    pick(s.end, l) && T[l].endsWith(pick(s.end, l)), physicalMoment(s, 'end', l, null, { endProse: !!pick(s.end, l) })], l);
     return segments[i].start + '–' + segments[i].end + 's | ' + s.id + (i ? (cn ? '｜硬切 ' : ' | Hard cut. ') : ' | ') + body;
   });
   if (group.generatedDuration > group.duration) lines.push(group.duration + '–' + group.generatedDuration + 's | ' +

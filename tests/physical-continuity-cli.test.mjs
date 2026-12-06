@@ -152,6 +152,119 @@ test('fixed-gaze face cues stay on the first image when the video turns the gaze
   assert.doesNotMatch(prompt(':video').en, /steady gaze/);
 });
 
+test('dialogue cues interleave exact spoken text and preserve original subtitles', t => {
+  const { bible, ep, run, plan, out } = fixture(t);
+  const [shot] = ep.shots;
+  bible.project.audio_plan = '原生音訊';
+  const actor = bible.characters.find(c => c.id === 'C02');
+  shot.size = '中景';
+  shot.cast[0].face = bilingual('眉線平直，兩眼看同一點', 'level eyebrows, steady gaze');
+  shot.motion = bilingual(`${actor.tag.zh}${actor.name}維持首幀視線`, `${actor.tag.en} ${actor.name} holds her opening eyeline`);
+  shot.line = { type: '對白', who: 'C02', text: '請先等一下。來這裡，或者——' };
+  const dialogue = shot.line.text;
+  assert.equal(run().status, 0);
+  const subtitles = fs.readFileSync(path.join(out, 'EP98.srt'));
+  shot.line.cues = [
+    { after: '等一下。', action: bilingual('許曼先放回右手', 'she lowers her right hand first') },
+    { after: '或者——', action: bilingual('許曼把目光移向門檻', 'she shifts her gaze toward the threshold') },
+  ];
+  const quotes = (prompt, l) => [...prompt.matchAll(l === 'zh' ? /“([^”]*)”/g : /"([^"]*)"/g)].map(m => m[1]);
+  for (const mode of ['i2v', 't2v']) {
+    bible.project.video_mode = mode;
+    const result = run();
+    assert.equal(result.status, 0, result.output);
+    const data = JSON.parse(fs.readFileSync(plan));
+    const prompts = id => data.tasks.find(t => t.id === id).prompts;
+    const single = prompts(shot.id + ':video');
+    const merged = prompts(data.merges[0].video);
+    for (const { zh, en } of [single, merged]) {
+      assert.deepEqual(quotes(zh, 'zh'), ['請先等一下。', '來這裡，或者——']);
+      assert.equal(quotes(en, 'en').join(''), dialogue);
+      assert.match(zh, /等一下。”許曼先放回右手。許曼接著說：“來這裡，或者——”許曼把目光移向門檻/u);
+      assert.doesNotMatch(zh, /兩眼看同一點|。”。/u);
+      assert.doesNotMatch(en, /steady gaze|[。!?？！—]"\./i);
+    }
+    assert.match(single.zh, /眉線平直/);
+    assert.equal(single.zh.match(/許曼（聲線：/g)?.length, 1);
+    assert.deepEqual(fs.readFileSync(path.join(out, 'EP98.srt')), subtitles);
+    assert.equal(data.shots[0].subtitles[0].text, dialogue);
+  }
+
+  bible.project.audio_plan = '原生音效';
+  const dubbed = run();
+  assert.equal(dubbed.status, 0, dubbed.output);
+  const prompt = JSON.parse(fs.readFileSync(plan)).tasks.find(t => t.id === shot.id + ':video').prompts.zh;
+  assert.match(prompt, /先放回右手.*把目光移向門檻/);
+  assert.deepEqual(quotes(prompt, 'zh'), []);
+  assert.deepEqual(fs.readFileSync(path.join(out, 'EP98.srt')), subtitles);
+
+  const saved = fs.readFileSync(plan);
+  shot.line.cues[0].after = '或者——';
+  const invalid = run();
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.output, /line.cues\[1\].after.*順序/);
+  assert.deepEqual(fs.readFileSync(plan), saved);
+
+  shot.line.cues = [];
+  const empty = run();
+  assert.notEqual(empty.status, 0);
+  assert.match(empty.output, /line.cues.*非空/);
+
+  shot.line.cues = [{ after: '等一下。', action: { zh: '許曼停口' } }];
+  const incomplete = run();
+  assert.notEqual(incomplete.status, 0);
+  assert.match(incomplete.output, /line.cues\[0\].action.*各提示詞語言/);
+
+  shot.line.type = '畫外音';
+  const offScreen = run();
+  assert.notEqual(offScreen.status, 0);
+  assert.match(offScreen.output, /line.cues.*說話者入鏡/);
+});
+
+test('visible start facts are emitted only where needed and moving hands can change shape', t => {
+  const { ep, run, plan } = fixture(t);
+  const [shot] = ep.shots;
+  const [actor, prop] = shot.physical_continuity;
+  shot.cast = [{ char: 'C02-a', partial: bilingual('墨青衣袖與右手', 'right hand and teal sleeve'), pos: '門前' }];
+  shot.motion = bilingual('右腳承重，右手將杯子放到門旁', 'with her weight on her right foot, she puts the glass beside the door');
+  shot.video_inputs = { mode: 'first_frame', first: { use: bilingual('許曼墨青袖右手持杯', 'Xu Man holding the glass in her right hand') } };
+  actor.start_includes = { first_use: ['right_hand'], motion: ['support_foot'] };
+  prop.start_includes = { first_use: ['holder', 'hand'] };
+  actor.end.right_hand = bilingual('空手', 'empty');
+  prop.end = { holder: '無人持有' };
+
+  const result = run();
+  assert.equal(result.status, 0, result.output);
+  const data = JSON.parse(fs.readFileSync(plan));
+  const prompts = id => data.tasks.find(t => t.id === id).prompts;
+  const first = prompts(shot.id + ':first');
+  assert.match(first.en, /right hand: holding.*weight-bearing foot: right foot.*held by:/is);
+  const video = prompts(shot.id + ':video');
+  assert.match(video.en, /Xu Man holding the glass in her right hand.*her weight on her right foot/is);
+  assert.doesNotMatch(video.en, /at the start|hands, sleeves and everything else in frame/i);
+  assert.match(video.zh, /衣袖與背景沿用首幀/);
+  const merge = prompts(data.merges[0].video).en.split(ep.shots[1].id)[0];
+  assert.match(merge, /at the start.*right hand: holding.*held by:.*holding hand: right hand/is);
+  assert.doesNotMatch(merge, /weight-bearing foot: right foot/i);
+  assert.equal(data.shots[1].physicalContinuity[0].start.right_hand.en, 'empty');
+
+  delete actor.end.right_hand;
+  delete prop.end;
+  const unchanged = run();
+  assert.equal(unchanged.status, 0, unchanged.output);
+  assert.match(JSON.parse(fs.readFileSync(plan)).tasks.find(t => t.id === shot.id + ':video').prompts.zh, /手的形狀、衣袖/);
+
+  actor.start_includes.motion.push('left_ankle');
+  const invisible = run();
+  assert.notEqual(invisible.status, 0);
+  assert.match(invisible.output, /start_includes.motion.*left_ankle/);
+  actor.start_includes.motion.pop();
+  delete shot.video_inputs.first.use.en;
+  const missing = run();
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.output, /start_includes.first_use.*video_inputs.first.use/);
+});
+
 test('a pure-color still bypasses image generation and renders locally', t => {
   const { ep, run, plan } = fixture(t);
   const [, , shot] = ep.shots;

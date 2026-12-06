@@ -116,9 +116,21 @@ for (const project of [{ video_mode: 't2v' }, { ref_mode: '參考圖' }, { ref_m
 }
 
 // ---------- M1：工具名的簡體與常見拼法 ----------
-test('M1：「可灵」（簡體）也預設加上「單一連續鏡頭」', (t) => {
+test('M1：「可灵」（簡體）也預設使用一鏡到底，固定與移動的鏡頭各有正確措辭', (t) => {
   const r = run(t, { bible: (b) => { b.project.video_tool = '可灵 4.0'; } });
-  assert.match(promptOf(r.read('EP01-storyboard.md'), 'EP01-002', '影片提示詞'), /單一連續鏡頭，中間不切換鏡頭。$/);
+  const md = r.read('EP01-storyboard.md');
+  const fixed = promptOf(md, 'EP01-002', '影片提示詞');
+  assert.match(fixed, /固定鏡頭，一鏡到底/);
+  assert.doesNotMatch(fixed, /中間不切換鏡頭|鏡頭固定/);
+  assert.match(promptOf(md, 'EP01-008', '影片提示詞'), /緩慢變焦推近.*單一連續鏡頭，中間不切換鏡頭。$/s);
+});
+test('固定鏡頭合併固定後綴仍保留工具參數，自訂內容也完整保留', t => {
+  const r = run(t, { bible: b => { b.project.video_suffix = '一鏡到底 --ar {ar} --duration {dur}'; } });
+  const fixed = promptOf(r.read('EP01-storyboard.md'), 'EP01-002', '影片提示詞');
+  assert.equal(fixed.match(/一鏡到底/g)?.length, 1);
+  assert.match(fixed, /固定鏡頭，一鏡到底.*--ar \d+:\d+ --duration [\d.]+$/s);
+  const custom = run(t, { bible: b => { b.project.video_suffix = '一鏡到底，柔焦 --ar {ar}'; } });
+  assert.match(promptOf(custom.read('EP01-storyboard.md'), 'EP01-002', '影片提示詞'), /鏡頭固定.*一鏡到底，柔焦。 --ar \d+:\d+$/s);
 });
 test('M1：Midjourney 的寫法（MidJourney、Mid-journey、MJ）都認得，沒填 image_suffix 會提示', (t) => {
   for (const tool of ['Mid-journey V8', 'MJ']) {
@@ -208,7 +220,7 @@ test('M4：who 不是角色、是空的、或旁白配錯 type 時報錯；旁�
 test('M6：video_suffix 的「--」參數接在聲音後面，不補句號、不改大寫；前面的文字照樣是一句', (t) => {
   const en = run(t, { example: 'en-action', bible: (b) => { b.project.video_suffix = 'a single continuous shot --ar {ar} --duration {dur}'; } });
   const p = promptOf(en.read('EP01-storyboard.md'), 'EP01-005', '影片提示詞');
-  assert.match(p, /A single continuous shot\. .*Audio: .*No subtitles, no background music\. --ar 16:9 --duration \d+$/);
+  assert.match(p, /Locked camera, single continuous shot\. .*Audio: .*No subtitles, no background music\. --ar 16:9 --duration \d+$/);
   assert.doesNotMatch(p, /--ar 16:9 --duration \d+\./);
   assert.doesNotMatch(p, /--Ar/);
   // 工具參數不算進影片提示詞的長度
