@@ -23,6 +23,8 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 說到指定字詞才動時，用 `line.cues` 把可見動作放在該處台詞之後。拍交接時寫出接觸、接方握穩、交方才鬆手的次序，同時用場記核對前後的持物手。審稿時核對[首尾幀、影片動作與保留條件](references/prompt-writing.md#生成前審稿)。
 
+寫影片提示詞時，依實際發生的順序分段。已定時點標秒數，其餘用動作或台詞接續。寫法見[按時間分段的模板](references/prompt-writing.md#按時間分段的模板)。
+
 以問題選[參考圖與局部返修方式](references/continuity-references.md)。需要採用圖片作後鏡依據時，啟用[相鄰幀實圖審核](references/keyframe-review.md)，並排前鏡尾、本鏡首與本鏡尾，保留每張的判定。
 
 

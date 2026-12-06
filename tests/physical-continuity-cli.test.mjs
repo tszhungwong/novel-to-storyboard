@@ -165,8 +165,9 @@ test('dialogue cues interleave exact spoken text and preserve original subtitles
   assert.equal(run().status, 0);
   const subtitles = fs.readFileSync(path.join(out, 'EP98.srt'));
   shot.line.cues = [
-    { after: '等一下。', action: bilingual('許曼先放回右手', 'she lowers her right hand first') },
-    { after: '或者——', action: bilingual('許曼把目光移向門檻', 'she shifts her gaze toward the threshold') },
+    { after: '等一下。', action: bilingual('許曼先放回右手，才接下一句。', 'she lowers her right hand first') },
+    { after: '或者——', action: bilingual('許曼把目光移向門檻', 'she shifts her gaze toward the threshold'),
+      tone: bilingual('尾音懸著', 'let the last syllable hang') },
   ];
   const quotes = (prompt, l) => [...prompt.matchAll(l === 'zh' ? /“([^”]*)”/g : /"([^"]*)"/g)].map(m => m[1]);
   for (const mode of ['i2v', 't2v']) {
@@ -180,12 +181,16 @@ test('dialogue cues interleave exact spoken text and preserve original subtitles
     for (const { zh, en } of [single, merged]) {
       assert.deepEqual(quotes(zh, 'zh'), ['請先等一下。', '來這裡，或者——']);
       assert.equal(quotes(en, 'en').join(''), dialogue);
-      assert.match(zh, /等一下。”許曼先放回右手。許曼接著說：“來這裡，或者——”許曼把目光移向門檻/u);
-      assert.doesNotMatch(zh, /兩眼看同一點|。”。/u);
+      assert.match(zh, /等一下。”\s*許曼先放回右手，才說：“來這裡，或者——”\s*尾音懸著。許曼把目光移向門檻/u);
+      assert.match(en, /lowers her right hand first\.\s*許曼 says: "來這裡，或者——"\s*Let the last syllable hang\./iu);
+      assert.doesNotMatch(zh, /兩眼看同一點|。”。|接下一句|（語氣：|（聲線：/u);
       assert.doesNotMatch(en, /steady gaze|[。!?？！—]"\./i);
     }
     assert.match(single.zh, /眉線平直/);
-    assert.equal(single.zh.match(/許曼（聲線：/g)?.length, 1);
+    assert.match(single.zh, /等一下。”\n\n許曼先放回右手，才說：“來這裡，或者——”\n\n尾音懸著/u);
+    assert.doesNotMatch(single.zh, /\d+(?:\.\d+)?\s*秒[｜|]/u);
+    assert.equal(single.zh.match(/許曼的聲線是/g)?.length, 1);
+    assert.match(single.zh, /移向門檻。[\s\S]*\n\n許曼的聲線是/u);
     assert.deepEqual(fs.readFileSync(path.join(out, 'EP98.srt')), subtitles);
     assert.equal(data.shots[0].subtitles[0].text, dialogue);
   }
@@ -194,7 +199,8 @@ test('dialogue cues interleave exact spoken text and preserve original subtitles
   const dubbed = run();
   assert.equal(dubbed.status, 0, dubbed.output);
   const prompt = JSON.parse(fs.readFileSync(plan)).tasks.find(t => t.id === shot.id + ':video').prompts.zh;
-  assert.match(prompt, /先放回右手.*把目光移向門檻/);
+  assert.match(prompt, /先放回右手，才接下一句。\n\n許曼把目光移向門檻/);
+  assert.doesNotMatch(prompt, /聲線是|尾音懸著/);
   assert.deepEqual(quotes(prompt, 'zh'), []);
   assert.deepEqual(fs.readFileSync(path.join(out, 'EP98.srt')), subtitles);
 
@@ -219,6 +225,20 @@ test('dialogue cues interleave exact spoken text and preserve original subtitles
   const offScreen = run();
   assert.notEqual(offScreen.status, 0);
   assert.match(offScreen.output, /line.cues.*說話者入鏡/);
+});
+
+test('video uses authored time ranges and keeps the sentences within each range together', t => {
+  const { ep, run, plan } = fixture(t);
+  const [shot] = ep.shots;
+  shot.motion = bilingual(
+    '0–1.2 秒｜許曼拿起玻璃杯。她握穩杯身。\n1.2–2 秒｜她把杯子放到門旁。',
+    '0–1.2 s | Xu Man picks up the glass. She steadies her grip.\n1.2–2 s | She sets it beside the door.',
+  );
+  const result = run();
+  assert.equal(result.status, 0, result.output);
+  const { prompts } = JSON.parse(fs.readFileSync(plan)).tasks.find(task => task.id === shot.id + ':video');
+  assert.match(prompts.zh, /0–1\.2 秒｜許曼拿起玻璃杯。她握穩杯身。\n\n1\.2–2 秒｜她把杯子放到門旁。/u);
+  assert.match(prompts.en, /0–1\.2 s \| Xu Man picks up the glass\. She steadies her grip\.\n\n1\.2–2 s \| She sets it beside the door\./u);
 });
 
 test('visible start facts are emitted only where needed and moving hands can change shape', t => {

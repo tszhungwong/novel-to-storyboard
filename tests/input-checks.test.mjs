@@ -220,7 +220,7 @@ test('M4：who 不是角色、是空的、或旁白配錯 type 時報錯；旁�
 test('M6：video_suffix 的「--」參數接在聲音後面，不補句號、不改大寫；前面的文字照樣是一句', (t) => {
   const en = run(t, { example: 'en-action', bible: (b) => { b.project.video_suffix = 'a single continuous shot --ar {ar} --duration {dur}'; } });
   const p = promptOf(en.read('EP01-storyboard.md'), 'EP01-005', '影片提示詞');
-  assert.match(p, /Locked camera, single continuous shot\. .*Audio: .*No subtitles, no background music\. --ar 16:9 --duration \d+$/);
+  assert.match(p, /Locked camera, single continuous shot\.\n\n[\s\S]*\n\n[^\n]*Audio: .*No subtitles, no background music\. --ar 16:9 --duration \d+$/);
   assert.doesNotMatch(p, /--ar 16:9 --duration \d+\./);
   assert.doesNotMatch(p, /--Ar/);
   // 工具參數不算進影片提示詞的長度

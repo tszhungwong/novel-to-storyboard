@@ -110,7 +110,7 @@ The same space as image 1 (the S01 scene master): use it as a reference image an
 - 成片 3 秒，建議生成 3 秒段；保留設計的收尾落點；按成片秒數回看關鍵動作與聲音節拍
 - 尾幀：不出尾幀：「緩慢垂直下降」會改變透視，圖像編輯做不出結束的畫面。只用首幀生成，結束的樣子已經寫進影片提示詞
 - 驗收重點：背景和 S01-A 機位背景圖一致；首幀構圖符合「the lane runs straight away from the camera, vanishing point in the centre of the frame」；運鏡的方向、取景與主體相對位置符合「緩慢下降」；影片收尾符合「the camera has lowered to cart height and looks straight down the lane」
-- 提示詞版本：5f9fd8（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：bb6bc6（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -124,7 +124,15 @@ Background as in image 1: two rows of food carts with canvas awnings receding do
 Media references (in input order)
 1. The first frame (EP01-001 first frame) anchors the opening image
 
-Rain falls steadily through the light of the bulbs, the canvas awnings ripple in the wind, reflections shimmer on the wet asphalt. At the end, the camera has lowered to cart height and looks straight down the lane. Slow pedestal down. Apart from the changes described, objects and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: steady rain drumming on the canvas awnings, a pan sizzling somewhere down the lane. No subtitles, no background music.
+Slow pedestal down.
+
+Rain falls steadily through the light of the bulbs, the canvas awnings ripple in the wind, reflections shimmer on the wet asphalt.
+
+At the end, the camera has lowered to cart height and looks straight down the lane.
+
+Apart from the changes described, objects and the background stay as in the first frame. A single continuous shot with no scene cuts.
+
+Audio: steady rain drumming on the canvas awnings, a pan sizzling somewhere down the lane. No subtitles, no background music.
 ```
 
 ### EP01-002
@@ -139,7 +147,7 @@ Rain falls steadily through the light of the bulbs, the canvas awnings ripple in
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. S01 場景定稿圖
 - 成片 1.5 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：人物在畫面的左右位置和分鏡一致（軸線）；首幀構圖符合「a shallow puddle in the centre of the frame, shallow depth of field」；尾幀與影片收尾符合「the sneakers have left through the right edge of the frame, ripples spreading in the puddle」；風險項見備註，不行就照備案換拍法
-- 提示詞版本：317bfe（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：b5a198（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -160,7 +168,13 @@ Media references (in input order)
 1. The first frame (EP01-002 first frame) anchors the opening image
 2. The last frame (EP01-002 planned end frame) anchors the closing image
 
-The sneakers land in the puddle one after the other and carry on out of the right edge of the frame, water splashing up and settling into ripples. Locked camera, single continuous shot. Apart from the changes described, the visible body parts, clothing and everything else in frame stay as in the first frame. Audio: steady rain drumming on the canvas awnings, wet footsteps. No subtitles, no background music.
+Locked camera, single continuous shot.
+
+The sneakers land in the puddle one after the other and carry on out of the right edge of the frame, water splashing up and settling into ripples.
+
+Apart from the changes described, the visible body parts, clothing and everything else in frame stay as in the first frame.
+
+Audio: steady rain drumming on the canvas awnings, wet footsteps. No subtitles, no background music.
 ```
 
 ### EP01-003
@@ -175,7 +189,7 @@ The sneakers land in the puddle one after the other and carry on out of the righ
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. S01-A 機位背景圖；3. P01 道具圖；4. EP01-001 的最後一幀
 - 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景與光線和 EP01-001 一致；首幀構圖符合「the girl is small in the middle of the frame, the two rows of carts lead the eye toward her」；尾幀與影片收尾符合「the girl with the short black bob is farther down the lane and smaller in the frame」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
-- 提示詞版本：478009（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：139b7a（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -196,7 +210,15 @@ Media references (in input order)
 1. The first frame (EP01-003 first frame) anchors the opening image
 2. The last frame (EP01-003 planned end frame) anchors the closing image
 
-The girl with the short black bob runs away from the camera down the lane, her hood bouncing on her back and her sneakers splashing through the shallow puddles. Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt. Locked camera, single continuous shot. Apart from the changes described, faces, outfits and the background stay as in the first frame. Audio: steady rain drumming on the canvas awnings, her footsteps fading down the lane, heavier footsteps approaching from behind the camera. No subtitles, no background music.
+Locked camera, single continuous shot.
+
+Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt.
+
+The girl with the short black bob runs away from the camera down the lane, her hood bouncing on her back and her sneakers splashing through the shallow puddles.
+
+Apart from the changes described, faces, outfits and the background stay as in the first frame.
+
+Audio: steady rain drumming on the canvas awnings, her footsteps fading down the lane, heavier footsteps approaching from behind the camera. No subtitles, no background music.
 ```
 
 ### EP01-004
@@ -213,7 +235,7 @@ The girl with the short black bob runs away from the camera down the lane, her h
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C01-a 設定圖；2. C02-a 設定圖；3. S01-B 機位背景圖；4. P01 道具圖
 - 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量，手上拿的東西沒有變形；背景和 S01-B 機位背景圖一致；首幀構圖符合「the girl's head in the upper right third of the frame, open space behind her on the left for the hand to enter」；運鏡的方向、取景與主體相對位置符合「輕微手持推近」；尾幀與影片收尾符合「the framing has tightened slightly on the two of them; the hand in the green sleeve is a few centimetres from the hood of the girl with the short black bob, who has taken one more step toward frame right」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
-- 提示詞版本：9470e6（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：332ffc（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -234,7 +256,15 @@ Media references (in input order)
 1. The first frame (EP01-004 first frame) anchors the opening image
 2. The last frame (EP01-004 planned end frame) anchors the closing image
 
-The girl with the short black bob takes one more step toward frame right, shoulders rising with her breath, her eyes flicking toward the edge of the frame; the hand in the green sleeve reaches closer to her hood. The girl with the short black bob holds the expression from the first frame: lips parted, breathing hard, brows drawn together. Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt. The person in frame is not speaking. Gentle handheld push-in. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: steady rain drumming on the canvas awnings, two people breathing hard. No subtitles, no background music.
+Gentle handheld push-in.
+
+The girl with the short black bob holds the expression from the first frame: lips parted, breathing hard, brows drawn together. Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt.
+
+The girl with the short black bob takes one more step toward frame right, shoulders rising with her breath, her eyes flicking toward the edge of the frame; the hand in the green sleeve reaches closer to her hood.
+
+The person in frame is not speaking. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts.
+
+Audio: steady rain drumming on the canvas awnings, two people breathing hard. No subtitles, no background music.
 ```
 
 ### EP01-005
@@ -251,7 +281,7 @@ The girl with the short black bob takes one more step toward frame right, should
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. C02 頭像；3. S01 場景定稿圖
 - 成片 3 秒，建議生成 3 秒段；保留設計的收尾落點；配上成片聲軌，保留完整音節、對應表演與必要停頓
 - 驗收重點：首幀構圖符合「his face in the upper half, his fist and the strip of red hood running from it to the lower right edge both in view」；尾幀與影片收尾符合「the tall man in the green raincoat has his mouth closed and his head tilted down. The red hood stretches taut from his right fist toward the lower right edge」；台詞一字不差、嘴型對得上，聲線和這個角色前面的鏡頭一致，沒有自己加字幕或配樂；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
-- 提示詞版本：c918ff（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：6ea5aa（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -272,7 +302,19 @@ Media references (in input order)
 1. The first frame (EP01-005 first frame) anchors the opening image
 2. The last frame (EP01-005 planned end frame) anchors the closing image
 
-The tall man in the green raincoat looks down and speaks. As his mouth closes, the red hood jerks taut toward screen right, pulling his closed fist a few centimetres the same way. Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt. Locked camera, single continuous shot. Apart from the changes described, faces, outfits and the background stay as in the first frame. The tall man in the green raincoat says in Mandarin Chinese (voice: a low, gravelly male voice; tone: flatly, barely above the rain): "東西給我". Audio: steady rain drumming on the canvas awnings, rain pattering on the rubber hood. No subtitles, no background music.
+Locked camera, single continuous shot.
+
+Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt.
+
+The tall man in the green raincoat looks down and speaks.
+
+As his mouth closes, the red hood jerks taut toward screen right, pulling his closed fist a few centimetres the same way.
+
+The tall man in the green raincoat says in Mandarin Chinese, flatly, barely above the rain: "東西給我".
+
+Apart from the changes described, faces, outfits and the background stay as in the first frame.
+
+The tall man in the green raincoat speaks in a low, gravelly male voice. Audio: steady rain drumming on the canvas awnings, rain pattering on the rubber hood. No subtitles, no background music.
 ```
 
 ### EP01-006
@@ -288,7 +330,7 @@ The tall man in the green raincoat looks down and speaks. As his mouth closes, t
 - 尾幀參考圖（拿首幀圖做圖像編輯時依這個順序上傳）：1. 這一鏡的首幀圖；2. P01 道具圖・凹痕
 - 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景和 S01-C 機位背景圖一致；首幀構圖符合「the gap under the cart in the right half of the frame」；尾幀與影片收尾符合「a freshly dented battered pale-blue biscuit tin lies flat on the wet asphalt in the shadow under the cart」；風險項見備註，不行就照備案換拍法
-- 提示詞版本：4accde（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：f58714（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -309,7 +351,13 @@ Media references (in input order)
 1. The first frame (EP01-006 first frame) anchors the opening image
 2. The last frame (EP01-006 planned end frame) anchors the closing image
 
-A battered square pale-blue biscuit tin drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it. Locked camera, single continuous shot. Apart from the changes described, objects and the background stay as in the first frame. Audio: steady rain drumming on the canvas awnings, one short rip of cloth from above the frame, followed by the tin striking wet asphalt and rattling to a stop under the cart. No subtitles, no background music.
+Locked camera, single continuous shot.
+
+A battered square pale-blue biscuit tin drops in from the top of the frame, lands on its edge on the wet asphalt, rolls under the cart and tips over flat, water rippling around it.
+
+Apart from the changes described, objects and the background stay as in the first frame.
+
+Audio: steady rain drumming on the canvas awnings, one short rip of cloth from above the frame, followed by the tin striking wet asphalt and rattling to a stop under the cart. No subtitles, no background music.
 ```
 
 ### EP01-007
@@ -325,7 +373,7 @@ A battered square pale-blue biscuit tin drops in from the top of the frame, land
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. C01-b 設定圖；3. S01-B 機位背景圖；4. EP01-004 的首幀圖
 - 成片 2 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：人數正確，兩人的髮色與服裝沒有互串；手指數量正確；背景與光線和 EP01-004 一致；首幀構圖符合「a clear gap of empty space between the two figures in the centre of the frame」；尾幀與影片收尾符合「both figures hold still; the tall man in the green raincoat has lowered his right arm」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
-- 提示詞版本：30aec4（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：f40b72（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -346,7 +394,15 @@ Media references (in input order)
 1. The first frame (EP01-007 first frame) anchors the opening image
 2. The last frame (EP01-007 planned end frame) anchors the closing image
 
-The tall man in the green raincoat and the girl with the short black bob both stand frozen, looking down toward the lower right; his raised arm lowers, her lips part as her shoulders rise and fall with her breath. Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt. No one in frame is speaking. Locked camera, single continuous shot. Apart from the changes described, faces, outfits and the background stay as in the first frame. Audio: steady rain drumming on the canvas awnings, the last rattle of the tin dying away. No subtitles, no background music.
+Locked camera, single continuous shot.
+
+Rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt.
+
+The tall man in the green raincoat and the girl with the short black bob both stand frozen, looking down toward the lower right; his raised arm lowers, her lips part as her shoulders rise and fall with her breath.
+
+No one in frame is speaking. Apart from the changes described, faces, outfits and the background stay as in the first frame.
+
+Audio: steady rain drumming on the canvas awnings, the last rattle of the tin dying away. No subtitles, no background music.
 ```
 
 ### EP01-008
@@ -364,7 +420,7 @@ The tall man in the green raincoat and the girl with the short black bob both st
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. S01-C 機位背景圖；2. P01 道具圖・凹痕；3. EP01-006 的尾幀圖
 - 成片 4.5 秒，建議生成 5 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景與光線和 EP01-006 一致；首幀構圖符合「the tin in the centre of the frame」；運鏡的方向、取景與主體相對位置符合「緩慢推近」；尾幀與影片收尾符合「the framing is slightly tighter on the tin, a bead of water running across its lid」；整段都是慢動作，沒有忽快忽慢
-- 提示詞版本：6de44e（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：7efcae（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -385,7 +441,13 @@ Media references (in input order)
 1. The first frame (EP01-008 first frame) anchors the opening image
 2. The last frame (EP01-008 planned end frame) anchors the closing image
 
-Raindrops land on the lid of the tin and run off its edge, the neon reflection on the asphalt wavers; everything else stays still. Slow push-in, slow motion. Apart from the changes described, objects and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: steady rain drumming on the canvas awnings, rain dripping on the tin lid, then a sharp whistle blast far away. No subtitles, no background music.
+Slow push-in, slow motion.
+
+Raindrops land on the lid of the tin and run off its edge, the neon reflection on the asphalt wavers; everything else stays still.
+
+Apart from the changes described, objects and the background stay as in the first frame. A single continuous shot with no scene cuts.
+
+Audio: steady rain drumming on the canvas awnings, rain dripping on the tin lid, then a sharp whistle blast far away. No subtitles, no background music.
 ```
 
 ### EP01-009
@@ -403,7 +465,7 @@ Raindrops land on the lid of the tin and run off its edge, the neon reflection o
 - 參考圖（依這個順序上傳，提示詞裡的「image N」就是第 N 張）：1. C02-a 設定圖；2. S01 場景定稿圖
 - 成片 2.5 秒，建議生成 3 秒段；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量正確；首幀構圖符合「the gap between the carts fills the centre of the frame behind him, the blurred aisle at its far end」；尾幀與影片收尾符合「the tall man in the green raincoat has backed through the gap into the aisle, half hidden among the blurred umbrellas, only his hood still catching the light」；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；後製完成後核對「在雨衣帽隱沒時從畫外攤車一側帶入一聲金屬刮地，讓尾音跨進 010 抱盒的畫面」；風險項見備註，不行就照備案換拍法
-- 提示詞版本：25a6ba（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：04756a（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -424,7 +486,15 @@ Media references (in input order)
 1. The first frame (EP01-009 first frame) anchors the opening image
 2. The last frame (EP01-009 planned end frame) anchors the closing image
 
-The tall man in the green raincoat glances toward frame left, then backs away through the gap between the carts and into the shoppers passing in the aisle beyond, the light sliding off his raincoat. Rain falls steadily through the light of the bulbs, the shoppers beyond the gap drift past under their umbrellas. The tall man in the green raincoat is not speaking. Locked camera, single continuous shot. Apart from the changes described, faces, outfits and the background stay as in the first frame. Audio: steady rain drumming on the canvas awnings, the whistle again, closer, over the murmur of the crowd in the next aisle. No subtitles, no background music.
+Locked camera, single continuous shot.
+
+Rain falls steadily through the light of the bulbs, the shoppers beyond the gap drift past under their umbrellas.
+
+The tall man in the green raincoat glances toward frame left, then backs away through the gap between the carts and into the shoppers passing in the aisle beyond, the light sliding off his raincoat.
+
+The tall man in the green raincoat is not speaking. Apart from the changes described, faces, outfits and the background stay as in the first frame.
+
+Audio: steady rain drumming on the canvas awnings, the whistle again, closer, over the murmur of the crowd in the next aisle. No subtitles, no background music.
 ```
 
 ### EP01-010
@@ -441,7 +511,7 @@ The tall man in the green raincoat glances toward frame left, then backs away th
 - 首尾幀取捨：從拇指摸凹痕拉到整條空巷，近處車輪與遠處燈泡的位置會錯開。由首幀生成這段視差，照收尾取景核對
 - 成片 4 秒，建議生成 4 秒段；保留設計的收尾落點；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量，手上拿的東西沒有變形；首幀構圖符合「her face in the upper middle of the frame, the tin just below it」；運鏡的方向、取景與主體相對位置符合「緩慢拉遠」；影片收尾符合「the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her」；背景的環境動態與影片提示詞一致；風險項見備註，不行就照備案換拍法
-- 提示詞版本：b475f0（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：cf923e（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞
 
@@ -455,7 +525,21 @@ The girl with the short black bob from image 1 (face as in image 2), facing the 
 Media references (in input order)
 1. The first frame (EP01-010 first frame) anchors the opening image
 
-The girl with the short black bob traces the dent once with her right thumb and lets out a breath. As her thumb stops, the camera backs away. The nearby cart wheel slides toward the right edge against the distant row of lights, revealing her alone with the tin in the empty lane. The girl with the short black bob holds the expression from the first frame: brows pinched, lower lip caught between her teeth. The rain thins to a light drizzle through the light of the bulbs. At the end, the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her. The person in frame is not speaking. Slow pull-out. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts. Audio: the rain easing, water dripping from the awning, her unsteady breathing. No subtitles, no background music.
+Slow pull-out.
+
+The girl with the short black bob holds the expression from the first frame: brows pinched, lower lip caught between her teeth. The rain thins to a light drizzle through the light of the bulbs.
+
+The girl with the short black bob traces the dent once with her right thumb and lets out a breath.
+
+As her thumb stops, the camera backs away.
+
+The nearby cart wheel slides toward the right edge against the distant row of lights, revealing her alone with the tin in the empty lane.
+
+At the end, the framing is wider, with the near cart wheel at the right edge and the girl with the short black bob small beyond it, kneeling alone with the tin in the puddle. The empty lane stretches behind her.
+
+The person in frame is not speaking. Apart from the changes described, faces, outfits and the background stay as in the first frame. A single continuous shot with no scene cuts.
+
+Audio: the rain easing, water dripping from the awning, her unsteady breathing. No subtitles, no background music.
 ```
 
 ## 合併生成

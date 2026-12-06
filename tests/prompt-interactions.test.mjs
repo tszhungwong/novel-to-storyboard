@@ -69,7 +69,7 @@ test('1：t2v 的影片提示詞拿掉和嘴唇那一句打架的子句，首幀
   const nv = promptOf(native.md, 'EP01-006', '影片提示詞');
   assert.match(nv, /眼眶微紅/);
   assert.doesNotMatch(nv, /嘴唇自然閉合/);
-  assert.match(nv, /說：“我怕裡面寫的是真的/);
+  assert.match(nv, /黑髮及肩的年輕女子開口，很輕，句尾幾乎聽不見：“我怕裡面寫的是真的”/);
 });
 
 // ---------- 2：眼睛有沒有變化按人判斷；門「關閉」不是閉眼 ----------

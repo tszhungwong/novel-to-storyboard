@@ -223,13 +223,14 @@ test('M7：原生音訊，畫面裡沒有人說話時寫「沒有說話」；有
 
 // ---------- 低：聲線與語氣分開標 ----------
 
-test('原生音訊的台詞：聲線和語氣分開標', (t) => {
+test('原生音訊的語氣跟著台詞，聲線集中在段末', (t) => {
   const en = promptOf(run(t, { example: 'en-action' }).file('EP01-storyboard.md'), 'EP01-005', '影片提示詞');
-  assert.match(en, /says in Mandarin Chinese \(voice: a low, gravelly male voice; tone: flatly, barely above the rain\): "東西給我。?"/);
+  assert.match(en, /says in Mandarin Chinese, flatly, barely above the rain: "東西給我。?"[\s\S]*\n\n.*speaks in a low, gravelly male voice/);
   const zh = promptOf(run(t, { editBible: (b) => { b.project.audio_plan = '原生音訊'; } }).file('EP01-storyboard.md'), 'EP01-006', '影片提示詞');
-  assert.match(zh, /黑髮及肩的年輕女子（聲線：二十多歲的女聲，音色偏低，說話輕而慢；語氣：很輕，句尾幾乎聽不見）說：“我怕裡面寫的是真的。?”/);
+  assert.match(zh, /黑髮及肩的年輕女子開口，很輕，句尾幾乎聽不見：“我怕裡面寫的是真的。?”[\s\S]*\n\n黑髮及肩的年輕女子的聲線是二十多歲的女聲，音色偏低，說話輕而慢/);
   const toneOnly = promptOf(run(t, { editBible: (b) => { b.project.audio_plan = '原生音訊'; delete char(b, 'C01').voice; } }).file('EP01-storyboard.md'), 'EP01-006', '影片提示詞');
-  assert.match(toneOnly, /黑髮及肩的年輕女子（語氣：很輕，句尾幾乎聽不見）說：/);
+  assert.match(toneOnly, /黑髮及肩的年輕女子開口，很輕，句尾幾乎聽不見：“我怕裡面寫的是真的。?”/);
+  assert.doesNotMatch(toneOnly, /聲線是/);
 });
 
 // ---------- M13：看不到的那一側的記號 ----------
