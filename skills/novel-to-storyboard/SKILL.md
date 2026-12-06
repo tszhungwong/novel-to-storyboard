@@ -163,7 +163,7 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.j
 
 第二個參數也可以是 `series.json`（產出 `series.md`）或 `EPxx-script.md`（只算台詞長度、不寫檔），見 `fields-bible.md` 的「series.json」「分集劇本（EPxx-script.md）」。
 
-有 `merges` 時，分鏡表的「合併生成」列出預定切點、整組掛圖順序、用途與合併提示詞。`EPxx-merges.csv` 可留存生成來源、實測切點與採用的鏡號。逐鏡 CSV、動態分鏡與臨時字幕仍按分鏡時長排列，成片剪輯用驗收後的實測區間。
+逐鏡及合併段的影片提示詞以「素材引用」列出這次影片輸入的順序、素材名稱與用途，方便整段複製。使用 LibTV 時，依[畫布節點綁定](references/prompt-writing.md#在-libtv-綁定參考圖)核對實際掛載。`EPxx-merges.csv` 可留存生成來源、實測切點與採用的鏡號。逐鏡 CSV、動態分鏡與臨時字幕仍按分鏡時長排列，成片剪輯用驗收後的實測區間。
 
 **提示詞片段的寫法在拆鏡前就要讀過**（`references/prompt-writing.md` 的「腳本怎麼組合」）：首幀、尾幀、影片提示詞各由哪些片段、照什麼順序組成，寫過的才不會在別的片段重複或矛盾。每種片段怎麼寫（走位、表情、背景、構圖、動作、聲音、英文片段）在同一份的「分鏡檔的片段」「英文片段」；參考圖怎麼指稱在「參考圖模式」。畫幅不在提示詞裡，是生成工具的選項（見 `fields-bible.md`「project」的 `aspect`）。
 

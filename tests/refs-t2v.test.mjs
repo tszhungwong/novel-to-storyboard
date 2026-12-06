@@ -46,7 +46,8 @@ function allMentioned(p, n, token = (k) => `圖${k}`) {
   for (let k = 1; k <= n; k++) assert.ok(new RegExp(`${token(k)}(?!\\d)`).test(p), `第 ${k} 張參考圖沒有被指到\n${p}`);
 }
 const shot = (ep, id) => ep.shots.find((s) => s.id === id);
-const csvRow = (csv, id) => csv.split('\n').find((l) => l.startsWith(`"${id}"`));
+const csvRow = (csv, id) => csv.match(/(?:^|\n)("EP\d+-\d+[a-z]?"(?:[^"\r\n]|"(?:[^"]|"")*")*)/g)
+  ?.map(row => row.trimStart()).find(row => row.startsWith(`"${id}"`));
 
 // ---------- H7：文字生影片 ----------
 

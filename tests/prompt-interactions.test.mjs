@@ -353,7 +353,7 @@ test('18：頭身比只留在全身設定圖，頭像與表情組圖拿掉', (t)
 
 // ---------- 19：t2v 的影片提示詞用影片工具的參考圖寫法 ----------
 
-test('19：video_ref_syntax、video_ref_mode 只用在 t2v 的影片提示詞，首幀照 ref_mode、ref_syntax', (t) => {
+test('19：video_ref_syntax、video_ref_mode 用於影片參考圖，首幀製圖照 ref_mode、ref_syntax', (t) => {
   const r = run(t, { editBible: (b) => { Object.assign(b.project, { video_mode: 't2v', ref_mode: '參考圖', ref_syntax: '圖{n}', video_ref_syntax: '@图片{n}' }); } });
   assert.match(promptOf(r.md, 'EP01-004', '首幀圖像提示詞'), /圖1中的短髮戴眼鏡的高個男子/);
   const v = promptOf(r.md, 'EP01-004', '影片提示詞');

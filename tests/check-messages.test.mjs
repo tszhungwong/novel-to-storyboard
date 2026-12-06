@@ -423,7 +423,7 @@ const CASES = [
 
   // ---------- 跨鏡頭、整場、整集 ----------
   { name: '同一個機位裡左右對調', ep: (e) => { shot(e, '007').cast[0].facing = '半側朝右'; }, expect: [/EP01-007：C02 在機位 S01-B 的 EP01-004 臉朝畫面左，這一鏡朝右/] },
-  { name: '同框看得到身體，卻沒寫身高', example: 'live-action', bible: (b) => { delete b.characters[1].stature; }, expect: [/EP01-002：C01、C02 同框而且看得到身體，C02 沒有寫 stature/] },
+  { name: '完整入鏡缺身高才提示，只露肩背不提示', example: 'live-action', bible: (b) => { delete b.characters[1].stature; }, expect: [/EP01-007：C02、C03 同框而且看得到身體，C02 沒有寫 stature/], absent: [/EP01-002：.*stature/] },
   {
     name: '聲線：有台詞沒寫 voice，有旁白沒寫 narrator_voice',
     bible: (b) => { delete b.characters[0].voice; delete b.project.narrator_voice; },

@@ -105,6 +105,10 @@ test('en-action compiles a production request with shot-specific compositions in
   assert.doesNotMatch(payload.prompt, /\bwith\s*\.|single continuous shot|no scene cuts/i);
   assert.doesNotMatch(payload.prompt, /round face|large dark eyes/i);
   assert.deepEqual([...payload.prompt.matchAll(/\{\{Node ([^}]+)\}\}/g)].map(m => m[1]), payload.referenceImageNodes);
+  assert.match(payload.prompt, /^Media references[^\n]*\n1\. Use \{\{Node i-low-angle\}\} \(EP01-002 first frame/);
+  assert.match(payload.prompt, /\n2\. Use \{\{Node i-chase\}\} \(EP01-003 first frame/);
+  assert.match(payload.prompt, /\n3\. Use \{\{Node i-final-position\}\} \(EP01-003 planned end frame/);
+  assert.match(task.prompts.en, /^Media references[^\n]*\n1\. Use EP01-002 first frame/);
   assert.equal(payload.params.duration, 4);
   assert.equal(group.duration, 3.5);
   for (const { id, start, end } of group.shots) {

@@ -43,7 +43,7 @@ const taskOf = (plan, id) => plan.tasks.find((x) => x.id === id);
 const fakeNodes = (plan) => Object.fromEntries([...new Set(plan.tasks.flatMap((x) => x.inputs.map((i) => i.taskId)))]
   .map((id, i) => [id, 'node-' + (i + 1)]));
 
-test('逐鏡影片加掛的圖用圖號指名，不寫資產名稱；分鏡表列出圖號對應哪張', (t) => {
+test('逐鏡影片素材清單列出輸入順序、圖號、資產名稱和用途', (t) => {
   const { bible, shot, build } = project(t);
   Object.assign(bible.project, { video_ref_mode: '混合', video_ref_syntax: '@图片{n}', ref_max: 10 });
   const a = shot('002'), b = shot('003');
@@ -54,13 +54,13 @@ test('逐鏡影片加掛的圖用圖號指名，不寫資產名稱；分鏡表�
   assert.doesNotMatch(r.checks, /只給會指稱參考圖/, '有加掛的影片參考時 video_ref_mode 有用到');
   const plan = r.plan();
   const i2v = taskOf(plan, a.id + ':video').prompts.zh;
-  assert.match(i2v, /首幀控制起始構圖。@图片1只用於眼型與髮型，忽略正面姿勢/);
-  assert.doesNotMatch(i2v, /C01 頭像只用於/);
+  assert.match(i2v, /1\. 首幀（EP01-002 的首幀圖）控制起始構圖\n2\. @图片1（C01 頭像）只用於眼型與髮型，忽略正面姿勢/);
+  assert.doesNotMatch(i2v.split('\n\n')[1], /C01 頭像|@图片1/);
   const ref = taskOf(plan, b.id + ':video').prompts.zh;
   // 加掛的是這一鏡角色的設定圖：人物描述也標同一個圖號
   assert.match(ref, /（參照@图片1）/);
-  assert.match(ref, /@图片1只用於造型。@图片2只用於構圖/);
-  assert.doesNotMatch(ref, /設定圖只用於|首幀圖只用於|EP01-\d{3}/);
+  assert.match(ref, /1\. @图片1（C01-a 設定圖）只用於造型\n2\. @图片2（EP01-002 的首幀圖）只用於構圖/);
+  assert.doesNotMatch(ref.split('\n\n')[1], /設定圖只用於|首幀圖只用於|EP01-\d{3}/);
   assert.match(r.md(), /@图片1＝C01 頭像 · 眼型與髮型/);
 });
 
@@ -73,7 +73,7 @@ test('文字模式改用 name 指稱加掛的圖；name 要是文字', (t) => {
   assert.equal(r.status, 0, r.text);
   assert.doesNotMatch(r.checks, /沒填 name/);
   const v = taskOf(r.plan(), 'EP01-002:video');
-  assert.match(v.prompts.zh, /黑髮女子的正面頭像只用於眼型與髮型/);
+  assert.match(v.prompts.zh, /2\. C01 頭像，黑髮女子的正面頭像只用於眼型與髮型/);
   assert.equal(r.plan().referenceTemplates['EP01-002:video'], undefined, '文字模式沒有圖號，不出模板');
   shot('002').video_inputs.references[0].name = '';
   assert.match(build().checks, /name 選填，要填就寫文字/);
@@ -130,7 +130,7 @@ test('prepare_libtv_prompt 把圖號換成畫布節點，影片首尾幀另列�
   assert.equal(video.status, 0, video.err);
   assert.deepEqual(video.out.referenceImageNodes, [nodes['asset:C01 頭像']]);
   assert.deepEqual(video.out.frameNodes, { first_frame: nodes['EP01-002:first'] });
-  assert.match(video.out.prompt, new RegExp('\\{\\{Node ' + nodes['asset:C01 頭像'] + '\\}\\}只用於眼型與髮型'));
+  assert.match(video.out.prompt, new RegExp('\\{\\{Node ' + nodes['asset:C01 頭像'] + '\\}\\}（C01 頭像）只用於眼型與髮型'));
   assert.doesNotMatch(video.out.prompt, /@图片|\{\{ref:/);
 
   const first = bind('EP01-003:first', nodes);

@@ -80,8 +80,8 @@ test('共享掛圖、雙語分段、實際任務與原逐鏡素材對得上，3.
   assert.equal(v.inputs[0].ignore.en, 'lettering');
   for (const dep of v.inputs) assert.ok(data.tasks.findIndex((x) => x.id === dep.taskId) < data.tasks.indexOf(v));
   for (const [lang, expected] of Object.entries({
-    zh: ['@圖片1只用於構圖', '@圖片2只用於信的位置', '靠左站', '右手移向桌緣', '她抬眼', '有人嗎？', '門軸聲', '停在信封上方', '信封封口向右', '硬切'],
-    en: ['@image1 for opening composition', 'ignoring lettering', 'stand to the left', 'right hand reaches toward the table', 'she lifts her eyes', '有人嗎？', 'hinge creak', 'stop just above the envelope', 'the envelope flap faces right', 'Hard cut'],
+    zh: [`1. @圖片1（${a.id} 的首幀圖）只用於構圖`, '2. @圖片2（confirmed.png）只用於信的位置', '靠左站', '右手移向桌緣', '她抬眼', '有人嗎？', '門軸聲', '停在信封上方', '信封封口向右', '硬切'],
+    en: [`1. Use @image1 (${a.id} first frame) for opening composition`, 'ignoring lettering', 'stand to the left', 'right hand reaches toward the table', 'she lifts her eyes', '有人嗎？', 'hinge creak', 'stop just above the envelope', 'the envelope flap faces right', 'Hard cut'],
   })) {
     for (const str of expected) assert.ok(v.prompts[lang].toLowerCase().includes(str.toLowerCase()), str);
     for (const t of ['0–2.6s', '2.6–3.9s', '3.9–4s']) assert.ok(v.prompts[lang].includes(t));
