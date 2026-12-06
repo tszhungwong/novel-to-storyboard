@@ -55,6 +55,19 @@ const shot = (e, n) => e.shots.find((s) => s.id.endsWith(`-${n}`));
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 const CASES = [
+  {
+    name: '尾幀編輯和參考圖優先序的設定錯誤能指出鏡號',
+    ep: e => {
+      e.shots[1].first_edit = {from:e.shots[0].id, frame:'middle', change:'只裁到手腕'};
+      e.shots[2].first_edit = {from:'absent', frame:'tail', change:'特寫'};
+      e.shots[1].ref_roles = {
+        '手部參考': {use:'手部姿勢', optional:'yes'},
+        '定妝圖': {use:'臉型', priority:2},
+      };
+    },
+    expect: [/first_edit.frame 可填 first 或 tail/, /來源鏡必須有規劃的尾幀/,
+      /手部參考 的 optional 請填布林值/, /定妝圖 的 priority 只適用於 optional 為 true/],
+  },
   // ---------- project 參數 ----------
   {
     name: 'project：寫錯的參數值都會說出來',

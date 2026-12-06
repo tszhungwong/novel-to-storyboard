@@ -101,3 +101,5 @@ node run_production.mjs storyboard/out/EP01-production.json timeline --goal clip
 回傳的 `timelineFile` 列出每鏡採用檔案、實際片長與剪輯時間線起訖。合併段另有來源切點 `sourceStart`、`sourceEnd`，剪輯時直接使用已分切的檔案。逐鏡檔長於預定秒數而還有可裁影格時，執行器會指出待剪鏡號。按該鏡的裁切指示保留銜接幀、完整動作和台詞，將剪好的版本另存後用 `bind` 登記，再匯出時間線。含字幕資料的製作清單另輸出 `subtitlesFile`，按採用鏡長等比例調整鏡內字幕、重算各鏡開始時間。選取部分鏡頭時，時間線從所選首鏡的零秒開始。
 
 整集交付時匯出涵蓋全劇集的最新 `timelineFile` 和 `subtitlesFile`，用專案的剪輯、聲音與後製工具輸出整集。若舊清單缺字幕資料，以原 SRT 的台詞配合最新時間線重新對時。混音時依實際發聲位置微調字幕，打開最終媒體核對鏡序、裁點、銜接幀、字幕、聲音和總時長。若仍缺配音、合成或匯出能力，交付已驗收片段並標出欠缺工序。
+
+需要檢查附件實圖與次序時，用[圖片送件預覽](continuity-references.md)讀取和 start 相同的送件資料。啟用[相鄰幀審核](keyframe-review.md)的鏡頭，依 next 的審核或返修狀態處理；status 中的 keyframeReview.summary 區分首輪判定、採用版本和重審。

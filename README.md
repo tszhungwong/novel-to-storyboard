@@ -148,3 +148,7 @@ node tests/coverage-gate.mjs
 3. 對照 `defects.json` 的 `expect` 判定每一條有沒有抓到；埋錯那份多報的、和對照組都報的，分開記。
 
 改了審查檔或參考文件之後重跑一次。範例改了、`reviewer-defects.test.mjs` 失敗時，照訊息更新 `defects.json` 的 `from`；如果腳本新加的檢查抓得到某一條，把那一條換掉。
+
+## 空間與關鍵幀連戲
+
+可在場景設定[俯視底圖與逐鏡疊圖](skills/novel-to-storyboard/references/spatial-layout.md)，在鏡頭記錄[左右、承重、持物與比例](skills/novel-to-storyboard/references/physical-continuity.md)。需要修手勢或固定背景時，依[選圖、預覽、裁切與透明層合成](skills/novel-to-storyboard/references/continuity-references.md)處理，再用[相鄰實圖審核](skills/novel-to-storyboard/references/keyframe-review.md)採用可供下游引用的版本。

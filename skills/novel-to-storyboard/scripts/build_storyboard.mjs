@@ -29,7 +29,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { sceneGuide, shotGuide, guideLegend, guideRole, drawGuide } from './spatial_layout.mjs';
 import { randomUUID, createHash } from 'node:crypto';
+import { resolvePhysicalContinuity, visiblePhysicalFacts } from './physical_continuity.mjs';
+import { selectReferences } from './reference_selection.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -1171,10 +1174,10 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges'];
+const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood'];
 const SETUP_KEYS = ['id', 'scene', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
-const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'post', 'cut'];
+const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'blocking_plan', 'keyframe_review', 'post', 'cut'];
 const CAST_KEYS = ['char', 'facing', 'pos', 'gaze', 'hands', 'face', 'partial'];
 /** 不認得的欄位。名稱以 _ 開頭的當成給人看的備註，不檢查。 */
 function checkKeys(where, obj, known, level = 'shot') {
@@ -1390,6 +1393,30 @@ for (const l of langs) {
   }
 }
 
+const sceneGuides = new Map();
+const shotGuides = new Map();
+const guidesByLabel = new Map();
+for (const scene of bible.scenes || []) {
+  if (scene.floorplan === undefined) continue;
+  try {
+    const guide = sceneGuide(scene);
+    sceneGuides.set(scene.id, guide);
+    guidesByLabel.set(guide.label, guide);
+  } catch (e) { err(scene.id + '.floorplan', e.message); }
+}
+for (const shot of ep?.shots || []) {
+  if (shot.blocking_plan === undefined) continue;
+  try {
+    const guide = shotGuide(shot, sceneGuides.get(shot.scene));
+    shotGuides.set(shot.id, guide);
+    guidesByLabel.set(guide.label, guide);
+  } catch (e) { err(shot.id + '.blocking_plan', e.message); }
+}
+function shotRefRole(shot, name) {
+  const guide = guidesByLabel.get(name);
+  const override = shot.ref_roles?.[name];
+  return guide && override !== false ? { ...guideRole(guide), ...override } : override;
+}
 const scenes = new Map();
 for (const s of bible.scenes || []) {
   if (!s.id) { err('scenes', '有場景缺少 id'); continue; }
@@ -1793,7 +1820,8 @@ function refOfToken(id, raw) {
 function endRefPlan(s, have) {
   const out = [];
   if (isStill(s)) return out;
-  for (const m of rawPick(s.end, langs[0]).matchAll(PROP_RE)) {
+  const ending = [s.end, ...physicalFragments(s, 'end')].map(value => rawPick(value, langs[0])).join(' ');
+  for (const m of ending.matchAll(PROP_RE)) {
     const r = refOfToken(m[1], m[2]);
     if (r && shotReferenceEnabled(s, r.label) && !have.some((x) => x.key === r.key) && !out.some((x) => x.key === r.key)) out.push(r);
   }
@@ -1851,7 +1879,7 @@ function markRevealed(text, refs, tok, l) {
  * key 是提示詞裡要代換的東西（造型編號、'bg'、道具或特效編號），label 是資產名稱。清單上的每一張都要在提示詞裡被指到。
  */
 const shotReferenceEnabled = (s, label) => s.ref_roles?.[label] !== false;
-function refPlan(s) {
+function refCandidates(s) {
   const out = [];
   // 同一張圖只掛一次：圖名一樣，或指向同一個東西（「C01 頭像」和「C01-a 頭像」都是 C01 的頭像）
   const add = (key, label, end = false) => {
@@ -1869,7 +1897,7 @@ function refPlan(s) {
   }
   if (s.setup && setups.has(s.setup)) add('bg', `${s.setup} 機位背景圖`);
   else if (scenes.has(s.scene)) add('bg', `${s.scene} 場景定稿圖`);
-  const frags = [s.props, s.bg, ...(s.cast || []).flatMap((e) => [e.pos, e.gaze, e.hands, e.face, isPartialText(e) ? e.partial : null])];
+  const frags = [s.props, s.bg, ...physicalFragments(s, 'start'), ...(s.cast || []).flatMap((e) => [e.pos, e.gaze, e.hands, e.face, isPartialText(e) ? e.partial : null])];
   for (const f of frags) {
     for (const m of rawPick(f, langs[0]).matchAll(PROP_RE)) {
       // 有登記的狀態有自己的道具圖（由原圖改出來的）
@@ -1883,10 +1911,13 @@ function refPlan(s) {
     if (r && !out.some((x) => x.key === r.key)) add(`extra:${r.label}`, r.label);
   }
   for (const { e, d } of fxGen(s)) add(fxKey(e, d), `${d.id} 特效參考圖${e.state ? `・${e.state}` : ''}`);
+  const guide = shotGuides.get(s.id);
+  if (guide?.attach) add('floorplan:' + guide.label, guide.label);
   const end = endRefPlan(s, out);
   for (const r of userRefs(s)) {
     let key = userRefKey(r, s);
-    if (key === 'frame' && /首幀|first frame/i.test(r) && s.first_edit && shotNamed(r, s)?.id === s.first_edit.from) continue;
+    if (key === 'frame' && s.first_edit && shotNamed(r, s)?.id === s.first_edit.from &&
+        (s.first_edit.frame === 'tail' ? /尾幀|tail frame/i : /首幀|first frame/i).test(r)) continue;
     if (end.some((x) => x.key === key || x.label === r)) continue; // 結束時才用到的圖，不放進首幀
     // 指不到的照「另外參照」寫：第二張前一鏡的畫面、這一鏡的片段沒有用到的道具或特效
     if ((key === 'frame' && out.some((x) => x.key === 'frame')) || (/^[PF]/.test(key) && !out.some((x) => x.key === key))) key = `extra:${r}`;
@@ -1896,13 +1927,23 @@ function refPlan(s) {
   if (MODE === 't2v' && !textOnly(s)) for (const x of end) add(x.key, x.label, true);
   return out;
 }
-/** 圖生影片的 end 另外要參照的圖（尾幀底下列出）；文字生影片已經併進 refPlan。 */
-const endRefs = (s) => (MODE === 't2v' ? [] : endRefPlan(s, refPlan(s)));
+// Frame creation and video submission can use different models, file slots and numbering.
+function frameRefsFor(s, candidates = refCandidates(s)) {
+  const limit = REF_MAX ? REF_MAX - (s.first_edit ? 1 : 0) : null;
+  return selectReferences(candidates.filter(r => !r.end), s.ref_roles, limit);
+}
+function videoRefsFor(s, candidates = refCandidates(s)) {
+  return selectReferences(candidates, s.ref_roles, VIDEO_REF_MAX);
+}
+/** 圖生影片的 end 另外要參照的圖（尾幀底下列出）；文字生影片已經併進影片參考。 */
+const endRefs = (s) => (MODE === 't2v' ? [] :
+  selectReferences(endRefPlan(s, frameRefsFor(s)), s.ref_roles, REF_MAX ? REF_MAX - 1 : null));
 /**
  * refs 裡使用者自己寫的圖要怎麼在提示詞裡指稱。只有提示詞裡真的會用到的才給鍵：
  * 頭像要那個人正面入鏡（不是背影、局部），表情組圖還要寫了 face；設定圖要是這一鏡的造型。其他的照「另外參照」寫。
  */
 function userRefKey(label, s) {
+  if (guidesByLabel.has(label)) return 'floorplan:' + label;
   const cast = (s.cast || []).filter((e) => chars.has(e.char));
   const m = /^(C\d+)(?:-[0-9A-Za-z]+)?\s*(表情組圖|頭像)/.exec(label);
   if (m) {
@@ -1956,25 +1997,37 @@ function uncitedRefs(template, count) {
   };
 }
 /** 參考圖的指稱表：key → 「圖2」。文字模式回傳 null，提示詞不標編號。 */
-function refTokens(s, l, offset = 0) {
+function refTokens(entries, l, offset = 0) {
   if (!REF_NUM) return null;
   const tok = new Map();
-  refPlan(s).forEach((r, i) => { if (r.key && !tok.has(r.key)) tok.set(r.key, refToken(i + 1 + offset, l)); });
+  entries.forEach((r, i) => { if (r.key && !tok.has(r.key)) tok.set(r.key, refToken(i + 1 + offset, l)); });
   return tok;
 }
 /**
  * 給人看的參考圖清單。兩種模式都由腳本列出角色設定圖、背景圖、道具圖、特效參考圖，refs 只寫額外的；
  * 參考圖模式要照這個順序上傳，文字模式是一份不要漏掛的清單。
  */
-function refLabels(s) {
-  if (!REF_NUM && reusesLast(s)) return refsOf(s); // 首幀沿用上一鏡，不另外生成
-  const source = s.first_edit ? [`${s.first_edit.from} 的已確認首幀（編輯底圖）`] : [];
-  return [...source, ...refPlan(s).map((r) => (r.end ? `${r.label}（結束時的樣子，只有影片用）` : r.label))];
+function referenceLists(s) {
+  if (!REF_NUM && reusesLast(s)) return { frame: refsOf(s) }; // 首幀沿用上一鏡，不另外生成
+  const source = s.first_edit ? [`${s.first_edit.from} 的已確認${s.first_edit.frame === 'tail' ? '尾' : '首'}幀（編輯底圖）`] : [];
+  const candidates = refCandidates(s);
+  const frame = [...source, ...frameRefsFor(s, candidates).map(r => r.label)];
+  if (s.video_inputs || textOnly(s) || isStill(s) || videoKind(s) !== 't2v') return { frame };
+  const video = videoRefsFor(s, candidates);
+  const shared = video.filter(r => !r.end);
+  if (frame.length === shared.length && shared.every((r, i) => r.label === frame[i])) {
+    return { frame: video.map(r => r.end ? r.label + '（結束時的樣子，只有影片用）' : r.label) };
+  }
+  return { frame, video: video.map(r => r.label) };
+}
+function uploadList(labels, numbered) {
+  if (!labels.length) return '無';
+  return numbered ? labels.map((label, i) => (i + 1) + '. ' + label).join('；') : labels.join('＋');
 }
 // 數字是工具的掛圖順序，use / ignore 則是每張圖能影響的畫面範圍。
 function referenceDirections(shot, refs, l, tokens) {
   return refs.flatMap(({ key, label }) => {
-    const role = shot.ref_roles?.[label];
+    const role = shotRefRole(shot, label);
     const use = pick(role?.use, l), ignore = pick(role?.ignore, l);
     if (!use) return [];
     const name = tokens?.get(key) || label;
@@ -2018,7 +2071,7 @@ function videoRefName(shot, k, l) {
 /** 明填參考模式的圖號表：加掛的設定圖、頭像、背景、道具圖，在人物與背景描述裡也標同一個圖號。 */
 function videoInputTokens(shot, l) {
   if (VRM === '文字') return null;
-  const plan = refPlan(shot), tok = new Map();
+  const plan = refCandidates(shot), tok = new Map();
   videoReferences(shot).forEach((ref, k) => {
     if (typeof ref.asset !== 'string') return; // 素材檔不是清單裡的資產，人物與背景不標它的號
     const r = plan.find((x) => x.label === ref.asset.trim());
@@ -2030,8 +2083,8 @@ function videoInputTokens(shot, l) {
 function videoReferenceEntries(s) {
   if (textOnly(s)) return [];
   if (s.video_inputs) return videoReferences(s);
-  return videoKind(s) === 't2v' ? refPlan(s).map(ref => ({
-    asset: ref.label, ref, ...s.ref_roles?.[ref.label],
+  return videoKind(s) === 't2v' ? videoRefsFor(s).map(ref => ({
+    asset: ref.label, ref, ...shotRefRole(s, ref.label),
   })) : [];
 }
 
@@ -2166,9 +2219,14 @@ const sameFraming = (a, b) => !!a && !!b && spec(a).size === spec(b).size && spe
  * refs 裡前一鏡的畫面（「EP01-004 的首幀圖」）：取景一樣才寫「構圖與光線參照」；
  * 景別或人數不一樣（或找不到是哪一鏡）只借背景與光線，人物照這一鏡的文字，免得工具照抄那一鏡的取景與動作。
  */
-function frameRefText(shot, l, tok) {
+function frameRefText(shot, l, tok, refs) {
   if (!tok || !tok.has('frame')) return '';
-  const src = shotNamed(refPlan(shot).find((r) => r.key === 'frame')?.label, shot);
+  const label = refs.find(r => r.key === 'frame')?.label;
+  // The shot may borrow an ankle or wrist from a different camera setup.
+  // Its explicit attachment direction already cites this frame in the prompt.
+  const role = label && shotRefRole(shot, label);
+  if (role?.inherit_framing === false && pick(role.use, l)) return '';
+  const src = shotNamed(label, shot);
   return sameFraming(src, shot) ? T[l].refFrame(tok.get('frame')) : T[l].refFrameBg(tok.get('frame'), castCount(shot) > 0);
 }
 /** 圖名裡寫到的是哪一鏡（「EP01-004 的首幀圖」）：最長的鏡號優先，找不到回傳 undefined。 */
@@ -2180,10 +2238,40 @@ const extraRefText = (l, tok) => joinC(tok ? [...tok].filter(([k]) => k.startsWi
 const castInOrder = (shot) => [...(shot.cast || [])].sort((a, b) => (a.partial ? 1 : 0) - (b.partial ? 1 : 0));
 /** 過肩鏡頭先寫景別與鏡頭類型：不然第一句是前景虛焦的後腦勺，工具會把它當成主體。 */
 const framingFirst = (shot) => spec(shot).type === '過肩';
+function physicalFragments(shot, stage) {
+  return (physicalByShot.get(shot) || []).flatMap(entry => {
+    const keys = entry.visible[stage];
+    if (!keys.length) return [];
+    const values = keys.map(key => entry[stage][key]);
+    if (entry.kind === 'prop') values.push('{' + entry.subject + '}');
+    return values;
+  });
+}
+function physicalText(shot, stage, l, tok = null) {
+  const nameOf = (id) => {
+    const actor = chars.get(id);
+    return actor ? tagOf(actor.c, actor.v, l) || actor.c.name || id : id;
+  };
+  return visiblePhysicalFacts(physicalByShot.get(shot), stage, l, {
+    subjectName: entry => {
+      if (entry.kind === 'character') return nameOf(entry.displayId);
+      const name = pick(propDefs.get(entry.subject)?.name, l) || entry.subject;
+      return tok?.get(entry.subject) ? name + T[l].refTag(tok.get(entry.subject)) : name;
+    },
+    render: (value, key) => key === 'holder' && chars.has(value) ? nameOf(value) : pick(value, l, tok),
+  });
+}
+function physicalMoment(shot, stage, l, tok = null) {
+  const description = physicalText(shot, stage, l, tok);
+  if (!description) return '';
+  if (stage === 'end') return T[l].endsWith(description);
+  return (l === 'zh' ? '起始時，' : 'At the start, ') + description;
+}
 function imagePrompt(shot, l) {
   const sc = scenes.get(shot.scene) || {};
   const edit = shot.first_edit;
-  const tok = refTokens(shot, l, edit ? 1 : 0);
+  const refs = frameRefsFor(shot);
+  const tok = refTokens(refs, l, edit ? 1 : 0);
   const subs = castInOrder(shot).map((e) => subject(e, shot, l, true, tok));
   const lead = edit || framingFirst(shot);
   const base = REF_NUM ? refToken(1, l) : l === 'en' ? 'the supplied base image' : '提供的底圖';
@@ -2191,15 +2279,16 @@ function imagePrompt(shot, l) {
     edit ? l === 'en' ? `Edit ${base}. ${pick(edit.change, l)}` : `以${base}編輯：${pick(edit.change, l)}` : '',
     lead ? framing(shot, l) : '',
     ...subs,
+    physicalText(shot, 'start', l, tok),
     pick(shot.props, l, tok),
     ...fxLooks(shot, l, tok),
     bgOf(shot, sc, l, tok),
     extrasOf(shot, l, tok),
     joinC([lightOf(shot, sc, l), ...fxLights(shot, l), paletteOf(shot, sc, l)], l),
-    frameRefText(shot, l, tok),
+    frameRefText(shot, l, tok, refs),
     lead ? '' : framing(shot, l),
     extraRefText(l, tok),
-    ...referenceDirections(shot, refPlan(shot).filter(r => !r.end), l, tok),
+    ...referenceDirections(shot, refs, l, tok),
     pick(P.style_lock, l),
   ], l), IMAGE_SUFFIX);
 }
@@ -2254,7 +2343,7 @@ function lastFramePrompt(shot, l) {
   const glow = endGlows(shot, l);
   const mode = endMode(shot);
   // 拉遠、搖移要先擴圖：擴出來的那一塊沒有首幀可以照，背景的臨時演員要再寫一次，否則那一塊是空的
-  end = joinC([end, ...glow, mode === 'widen' || mode === 'shift' ? extrasOf(shot, l) : ''], l);
+  end = joinC([end, physicalText(shot, 'end', l, etok), ...glow, mode === 'widen' || mode === 'shift' ? extrasOf(shot, l) : ''], l);
   const cam = isStatic(shot) ? '' : camTerm(shot, l);
   let text = mode === 'crop' ? T[l].lastFrameCrop(end, cam)
     : mode === 'widen' ? T[l].lastFrameWiden(end, cam)
@@ -2351,17 +2440,20 @@ function videoPromptOf(shot, l) {
   const sfx = videoSuffixParts(shot, l); // 工具參數（--ar）接在最後，不進句子
   // 文字生影片：影片工具自己掛參考圖，參考圖模式的指稱寫在這裡（end 用到的狀態圖也在清單裡）；純文字不掛圖、不標號
   const v = shot.video_inputs;
-  const tok = videoKind(shot) === 't2v' && !textOnly(shot) ? (v ? videoInputTokens(shot, l) : refTokens(shot, l)) : null;
+  const refs = !v && videoKind(shot) === 't2v' && !textOnly(shot) ? videoRefsFor(shot) : [];
+  const tok = videoKind(shot) === 't2v' && !textOnly(shot) ? (v ? videoInputTokens(shot, l) : refTokens(refs, l)) : null;
   // 沒有尾幀圖（運鏡改變透視、工具只吃首幀、這一鏡關掉尾幀、文字生影片）時，結束的樣子寫進影片提示詞，工具才知道動作與運鏡停在哪裡
   const ends = !videoUsesTail(shot) && pick(shot.end, l) ? T[l].endsWith(joinC([markRevealed(strip(pick(shot.end, l, tok)), revealedChars(shot).map(({ v, hit }) => ({ key: v.id, hit })), tok, l), ...endGlows(shot, l)], l)) : '';
   if (videoKind(shot) === 'i2v') {
     // 圖生影片：首幀圖已經決定了外貌與場景，這裡寫「怎麼動」：動作、特效、表情、環境，再加運鏡與一致性提醒
     return withSuffix(joinS([
+      physicalMoment(shot, 'start', l),
       pick(shot.motion, l),
       ...fxMotions(shot, l),
       ...faceHolds(shot, l),
       ambientOf(shot, l),
       ends,
+      physicalMoment(shot, 'end', l),
       mouthNote(shot, l),
       cam,
       keepLine(shot, l),
@@ -2374,17 +2466,19 @@ function videoPromptOf(shot, l) {
   const subs = castInOrder(shot).map((e) => subject(e, shot, l, true, tok, fit));
   return withSuffix(joinS([
     ...subs,
+    physicalMoment(shot, 'start', l, tok),
     pick(shot.props, l, tok),
     ...fxLooks(shot, l, tok),
     pick(shot.motion, l),
     ...fxMotions(shot, l),
     ends,
+    physicalMoment(shot, 'end', l, tok),
     mouthNote(shot, l),
     bgOf(shot, sc, l, tok),
     extrasOf(shot, l, tok),
     ambientOf(shot, l),
     joinC([lightOf(shot, sc, l), ...fxLights(shot, l), paletteOf(shot, sc, l)], l),
-    frameRefText(shot, l, tok),
+    frameRefText(shot, l, tok, refs),
     joinC([framing(shot, l, false), cam], l),
     extraRefText(l, tok),
     pick(P.style_lock, l),
@@ -2797,12 +2891,15 @@ for (const [k, s] of [['image_suffix', IMAGE_SUFFIX], ['asset_suffix', ASSET_SUF
 // ---------- 檢查分鏡 ----------
 const shots = ep && Array.isArray(ep.shots) ? ep.shots : [];
 const feedsNext = new Set(shots.filter((s, i) => s && shots[i + 1] && reusesLast(shots[i + 1])));
+const physicalByShot = resolvePhysicalContinuity(shots, { characters: chars, props: propDefs, reusesLast, report: err });
 // 集數決定輸出的檔名。複製 EP01.json 當 EP02、忘了改 episode，會蓋掉 EP01 的分鏡表，
 // EP01 的 CSV 手填紀錄也會被當成「不在分鏡裡」搬走，所以集數和檔名（檔名看不出集數時看鏡號）對不上時算錯誤，什麼都不寫。
 let EP_ID = null;
 let epBlocked = '';
 if (ep) {
   checkKeys('分鏡檔', ep, EP_KEYS, 'ep');
+  if (ep.keyframe_review !== undefined && typeof ep.keyframe_review !== 'boolean')
+    err('keyframe_review', '集級實圖審核開關請填布林值；逐鏡項目寫在 shots[].keyframe_review');
   const raw = ep.episode == null ? '' : String(ep.episode).trim();
   const base = path.basename(second);
   const stem = base.replace(/\.json$/i, '');
@@ -2952,15 +3049,19 @@ if (ep) {
       if (src && !hasEndFrame(src)) hint(id, `refs 的「${r}」不存在：${src.id} 不出尾幀圖（${MODE === 't2v' ? '文字生影片沒有尾幀' : '這一鏡沒有尾幀'}）。要接它的結尾就寫「${src.id} 的最後一幀」，從生成的影片截出來`);
     }
     if (!reusesLast(s) && !s.video_inputs?.first?.file && REF_MAX) {
-      const n = refPlan(s).filter((r) => !r.end).length + (s.first_edit ? 1 : 0);
-      if (n > REF_MAX) warn(id, `參考圖模式下這一鏡要掛 ${n} 張參考圖，超過工具上限 ${REF_MAX} 張；把背影角色改成 partial 片段、少引用一件道具，或拆成兩鏡`);
+      const frameRefs = frameRefsFor(s);
+      const n = frameRefs.length + (s.first_edit ? 1 : 0);
+      if (n > REF_MAX && frameRefs.some(r => guidesByLabel.has(r.label))) {
+        err(id, '加入平面圖後超過圖像 ref_max；可將平面圖留作人工對照，或調整 ref_roles 與必需素材');
+      } else if (n > REF_MAX) warn(id, `參考圖模式下這一鏡要掛 ${n} 張參考圖，超過工具上限 ${REF_MAX} 張；把背影角色改成 partial 片段、少引用一件道具，或拆成兩鏡`);
     }
     if (REF_MAX && hasEndFrame(s) && endMode(s) !== 'existing' && 1 + endRefs(s).length > REF_MAX) {
       warn(id, '尾幀圖像編輯需掛首幀底圖和狀態圖共 ' + (1 + endRefs(s).length) + ' 張，超過圖像 ref_max ' + REF_MAX);
     }
     if (!s.video_inputs && !isStill(s) && MODE === 't2v' && !TEXT_ONLY && VIDEO_REF_MAX != null &&
-      refPlan(s).length > VIDEO_REF_MAX) {
-      warn(id, '自動影片參考圖 ' + refPlan(s).length + ' 張超過影片 ' + VIDEO_REF_FIELD + ' ' + VIDEO_REF_MAX + '；請用 video_inputs 明列能掛的素材');
+      videoRefsFor(s).length > VIDEO_REF_MAX) {
+      const overLimit = videoRefsFor(s).some(r => guidesByLabel.has(r.label)) ? err : warn;
+      overLimit(id, '自動影片參考圖 ' + videoRefsFor(s).length + ' 張超過影片 ' + VIDEO_REF_FIELD + ' ' + VIDEO_REF_MAX + '；請用 video_inputs 明列能掛的素材');
     }
     if (s.cut != null && s.cut !== true && s.cut !== false && typeof s.cut !== 'string') warn(id, 'cut 要寫成一句理由（例如「懸念：她看見訊息」）');
     if (s.cut && i === shots.length - 1) hint(id, '最後一鏡本來就是結尾，不用標 cut');
@@ -3258,6 +3359,10 @@ if (ep) {
     if (s.link !== '切' && s.link !== '接續') err(id, 'link 只能是「切」或「接續」');
     if (s.first_edit != null) {
       const previous = shots.slice(0, i).find((shot) => shot.id === s.first_edit?.from);
+      if (s.first_edit?.frame !== undefined && !['first', 'tail'].includes(s.first_edit.frame))
+        err(id, 'first_edit.frame 可填 first 或 tail');
+      if (s.first_edit?.frame === 'tail' && (!previous || !hasEndFrame(previous)))
+        err(id, 'first_edit.frame 為 tail 時，來源鏡必須有規劃的尾幀');
       const sameDirection = previous && (s.setup || previous.setup
         ? s.setup && s.setup === previous.setup
         : s.angle && zhOf(s.angle) === zhOf(previous.angle));
@@ -3269,6 +3374,26 @@ if (ep) {
     if (s.ref_roles != null && (!isObj(s.ref_roles) ||
       Object.values(s.ref_roles).some((role) => role !== false && (!isObj(role) || !langs.some((l) => pick(role.use, l)))))) {
       err(id, 'ref_roles 要以參考圖名稱為鍵，填 false 移除，或填含 use 和可選 ignore 的物件');
+    }
+    for (const [label, role] of Object.entries(isObj(s.ref_roles) ? s.ref_roles : {})) {
+      if (!isObj(role)) continue;
+      if (role.optional !== undefined && typeof role.optional !== 'boolean')
+        err(id, label + ' 的 optional 請填布林值');
+      if (role.priority !== undefined && (!Number.isSafeInteger(role.priority) || role.optional !== true))
+        err(id, label + ' 的 priority 只適用於 optional 為 true 的素材，請填整數');
+    }
+    const review = s.keyframe_review;
+    if (review !== undefined && typeof review !== 'boolean') {
+      if (!isObj(review)) err(id, 'keyframe_review 請填布林值或含 previousShot、checks 的物件');
+      else {
+        checkKeys(id + '.keyframe_review', review, ['previousShot', 'checks']);
+        if (review.previousShot !== undefined && review.previousShot !== null &&
+            !shots.slice(0, i).some(prior => prior.id === review.previousShot))
+          err(id, '審核對照的 previousShot 必須是本集前面的鏡號');
+        if (review.checks !== undefined && (!Array.isArray(review.checks) ||
+            review.checks.some(check => typeof check !== 'string' || !check.trim())))
+          err(id, '實圖驗收 checks 請填可在圖上指出的檢查項目字串陣列');
+      }
     }
     if (s.link === '接續') {
       const prev = shots[i - 1];
@@ -3624,7 +3749,7 @@ function inferredMergeReferences(members) {
       ...[['first', '首幀圖'], ['last', '尾幀圖']].filter(([key]) => isObj(v[key]))
         .map(([key, label]) => ({ ...v[key], asset: s.id + ' 的' + label })),
       ...videoReferences(s),
-    ] : refPlan(s).map((r) => ({ asset: r.label, refKey: r.key, ...s.ref_roles?.[r.label] }));
+    ] : videoRefsFor(s).map((r) => ({ asset: r.label, refKey: r.key, ...shotRefRole(s, r.label) }));
     for (const r of source) {
       if (typeof r.asset !== 'string') continue;
       let asset = r.asset.trim();
@@ -3732,9 +3857,9 @@ function mergedPrompt(group, l, template = false) {
     });
     const body = joinS([framing(s, l), ...blocking, ...Object.entries(environment[i])
       .filter(([k]) => !common.includes(k)).map(([k, v]) => envText(k, v)),
-    ...fxLooks(s, l), ...fxLights(s, l), pick(s.motion, l), ...fxMotions(s, l),
+    physicalMoment(s, 'start', l), ...fxLooks(s, l), ...fxLights(s, l), pick(s.motion, l), ...fxMotions(s, l),
     T[l].cam(camTerm(s, l)), speedTerm(s, l), mouthNote(s, l), ...audioParts(s, l, { sound: pick(s.sound, l), globals: false }),
-    pick(s.end, l) && T[l].endsWith(pick(s.end, l))], l);
+    pick(s.end, l) && T[l].endsWith(pick(s.end, l)), physicalMoment(s, 'end', l)], l);
     return segments[i].start + '–' + segments[i].end + 's | ' + s.id + (i ? (cn ? '｜硬切 ' : ' | Hard cut. ') : ' | ') + body;
   });
   if (group.generatedDuration > group.duration) lines.push(group.duration + '–' + group.generatedDuration + 's | ' +
@@ -4144,6 +4269,13 @@ function productionPlan(episode, focusOf, postNote) {
   }
   function referenceTask(ref, shot, requireKnown = false) {
     let label = ref.label.trim();
+    const guide = guidesByLabel.get(label);
+    if (guide) {
+      const id = 'external:' + guide.label;
+      if (!tasks.has(id)) add({ id, kind: 'external', stage: 'asset', label, inputs: [], prompts: {},
+        aspect: '1:1', sourceFile: path.resolve(outDir, guide.file) });
+      return id;
+    }
     if (/^(face|expr):/.test(ref.key)) label = `${ref.key.split(':')[1]} ${ref.key.startsWith('face:') ? '頭像' : '表情組圖'}`;
     const canonical = ref.key.startsWith('extra:') ? null : /^(P[\w-]+)(?::(.+))?$/.exec(ref.key);
     if (canonical) label = refOfToken(canonical[1], canonical[2])?.label || label;
@@ -4177,9 +4309,9 @@ function productionPlan(episode, focusOf, postNote) {
     const video = `${shotId}:video`;
     const fields = { shotId, aspect };
     const imageNegatives = NO_NEGATIVE ? {} : languageMap((l) => negativePrompt(s, l));
-    const refs = refPlan(s);
+    const refs = refCandidates(s);
     const references = (entries) => entries.map((r) => {
-      const role = s.ref_roles?.[r.label];
+      const role = shotRefRole(s, r.label);
       return {
         ...input('reference', referenceTask(r, s)),
         ...(role?.use ? { use: languageMap((l) => pick(role.use, l)) } : {}),
@@ -4191,8 +4323,8 @@ function productionPlan(episode, focusOf, postNote) {
       label: `${shotId} 首幀`, sourceFile: v.first.file, inputs: [], prompts: {} });
     else {
       const edit = s.first_edit;
-      const inputs = references(refs.filter((r) => !r.end));
-      if (edit) inputs.unshift(input('source', firstFrames.get(edit.from)));
+      const inputs = references(frameRefsFor(s, refs));
+      if (edit) inputs.unshift(input('source', edit.frame === 'tail' ? edit.from + ':tail' : firstFrames.get(edit.from)));
       add({ ...fields, id: firstFrame, kind: edit ? 'image_edit' : 'image', stage: 'first_frame', label: `${shotId} 首幀`,
         ...(edit ? { editMode: 'edit' } : {}), inputs, prompts: languageMap((l) => imagePrompt(s, l)), negativePrompts: imageNegatives });
       // 圖片的圖號涵蓋全部附件：編輯底圖是圖1，參考圖接著排
@@ -4241,6 +4373,10 @@ function productionPlan(episode, focusOf, postNote) {
       if (VRM !== '文字') noteRefs(video, inputs, (x) => x.role === 'reference', (l) => videoPrompt(s, l));
     }
     return { id: shotId, scene: s.scene, setup: s.setup || null, render: reuseClip(s) ? '回用片段' : renderOf(s), duration, firstFrame, tailFrame,
+      ...((s.keyframe_review ?? ep.keyframe_review) ? {
+        keyframeReview: isObj(s.keyframe_review) ? s.keyframe_review : {},
+      } : {}),
+      ...(physicalByShot.get(s)?.length ? { physicalContinuity: physicalByShot.get(s) } : {}),
       ...(v ? { videoInputMode: v.mode } : {}),
       video, ...(s.tail_reason ? { tailReason: languageMap((l) => pick(s.tail_reason, l)) } : {}),
       post: postNote(s), acceptance: focusOf(s, i) };
@@ -4248,7 +4384,7 @@ function productionPlan(episode, focusOf, postNote) {
   const mergeList = mergeGroups.map((g) => {
     const id = g.id + ':merged-video';
     const memberVideos = new Set(g.members.map((s) => s.id + ':video'));
-    const memberRefs = g.members.flatMap(refPlan);
+    const memberRefs = g.members.flatMap(refCandidates);
     const inputs = g.references.map((r) => {
       let taskId;
       if (r.file) {
@@ -4436,7 +4572,8 @@ function backup(name, keep = false) {
 const promptVersion = (parts) => createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 6);
 /** 一鏡的提示詞版本：首幀、尾幀、影片提示詞、負面詞、掛圖清單與影片輸入。生成秒數這類參數不算，記在「生成參數」。 */
 function shotVersion(s, i) {
-  return promptVersion([s.video_inputs ? videoInputText(s) : '', refLabels(s), tailRefLabels(s),
+  const lists = referenceLists(s);
+  return promptVersion([s.video_inputs ? videoInputText(s) : '', lists.frame, ...(lists.video ? [lists.video] : []), tailRefLabels(s),
     ...langs.map((l) => [reusesLast(s) && shots[i - 1] ? T[l].reuse(shots[i - 1].id) : imagePrompt(s, l), lastFramePrompt(s, l) || '', videoPrompt(s, l), negativePrompt(s, l), isStill(s) ? '' : videoNegative(s, l)])]);
 }
 const mergeVersion = (g, refs) => promptVersion([refs, g.prompts, g.negativePrompts]);
@@ -4830,10 +4967,23 @@ const minSec = (sec) => {
 };
 
 // ---------- settings.md / assets.csv（只檢查分集劇本時不寫） ----------
+const failedGuides = new Set();
+function writeGuideSection(lines, guides) {
+  const entries = [...guides];
+  if (!entries.length) return;
+  lines.push('## 空間參考圖', '');
+  for (const guide of entries) {
+    const output = write(guide.file, drawGuide(guide));
+    if (!output) failedGuides.add(guide.label);
+    written.push(output);
+    lines.push('- [' + guide.label + '](' + guide.file + ')　' + guideLegend(guide), '');
+  }
+}
 const settingsName = profile === undefined ? 'settings.md' : `${EP_ID}-settings.md`;
 if (scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
   const L = [];
   L.push(`# ${P.title || '未命名專案'}　設定表`, '');
+  writeGuideSection(L, sceneGuides.values());
   L.push('## 本次參數', '');
   L.push(table(['項目', '內容'], [
     ['形式', FORMAT],
@@ -5134,6 +5284,7 @@ if (ep && !epBlocked) {
 
   const L = [];
   L.push(`# ${P.title || '未命名專案'}　${epId}　分鏡表`, '');
+  writeGuideSection(L, shotGuides.values());
   if (ep.source_title) L.push(`原文範圍：${ep.source_title}`, '');
   const stills = shots.filter(isStill).length;
   const split = stills ? `（影片 ${shots.length - stills} 鏡、靜幀 ${stills} 鏡）` : '';
@@ -5264,9 +5415,12 @@ if (ep && !epBlocked) {
     if (s.line?.tone) L.push(`- 台詞語氣：${zhOf(s.line.tone)}`);
     if (speakerVoice(s)) L.push(`- 聲線：${speakerVoice(s)}`);
     if (s.music) L.push(`- 音樂：${zhOf(s.music)}`);
-    const refs = refLabels(s);
+    const { frame: refs, video: videoRefs } = referenceLists(s);
     const imageRefHeading = s.video_inputs || textOnly(s) ? '首幀製作用參考圖' : '參考圖';
-    if (LIST_NUM && !reusesLast(s) && refs.length) {
+    if (videoRefs) {
+      L.push('- 首幀製作用參考圖：' + uploadList(refs, RM !== '文字'));
+      L.push('- 影片製作用參考圖：' + uploadList(videoRefs, VRM !== '文字'));
+    } else if (LIST_NUM && !reusesLast(s) && refs.length) {
       L.push(`- ${imageRefHeading}（依這個順序上傳，提示詞裡的「${refNamesN(langs[0]).join('」「')}」就是第 N 張）：${refs.map((r, k) => `${k + 1}. ${r}`).join('；')}`);
     } else if (!LIST_NUM && refs.length) L.push(`- ${imageRefHeading}：${refs.join('＋')}`);
     const tail = tailRefLabels(s);
@@ -5345,12 +5499,14 @@ if (ep && !epBlocked) {
       r.push(videoPrompt(s, l), negativePrompt(s, l));
       if (HAS_VIDEO_NEG) r.push(isStill(s) ? '' : videoNegative(s, l));
     }
-    const refs = LIST_NUM && reusesLast(s) ? [] : refLabels(s);
+    const { frame, video: videoRefs } = referenceLists(s);
+    const refs = LIST_NUM && reusesLast(s) ? [] : frame;
     // 尾幀另外掛的圖接在後面：「…｜尾幀：1. 這一鏡的首幀圖；2. F02 特效參考圖・半開」
     const tail = endMode(s) === 'existing' ? [] : tailRefLabels(s);
     const endOnly = tail.length ? [] : endRefs(s).map((x) => x.label);
     const refCell = [
-      LIST_NUM ? refs.map((x, k) => `${k + 1}. ${x}`).join('；') : refs.join('＋'),
+      videoRefs ? '首幀：' + uploadList(refs, RM !== '文字') + '｜影片：' + uploadList(videoRefs, VRM !== '文字') :
+        LIST_NUM ? refs.map((x, k) => `${k + 1}. ${x}`).join('；') : refs.join('＋'),
       tail.length ? `尾幀：${REF_NUM ? tail.map((x, k) => `${k + 1}. ${x}`).join('；') : tail.join('＋')}` : '',
       endOnly.length ? `結束時另外參考：${endOnly.join('＋')}` : '',
     ].filter(Boolean).join('｜');
@@ -5411,6 +5567,7 @@ if (ep && !epBlocked) {
           s.subtitles = c ? [{ start: mergeRound(c.a - startOf(i)), end: mergeRound(c.b - startOf(i)), text: c.text }] : [];
         });
       }
+      if (failedGuides.size) throw new Error('空間參考圖寫入失敗：' + [...failedGuides].join('、'));
       writeProductionPlan(preparedMergedPlan || productionPlan(epId, focusOf, postNote));
     } catch (e) {
       writeFailed.push({ name: planPath, msg: e.message });

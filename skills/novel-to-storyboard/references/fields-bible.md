@@ -207,3 +207,5 @@
 ## 分集劇本（EPxx-script.md）
 
 Markdown 格式，一集一個檔案：場標寫成 `## 第 1 場　地點　時段　內外`，畫面以 `△` 開頭，台詞寫成 `角色名（語氣）：台詞`，後製文字以 `【字】` 開頭。完整格式與寫法見 `story-to-script` 技能 `references/script-format.md` 的「單集劇本檔」；新專案的劇本改成一幕一個檔的分幕劇本，格式見同一份的「劇本格式」。執行 `build_storyboard.mjs bible.json EP01-script.md` 會算台詞長度、列出太長的句子與不在設定檔裡的說話者。
+
+場景可加 floorplan 描述共用的固定地標和機位，格式與座標見[場景俯視圖](spatial-layout.md)。

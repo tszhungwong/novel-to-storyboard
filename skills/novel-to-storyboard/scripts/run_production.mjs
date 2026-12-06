@@ -2,11 +2,13 @@
 // The host chooses the configured generation tool. This CLI owns the durable hand-off.
 import fs from 'node:fs';
 import path from 'node:path';
+import { previewImageInputs } from './reference_preview.mjs';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { checkMedia, getFfmpeg } from './check_media.mjs';
 import { reviewCuts, writeTimeline } from './merged_media.mjs';
+import { keyframeGates, keyframeView, keyframeBoard, frameDecision } from './keyframe_review.mjs';
 import { prepareImageRequest } from './image_request.mjs';
 
 const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
@@ -40,9 +42,10 @@ function loadGraph(plan, goal, selected, records, single) {
     if (typeof t.id !== 'string' || !t.id || tasks.has(t.id) || !kinds.has(t.kind) || !Array.isArray(t.inputs)) fail('無效或重複的任務：' + t.id);
     tasks.set(t.id, t);
   }
+  const keyframes = keyframeGates(plan, tasks, records);
   const shots = plan.shots.filter(s => !selected.length || selected.includes(s.id));
   const shotIds = new Set(shots.map(s => s.id));
-  const alternatives = new Map(), groups = new Map();
+  const alternatives = new Map(), groups = new Map(), blockedMergeJobs = new Set();
   for (const merge of plan.merges || []) {
     if (!Array.isArray(merge.shots) || merge.shots.length < 2 || !tasks.has(merge.video) || groups.has(merge.video)) fail('無效的合併段：' + merge.id);
     const members = merge.shots.map(({ id }) => plan.shots.find(s => s.id === id) || fail('合併段找不到鏡號：' + id));
@@ -52,6 +55,10 @@ function loadGraph(plan, goal, selected, records, single) {
       members.some(s => ['started', 'submitted'].includes(records.get(s.video)?.status));
     const automatic = covered && !single && !awaitingSolo && (records.has(merge.video) || members.every(s => !records.has(s.video)));
     groups.set(merge.video, { merge, covered });
+    if (keyframes.individual.has(merge.video)) {
+      if (!['started', 'submitted'].includes(records.get(merge.video)?.status)) continue;
+      blockedMergeJobs.add(merge.video);
+    }
     for (const s of members) {
       if (alternatives.has(s.video)) fail('合併段的鏡號重疊：' + s.id);
       const individualTake = goal === 'clips' && single && selected.includes(s.id);
@@ -65,13 +72,24 @@ function loadGraph(plan, goal, selected, records, single) {
     if (visiting.has(id)) fail('製作依賴成環：' + id);
     const task = tasks.get(id);
     if (!task) fail('找不到任務：' + id);
+    if (blockedMergeJobs.has(id)) {
+      visited.add(id);
+      order.push(task);
+      return;
+    }
     visiting.add(id);
     const alt = alternatives.get(id);
     const take = alt && records.get(alt.merge.video);
     const inFlight = goal === 'clips' && ['started', 'submitted'].includes(take?.status);
     if (alt && (groups.get(alt.merge.video).covered || take?.review || inFlight)) visit(alt.merge.video);
     for (const input of task.inputs) visit(input.taskId);
-    for (const ref of task.optionalReferences || []) visit(ref.taskId);
+    for (const gate of keyframes.required.get(id) || []) visit(gate);
+    for (const context of task.context || []) visit(context.taskId);
+    if (task.priorGate) visit(task.priorGate);
+    for (const ref of task.optionalReferences || []) {
+      visit(ref.taskId);
+      for (const gate of keyframes.owners.get(ref.taskId) || []) visit(gate.id);
+    }
     visiting.delete(id);
     visited.add(id);
     order.push(task);
@@ -83,29 +101,52 @@ function loadGraph(plan, goal, selected, records, single) {
   for (const s of shots) {
     const ids = goal === 'frames' ? [s.firstFrame, s.tailFrame].filter(Boolean) : [s.video];
     for (const id of ids) { visit(id); targets.add(id); }
+    if (goal === 'frames' && s.keyframeReview) {
+      const gate = s.id + ':keyframe-review';
+      visit(gate); targets.add(gate);
+    }
   }
   if (!targets.size) fail('此範圍沒有對應產物');
-  return { order, targets, alternatives, groups, shots };
+  return { order, targets, alternatives, groups, shots, keyframes, blockedMergeJobs };
 }
 
 function generationSignature(inputSignature, references) {
   if (!references.length) return inputSignature;
-  return hash(JSON.stringify([inputSignature, references.map(ref => [ref.taskId, ref.digest])]));
+  const identities = references.map(ref => ref.approvals?.length
+    ? [ref.taskId, ref.digest, ref.approvals] : [ref.taskId, ref.digest]);
+  return hash(JSON.stringify([inputSignature, identities]));
 }
 
-function getView(graph, records, goal) {
+function getView(graph, records, goal, candidateLog) {
   const byId = new Map(), checked = new Map();
   let upgraded = false;
   for (const t of graph.order) {
+    if (graph.blockedMergeJobs.has(t.id)) {
+      const job = records.get(t.id);
+      if (!job.attemptId) { job.attemptId = crypto.randomUUID(); upgraded = true; }
+      byId.set(t.id, { id: t.id, kind: t.kind, task: t, inputs: [], status: 'changed_during_job',
+        file: null, digest: null, signature: null, attemptId: job.attemptId, job: job.job,
+        reason: '本版關鍵幀驗收須逐鏡製作。請先用原服務任務 ID 核對、結束在途合併任務，再處理替補' });
+      continue;
+    }
+    if (graph.keyframes.gates.has(t.id)) {
+      byId.set(t.id, keyframeView(t, byId, records.get(t.id), candidateLog));
+      continue;
+    }
+    const gates = [...(graph.keyframes.required.get(t.id) || [])].map(id => byId.get(id));
+    const cleared = gates.every(g => g.status === 'done');
     const refs = t.inputs.map(i => ({ ...i, dependency: byId.get(i.taskId) }));
     const optionalReferences = (t.optionalReferences || []).map(ref => {
-      const { file, digest } = byId.get(ref.taskId);
-      return { ...ref, file, digest };
+      const reviews = (graph.keyframes.owners.get(ref.taskId) || []).map(g => byId.get(g.id));
+      const approved = reviews.every(g => g.status === 'done');
+      const { file, digest } = approved ? byId.get(ref.taskId) : { file: null, digest: null };
+      return { ...ref, file, digest, ...(reviews.length ? { approvals: reviews.map(g => [g.id, g.digest]) } : {}) };
     });
-    const ready = refs.every(i => i.dependency.status === 'done');
+    const ready = cleared && refs.every(i => i.dependency.status === 'done');
     // Include the full dependency identity even when a reference is being regenerated.
-    const recipeSignature = hash(JSON.stringify(t));
-    const inputSignature = hash(JSON.stringify([t, refs.map(i => [i.dependency.signature, i.dependency.digest])]));
+    const recipe = gates.length ? [t, gates.map(g => [g.id, g.signature, g.digest])] : t;
+    const recipeSignature = hash(JSON.stringify(recipe));
+    const inputSignature = hash(JSON.stringify([recipe, refs.map(i => [i.dependency.signature, i.dependency.digest])]));
     const record = records.get(t.id);
     const adopted = (record?.adoptedReferences || []).map(ref =>
       optionalReferences.find(candidate => candidate.taskId === ref.taskId) || { taskId: ref.taskId, digest: null });
@@ -136,7 +177,7 @@ function getView(graph, records, goal) {
     const bound = intact && record.origin === 'bound' && record.recipeSignature === recipeSignature;
     const signature = bound ? recipeSignature : computed;
     let status = 'waiting', digest = null, file = null;
-    if (intact && !unknownReferences && record.signature === signature) {
+    if (intact && cleared && !unknownReferences && record.signature === signature) {
       status = 'done'; file = record.file; digest = record.digest;
     }
     if (validationError) {
@@ -147,11 +188,12 @@ function getView(graph, records, goal) {
       status = !unknownReferences && record.signature === signature ? record.status : 'changed_during_job';
     } else if (status !== 'done') {
       const needsClip = isVideo(t.kind);
-      if (t.kind === 'external' || (goal === 'frames' && needsClip)) status = 'needs_file';
+      if (cleared && (t.kind === 'external' || (goal === 'frames' && needsClip))) status = 'needs_file';
       else if (ready) status = 'ready';
     }
     const item = { id: t.id, kind: t.kind, status, signature, inputSignature, recipeSignature, file, digest, task: t,
       inputs: refs.map(({ dependency, ...input }) => ({ ...input, file: dependency.file })),
+      ...(gates.length ? { gateIds: gates.map(g => g.id) } : {}),
       ...(optionalReferences.length ? { optionalReferences } : {}),
       ...(record?.adoptedReferences ? { adoptedReferences: record.adoptedReferences } : {}),
       ...(record?.imageRequest ? { imageRequest: record.imageRequest } : {}),
@@ -167,11 +209,11 @@ function getView(graph, records, goal) {
     const source = alt && byId.get(alt.merge.video);
     if (source && !['done', 'started', 'submitted', 'changed_during_job'].includes(status)) {
       const cut = source.review?.find(c => c.id === alt.shot.id);
-      if (!alt.individualTake && cut?.file && exists(cut.file) && fingerprint(cut.file) === cut.digest) {
+      if (cleared && !alt.individualTake && cut?.file && exists(cut.file) && fingerprint(cut.file) === cut.digest) {
         Object.assign(item, { status: 'done', file: cut.file, digest: cut.digest, cut, mergeId: alt.merge.id,
           attemptId: undefined, job: undefined, reason: undefined, registeredFile: undefined, adoptedReferences: undefined,
           signature: hash(JSON.stringify([source.reviewSignature, cut])) });
-      } else if (status !== 'failed' && (['started', 'submitted', 'changed_during_job'].includes(source.status) ||
+      } else if ((cleared || graph.blockedMergeJobs.has(source.id)) && status !== 'failed' && (['started', 'submitted', 'changed_during_job'].includes(source.status) ||
           (alt.automatic && (cut?.file || !cut) && source.status !== 'failed'))) {
         item.status = source.status === 'done' ? 'needs_review' : 'waiting';
         item.reviewTaskId = source.id;
@@ -202,14 +244,14 @@ function main() {
   const provider = option('--provider', null), model = option('--model', null);
   if ((provider || model) && command !== 'start') fail('供應商與模型在 start 時記錄');
   const imageRequestFile = option('--image-request', null);
-  if (imageRequestFile && command !== 'start') fail('--image-request 只用於圖片任務的 start');
+  if (imageRequestFile && !['start', 'preview-inputs'].includes(command)) fail('--image-request 只用於圖片任務的 start 或 preview-inputs');
   const attemptId = option('--attempt', null);
   const callback = ['submitted', 'finish', 'failed', 'retry'].includes(command);
   if (callback && !attemptId) fail(command + ' 需要送件時保存的 --attempt 嘗試 ID');
   if (!callback && attemptId) fail(command + ' 不接受 --attempt');
   const useReferences = new Set();
   while (args.includes('--use-ref')) {
-    if (command !== 'start') fail('採用的參考圖在 start 時記錄');
+    if (!['start', 'preview-inputs'].includes(command)) fail('請用 start 或 preview-inputs 選擇參考圖');
     const ref = option('--use-ref');
     if (useReferences.has(ref)) fail('重複選用參考圖：' + ref);
     useReferences.add(ref);
@@ -236,13 +278,16 @@ function main() {
         fs.renameSync(temp, state);
       } finally { if (exists(temp)) fs.unlinkSync(temp); }
     }
-    const { view, upgraded } = getView(graph, records, goal);
+    const { view, upgraded } = getView(graph, records, goal, data.keyframeCandidates || []);
     const needed = new Set();
     function need(id) {
       const item = view.get(id);
       if (needed.has(id) || item.status === 'done') return;
       needed.add(id);
-      if (['waiting', 'ready', 'needs_review'].includes(item.status)) item.inputs.forEach(i => need(i.taskId));
+      if (['waiting', 'ready', 'needs_review'].includes(item.status)) {
+        item.inputs.forEach(i => need(i.taskId));
+        for (const gateId of item.gateIds || []) need(gateId);
+      }
     }
     graph.targets.forEach(need);
     if (['next', 'status', 'timeline'].includes(command)) {
@@ -257,15 +302,22 @@ function main() {
       if (command === 'next') {
         const pending = tasks.filter(t => needed.has(t.id));
         const active = pending.find(t => ['submitted', 'started', 'failed', 'changed_during_job', 'needs_validation'].includes(t.status));
-        let next = active || pending.find(t => t.status === 'needs_review') || pending.find(t => t.status === 'ready') || pending.find(t => t.status === 'needs_file');
+        let next = active || pending.find(t => t.status === 'needs_keyframe_repair' ||
+          (t.status === 'needs_keyframe_review' && !t.keyframeReview.missingPrevious)) ||
+          pending.find(t => t.status === 'needs_review') || pending.find(t => t.status === 'ready') ||
+          pending.find(t => t.status === 'needs_keyframe_review') || pending.find(t => t.status === 'needs_file');
         if (next?.status === 'needs_review') {
           const source = view.get(next.reviewTaskId);
           next = { ...source, status: 'needs_review', expectedCuts: graph.groups.get(source.id).merge.shots };
         }
-        return { complete, next: complete ? null : next, outputs: complete ? [...graph.targets].map(id => view.get(id).file) : [] };
+        return { complete, next: complete ? null : next, outputs: complete ? [...graph.targets].map(id => view.get(id).file).filter(Boolean) : [] };
       }
+      const adoption = id => (graph.keyframes.owners.get(id) || []).flatMap(g =>
+        (view.get(g.id)?.keyframeReview.frames || []).filter(f => f.taskId === id).map(f => ({ shotId: g.shot.id, role: f.role, disposition: f.disposition })));
       return { complete, tasks: tasks.map(({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review }) =>
-        ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, ...logOf(records.get(id)) })) };
+        ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review,
+          ...(view.get(id).keyframeReview ? { signature: view.get(id).signature, keyframeReview: view.get(id).keyframeReview } : {}),
+          ...(adoption(id).length ? { adoption: adoption(id) } : {}), ...logOf(records.get(id)) })) };
     }
     const id = args.shift(), current = view.get(id);
     if (!current) fail('任務不在所選範圍內：' + id);
@@ -278,6 +330,10 @@ function main() {
       const digest = fingerprint(absolute);
       checkMedia(absolute, mediaKind(current.task));
       if (digest !== fingerprint(absolute)) fail('驗收期間檔案已改動，請等寫入完成');
+      if (graph.keyframes.owners.has(id)) {
+        (data.keyframeCandidates ||= []).push({ taskId: id, digest, file: absolute, origin, time: now(),
+          ...(origin === 'generated' ? { attemptId: old.attemptId, provider: old.provider, model: old.model } : {}) });
+      }
       records.set(id, { signature: origin === 'bound' ? current.recipeSignature : signature,
         recipeSignature: current.recipeSignature, status: 'done', file: absolute, digest, origin, mediaValidation, finishedAt: now(),
         ...(origin === 'bound' && graph.groups.has(id) ? { takeId: crypto.randomUUID() } : {}),
@@ -285,7 +341,43 @@ function main() {
           attemptId: old.attemptId, adoptedReferences: old.adoptedReferences || [],
           ...(old.imageRequest ? { imageRequest: old.imageRequest } : {}) } : {}) });
     }
+    if (current.kind === 'keyframe_review' && !['keyframe-board', 'review-keyframes', 'redo-frame'].includes(command)) {
+      fail('關鍵幀審核請用 keyframe-board、review-keyframes 或 redo-frame');
+    }
     switch (command) {
+      case 'keyframe-board': {
+        expect('needs_keyframe_review', 'needs_keyframe_repair', 'done');
+        if (current.kind !== 'keyframe_review' || args.length) fail('請指定鏡頭的 keyframe-review 任務');
+        const board = keyframeBoard(runDir, current, fingerprint);
+        records.set(id, { ...old, board });
+        persist();
+        return { id, status: current.status, signature, board: board.file, keyframeReview: current.keyframeReview };
+      }
+      case 'review-keyframes': {
+        expect('needs_keyframe_review', 'needs_keyframe_repair', 'done');
+        const report = args.shift() || fail('缺少逐幀畫面審核 JSON');
+        if (current.kind !== 'keyframe_review' || args.shift() !== signature || args.length) fail('請重讀本次關鍵幀對照的 signature');
+        const decision = frameDecision(current, old, JSON.parse(fs.readFileSync(report, 'utf8').replace(/^\uFEFF/, '')), fingerprint);
+        const last = current.keyframeReview.decision;
+        if (last && (json(last.frames) !== json(decision.frames) || last.previousUnavailable !== decision.previousUnavailable)) {
+          fail('此版本已有不同審核結果，請供應修訂影格後再審');
+        }
+        if (!last) {
+          records.set(id, { ...old, history: [...(old.history || []), decision] });
+          persist();
+        }
+        return { id, status: decision.frames.every(f => f.verdict === 'accept') ? 'done' : 'needs_keyframe_repair', decision: last || decision };
+      }
+      case 'redo-frame': {
+        expect('needs_keyframe_repair');
+        const taskId = args.shift();
+        const frame = current.keyframeReview.decision.frames.find(f => f.taskId === taskId && f.verdict === 'reject');
+        if (!frame || args.shift() !== signature || args.length) fail('請指定本版審核退回的幀任務、signature');
+        records.delete(taskId);
+        persist();
+        return { id: taskId, status: 'reset', observation: frame.observation };
+      }
+      case 'preview-inputs':
       case 'start': {
         expect('ready');
         if (!needed.has(id)) fail('目前選取的交付範圍不需要此任務');
@@ -295,11 +387,16 @@ function main() {
         if (adoptedReferences.length !== useReferences.size) fail('選用的參考圖不在本任務的候選清單');
         for (const ref of adoptedReferences) if (!ref.file || !ref.digest) fail('選用的參考圖尚未驗收：' + ref.taskId);
         const imageTask = current.kind === 'image' || current.kind === 'image_edit';
+        if (command === 'preview-inputs' && !imageTask) fail('preview-inputs 適用於圖片送件');
         if (imageRequestFile && !imageTask) fail('--image-request 只用於圖片任務的 start');
         const imageRequest = imageTask ? prepareImageRequest(current.task,
           [...current.inputs, ...adoptedReferences].map(input => ({ ...input, digest: view.get(input.taskId).digest })),
           imageRequestFile ? JSON.parse(fs.readFileSync(imageRequestFile, 'utf8').replace(/^\uFEFF/, '')) : undefined,
           plan.imageReferenceSyntax, fingerprint) : undefined;
+        if (command === 'preview-inputs') {
+          if (args.length) fail('多餘參數：' + args.join(' '));
+          return previewImageInputs(runDir, current.task, imageRequest);
+        }
         records.set(id, { signature: generationSignature(current.inputSignature, adoptedReferences),
           status: 'started', attemptId: crypto.randomUUID(), provider, model, adoptedReferences, startedAt: now(),
           ...(imageRequest ? { imageRequest } : {}) });
@@ -324,6 +421,7 @@ function main() {
         expect('ready', 'needs_file', 'needs_validation', 'needs_review', 'done', 'waiting');
         const file = args.shift() || fail('缺少已定稿的本機檔案');
         if (graph.groups.has(id) && !graph.groups.get(id).covered) fail('登記合併段須選取完整段落');
+        if (current.gateIds?.some(g => view.get(g).status !== 'done')) fail('下游檔案須在相依關鍵幀通過審核後綁定');
         if (current.status === 'done' && old?.origin === 'bound' && current.file === old.file && old.file === path.resolve(file)) break;
         saveFile(file, 'bound');
         break;
@@ -369,7 +467,12 @@ function main() {
     if (args.length) fail('多餘參數：' + args.join(' '));
     persist();
     const saved = records.get(id);
-    return { id, status: saved?.status === 'retry_requested' ? 'reset' : saved?.status || 'reset', file: saved?.file, attemptId: saved?.attemptId,
+    const candidate = graph.keyframes.owners.has(id) && ['bind', 'finish', 'extract'].includes(command);
+    const previousVerdicts = (graph.keyframes.owners.get(id) || []).flatMap(g =>
+      (view.get(g.id)?.keyframeReview.frames || []).filter(f => f.taskId === id && f.digest === saved?.digest).map(f => f.disposition));
+    const disposition = previousVerdicts.length && previousVerdicts.every(v => v === 'accept') ? 'accepted' :
+      previousVerdicts.includes('reject') ? 'rejected' : 'candidate';
+    return { id, status: candidate ? disposition : saved?.status === 'retry_requested' ? 'reset' : saved?.status || 'reset', file: saved?.file, attemptId: saved?.attemptId,
       ...(command === 'start' ? { adoptedReferences: saved.adoptedReferences,
         ...(saved.imageRequest ? { imageRequest: saved.imageRequest } : {}) } : {}) };
   } finally { fs.closeSync(lockFd); fs.unlinkSync(lock); }

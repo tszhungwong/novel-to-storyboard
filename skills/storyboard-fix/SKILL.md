@@ -21,6 +21,9 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 
 這個相對路徑找不到時，改從 `novel-to-storyboard` 技能自己的資料夾讀。
 
+修正左右手腳、身高、固定背景漂移或動作切點時，先對照[逐鏡狀態](../novel-to-storyboard/references/physical-continuity.md)與[相鄰實圖](../novel-to-storyboard/references/keyframe-review.md)。只需改取景、局部手勢或人物位置時，按[取景裁切、固定底板與參考圖](../novel-to-storyboard/references/continuity-references.md)選擇返修範圍。
+
+
 ## 先讀現況
 
 1. 找到專案的 `storyboard/bible.json`（含 `project` 的工具欄位、`pending`、`log`）和要改的那幾集 `EPxx.json`。找不到就問使用者放在哪裡；使用者只貼了提示詞、沒有分鏡檔時，照 `generation-qa.md` 給改法，並說明有分鏡檔才能一起改、重跑。
@@ -47,7 +50,7 @@ node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.
 5. 整集量產之前，照 `../novel-to-storyboard/references/generation-qa.md` 的「量產前的測試回合」挑兩三鏡代表鏡頭，固定參數跑基線，再做每次只改一件事的變體，定案的寫法寫回分鏡檔或設定檔。
 6. 依 `prompt-writing.md`「生成前審稿」對照將要上傳的實圖與組合提示詞。改為只掛首幀時，按[單首幀的修改方式](../novel-to-storyboard/references/fields-shots.md#從首尾幀改用單首幀)調整 `video_inputs` 或舊鏡頭的 `last_frame`，重組後確認影片正文含關鍵 `end`。換聲音方案時核對動作觸發與字尾分工。交付時列出改了哪些鏡頭及原因。
 
-要把同場相鄰鏡頭合成一次多參考影片生成時，保留每筆 `shots`，把起訖鏡號、理由與掛圖用途寫進本集的 [merges](../novel-to-storyboard/references/fields-shots.md#merges)。多參考模式若有獨立張數、秒數限制，在本集工具設定填 `video_ref_max`、`merge_clip_range` 或 `merge_clip_lengths`。換工具後重新核對組內總時長、可選生成秒數、掛圖數量與參考模式。成片若漏切、兩種構圖混在同一格或收尾動作太晚，先對照時間碼、參考圖及用途。需要單獨重拍時，選原鏡號按逐鏡提示詞生成，再用實際可用區間接回去。
+選定或更換工具時，逐場依[相鄰鏡頭預設合併規則](../novel-to-storyboard/SKILL.md#5-拆鏡)重查相鄰切點，將符合新工具條件的鏡頭合成一次多參考影片生成，保留每筆 `shots`，把起訖鏡號、理由與掛圖用途寫進本集的 [merges](../novel-to-storyboard/references/fields-shots.md#merges)。多參考模式若有獨立張數、秒數限制，在本集工具設定填 `video_ref_max`、`merge_clip_range` 或 `merge_clip_lengths`。換工具後重新核對組內總時長、可選生成秒數、掛圖數量與參考模式。成片若漏切、兩種構圖混在同一格或收尾動作太晚，先對照時間碼、參考圖及用途。需要單獨重拍時，選原鏡號按逐鏡提示詞生成，再用實際可用區間接回去。
 
 ## 修改既有分鏡
 
