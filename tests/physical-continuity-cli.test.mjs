@@ -99,3 +99,80 @@ test('CLI rejects an inherited prop on the opposite hand and leaves the previous
   assert.match(bad.output, /EP98-002.*start.*P01.*C02/);
   assert.deepEqual(fs.readFileSync(plan), saved);
 });
+
+test('end prose can cover visible facts without dropping them from continuity or the shared plate', t => {
+  const { ep, run, plan } = fixture(t);
+  const [source, , , reuse] = ep.shots;
+  source.end = bilingual('左腳著地，重心落在左腳', 'her left foot lands and bears her weight');
+  source.physical_continuity[0].end_includes = ['support_foot'];
+  reuse.post = '用 002 的木格遮罩重對眼睛';
+  const missing = run();
+  assert.equal(missing.status, 0, missing.output);
+  assert.match(missing.output, /EP98-004：後製沿用 EP98-002 的遮罩或底片/);
+  const before = JSON.parse(fs.readFileSync(plan));
+  const tail = before.tasks.find(task => task.id === 'EP98-001:tail');
+  assert.match(tail.prompts.en, /her left foot lands and bears her weight/);
+  assert.doesNotMatch(tail.prompts.en, /weight-bearing foot: left foot/);
+  assert.match(tail.prompts.en, /left ankle:/);
+  assert.equal(before.shots[1].physicalContinuity[0].start.support_foot.en, 'left foot');
+
+  reuse.first_edit = { from: 'EP98-002', change: bilingual('保留木格', 'keep the panel grid') };
+  const fixed = run();
+  assert.equal(fixed.status, 0, fixed.output);
+  assert.doesNotMatch(fixed.output, /EP98-004：後製沿用 EP98-002/);
+  const after = JSON.parse(fs.readFileSync(plan));
+  assert.deepEqual(after.tasks.find(task => task.id === 'EP98-004:first').inputs[0],
+    { role: 'source', taskId: 'EP98-002:first' });
+
+  source.physical_continuity[0].end_includes.push('gaze');
+  const invalid = run();
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.output, /end_includes.*gaze/);
+
+  source.physical_continuity[0].end_includes.pop();
+  delete source.end;
+  const missingEnd = run();
+  assert.notEqual(missingEnd.status, 0);
+  assert.match(missingEnd.output, /end_includes.*鏡頭 end 正文/);
+});
+
+test('fixed-gaze face cues stay on the first image when the video turns the gaze', t => {
+  const { ep, run, plan } = fixture(t);
+  const [shot] = ep.shots;
+  shot.size = '中景';
+  shot.cast[0].face = bilingual('眉線平直，兩眼看同一點', 'level eyebrows, steady gaze');
+  shot.motion = bilingual('目光先轉去門檻', 'shifts her gaze toward the threshold');
+  const result = run();
+  assert.equal(result.status, 0, result.output);
+  const tasks = JSON.parse(fs.readFileSync(plan)).tasks;
+  const prompt = suffix => tasks.find(task => task.id === shot.id + suffix).prompts;
+  assert.match(prompt(':first').zh, /兩眼看同一點/);
+  assert.match(prompt(':video').zh, /眉線平直/);
+  assert.doesNotMatch(prompt(':video').zh, /兩眼看同一點/);
+  assert.doesNotMatch(prompt(':video').en, /steady gaze/);
+});
+
+test('a pure-color still bypasses image generation and renders locally', t => {
+  const { ep, run, plan } = fixture(t);
+  const [, , shot] = ep.shots;
+  shot.render = '靜幀';
+  shot.solid_color = '#29598A';
+  const result = run();
+  assert.equal(result.status, 0, result.output);
+  const id = shot.id + ':first';
+  const call = (...args) => spawnSync(process.execPath, [path.join(skill, 'scripts', 'run_production.mjs'),
+    plan, ...args, '--goal', 'frames', '--shots', shot.id], { encoding: 'utf8' });
+  const next = JSON.parse(call('next').stdout).next;
+  assert.equal(next.id, id);
+  assert.equal(next.kind, 'solid_frame');
+  assert.deepEqual(next.task.prompts, {});
+  assert.notEqual(call('start', id, next.signature).status, 0);
+  const rendered = call('render-solid', id, next.signature);
+  assert.equal(rendered.status, 0, rendered.stderr);
+  assert.equal(JSON.parse(call('next').stdout).complete, true);
+
+  shot.solid_color = '#29598';
+  const invalid = run();
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.output, /solid_color.*#RRGGBB/);
+});

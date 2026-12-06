@@ -17,7 +17,7 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 
 1. 核對製作清單、實際檔案和已採用版本。角色定稿、道具狀態、同朝向背景、已生成的首尾幀與影片，都可用 `bind 任務ID 本機檔案` 登記。既有實圖可以省去該節點的上游生成。用 `status` 檢查綁定結果。檔案內容和任務配方會參與重用判定；每個版本請用獨立檔名。
 2. 讀取 `next`，按 `inputs` 的順序與用途傳入檔案，在 `task.prompts` 選模型適用的語言，保留畫幅、動作與聲音要求。依生成服務的欄位區分純參考、起始幀和結束幀。若要附加可選圖，從 `next.optionalReferences` 選已有實圖、服務支援的項目，每張在下步加一次 `--use-ref "候選任務ID"`。未選的候選圖可留空。
-3. 下單前執行 `start 任務ID signature`，簽章取自剛讀到的 `next`。圖片任務按回傳的 `imageRequest.prompt` 和 `imageRequest.attachments` 送件。改寫圖片提示詞或調整附件時，先用 `--image-request` 交回實際請求校驗。影片任務依原順序附上必需素材及回傳的 `adoptedReferences`。保存回傳的 `attemptId`，把它與本次請求和服務回報一起保存。素材內容和任務配方的變化仍依既有重用規則處理。
+3. `solid_frame` 依下表本機渲染。模型任務下單前執行 `start 任務ID signature`，簽章取自剛讀到的 `next`。圖片任務按回傳的 `imageRequest.prompt` 和 `imageRequest.attachments` 送件。改寫圖片提示詞或調整附件時，先用 `--image-request` 交回實際請求校驗。影片任務依原順序附上必需素材及回傳的 `adoptedReferences`。保存回傳的 `attemptId`，把它與本次請求和服務回報一起保存。素材內容和任務配方的變化仍依既有重用規則處理。
 4. 服務受理後執行 `submitted 任務ID 服務任務ID --attempt 嘗試ID`。重新開啟後，對 `submitted` 以原服務任務 ID 查詢，對 `started` 先向服務核對有無受理。已受理但暫時無法下載時保留原 ID。服務確認失敗後執行 `failed 任務ID "原因" --attempt 嘗試ID`，可重試時才執行 `retry 任務ID --attempt 嘗試ID` 並重新讀取 `next`。新一次 `start` 有自己的嘗試 ID，各次回報一律使用原送件時保存的 ID。
 5. 下載媒體並對照該鏡 `acceptance` 驗收後，執行 `finish 任務ID 本機檔案 --attempt 嘗試ID`。本機渲染可以從 `start` 直接 `finish`。同次嘗試可重送同一完工回報。每次更新後再讀 `next`，只有 `complete: true` 且畫面、鏡長與聲音符合委託，才交付該範圍。
 
@@ -27,6 +27,7 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 | `image_edit` | 以 `source` 為底圖，按 `editMode` 執行局部編輯、裁切或擴圖。首幀派生使用較早鏡頭的已確認首幀，尾幀編輯使用本鏡首幀。按每項輸入的 `use`、`ignore` 限定參考用途。結尾才出現的狀態圖在尾幀階段加入。 |
 | `video_i2v`、`video_t2v` | 用已選影片工具。按 `inputs` 的角色與順序掛 `first_frame`、`last_frame` 或 `reference`，按各項的 `use` 核對用途。`reference` 依出現順序就是提示詞的圖號，專用首尾幀不編號。若有 `sourceFile`，先綁定該定稿。核對所選模型接受整組輸入後再建連線。 |
 | `extract_last_frame` | 執行 `extract 任務ID`，逐幀解碼上一段完成影片並保存最後顯示的一幀。需要支援該來源編碼及 PNG 輸出的 FFmpeg，可用 `FFMPEG_PATH` 指定程式。 |
+| `solid_frame` | 固定純色、純黑或只需加字的色底走本機。執行 `render-solid 任務ID signature`，由 FFmpeg 生成符合畫幅的 PNG 並登記，或用 `bind` 登記剪輯器輸出的色底。字幕、音橋和停留秒數由剪輯處理。 |
 | `still_post` | 用可用的本機剪輯或合成工具，照 `render`、`camera`、`instructions` 和時長製成片段並驗收。 |
 | `external` 或 `needs_file` | 核對已有素材後 `bind`；缺少檔案時記下具體任務 ID 和用途。 |
 

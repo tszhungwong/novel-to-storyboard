@@ -13,6 +13,9 @@
 | `inherit_from` | 來源鏡號。中間插了別人的反應鏡、空鏡或切到別場再回來時，明填同場同一對象最近一次登記的鏡號；每一筆承接該對象當時的尾態。 |
 | `changes_at_cut` | 以欄位為鍵，交代時間省略、畫外可推知的變化或機位變動。並在 `start` 填新的值。連續取前鏡實際末幀時，切點須保持原貌。 |
 | `visible` | 明列入畫欄位。起訖相同可用 `["left_hand"]`，構圖改變用 `{"start":["left_hand"],"end":["left_hand","support_foot"]}`。空陣列表示該刻整個對象在畫外；狀態仍可讓後鏡承接。 |
+| `end_includes` | 選填。本鏡的 `shots[].end` 已經把哪些可見尾態寫在同一句時，列出對應的 `visible.end` 欄位。狀態照常供承接與衝突檢查。尾幀正文、含該尾態的影片正文或採用由該尾態製作的尾幀時，這些欄位不再另列。 |
+
+同一畫格中的同一接觸點寫一次。例如鏡頭 `end` 已寫「小滿右手獨握{P05}，筆尖離{P04}一指」，就把小滿的 `right_hand` 及毛筆的 `holder`、`hand`、`position` 分別列入各自的 `end_includes`。各語言的 `end` 都要完整描述所列欄位。其他可見尾態照常輸出；起點與動作中的狀態改變仍要交代。若文字和場記給出不同的手、物件或位置，先回到來源欄位核對，避免省略其中一個來掩蓋衝突。
 
 角色可用 `left_hand`、`right_hand`、`support_foot`、`left_foot`、`right_foot`、`left_ankle`、`right_ankle`、`stance`、`position`、`facing`、`gaze`、`direction`、`screen_direction`。左右屬於角色自身。把左右綁在欄名上，例如「左腳踝纏著藍帶」，即使反打時藍帶出現在畫面右側，仍登記在 `left_ankle`。
 

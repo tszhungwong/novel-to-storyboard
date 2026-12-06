@@ -14,7 +14,7 @@ const propFields = {
   state: ['外觀狀態', 'condition'], facing: ['朝向', 'orientation'], direction: ['移動方向', 'movement direction'],
   screen_direction: ['畫面動向', 'screen direction'],
 };
-const recordKeys = ['subject', 'inherit_from', 'start', 'end', 'changes_at_cut', 'visible'];
+const recordKeys = ['subject', 'inherit_from', 'start', 'end', 'changes_at_cut', 'visible', 'end_includes'];
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const has = (record, key) => Object.prototype.hasOwnProperty.call(record, key);
 const isText = (value) => typeof value === 'string' && Boolean(value.trim());
@@ -170,12 +170,14 @@ export function resolvePhysicalContinuity(shots, { characters, props, reusesLast
       for (const key of Object.keys(masks)) if (!['start', 'end'].includes(key)) report(at + '.visible', '不認得階段 ' + key);
       const visible = { start: visibleKeys(masks.start, start, at + '.visible.start', report),
         end: visibleKeys(masks.end, end, at + '.visible.end', report) };
+      const endIncludes = row.end_includes === undefined ? [] :
+        visibleKeys(row.end_includes, Object.fromEntries(visible.end.map(key => [key, end[key]])), at + '.end_includes', report);
       const castEntry = actor && (shot.cast || []).find(e => characters.get(e.char)?.c.id === id);
       if (actor && !castEntry && (visible.start.length || visible.end.length)) {
         report(at, '可見的角色 ' + id + ' 須列入 cast，局部入鏡可填 partial');
       }
       entries.push({ subject: id, displayId: castEntry?.char || id, kind: actor ? 'character' : 'prop',
-        start, end, visible, ...(previous ? { inherit_from: previous.shot } : {}) });
+        start, end, visible, ...(endIncludes.length ? { endIncludes } : {}), ...(previous ? { inherit_from: previous.shot } : {}) });
       history.set(id, { shot: shot.id, setup: shot.setup, index, end });
     }
     checkHands(shot, entries, characters, where, report);
@@ -184,11 +186,16 @@ export function resolvePhysicalContinuity(shots, { characters, props, reusesLast
   return resolved;
 }
 
-export function visiblePhysicalFacts(entries, stage, lang, { subjectName, render }) {
+export function physicalPromptKeys(entry, stage, endProse) {
+  const visible = entry.visible[stage];
+  return endProse && stage === 'end' ? visible.filter(key => !entry.endIncludes?.includes(key)) : visible;
+}
+
+export function visiblePhysicalFacts(entries, stage, lang, { subjectName, render, endProse = false }) {
   const out = [];
   for (const entry of entries || []) {
     const fields = entry.kind === 'character' ? characterFields : propFields;
-    const parts = entry.visible[stage].map(key => fields[key][lang === 'en' ? 1 : 0] +
+    const parts = physicalPromptKeys(entry, stage, endProse).map(key => fields[key][lang === 'en' ? 1 : 0] +
       (lang === 'en' ? ': ' : '：') + render(entry[stage][key], key));
     if (parts.length) out.push(subjectName(entry) + (lang === 'en' ? ' — ' : '，') + parts.join(lang === 'en' ? ', ' : '，'));
   }

@@ -15,7 +15,7 @@ const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const json = (value) => JSON.stringify(value, null, 2);
 const fail = (message) => { throw new Error(message); };
 const exists = fs.existsSync;
-const kinds = new Set(['image', 'image_edit', 'video_i2v', 'video_t2v', 'extract_last_frame', 'still_post', 'external']);
+const kinds = new Set(['image', 'image_edit', 'video_i2v', 'video_t2v', 'extract_last_frame', 'solid_frame', 'still_post', 'external']);
 const isVideo = (kind) => ['video_i2v', 'video_t2v', 'still_post'].includes(kind);
 // 驗收時照什麼解碼：已有的參考素材檔標了 media（video、audio），其餘照任務種類
 const mediaKind = (t) => t.media || (isVideo(t.kind) ? 'video' : 'image');
@@ -383,6 +383,7 @@ function main() {
         if (!needed.has(id)) fail('目前選取的交付範圍不需要此任務');
         if (args.shift() !== signature) fail('清單或依賴已更新，請重新讀取 next');
         if (current.kind === 'extract_last_frame') fail('抽幀請用 extract');
+        if (current.kind === 'solid_frame') fail('剪輯色底請用 render-solid 本機產生，或用 bind 登記剪輯器輸出的色底');
         const adoptedReferences = (current.optionalReferences || []).filter(ref => useReferences.has(ref.taskId));
         if (adoptedReferences.length !== useReferences.size) fail('選用的參考圖不在本任務的候選清單');
         for (const ref of adoptedReferences) if (!ref.file || !ref.digest) fail('選用的參考圖尚未驗收：' + ref.taskId);
@@ -462,12 +463,30 @@ function main() {
         saveFile(out, 'extracted');
         break;
       }
+      case 'render-solid': {
+        expect('ready');
+        if (!needed.has(id) || current.kind !== 'solid_frame') fail('此任務不是目前範圍內的剪輯色底');
+        if (args.shift() !== signature || args.length) fail('請指定本次剪輯色底的 signature');
+        const { aspect, color } = current.task;
+        const ratio = /^(\d+):(\d+)$/.exec(aspect);
+        if (!ratio || !/^#[0-9a-f]{6}$/i.test(color)) fail('剪輯色底須有有效的畫幅與 #RRGGBB 顏色');
+        const [w, h] = ratio.slice(1).map(Number);
+        const scale = Math.floor(1920 / Math.max(w, h));
+        if (scale < 1 || Math.min(w, h) < 1) fail('剪輯色底的畫幅無法轉成有效尺寸');
+        const output = path.join(runDir, hash(id + signature) + '.png');
+        const filter = `color=c=0x${color.slice(1)}:s=${w * scale}x${h * scale},format=rgb24`;
+        const result = spawnSync(getFfmpeg(), ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi',
+          '-i', filter, '-frames:v', '1', '-threads', '1', '-update', '1', output], { encoding: 'utf8' });
+        if (result.status !== 0) fail(result.error?.message || result.stderr || 'ffmpeg 色底渲染失敗');
+        saveFile(output, 'rendered');
+        break;
+      }
       default: fail('未知命令：' + command);
     }
     if (args.length) fail('多餘參數：' + args.join(' '));
     persist();
     const saved = records.get(id);
-    const candidate = graph.keyframes.owners.has(id) && ['bind', 'finish', 'extract'].includes(command);
+    const candidate = graph.keyframes.owners.has(id) && ['bind', 'finish', 'extract', 'render-solid'].includes(command);
     const previousVerdicts = (graph.keyframes.owners.get(id) || []).flatMap(g =>
       (view.get(g.id)?.keyframeReview.frames || []).filter(f => f.taskId === id && f.digest === saved?.digest).map(f => f.disposition));
     const disposition = previousVerdicts.length && previousVerdicts.every(v => v === 'accept') ? 'accepted' :
