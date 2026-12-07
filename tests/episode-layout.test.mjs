@@ -119,6 +119,11 @@ test('全劇工作台可獨立重建、共用資產只列一次，並移除失�
   assert.equal(invalid.status, 0, invalid.text);
   assert.match(invalid.text, /EP02-001.*duration/u);
   assert.deepEqual(readWorkbench(p.read(workbench)).unavailable.map(({ episode }) => episode), ['EP02']);
+  const normalBuild = p.build(source('EP01'));
+  assert.equal(normalBuild.status, 0, normalBuild.text);
+  assert.match(normalBuild.text, /\[警告\] EP02 工作台：工作台未載入此集。/u);
+  assert.equal(p.exists(output('EP01', 'EP01-storyboard.md')), true);
+  assert.deepEqual(readWorkbench(p.read(workbench)).unavailable.map(({ episode }) => episode), ['EP02']);
   fs.unlinkSync(p.absolute(source('EP02')));
   assert.equal(p.build('--workbench-only').status, 0);
   const remaining = readWorkbench(p.read(workbench));
