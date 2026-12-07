@@ -901,8 +901,9 @@ const joinS = (parts, l, keepVideoPunctuation = false) => parts.map(part => {
   if (!text) return '';
   const sentence = l === 'en' ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   // 卡字台詞保留引號內的句末標點，避免在閉引號外再補一次。
-  if (quoted && /[。！？.!?…—][”"]$/u.test(sentence)) return sentence;
-  if (keepVideoPunctuation && /[！？!?…][」』”"]?$/u.test(sentence)) return sentence;
+  if (quoted && /[，,。！？.!?…—][”"]$/u.test(sentence)) return sentence;
+  if (keepVideoPunctuation && /[。！？.!?…][」』”"]$/u.test(sentence)) return sentence;
+  if (keepVideoPunctuation && /[！？!?…]$/u.test(sentence)) return sentence;
   return sentence + T[l].stop.trim();
 }).filter(Boolean).join(l === 'en' ? ' ' : '');
 /** 表格顯示用：多語言時兩種都列出。 */
@@ -1196,7 +1197,7 @@ const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', '
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood'];
 const SETUP_KEYS = ['id', 'scene', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'blocking_plan', 'keyframe_review', 'post', 'cut'];
-const CAST_KEYS = ['char', 'facing', 'pos', 'gaze', 'hands', 'face', 'partial'];
+const CAST_KEYS = ['char', 'facing', 'pos', 'gaze', 'hands', 'face', 'partial', 'reveal_in_end'];
 /** 不認得的欄位。名稱以 _ 開頭的當成給人看的備註，不檢查。 */
 function checkKeys(where, obj, known, level = 'shot') {
   for (const k of Object.keys(obj)) {
@@ -1735,7 +1736,8 @@ const eyeChange = (s) => EYE_CHANGE_RE.test(s.replace(/眼鏡|glasses/g, '').rep
 const gazeChange = (s) => /(?:眼神|視線|目光|瞳孔)[^，。；;]{0,10}(?:轉|移|改|換|挪|落向|落到|離開)|\b(?:shift|move|turn|avert|redirect)\w*\b[^,.;]{0,20}\b(?:gaze|eyes)\b/i.test(s);
 const STATIC_GAZE_RE = /兩眼看同一點|(?:目光|視線|眼神)[^，。；;]{0,8}(?:不動|不變|定住|固定)|\b(?:steady|fixed|unchanging) (?:gaze|eyeline)\b|\b(?:gaze|eyeline) (?:stays|remains) fixed\b/i;
 const lineCues = shot => Array.isArray(shot.line?.cues) ? shot.line.cues : [];
-const motionTextParts = shot => [shot.motion, ...lineCues(shot).map(cue => cue?.action), shot.end];
+const cueAction = cue => NATIVE_AUDIO ? cue?.action : cue?.dub_action ?? cue?.action;
+const motionTextParts = shot => [shot.motion, ...lineCues(shot).map(cueAction), shot.end];
 function eyeChangers(shot, changes = eyeChange) {
   const out = new Set();
   for (const l of langs) {
@@ -1871,12 +1873,14 @@ function endRefPlan(s, have) {
   // 拉遠、搖移露出來的人：照他的設定圖畫，不然擴出來的那一塊會是另一個人
   for (const { v, hit } of revealedChars(s)) {
     const r = { key: v.id, label: `${v.id} 設定圖`, hit };
-    if (shotReferenceEnabled(s, r.label) && !have.some((x) => x.key === r.key) && !out.some((x) => x.key === r.key)) out.push(r);
+    if (shotReferenceEnabled(s, r.label) && (MODE === 'i2v' && castReveal(s, v.id) || !have.some((x) => x.key === r.key))
+        && !out.some((x) => x.key === r.key)) out.push(r);
   }
   return out;
 }
+const castReveal = (s, id) => (s.cast || []).find(e => e.char === id && e.partial && e.reveal_in_end === true);
 /**
- * 拉遠、搖移會露出首幀以外的地方：end 寫到、這一鏡 cast 裡沒有的角色。
+ * 拉遠、搖移會露出首幀以外的地方：end 寫到的新角色，或首幀只露局部後才露臉的角色。
  * 回傳 [{ v: 用哪個造型（這一集前面最後一次入鏡的造型，沒有就用第一個）, hit: { 語言: end 裡寫到他的那幾個字 } }]。
  */
 function revealedChars(s) {
@@ -1887,7 +1891,8 @@ function revealedChars(s) {
   const at = list.indexOf(s);
   const out = [];
   for (const { c, vs } of charList) {
-    if (inCast.has(c.id) || !vs.length) continue;
+    const revealed = vs.find(v => castReveal(s, v.id));
+    if ((!revealed && inCast.has(c.id)) || !vs.length) continue;
     const hit = {};
     for (const l of langs) {
       const end = pick(s.end, l).toLowerCase();
@@ -1895,8 +1900,8 @@ function revealedChars(s) {
       if (name) hit[l] = name;
     }
     if (!Object.keys(hit).length) continue;
-    let v = vs[0];
-    for (let k = (at < 0 ? list.length : at) - 1; k >= 0; k--) {
+    let v = revealed || vs[0];
+    for (let k = revealed ? -1 : (at < 0 ? list.length : at) - 1; k >= 0; k--) {
       const e = (list[k].cast || []).find((x) => chars.get(x.char)?.c.id === c.id);
       if (e) { v = chars.get(e.char).v; break; }
     }
@@ -2311,6 +2316,10 @@ function physicalMoment(shot, stage, l, tok = null, coverage = {}) {
   if (stage === 'end') return T[l].endsWith(description);
   return (l === 'zh' ? '起始時，' : 'At the start, ') + description;
 }
+function videoEnding(shot, l, prose, tok = null, endCovered = !!prose) {
+  const description = joinC([prose, physicalText(shot, 'end', l, tok, { endProse: endCovered })], l);
+  return description ? T[l].endsWith(description) : '';
+}
 function imagePrompt(shot, l) {
   if (solidColor(shot)) return '';
   const sc = scenes.get(shot.scene) || {};
@@ -2444,6 +2453,9 @@ function checkDialogueCues(shot) {
     if (!hasTextInAllLanguages(action)) {
       err(`${where}[${index}].action`, '須提供各提示詞語言的可見動作');
     } else checkFrag(`${where}[${index}].action`, action, true);
+    if (cue?.dub_action !== undefined && !hasTextInAllLanguages(cue.dub_action)) {
+      err(`${where}[${index}].dub_action`, '須提供各提示詞語言的後配可見動作');
+    }
     checkFrag(`${where}[${index}].tone`, cue?.tone);
   }
 }
@@ -2462,7 +2474,7 @@ function dialogueParts(shot, l, tok = null) {
   }
   const { parts } = splitDialogue(line);
   if (!parts) return [];
-  if (!NATIVE_AUDIO) return parts.map(({ action }) => [pick(action, l, tok)]);
+  if (!NATIVE_AUDIO) return parts.map((_, i) => [pick(cueAction(line.cues[i]), l, tok)]);
   const who = videoPersonLabel(shot, spk, l);
   let lead = '';
   return parts.flatMap(({ text, action, tone }, index) => {
@@ -2477,7 +2489,33 @@ function dialogueParts(shot, l, tok = null) {
   });
 }
 
-function audioParts(shot, l, { sound = soundOf(shot, l), globals = true } = {}) {
+const lineWords = text => text.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+function soundQuotesLine(shot, l) {
+  const line = lineWords(pick(shot.line?.text, langs[0]));
+  return line.length >= 4 && lineWords(pick(shot.sound, l)).includes(line);
+}
+function audibleEffects(shot, l) {
+  // 混寫的舊稿須拆回 line 及 sound。音效模式保留環境底，避免要求念出台詞。
+  return NATIVE_SFX && soundQuotesLine(shot, l) ? '' : pick(shot.sound, l);
+}
+function offscreenNativeLine(shot, l) {
+  const line = shot.line;
+  if (!NATIVE_AUDIO || !line?.native_audio || !line.text || line.type === '對白') return [];
+  const role = chars.get(line.who);
+  const label = role ? pick(role.c.name, l) || tagOf(role.c, role.v, l) : l === 'zh' ? '旁白' : 'The narrator';
+  const internal = line.type === '內心獨白';
+  const speaker = l === 'zh' ? internal ? `${label}的內心聲` : `畫外的${label}` :
+    internal ? `${label}'s inner voice` : `${label} (off screen)`;
+  const entry = pick(line.native_audio.entry, l);
+  const text = pick(line.text, langs[0]);
+  const language = pick(P.speech_lang, l);
+  const tone = pick(line.tone, l);
+  const spoken = joinC([speaker + (language ? `以${language}發聲` : '發聲'), tone], l);
+  const quote = l === 'zh' ? `${spoken}：“${text}”` : T[l].says(speaker, text, language, tone);
+  const voice = strip(role ? voiceOf(role.c, role.v, l) : pick(P.narrator_voice, l));
+  return [entry, { quoted: quote }, voice && T[l].voiceNote(label, voice)];
+}
+function audioParts(shot, l, { sound = joinC([layered(shot, 'ambient_sound', l), audibleEffects(shot, l)], l), globals = true } = {}) {
   if (!NATIVE_SOUND) return [];
   const out = [];
   const spk = NATIVE_AUDIO ? onScreenSpeaker(shot) : null;
@@ -2488,6 +2526,7 @@ function audioParts(shot, l, { sound = soundOf(shot, l), globals = true } = {}) 
     if (voice) out.push(T[l].voiceNote(who, voice));
   }
   if (sound) out.push(T[l].sound(sound));
+  out.push(...offscreenNativeLine(shot, l));
   // 原生音效：工具只生成環境音與音效，台詞之後另外配
   if (globals && NATIVE_SFX) out.push(T[l].noVoice);
   if (globals && pick(AUDIO_SUFFIX, l)) out.push(pick(AUDIO_SUFFIX, l));
@@ -2552,8 +2591,9 @@ function asTextRefs(fn) {
   try { return fn(); } finally { [REF_MODE, REF_NUM] = keep; }
 }
 
-const videoTimeLabel = /^\d+(?:\.\d+)?\s*(?:[-–—]\s*\d+(?:\.\d+)?\s*)?(?:秒|s)\s*[｜|]/u;
+const videoTimeLabel = /^(\d+(?:\.\d+)?)\s*(?:[-–—]\s*(\d+(?:\.\d+)?)\s*)?(?:秒|s)\s*[｜|]/iu;
 const videoSentences = new Map(langs.map(l => [l, new Intl.Segmenter(l, { granularity: 'sentence' })]));
+const openingQuotes = /[「『“‘（(【《]+$/u;
 
 function videoMotionParts(shot, l, tok) {
   const motion = pick(shot.motion, l, tok);
@@ -2561,7 +2601,12 @@ function videoMotionParts(shot, l, tok) {
   const paragraphs = motion.split(/\r?\n/u).map(part => part.trim()).filter(Boolean);
   // 明寫的換行和時間標籤已定義分段。舊稿沒有分段時沿用原有的句子界線。
   if (paragraphs.length > 1 || videoTimeLabel.test(motion)) return paragraphs;
-  return Array.from(videoSentences.get(l).segment(motion), ({ segment }) => segment.trim());
+  let opening = '';
+  return Array.from(videoSentences.get(l).segment(motion)).map(({ segment }, i, segments) => {
+    const sentence = opening + segment.trim();
+    opening = i < segments.length - 1 ? sentence.match(openingQuotes)?.[0] || '' : '';
+    return opening ? sentence.slice(0, -opening.length).trimEnd() : sentence;
+  }).filter(Boolean);
 }
 
 const videoParagraphs = (paragraphs, l) => paragraphs.map(parts => joinS(parts, l, true)).filter(Boolean).join('\n\n');
@@ -2573,7 +2618,7 @@ function videoPromptOf(shot, l) {
   const refs = !v && videoKind(shot) === 't2v' && !textOnly(shot) ? videoRefsFor(shot) : [];
   const tok = videoKind(shot) === 't2v' && !textOnly(shot) ? (v ? videoInputTokens(shot, l) : refTokens(refs, l)) : null;
   // 沒有尾幀圖（運鏡改變透視、工具只吃首幀、這一鏡關掉尾幀、文字生影片）時，結束的樣子寫進影片提示詞，工具才知道動作與運鏡停在哪裡
-  const ends = !videoUsesTail(shot) && pick(shot.end, l) ? T[l].endsWith(joinC([markRevealed(strip(pick(shot.end, l, tok)), revealedChars(shot).map(({ v, hit }) => ({ key: v.id, hit })), tok, l), ...endGlows(shot, l)], l)) : '';
+  const ends = !videoUsesTail(shot) && pick(shot.end, l) ? joinC([markRevealed(strip(pick(shot.end, l, tok)), revealedChars(shot).map(({ v, hit }) => ({ key: v.id, hit })), tok, l), ...endGlows(shot, l)], l) : '';
   const endCovered = !!ends || (videoUsesTail(shot) && endMode(shot) !== 'existing' && !!pick(shot.end, l));
   const startSources = ['motion'];
   const motion = videoMotionParts(shot, l, tok);
@@ -2589,7 +2634,7 @@ function videoPromptOf(shot, l) {
       ...action.slice(opening.length),
       fxMotions(shot, l),
       ...dialogue,
-      [ends, physicalMoment(shot, 'end', l, null, { endProse: endCovered })],
+      [videoEnding(shot, l, ends, null, endCovered)],
       [mouthNote(shot, l), keepLine(shot, l), suffix],
       audioParts(shot, l),
     ], l), param);
@@ -2605,7 +2650,7 @@ function videoPromptOf(shot, l) {
     ...action,
     fxMotions(shot, l),
     ...dialogue,
-    [ends, physicalMoment(shot, 'end', l, tok, { endProse: !!ends })],
+    [videoEnding(shot, l, ends, tok)],
     [mouthNote(shot, l), suffix],
     audioParts(shot, l),
   ], l), param);
@@ -2629,6 +2674,75 @@ function genLength(s) {
   const d = Number(s.duration) || 0;
   if (HAS_CLIP && d > MAX_CLIP) return null;
   return fittingClip(keepEnd(s) ? d : Math.min(d + TRIM, MAX_CLIP));
+}
+
+const chineseDigit = '零一二三四五六七八九';
+function pauseSeconds(value) {
+  const text = rawPick(value, langs[0]);
+  const pauses = text.matchAll(/(?:靜停|静停|停頓|停顿|停口|靜默|静默)\s*(\d+(?:\.\d+)?|[一二三四五六七八九十兩两]+)\s*秒|\b(?:pause(?:s)?|stay silent)\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*(?:seconds?|s)\b/giu);
+  return Array.from(pauses, ([, zh, en]) => {
+    if (Number.isFinite(Number(zh ?? en))) return Number(zh ?? en);
+    const n = zh.replace(/[兩两]/gu, '二');
+    if (n.length === 1 && n !== '十') return chineseDigit.indexOf(n);
+    const tens = /^([一二三四五六七八九])?十([一二三四五六七八九])?$/u.exec(n);
+    return tens ? (tens[1] ? chineseDigit.indexOf(tens[1]) : 1) * 10 + (tens[2] ? chineseDigit.indexOf(tens[2]) : 0) : 0;
+  }).reduce((a, b) => a + b, 0);
+}
+
+function checkVideoPromptStates(s, d) {
+  if (isStill(s) || reuseClip(s)) return;
+  const generated = genLength(s) ?? d;
+  const cues = lineCues(s);
+  const motion = [s.motion, ...cues.map(cueAction)];
+  const problem = [];
+  const notes = [];
+  let budget = 0;
+  for (const l of langs) {
+    let previous = 0;
+    for (const part of motion.flatMap(value => rawPick(value, l).split(/\r?\n/u))) {
+      const tag = videoTimeLabel.exec(part.trim());
+      if (!tag) continue;
+      const from = Number(tag[1]);
+      const to = Number(tag[2] ?? tag[1]);
+      const label = tag[0].trim();
+      if (from < previous || to < from || to > generated) problem.push(`時間段 ${label} 倒序、重疊或超過生成時長 ${generated} 秒`);
+      else if (to > d) notes.push(`時間段 ${label} 超過成片 ${d} 秒，請確認裁切保留動作`);
+      previous = to;
+    }
+    if (NATIVE_SFX && soundQuotesLine(s, l)) notes.push('原生音效的 sound 混入了 line 台詞，本鏡的 sound 不送出。請將音效與人聲拆開');
+    const speechTrigger = /停口|開口|开口|說完|说完|接下一句|說到|说到|\b(?:after speaking|starts? speaking|stops? speaking|next line)\b/iu;
+    if (!NATIVE_AUDIO && cues.some(c => speechTrigger.test(pick(cueAction(c), l)))) {
+      notes.push('後配卡字動作仍依賴人聲。請用 dub_action 寫可見動作，把對詞安排放在 post');
+    }
+  }
+  if (s.line?.native_audio !== undefined && (!isObj(s.line.native_audio) || !s.line.text ||
+      !['畫外音', '內心獨白', '旁白'].includes(s.line.type) ||
+      (s.line.native_audio.entry !== undefined && !hasTextInAllLanguages(s.line.native_audio.entry)))) {
+    problem.push('line.native_audio 僅用於畫外音、內心獨白或旁白，可填各語言的 entry');
+  }
+  if (s.line?.text) budget = motion.reduce((sum, value) => sum + pauseSeconds(value), 0);
+  const speech = s.line?.text ? speakSeconds(s.line.text) + 0.3 : 0;
+  if (budget && speech + budget > d) notes.push(`對白／旁白和明寫停頓約需 ${(speech + budget).toFixed(1)} 秒，成片只有 ${d} 秒（生成 ${generated} 秒）`);
+
+  for (const actor of s.cast || []) {
+    if (actor.reveal_in_end !== undefined && (typeof actor.reveal_in_end !== 'boolean' || actor.reveal_in_end &&
+        (!actor.partial || !revealedChars(s).some(({ v }) => v.id === actor.char)))) {
+      problem.push('reveal_in_end 需要首幀只露局部，並在拉遠或搖移的 end 點名新露出臉的角色');
+    }
+    const face = pick(actor.face, 'zh');
+    const gaze = pick(actor.gaze, 'zh');
+    if (gaze && /瞳孔.{0,4}(?:朝|往|偏)|(?:視線|目光)(?:落在|轉向|直盯|看向)/u.test(face)) {
+      notes.push(`${actor.char} 在 face 和 gaze 都指定視線，請合成一個首幀視線目標`);
+    }
+    const hands = pick(actor.hands, 'zh');
+    const action = pick(s.motion, 'zh');
+    if (/右(?:手|掌)[^。；，]{0,8}(?:張開|伸開|打開)/u.test(hands) &&
+        /^((?!握住|握緊|握拳|收攏|合攏).)*?右(?:手|掌)[^。；，]{0,8}打開/u.test(action)) {
+      notes.push(`${actor.char} 的右手在首幀已張開，請核對 motion 是否重做同一動作`);
+    }
+  }
+  for (const message of new Set(problem)) err(s.id, message);
+  for (const message of new Set(notes)) warn(s.id, message);
 }
 function trimAdvice(s) {
   if (isStill(s)) return '';
@@ -3318,7 +3432,8 @@ if (ep) {
     });
     for (const k of ['props', 'frame', 'bg', 'light', 'palette', 'negative', 'end']) checkFrag(`${id}.${k}`, s[k]);
     // 看得清楚臉的鏡頭，motion 卻完全沒寫臉：影片裡的表演只剩身體，表情不會變
-    if (!still && (SIZE_RANK[sp.size] ?? -1) >= SIZE_RANK['中景'] && cast.some((e) => !e.partial && isPerson(e)) && !faceCue(s.motion)) {
+    const hasFaceAction = faceCue(s.motion) || lineCues(s).some(cue => faceCue(cueAction(cue)));
+    if (!still && (SIZE_RANK[sp.size] ?? -1) >= SIZE_RANK['中景'] && cast.some((e) => !e.partial && isPerson(e)) && !hasFaceAction) {
       hint(id, 'motion 沒寫臉上的變化；腳本會在影片提示詞帶上首幀的表情，臉不會變回沒有表情，但表演只剩身體。寫一個看得見的表情變化（「說完嘴角微微上揚」「眼神暗下來」），或一個臉上的微動作（眨眼、吞嚥）');
     }
     // 41：台詞之後另外對口型（後配口型、原生音效），說話的人要臉朝鏡頭、嘴看得見
@@ -3602,6 +3717,7 @@ if (ep) {
       checkFrag(`${id}.line.tone`, s.line.tone);
     }
     checkDialogueCues(s);
+    checkVideoPromptStates(s, d);
     if (HAS_CLIP && !still && !reuseClip(s) && genLength(s) === null) {
       warn(id, `成片 ${d} 秒超過工具單次可生成的 ${MAX_CLIP} 秒；請拆鏡`);
     }
@@ -4010,8 +4126,8 @@ function mergedPrompt(group, l, template = false) {
       .filter(([k]) => !common.includes(k)).map(([k, v]) => envText(k, v)),
     physicalMoment(s, 'start', l, null, { startSources: ['motion'] }), ...fxLooks(s, l), ...fxLights(s, l), pick(s.motion, l), ...fxMotions(s, l),
     ...dialogueParts(s, l).flat(),
-    T[l].cam(camTerm(s, l)), speedTerm(s, l), mouthNote(s, l), ...audioParts(s, l, { sound: pick(s.sound, l), globals: false }),
-    pick(s.end, l) && T[l].endsWith(pick(s.end, l)), physicalMoment(s, 'end', l, null, { endProse: !!pick(s.end, l) })], l);
+    T[l].cam(camTerm(s, l)), speedTerm(s, l), mouthNote(s, l), ...audioParts(s, l, { sound: audibleEffects(s, l), globals: false }),
+    videoEnding(s, l, pick(s.end, l))], l);
     return segments[i].start + '–' + segments[i].end + 's | ' + s.id + (i ? (cn ? '｜硬切 ' : ' | Hard cut. ') : ' | ') + body;
   });
   if (group.generatedDuration > group.duration) lines.push(group.duration + '–' + group.generatedDuration + 's | ' +
