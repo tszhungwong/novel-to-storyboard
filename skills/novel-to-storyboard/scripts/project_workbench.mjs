@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
+import { parseScript } from './script_parse.mjs';
 import { readTakeSubmission } from './take_submission.mjs';
 
 const media = {
@@ -120,7 +121,13 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn) {
     if (!entry) return { id, label };
     const file = resolveFile(typeof entry === 'string' ? entry : entry.file, 'text', label);
     if (!file) return { id, label, missing: true };
-    return { id, label, url: localUrl(outDir, file), text: documentText(file, entry.heading) };
+    const text = documentText(file, entry.heading);
+    const doc = { id, label, url: localUrl(outDir, file), text };
+    if (id === 'script') {
+      const { episodes } = parseScript(text, { defaultEpisode: Number(episode.slice(2)) });
+      doc.sceneLines = episodes.flatMap((episode) => episode.scenes.map((scene) => scene.lineNo));
+    }
+    return doc;
   });
   const attachments = Object.fromEntries(Object.entries(attachmentMap).map(([id, entry]) => {
     const used = new Set();
@@ -244,7 +251,7 @@ export function renderWorkbench({ outDir, episode, project, shots, scenes, sourc
   const readTemplate = (name) => fs.readFileSync(new URL('./workbench/' + name, import.meta.url), 'utf8');
   const inserts = {
     STYLES: readTemplate('workbench.css'),
-    SCRIPT: readTemplate('workbench.js'),
+    SCRIPT: readTemplate('workbench.js') + '\n' + readTemplate('document-reader.js'),
     DATA: JSON.stringify(payload).replace(/</g, '\\u003c'),
   };
   const html = readTemplate('index.html').replace(/<!-- (STYLES|SCRIPT|DATA) -->/g, (_, key) => inserts[key]);

@@ -488,31 +488,12 @@ function showOverview(article) {
   }
 }
 
-function showDocument(article, doc) {
-  article.append(el('h1', doc.label));
-  if (!doc.text) {
-    article.append(el('p', doc.missing ? '找不到已設定的' + doc.label + '檔案。' : '本集尚未掛載' + doc.label + '。', 'muted'));
-    return;
-  }
-  article.append(link('開啟原文 ↗', doc.url, 'button'));
-  for (const row of doc.text.split(/\r?\n/)) {
-    const heading = /^#{1,6}\s+(.+)/.exec(row);
-    if (heading) article.append(el(row.startsWith('###') ? 'h3' : 'h2', heading[1]));
-    else if (row.trim() && !/^---+\s*$/.test(row)) {
-      const paragraph = el('p', null, 'document-line');
-      row.split(/(\*\*[^*]+\*\*)/g).forEach((part) => {
-        paragraph.append(part.startsWith('**') && part.endsWith('**') ? el('strong', part.slice(2, -2)) : part);
-      });
-      article.append(paragraph);
-    }
-  }
-}
-
 function selectView(view) {
   const isShots = view === 'shots';
   const article = get('document');
   get('workspace').hidden = !isShots;
   article.hidden = isShots;
+  article.classList.toggle('reader', !isShots && view !== 'overview');
   for (const control of document.querySelectorAll('[data-view]')) {
     if (control.dataset.view === view) control.setAttribute('aria-current', 'page');
     else control.removeAttribute('aria-current');
@@ -525,6 +506,7 @@ function selectView(view) {
   article.replaceChildren();
   if (view === 'overview') showOverview(article);
   else showDocument(article, data.docs.find((doc) => doc.id === view));
+  window.scrollTo(0, 0);
 }
 
 get('project').textContent = data.title;

@@ -7,10 +7,23 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
+import { loadWorkbench } from '../skills/novel-to-storyboard/scripts/project_workbench.mjs';
 
 const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
 const cli = path.join(skill, 'scripts/build_storyboard.mjs');
 const examples = path.join(skill, 'examples');
+
+test('工作台閱讀器的分幕劇本場次行號以截取後的原文計算', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-reader-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const heading = '## 第 1 集｜測試';
+  const excerpt = heading + '\n\n1-1　夜．內．案前\n△ 小滿停下。';
+  fs.writeFileSync(path.join(root, '劇本.md'), '# 第一幕\n\n' + excerpt + '\n## 第 2 集｜後續\n2-1　夜．外．雨巷');
+  fs.writeFileSync(path.join(root, 'EP01-workbench.json'), JSON.stringify({ documents: { script: { file: '劇本.md', heading } } }));
+  const workbench = loadWorkbench(path.join(root, 'EP01.json'), 'EP01', [], path.join(root, 'out'), assert.fail);
+  assert.equal(workbench.docs[0].text, excerpt);
+  assert.deepEqual(workbench.docs[0].sceneLines, [3]);
+});
 
 test('工作台從 performance/ 讀表演稿，並支援舊版中文路徑', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-performance-'));
