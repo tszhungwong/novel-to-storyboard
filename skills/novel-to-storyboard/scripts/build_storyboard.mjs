@@ -36,7 +36,7 @@ import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, star
 import { selectReferences } from './reference_selection.mjs';
 import { takeReviewError } from './take_review.mjs';
 import { loadWorkbench, readWorkbenchConfiguration, renderWorkbench, workbenchManifest } from './project_workbench.mjs';
-import { parseScript } from './script_parse.mjs';
+import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -46,7 +46,8 @@ function usage(code) {
   只給 bible.json：產出 settings.md 與 assets.csv
   再給分鏡檔　　：另外產出 <集數>-storyboard.md、<集數>-shots.csv、<集數>-animatic.csv、<集數>.srt 與檢查結果
   再給分集表　　：另外產出 series.md 與檢查結果
-  再給分集劇本　：只檢查台詞長度與說話者，結果印在畫面上，不寫檔案
+  再給分集劇本　：估算已辨識的台詞，列出未計入的項目，不寫檔案
+  --episode EP01：只估算指定集數，可用於包含多集的分幕劇本
   --check-only　 ：只印內容診斷，不建立資料夾或寫檔
   --workbench　　：在 out/ 另產出 <集數>-workbench.html；搭配 --check-only 時驗工作台附件
   --partial　　 ：草稿寫入 out/drafts/<集數>/
@@ -59,13 +60,18 @@ let planPath = null;
 let partial = false;
 let checkOnly = false;
 let workbench = false;
+let estimateEpisode = null;
 const files = [];
 for (let i = 0; i < argv.length; i++) {
-  if (argv[i] === '--production-plan' || argv[i] === '--out') {
+  if (['--production-plan', '--out', '--episode'].includes(argv[i])) {
     const option = argv[i];
     const value = argv[++i];
     if (!value || !value.trim() || value.startsWith('--')) usage(2);
     if (option === '--production-plan') planPath = path.resolve(value);
+    else if (option === '--episode') {
+      estimateEpisode = episodeNumber(value);
+      if (estimateEpisode == null) usage(2);
+    }
     else outDir = value;
   }
   else if (argv[i] === '--partial') partial = true;
@@ -149,6 +155,7 @@ const bible = readJson(files[0]);
 // 第二個檔案可以是分鏡檔（有 shots）、分集表（有 episodes）或分集劇本（.md）
 const second = files[1] || null;
 const scriptText = second && /\.(md|markdown|txt)$/i.test(second) ? readText(second) : null;
+if (estimateEpisode != null && scriptText == null) usage(2);
 const secondJson = second && scriptText == null ? readJson(second) : null;
 // 參數順序反了，或第二個檔案其實是設定檔：照樣跑下去，設定表會變成「未命名專案」、assets.csv 的手填紀錄全被搬走
 if (isObj(bible) && (bible.shots != null || bible.episodes != null) && bible.project == null && bible.characters == null) {
@@ -856,7 +863,6 @@ const UPPER_BODY = new Set(['中景', ...CLOSE]); // 腰部以上：看不到下
 // 台詞類型：VO、OS 是舊檔的寫法，照收
 const LINE_TYPES = ['對白', '畫外音', '旁白', '內心獨白', 'VO', 'OS'];
 const CJK = /[㐀-鿿぀-ヿ]/;
-const CJK_G = /[㐀-鿿぀-ヿ]/g;
 
 // 道具與特效：片段裡寫 {P01}、{F01}，會換成設定檔裡的描述；{F01:上弦} 換成那個狀態的描述
 const propDefs = new Map();
@@ -888,6 +894,7 @@ function rawPick(v, l) {
   }
   return String(v);
 }
+const spokenText = line => rawPick(line?.text, langs[0]);
 /**
  * 取出某個語言的文字，並把 {P01}、{F01}、{F01:狀態} 換成描述。欄位可以是字串，或 {"zh": "…", "en": "…"}。
  * tok 是參考圖模式的指稱表（道具編號 → 「圖3」）：有的話在描述後面註明參照哪一張圖。
@@ -2432,7 +2439,7 @@ function onScreenSpeaker(shot) {
 
 // 電影同一句台詞可按字詞卡動作；分段時保留原字、空白和標點。
 function splitDialogue(line) {
-  const text = rawPick(line.text, langs[0]).trim();
+  const text = spokenText(line);
   const parts = [];
   let start = 0;
   for (const [index, cue] of line.cues.entries()) {
@@ -3205,21 +3212,29 @@ const plans = ep && Array.isArray(ep.plan) ? ep.plan : [];
 const planId = (p, i) => String(p.id ?? i + 1);
 const planById = new Map(plans.map((p, i) => [planId(p, i), p]));
 const omitted = (p) => typeof p.omit_reason === 'string' && !!p.omit_reason.trim();
-function sourceScenes() {
-  if (!ep || partial || !EP_ID) return [];
-  const number = Number(/^(?:EP|第\s*)(\d+)/i.exec(EP_ID)?.[1]);
-  if (!Number.isInteger(number)) return [];
+const scriptSpeakers = charList.map(({ c }) => c.name).filter(Boolean);
+function sourceScript() {
+  if (!ep || partial || !EP_ID) return null;
+  const number = episodeNumber(/^(?:EP|第\s*)(\d+)/i.exec(EP_ID)?.[1]);
+  if (number == null) return null;
+  let selected;
   try {
     const entry = readWorkbenchConfiguration(second, EP_ID).documents?.script;
     const source = typeof entry === 'string' ? entry : entry?.file;
     const file = path.resolve(path.dirname(path.resolve(second)), source || EP_ID + '-script.md');
-    return parseScript(fs.readFileSync(file, 'utf8')).episodes.find(e => e.num === number)?.scenes || [];
+    const { problem, text } = decodeFile(file);
+    if (problem) return null;
+    selected = parseScript(text, { speakers: scriptSpeakers, defaultEpisode: number });
   } catch {
-    // 沒有可讀的劇本來源時仍檢查分鏡的 plan。工作台的附件校驗會另外回報。
-    return [];
+    // 沒有可讀的劇本來源時仍檢查分鏡的 plan。附件交給工作台驗證。
+    return null;
   }
+  if (!selected.episodes.length) return null;
+  const episodes = selected.episodes.filter(e => e.num === number);
+  const sourceEpisode = episodes.length === 1 ? episodes[0] : null;
+  return { episode: sourceEpisode, unreadable: selected.unclassified.filter(l => l.episode === number) };
 }
-const originalScenes = sourceScenes();
+const originalScript = sourceScript();
 const beatsOf = (p) => (Array.isArray(p?.beats) ? p.beats : []);
 /** 高點是第幾個節拍（從 0 起算）；peak 可以寫節拍序號，或和 beats 裡的文字一樣。對不上回傳 -1。 */
 function peakIndex(p) {
@@ -3244,10 +3259,38 @@ function beatOf(s) {
   return { p, pid: m[1], idx };
 }
 function speakSeconds(text) {
-  const t = rawPick(text, langs[0]);
-  const cjk = (t.match(CJK_G) || []).length;
-  const words = (t.replace(CJK_G, ' ').match(/[A-Za-z0-9']+/g) || []).length;
-  return cjk / RATE + words / 2.8;
+  return measureSpeech(rawPick(text, langs[0]), RATE).seconds;
+}
+
+function sourceDialogueChecks(script) {
+  const source = script.episode;
+  if (!source?.scenes.length) return [{ where: '劇本', msg: `來源劇本找不到唯一且有場次的 ${EP_ID}，無法核對正式台詞` }];
+  const problems = script.unreadable.map(l => ({
+    where: '劇本第 ' + l.lineNo + ' 行', msg: `這段格式無法確認，請核對「${l.raw.slice(0, 40)}」後再正式匯出`,
+  }));
+  const sceneOfPlan = new Map(plans.map((p, i) => [p, findEpisodeScene(source, p.source_scene ?? planId(p, i))]));
+  const open = new Set([...sceneOfPlan].filter(([p, sc]) => sc && !omitted(p)).map(([, sc]) => sc));
+  const actual = new Map([...open].map(sc => [sc, []]));
+  for (const s of shots) {
+    if (!isObj(s.line) || !s.line.text) continue;
+    const tagged = beatOf(s);
+    const places = tagged ? [] : plans.filter(p => p.scene && p.scene === s.scene && !omitted(p));
+    const p = tagged?.p ?? (places.length === 1 ? places[0] : null);
+    const transcript = actual.get(sceneOfPlan.get(p));
+    if (!transcript) {
+      problems.push({ where: s.id, msg: '台詞找不到對應的來源場次，請指定有效的 beat 與 plan.source_scene' });
+      continue;
+    }
+    const { line } = s;
+    const mode = ['旁白', '內心獨白', 'VO'].includes(line.type) ? 'vo' : ['畫外音', 'OS'].includes(line.type) ? 'os' : 'dialogue';
+    const name = chars.get(line.who)?.c.name || line.who || (mode === 'vo' ? '旁白' : '');
+    transcript.push({ where: s.id, speaker: name, mode, spoken: spokenText(line) });
+  }
+  for (const [sc, transcript] of actual) {
+    const mismatch = dialogueMismatch(sc.lines, transcript);
+    if (mismatch) problems.push({ ...mismatch, where: mismatch.where || `劇本第 ${sc.id} 場` });
+  }
+  return problems;
 }
 if (ep) {
   if (!shots.length) err('shots', '分鏡檔裡沒有任何鏡頭');
@@ -3940,14 +3983,15 @@ if (ep) {
   }
 
   // 節拍與高點：鏡頭有沒有照著場次設計安排
-  if (originalScenes.length) {
-    const sourceIds = plans.map((p, i) => String(p.source_scene ?? planId(p, i)));
-    const matches = (scene, id) => scene.id === id || String(scene.sceneNum) === id;
-    for (const scene of originalScenes) {
-      if (!sourceIds.some(id => matches(scene, id))) {
+  if (originalScript) {
+    const source = originalScript.episode;
+    const covered = new Set(plans.map((p, i) => findEpisodeScene(source, p.source_scene ?? planId(p, i))));
+    for (const scene of source?.scenes || []) {
+      if (!covered.has(scene)) {
         err('劇本第 ' + scene.id + ' 場', '正式分鏡的 plan 缺少這一場；補上場次及鏡頭，或以 omit_reason 記錄略過理由');
       }
     }
+    for (const problem of sourceDialogueChecks(originalScript)) err(problem.where, problem.msg);
   }
   if (plans.length && shots.length) {
     const tagged = shots.map((s) => ({ s, b: beatOf(s) })).filter((x) => x.b && !x.b.bad);
@@ -4394,45 +4438,62 @@ if (series) {
 }
 
 // ---------- 分集劇本檢查 ----------
-// 台詞：「角色名（語氣）：台詞」或「旁白：…」；△ 開頭是畫面，【字】開頭是後製文字
-const SPEECH_RE = /^([^\s△【#>*|\-：:（(]{1,12})(?:[（(]([^）)]*)[）)])?\s*[：:]\s*(.+)$/u;
-const NOT_SPEAKER = new Set(['人物', '目的', '時間', '地點', '鉤子', '爽點', '卡點', '備註', '場景']);
-const scriptStats = { scenes: 0, visuals: 0, texts: 0, lines: 0, seconds: 0, bySpeaker: new Map() };
+const scriptStats = [];
 if (scriptText != null) {
-  const names = new Set([...charList.map(({ c }) => c.name).filter(Boolean), '旁白']);
-  scriptText.split(/\r?\n/).forEach((raw, n) => {
-    const l = raw.trim();
-    if (/^##\s/.test(l)) { scriptStats.scenes++; return; }
-    if (l.startsWith('△')) { scriptStats.visuals++; return; }
-    if (l.startsWith('【')) { scriptStats.texts++; return; }
-    const m = SPEECH_RE.exec(l);
-    if (!m || NOT_SPEAKER.has(m[1])) return;
-    const who = m[1];
-    const text = m[3].replace(/[「」『』“”"]/g, '');
-    const sec = speakSeconds(text) + 0.3;
-    scriptStats.lines++;
-    scriptStats.seconds += sec;
-    scriptStats.bySpeaker.set(who, (scriptStats.bySpeaker.get(who) || 0) + sec);
-    const where = `第 ${n + 1} 行`;
-    if (!names.has(who)) hint(where, `說話者「${who}」不是設定檔裡的角色名稱，也不是「旁白」；名字打錯了，或這個角色還沒寫進 bible.json（只出聲音、不入鏡的角色可以不登記）`);
-    if (sec > 5) hint(where, `「${[...text].slice(0, 12).join('')}…」約需 ${sec.toFixed(1)} 秒，一鏡講不完；拆成兩句，中間插一個反應鏡頭`);
-  });
-  const fmt = 'story-to-script 技能 references/script-format.md 的「單集劇本檔」';
-  if (!scriptStats.lines && !scriptStats.visuals) err('劇本', `沒有讀到任何畫面（△ 開頭）或台詞（角色名：台詞）；格式見 ${fmt}`);
-  else if (!scriptStats.scenes) warn('劇本', `沒有讀到場標（## 第 1 場　地點　時段　內外）；格式見 ${fmt}`);
-  const missingTop = ['鉤子', '爽點', '卡點'].filter((k) => !new RegExp(`^\\s*[-*]\\s*${k}[：:]`, 'm').test(scriptText));
-  if (missingTop.length) hint('劇本', `開頭沒有寫${missingTop.join('、')}；從分集表抄上來，寫的時候才不會偏`);
-  const s = scriptStats.seconds;
-  if (EP_LEN) {
+  const parsed = parseScript(scriptText, { speakers: scriptSpeakers, defaultEpisode: estimateEpisode ?? 1 });
+  const names = new Set([...scriptSpeakers.map(speakerKey), '旁白']);
+  const groups = estimateEpisode != null ? parsed.episodes.filter(e => e.num === estimateEpisode)
+    : parsed.episodes.length ? parsed.episodes : [{ num: null, preamble: parsed.loose, scenes: [] }];
+  if (!groups.length) err('劇本', `找不到 --episode 指定的第 ${estimateEpisode} 集`);
+  for (const e of groups) {
+    const where = groups.length > 1 ? '劇本第 ' + e.num + ' 集' : '劇本';
+    const firstGroup = e === groups[0];
+    const unreadable = parsed.unclassified.filter(l => l.episode === e.num || (estimateEpisode == null && firstGroup && l.episode == null));
+    const st = {
+      label: e.id || '劇本', scenes: e.scenes.length, visuals: 0, texts: 0, untimed: 0,
+      speech: { dialogue: 0, vo: 0, os: 0 }, lines: 0, seconds: 0, bySpeaker: new Map(), legacyVoice: false,
+    };
+    for (const l of [...e.preamble, ...e.scenes.flatMap(sc => sc.lines)]) {
+      if (l.kind === 'action' && !l.continuation) st.visuals++;
+      if (l.kind === 'tag') {
+        if (l.category === 'screen') st.texts++;
+        else st.untimed++;
+      }
+      if (l.kind !== 'dialogue' || !l.spoken) continue;
+      const { speaker, spoken } = l;
+      const measured = measureSpeech(spoken, RATE);
+      const sec = measured.seconds + 0.3;
+      if (measured.incomplete) unreadable.push(l);
+      if (l.mode !== 'dialogue' && !l.modeExplicit) st.legacyVoice = true;
+      st.speech[l.mode]++;
+      st.lines++;
+      st.seconds += sec;
+      st.bySpeaker.set(speaker, (st.bySpeaker.get(speaker) || 0) + sec);
+      const lineWhere = `第 ${l.lineNo} 行`;
+      if (!names.has(speaker)) hint(lineWhere, `說話者「${speaker}」不是設定檔裡的角色名稱，也不是「旁白」；名字打錯了，或這個角色還沒寫進 bible.json（只出聲音、不入鏡的角色可以不登記）`);
+      if (sec > 5) hint(lineWhere, `「${[...spoken].slice(0, 12).join('')}…」約需 ${sec.toFixed(1)} 秒；若一鏡講不完，試著在自然停頓處插入反應鏡頭`);
+    }
+    const fmt = 'story-to-script 技能 references/script-format.md 的「單集劇本檔」';
+    if (!st.lines && !st.visuals) err(where, `沒有讀到任何畫面（△ 開頭）或台詞（角色名：台詞）；格式見 ${fmt}`);
+    else if (!st.scenes) warn(where, `沒有讀到場標（## 第 1 場　地點　時段　內外）；格式見 ${fmt}`);
+    st.incomplete = !st.scenes || unreadable.length > 0;
+    const unique = new Map(unreadable.map(l => [l.lineNo, l.raw]));
+    for (const [lineNo, raw] of unique) warn(`第 ${lineNo} 行`, `估時不完整，未完整計入「${raw.slice(0, 72)}」。請核對場標、說話者、製作標記或語速口徑`);
+    scriptStats.push(st);
+    if (!EP_LEN || unique.size) continue;
+    const s = st.seconds;
     if (s > EP_LEN[1]) {
-      warn('劇本', `台詞與旁白約需 ${Math.round(s)} 秒，已經超過單集長度上限 ${EP_LEN[1]} 秒；先刪句子`);
+      warn(where, `台詞與旁白約需 ${Math.round(s)} 秒，已經超過單集長度上限 ${EP_LEN[1]} 秒；先刪句子`);
     } else if (s > EP_LEN[1] * 0.75) {
-      warn('劇本', `台詞與旁白約需 ${Math.round(s)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒的四分之三；鉤子畫面、反應鏡頭和停頓沒有空間，拆鏡後幾乎一定超長，先刪句子`);
+      warn(where, `台詞與旁白約需 ${Math.round(s)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒的四分之三；請核對是否留足動作與反應時間`);
+    } else if (s < EP_LEN[0] * 0.6) {
+      hint(where, `台詞與旁白約 ${Math.round(s)} 秒，單集至少 ${EP_LEN[0]} 秒；台詞大約要佔單集的四分之三的寫法可用於對白密集的集數。請另核對動作、反應與停頓是否足以支撐成片時長`);
     }
-    else if (s < EP_LEN[0] * 0.6) {
-      hint('劇本', `台詞與旁白約 ${Math.round(s)} 秒，單集至少 ${EP_LEN[0]} 秒；台詞大約要佔單集的四分之三（約 ${Math.round(EP_LEN[0] * 0.75)} 秒，見 story-to-script 技能 references/episodes.md 的「一集裝得下多少」）。太短的話拆鏡後撐不到下限：補一段戲、反應或台詞，不要用放慢的鏡頭撐`);
-    }
-  } else {
+  }
+  const missingTop = parsed.format === 'short-drama' ? [] :
+    ['鉤子', '爽點', '卡點'].filter((k) => !new RegExp(`^\\s*[-*]\\s*${k}[：:]`, 'm').test(scriptText));
+  if (missingTop.length) hint('劇本', `開頭沒有寫${missingTop.join('、')}；從分集表抄上來，寫的時候才不會偏`);
+  if (!EP_LEN) {
     hint('project.episode_length', '設定檔沒有 episode_length（單集長度）；填了才能比較台詞長度和單集長度');
   }
 }
@@ -5507,7 +5568,7 @@ if (ep && !epBlocked) {
     if (!ln || !ln.text) return '';
     const hit = chars.get(ln.who);
     const name = hit ? hit.c.name || ln.who : ln.who || '';
-    return `${ln.type || ''}${name && name !== ln.type ? ` ${name}` : ''}：「${rawPick(ln.text, langs[0])}」`; // 旁白的 who 也是「旁白」，不重複寫
+    return `${ln.type || ''}${name && name !== ln.type ? ` ${name}` : ''}：「${spokenText(ln)}」`; // 旁白的 who 也是「旁白」，不重複寫
   };
   // 這一句台詞用誰的聲線：角色（這一鏡入鏡的形態優先）或旁白
   const speakerVoice = (s) => {
@@ -5880,7 +5941,7 @@ if (ep && !epBlocked) {
   };
   const subCues = shots.map((s, i) => ({ s, i })).filter(({ s }) => isObj(s.line) && s.line.text).map(({ s, i }) => {
     const a = startOf(i) + 0.2;
-    return { id: s.id, a, b: Math.max(a + 0.8, Math.min(ends[i], a + speakSeconds(s.line.text) + 0.3)), text: rawPick(s.line.text, langs[0]) };
+    return { id: s.id, a, b: Math.max(a + 0.8, Math.min(ends[i], a + speakSeconds(s.line.text) + 0.3)), text: spokenText(s.line) };
   });
   // 很短的鏡頭撐不到 0.8 秒的字幕時，截到下一句開始之前，字幕才不會疊在一起
   subCues.forEach((c, k) => {
@@ -5920,9 +5981,14 @@ if (ep && !epBlocked) {
 
 // ---------- 結果 ----------
 if (scriptText != null) {
-  const st = scriptStats;
-  console.log(`${path.basename(second)}：${st.scenes} 場，畫面（△）${st.visuals} 行，台詞與旁白 ${st.lines} 句、約 ${Math.round(st.seconds)} 秒${lenText ? `（單集長度 ${lenText}）` : ''}，後製文字 ${st.texts} 處`);
-  if (st.bySpeaker.size) console.log(`說話時間：${[...st.bySpeaker].map(([w, s]) => `${w} ${Math.round(s)} 秒`).join('、')}`);
+  console.log(`${path.basename(second)}${lenText ? `（單集目標 ${lenText}）` : ''}。語速以中日文字每秒 ${RATE} 字、拉丁字詞和數字每秒 2.8 詞、每句預留 0.3 秒估算。`);
+  for (const st of scriptStats) {
+    const { dialogue, vo, os } = st.speech;
+    console.log(`${st.label}　${st.scenes} 場，台詞 ${st.lines} 句（對白 ${dialogue}、VO ${vo}、OS ${os}），${st.incomplete ? '估時不完整，已辨識的台詞約' : '台詞估時約'} ${st.seconds.toFixed(1)} 秒`);
+    console.log(`  以下項目未計入秒數。動作 ${st.visuals} 段、畫面文字 ${st.texts} 處、其他製作標記 ${st.untimed} 處，以及尚未標出時長的停頓和轉場。`);
+    if (st.bySpeaker.size) console.log(`  各角色說話時間約為 ${[...st.bySpeaker].map(([w, s]) => `${w} ${s.toFixed(1)} 秒`).join('、')}。`);
+    if (st.legacyVoice) console.log('  舊式括注 V.O.／OS 依原稿標記分類，正式聲道以逐鏡設定為準。');
+  }
 }
 if (written.filter(Boolean).length) {
   console.log('已寫出：');

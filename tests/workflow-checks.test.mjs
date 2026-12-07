@@ -186,7 +186,13 @@ test('來源劇本新場次須列入 plan，略過理由可交付且不能同時
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-source-coverage-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   for (const file of ['bible.json', 'EP01.json']) fs.copyFileSync(path.join(EXAMPLES, file), path.join(dir, file));
-  fs.writeFileSync(path.join(dir, 'EP01-script.md'), '# EP01 測試\n## 第 1 場 當鋪\n△ 開門\n## 第 2 場 當鋪\n△ 關門\n');
+  fs.writeFileSync(path.join(dir, 'EP01-script.md'), [
+    '# EP01 測試', '## 第 1 場 客廳', '△ 林晚看著桌上的信。',
+    '旁白：那封信，在桌上放了三天。她不敢拆。',
+    '[OS] 陳嶼：你還沒拆？', '林晚：我怕裡面寫的是真的。',
+    '旁白：過了很久，她把信推了過去。',
+    '## 第 2 場 客廳', '△ 關門', '林晚：晚安。', '',
+  ].join('\n'));
   const epFile = path.join(dir, 'EP01.json');
   const ep = readJson(epFile);
   const build = (...flags) => spawnSync(process.execPath, [SCRIPT, 'bible.json', 'EP01.json', ...flags], { cwd: dir, encoding: 'utf8' });
@@ -199,6 +205,7 @@ test('來源劇本新場次須列入 plan，略過理由可交付且不能同時
   result = build();
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(fs.readFileSync(path.join(dir, 'out/EP01-storyboard.md'), 'utf8'), /略過：故事在前一場收束/);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'out/EP01.srt'), 'utf8'), /晚安/);
   second.omit_reason = '';
   fs.writeFileSync(epFile, JSON.stringify(ep));
   result = build('--check-only');
@@ -210,4 +217,48 @@ test('來源劇本新場次須列入 plan，略過理由可交付且不能同時
   result = build('--check-only');
   assert.equal(result.status, 1);
   assert.match(result.stdout, /已標記 omit_reason，卻仍有鏡頭/);
+});
+
+test('正式台詞核對允許拆句入鏡，攔下改字、換人、錯場、換序及漏句', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-source-dialogue-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const name of ['bible.json', 'EP01.json']) fs.copyFileSync(path.join(EXAMPLES, name), path.join(dir, name));
+  const epFile = path.join(dir, 'EP01.json');
+  const lines = [
+    '# EP001 信', '## EP001-SC001 內 · 客廳 · 夜', '人物：林晚、陳嶼',
+    '林晚看著桌上的信。', '[VO] 旁白：那封信，在桌上放了三天。她不敢拆。',
+    '[OS] 陳嶼：你還沒拆？', '林晚：我怕（攥住信封）裡面寫的是真的。',
+    '[VO] 旁白：過了很久，她把信推了過去。', '',
+  ];
+  const sourceFile = path.join(dir, '原稿.md');
+  fs.writeFileSync(sourceFile, lines.join('\n'));
+  fs.writeFileSync(path.join(dir, 'EP01-workbench.json'), JSON.stringify({ documents: { script: '原稿.md' } }));
+  const build = (...flags) => spawnSync(process.execPath, [SCRIPT, 'bible.json', 'EP01.json', ...flags], { cwd: dir, encoding: 'utf8' });
+  const read = (name) => fs.readFileSync(path.join(dir, 'out', name), 'utf8');
+  const good = build('--production-plan', 'out/plan.json');
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  const srt = read('EP01.srt');
+  const subtitles = srt.trim().split(/\r?\n\r?\n/).map(block => block.split(/\r?\n/).slice(2).join('\n'));
+  assert.deepEqual(subtitles, ['那封信，在桌上放了三天。', '她不敢拆。', '你還沒拆？', '我怕裡面寫的是真的。', '過了很久，她把信推了過去。']);
+  assert.match(read('EP01-storyboard.md'), /對白 林晚：「我怕裡面寫的是真的。」/);
+  const previousPlan = read('plan.json');
+  const previousDirector = read('EP01-storyboard.md');
+  for (const [edit, expected] of [
+    [(e) => { e.shots.find(s => s.id.endsWith('-006')).line.text = '我怕裡面寫的是假的。'; }, /EP01-006：原文對不上劇本/],
+    [(e) => { e.shots.find(s => s.id.endsWith('-005')).line.who = 'C01'; }, /EP01-005：說話者不符/],
+    [(e) => { e.shots.find(s => s.id.endsWith('-005')).line.type = '內心獨白'; }, /EP01-005：聲道不符/],
+    [(e) => { e.plan[0].source_scene = 'EP001-SC002'; }, /台詞找不到對應的來源場次/],
+    [(e) => { [e.shots[0].line, e.shots[1].line] = [e.shots[1].line, e.shots[0].line]; }, /EP01-001：原文對不上劇本/],
+    [(e) => { e.shots.find(s => s.id.endsWith('-008')).line = null; }, /台詞交接不完整/],
+  ]) {
+    const episode = readJson(path.join(EXAMPLES, 'EP01.json'));
+    edit(episode);
+    fs.writeFileSync(epFile, JSON.stringify(episode));
+    const bad = build('--production-plan', 'out/plan.json');
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+    assert.match(bad.stdout, expected);
+    assert.equal(read('EP01.srt'), srt);
+    assert.equal(read('EP01-storyboard.md'), previousDirector);
+    assert.equal(read('plan.json'), previousPlan);
+  }
 });

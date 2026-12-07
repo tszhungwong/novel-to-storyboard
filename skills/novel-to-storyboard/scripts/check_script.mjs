@@ -2,7 +2,7 @@
 /**
  * 檢查 story-to-script 寫出來的劇本專案：劇本說明加上一幕一個檔的分幕劇本。
  *
- *   node check_script.mjs <專案資料夾>
+ *   node check_script.mjs <專案資料夾或劇本檔>
  *
  * 專案資料夾裡要有 00_劇本說明.md，與 01_第一幕_xx.md 這類分幕檔（檔名以兩位數字開頭）。
  *
@@ -17,13 +17,39 @@ import path from 'path';
 import { parseScript, norm, report } from './script_parse.mjs';
 
 const dir = process.argv[2];
-if (!dir) { console.error('用法：node check_script.mjs <專案資料夾>'); process.exit(2); }
-if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) { console.error(`找不到資料夾：${dir}`); process.exit(2); }
-
+if (!dir) { console.error('用法：node check_script.mjs <專案資料夾或劇本檔>'); process.exit(2); }
+if (!fs.existsSync(dir)) { console.error(`找不到劇本或資料夾：${dir}`); process.exit(2); }
 const items = [];
 const err = (where, msg) => items.push({ level: '錯誤', where, msg });
 const warn = (where, msg) => items.push({ level: '警告', where, msg });
 const hint = (where, msg) => items.push({ level: '提示', where, msg });
+
+if (fs.statSync(dir).isFile()) {
+  const text = fs.readFileSync(dir, 'utf8');
+  const parsed = parseScript(text);
+  let scenes = 0, dialogue = 0;
+  const seenEpisodes = new Set();
+  for (const episode of parsed.episodes) {
+    const where = '第 ' + episode.num + ' 集';
+    if (seenEpisodes.has(episode.num)) err(where, '集數重複');
+    seenEpisodes.add(episode.num);
+    if (!episode.scenes.length) err(where, '沒有讀到場次');
+    const seenScenes = new Set();
+    for (const scene of episode.scenes) {
+      const label = '第 ' + scene.id + ' 場';
+      if (scene.epNum !== episode.num) err(label, '場標的集數和集標對不上');
+      if (seenScenes.has(scene.sceneNum)) err(label, '場號重複');
+      seenScenes.add(scene.sceneNum);
+      scenes++;
+      dialogue += scene.lines.filter(l => l.kind === 'dialogue' && l.spoken).length;
+    }
+  }
+  if (!parsed.episodes.length) err('劇本', '沒有讀到集標與場標');
+  for (const l of parsed.unclassified) warn('第 ' + l.lineNo + ' 行', `無法確定格式「${l.raw.slice(0, 72)}」`);
+  const errors = report(`劇本：${path.basename(dir)}（${parsed.episodes.length} 集、${scenes} 場、台詞 ${dialogue} 句）`, items);
+  process.exit(errors ? 1 : 0);
+}
+if (!fs.statSync(dir).isDirectory()) { console.error(`找不到可讀的劇本或資料夾：${dir}`); process.exit(2); }
 
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
 const guideName = files.find((f) => /^00_/.test(f) && /劇本說明/.test(f)) || files.find((f) => /^00_/.test(f));
@@ -103,7 +129,7 @@ for (const f of actFiles) {
   if (!table) err(f, '沒有本幕分集表：檔案最上面要有一張表，欄位至少有集、鉤子、核心事件、卡點');
   else for (const r of table.rows) { const m = /(\d+)/.exec(r[0] || ''); if (m) { tablePlanned.add(Number(m[1])); planned.add(Number(m[1])); } }
 
-  const parsed = parseScript(text);
+  const parsed = parseScript(text, { speakers: [...cast] });
   if (parsed.format === 'legacy') warn(f, '這個分幕檔用的是單集劇本檔的格式（# EP01、## 第 1 場）；分幕檔照「## 第 1 集｜集名」「1-1　夜．內．地點」寫');
   for (const ep of parsed.episodes) {
     const where = `${f} 第 ${ep.num} 集`;

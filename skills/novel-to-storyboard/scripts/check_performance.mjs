@@ -2,26 +2,39 @@
 /**
  * 檢查表演稿（script-to-performance 的產出）有沒有守住規矩。
  *
- *   node check_performance.mjs <劇本檔> <表演稿檔>
+ *   node check_performance.mjs <劇本檔> <表演稿檔> [--episode EP01] [--scene 1-3]
  *
- * 劇本檔：story-to-script 的分幕劇本（場號寫成 1-3），或拆鏡專案的單集劇本檔 EPxx-script.md（場號寫成 2）。
+ * 劇本檔支援分幕、單集或 EP001-SC003 場標。預設核對整集，單場可指定 --scene。
  * 表演稿：每一場寫成「## 第 1-3 場　地點」，底下有「### 這場戲在演什麼」「### 光與聲音」「### 節拍」，
  * 節拍寫成「#### 1　節拍名（原文：……）」，高點在節拍標題後面加 ★；最後有「## 對劇本的補充」。
  *
  * 錯誤（必修）：找不到對應的場、缺必要段落、節拍沒有原文或原文和劇本對不上、每場的 ★ 不是剛好一個、
  *               表演稿多了劇本沒有的台詞、沒有補充清單。
- * 警告：劇本的台詞或畫面沒有被任何節拍的原文引用到（可能漏拍或改了字）、設計段落少了潛台詞／誰知道得多／分寸。
+ * 場次和台詞漏交、順序或說話者不符均為錯誤。動作引用和表演設計缺漏以警告提醒。
  * 有錯誤時結束碼是 1。沒有外部相依，Node 16 以上即可。
  */
 import fs from 'fs';
 import path from 'path';
-import { parseScript, findScene, sceneText, norm, fragments, report } from './script_parse.mjs';
+import {
+  dialogueMismatch, episodeNumber, findEpisodeScene, fragments, norm,
+  parseDialogueLine, parseScript, quotedDialogue, report, sceneText, spokenTokens,
+} from './script_parse.mjs';
 
-const args = process.argv.slice(2);
-if (args.length < 2) {
-  console.error('用法：node check_performance.mjs <劇本檔> <表演稿檔>');
+const args = [], scope = {};
+function usage() {
+  console.error('用法：node check_performance.mjs <劇本檔> <表演稿檔> [--episode EP01] [--scene 1-3]');
   process.exit(2);
 }
+const argv = process.argv.slice(2);
+for (let i = 0; i < argv.length; i++) {
+  const arg = argv[i];
+  if (!arg.startsWith('--')) { args.push(arg); continue; }
+  if (!['--episode', '--scene'].includes(arg)) usage();
+  const value = argv[++i]?.trim();
+  if (!value || value.startsWith('--')) usage();
+  scope[arg.slice(2)] = value;
+}
+if (args.length !== 2 || (scope.episode && !episodeNumber(scope.episode))) usage();
 const [scriptPath, perfPath] = args;
 for (const p of [scriptPath, perfPath]) {
   if (!fs.existsSync(p)) { console.error(`找不到檔案：${p}`); process.exit(2); }
@@ -34,18 +47,38 @@ const err = (where, msg) => items.push({ level: '錯誤', where, msg });
 const warn = (where, msg) => items.push({ level: '警告', where, msg });
 const hint = (where, msg) => items.push({ level: '提示', where, msg });
 
-if (script.format === 'unknown' || !script.episodes.length) {
-  err('劇本', '讀不出集與場：分幕劇本要有「## 第 1 集｜集名」與「1-1　夜．內．地點」，單集劇本檔要有「# EP01」與「## 第 1 場」');
+const rows = perfText.split(/\r?\n/);
+const title = rows.find(line => /^#\s+/.test(line)) || '';
+const namedScope = [title, path.basename(perfPath)].map(value =>
+  /\bEP\d+\b\s*[-－]?\s*第\s*(\d+(?:-\d+)?)\s*[場场]/i.exec(value)?.[1] ||
+  /\b(EP\d+-SC\d+)(?=\s|[-_－｜|]|表演稿|$)/i.exec(value)?.[1]).find(Boolean);
+const sceneId = scope.scene || namedScope;
+const hintedEpisode = /^(?:EP(\d+)-SC|(\d+)-)\d+$/i.exec(sceneId || '');
+const inferred = /\bEP(\d+)/i.exec(title)?.[1] || hintedEpisode?.[1] || hintedEpisode?.[2];
+const number = episodeNumber(scope.episode || inferred) ?? (script.episodes.length === 1 ? script.episodes[0].num : null);
+const matches = script.episodes.filter(ep => ep.num === number);
+const episode = matches.length === 1 ? matches[0] : null;
+const selectedScene = sceneId ? findEpisodeScene(episode, sceneId) : null;
+const expectedScenes = sceneId ? (selectedScene ? [selectedScene] : []) : episode?.scenes || [];
+if (!episode?.scenes.length) err('劇本', '讀不出可核對的集與場，請核對集標、場標與 --episode 的集數');
+else if (sceneId && !selectedScene) err('劇本', `劇本裡找不到這一場（場號 ${sceneId}）`);
+
+const speakers = new Set(script.episodes.flatMap(ep => ep.scenes).flatMap(scene =>
+  scene.lines.filter(line => line.kind === 'dialogue').map(line => line.speaker)));
+for (const item of script.unclassified) {
+  if (item.episode === episode?.num &&
+      (!selectedScene || selectedScene.lines.some(line => line.lineNo === item.lineNo))) {
+    err('劇本第 ' + item.lineNo + ' 行', '無法確認台詞或製作標記的格式，請確認「' + item.raw.slice(0, 40) + '」');
+  }
 }
 
 // 把表演稿切成場：## 第 X 場 開頭，到下一個 ## 為止
-const rows = perfText.split(/\r?\n/);
 const scenes = [];
 let tail = null; // 不屬於任何一場的 ## 段落（補充、建議）
 const tails = {};
 let cur = null;
 rows.forEach((line, i) => {
-  const m = /^##\s+第\s*([0-9]+(?:-[0-9]+)?)\s*場/.exec(line);
+  const m = /^##\s+第\s*(\d+(?:-\d+)?)\s*[場场]/.exec(line) || /^##\s+(EP\d+-SC\d+)\b/i.exec(line);
   if (m) { cur = { id: m[1], lineNo: i + 1, rows: [] }; scenes.push(cur); tail = null; return; }
   const t = /^##\s+(?!#)(.*)$/.exec(line);
   if (t) { cur = null; tail = t[1].trim(); tails[tail] = []; return; }
@@ -55,11 +88,18 @@ rows.forEach((line, i) => {
 
 if (!scenes.length) err('表演稿', '找不到「## 第 X 場」：每一場用「## 第 1-3 場　地點」（分幕劇本）或「## 第 2 場　地點」（單集劇本檔）開頭');
 
-const allQuotes = [];
+const covered = new Set();
+let lastScene = -1;
 for (const sc of scenes) {
   const where = `第 ${sc.id} 場`;
-  const src = findScene(script, sc.id);
+  const src = findEpisodeScene(episode, sc.id);
   if (!src) { err(where, `劇本裡找不到這一場（場號 ${sc.id}）；場號照劇本寫`); continue; }
+  const index = expectedScenes.indexOf(src);
+  if (index < 0) { err(where, `超出本次核對的第 ${sceneId} 場`); continue; }
+  if (covered.has(src)) { err(where, '表演稿重複列出這一場'); continue; }
+  if (index < lastScene) err(where, '場次順序與劇本不符');
+  covered.add(src);
+  lastScene = index;
   const body = sc.rows.map((r) => r.text);
   const has = (re) => body.some((l) => re.test(l));
   if (!has(/^###\s*這場戲在演什麼/)) err(where, '缺「### 這場戲在演什麼」：每個人想要什麼、怎麼表現、潛台詞、誰知道得多、分寸');
@@ -81,39 +121,43 @@ for (const sc of scenes) {
   if (beats.length && stars !== 1) err(where, `★ 有 ${stars} 個；每場只標一個高點（拆鏡的 plan 只有一個 peak），其他要停的地方寫在節拍裡`);
 
   const scText = norm(sceneText(src));
-  const quotes = [];
+  const quotes = [], dialogue = [];
   for (const b of beats) {
     const m = /（原文：(.+)）/.exec(b.text);
     if (!m) { err(`${where} 第 ${b.lineNo} 行`, `節拍沒有原文：「${b.text.replace(/^####\s*/, '').slice(0, 20)}」；照劇本的順序，每個節拍引用它對應的原文`); continue; }
     const q = m[1].replace(/）\s*★?\s*$/, '');
     quotes.push(q);
+    dialogue.push(...quotedDialogue(q, speakers).map(line => ({
+      ...line, where: `${where} 第 ${b.lineNo} 行`,
+    })));
     for (const f of fragments(q)) {
       if (!scText.includes(f)) err(`${where} 第 ${b.lineNo} 行`, `原文對不上劇本：「${f.slice(0, 24)}」；原文要照抄劇本（可以用……省略），台詞一字不改`);
     }
   }
-  allQuotes.push(...quotes);
+  const mismatch = dialogueMismatch(src.lines, dialogue);
+  if (mismatch) err(mismatch.where || where, mismatch.msg);
   const quoted = norm(quotes.join(''));
 
-  // 劇本的台詞都要在某個節拍的原文裡（沒漏拍、沒改字）
+  // 畫面與製作備註可跨節拍引用，提示讀者回看省略處。
   for (const l of src.lines) {
-    if (l.kind === 'dialogue') {
-      const t = norm(l.text);
-      if (t && !quoted.includes(t)) warn(`${where}（劇本第 ${l.lineNo} 行）`, `這句台詞沒有出現在任何節拍的原文裡：「${l.speaker}：${l.text.slice(0, 20)}」；漏拍了，或原文改了字`);
-    } else if (l.kind === 'action' || l.kind === 'tag') {
+    if (l.kind === 'action' || l.kind === 'tag') {
       const head = norm(l.text).slice(0, 5);
       if (head.length >= 4 && !quoted.includes(head)) warn(`${where}（劇本第 ${l.lineNo} 行）`, `這行沒有被任何節拍的原文引用：「${l.raw.slice(0, 20)}」；漏拍了就補，刻意併進別的節拍就把它的開頭寫進那個節拍的原文`);
     }
   }
 
-  // 表演稿裡像台詞的行，要是劇本裡的台詞
-  const scriptLines = new Set(src.lines.filter((l) => l.kind === 'dialogue').map((l) => norm(l.text)));
+  // 節拍下若另抄台詞給演員，文字和說話者也必須來自同場。
+  const bodyKey = line => JSON.stringify([line.speaker, spokenTokens(line.spoken)]);
+  const scriptLines = new Set(src.lines.filter(line => line.kind === 'dialogue').map(bodyKey));
   for (const r of sc.rows) {
-    const m = /^\s*(?:[-*]\s*)?\*\*(.+?)\*\*\s*(?:（[^）]*）)?\s*[：:]\s*(.+)$/.exec(r.text);
-    if (m && !/^(想要|怎麼表現|潛台詞|誰知道得多|分寸|接戲|光|聲音|配樂)/.test(m[1])) {
-      const t = norm(m[2]);
-      if (t && ![...scriptLines].some((s) => s.includes(t) || t.includes(s))) err(`${where} 第 ${r.lineNo} 行`, `表演稿多了一句劇本沒有的台詞：「${m[1]}：${m[2].slice(0, 20)}」；表演稿不加台詞，要改台詞寫進「給劇本的建議」`);
+    const l = parseDialogueLine(r.text.trim().replace(/^[-*]\s+/, ''), speakers);
+    if (l && !/^(想要|怎麼表現|潛台詞|誰知道得多|分寸|接戲|光|聲音|配樂)$/.test(l.speaker) && !scriptLines.has(bodyKey(l))) {
+      err(`${where} 第 ${r.lineNo} 行`, `表演稿多了一句劇本沒有的台詞「${l.speaker}：${l.spoken}」，請核對說話者、字詞與場次`);
     }
   }
+}
+for (const scene of expectedScenes) {
+  if (!covered.has(scene)) err(`第 ${scene.id} 場（劇本第 ${scene.lineNo} 行）`, '表演稿缺少這一場');
 }
 
 const supplement = Object.keys(tails).find((k) => /對劇本的補充/.test(k));

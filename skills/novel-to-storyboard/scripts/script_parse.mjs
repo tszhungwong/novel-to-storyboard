@@ -1,117 +1,286 @@
 /**
- * 讀劇本：story-to-script 的分幕劇本，與拆鏡專案的單集劇本檔（EPxx-script.md）。
- * 給 check_script.mjs 與 check_performance.mjs 共用。沒有外部相依，Node 16 以上即可。
- *
- * 分幕劇本：
- *   ## 第 1 集｜集名
- *   1-1　夜．內．地點
- *   △ 畫面
- *   **角色**（語氣）：台詞
- *   【字幕】【特寫】【卡點】…
- *
- * 單集劇本檔：
- *   # EP01　集名
- *   ## 第 1 場　地點　時段　內外
- *   △ 畫面
- *   角色（語氣）：台詞
- *   【字】…
+ * 劇本共用解析、台詞口徑與估時。讀取分幕劇本、單集劇本及短劇場景 ID，
+ * 保留原文與行號供劇本、表演稿、分鏡和字幕核對。
  */
+const ACT_EP = /^##\s*第\s*(\d+)\s*集\s*(?:[｜|]\s*(.*))?$/;
+const SINGLE_EP = /^#\s*EP(\d+)\s*(.*)$/i;
+const ACT_SCENE = /^(\d+)-(\d+)[\s　]+(\S.*)$/;
+const SINGLE_SCENE = /^##\s*第\s*(\d+)\s*[場场][\s　]*(.*)$/;
+const SCRIPT_SCENE = /^##\s+(EP(\d+)-SC(\d+))\s+(\S.*)$/i;
+const DIALOGUE = /^(?:\s*(?:\[(VO|OS)\]|【(VO|OS)】)\s*)?(?:\*\*([^*]+)\*\*|([^\s△#>*|：【\[（(:-][^：【\[（(:]{0,39}?))\s*(?:（([^）]*)）|\(([^)]*)\))?\s*([：:])\s*(\S.*)$/iu;
+const TAG = /^(?:【([^】]+)】|\[([^\]]+)\])\s*(.*)$/u;
+const META = /^(?:人物|角色|目的|時間|时间|地點|地点|鉤子|钩子|爽點|爽点|卡點|卡点|備註|备注|場景|场景|伏筆|伏笔|設定|设定|續接|续接|連戲|连戏)$/u;
+const NARRATOR = /^(?:旁白|敘事者|叙事者|narrator)$/iu;
+const INLINE_DIRECTION = /（[^（）]*）|\([^()]*\)/gu;
+const MODE_NAME = { dialogue: '對白', vo: '旁白／內心獨白', os: '畫外音' };
 
-const EPISODE_RE = /^##\s*第\s*(\d+)\s*集\s*(?:[｜|]\s*(.*))?$/;
-const LEGACY_EPISODE_RE = /^#\s*EP(\d+)\s*(.*)$/i;
-const SCENE_RE = /^(\d+)-(\d+)[\s　]+(\S.*)$/;
-const LEGACY_SCENE_RE = /^##\s*第\s*(\d+)\s*場[\s　]*(.*)$/;
-const BOLD_LINE_RE = /^\*\*(.+?)\*\*\s*(（[^）]*）)?\s*[：:]\s*(.*)$/;
-const PLAIN_LINE_RE = /^([^\s△【#>\-*|`][^：:（]{0,15}?)\s*(（[^）]*）)?\s*[：:]\s*(.+)$/;
-const TAG_RE = /^【([^】]+)】\s*(.*)$/;
+export function episodeNumber(value) {
+  const m = /^(?:EP|第\s*)?(\d+)(?:\s*集)?$/i.exec(String(value ?? '').trim());
+  const number = Number(m?.[1]);
+  return Number.isSafeInteger(number) && number > 0 ? number : null;
+}
 
-/** 比對用：去掉空白、標點、markdown 與括號，只留文字。兩邊用同一套才比得起來。 */
+export function findEpisodeScene(episode, id) {
+  const raw = String(id ?? '').trim();
+  if (!raw) return null;
+  const exact = episode?.scenes.filter((scene) => scene.id.toUpperCase() === raw.toUpperCase());
+  if (exact?.length) return exact.length === 1 && exact[0].epNum === episode.num ? exact[0] : null;
+  const withEpisode = /^(?:EP(\d+)-SC|(\d+)-)(\d+)$/i.exec(raw);
+  if (withEpisode && Number(withEpisode[1] || withEpisode[2]) !== episode?.num) return null;
+  if (!withEpisode && !/^\d+$/.test(raw)) return null;
+  const matches = episode?.scenes.filter((scene) => scene.epNum === episode.num && scene.sceneNum === Number(withEpisode?.[3] || raw));
+  return matches?.length === 1 ? matches[0] : null;
+}
+
+/** 比對引用片段用。台詞核對另用 spokenTokens，保留標點與字詞。 */
 export function norm(s) {
   return String(s || '')
     .replace(/\*\*|`/g, '')
     .replace(/[\s　△【】「」『』“”"'‘’（）()《》〈〉\[\]，。！？、：；…—\-－.,!?:;·．・~～]/g, '');
 }
 
-/** 一段文字裡切出可以比對的小段：依句末標點、刪節號、破折號切開，太短的不算。 */
 export function fragments(s, min = 2) {
-  return String(s || '')
-    .split(/[。！？；!?;]|……|…|——|—/)
-    .map(norm)
-    .filter((x) => x.length >= min);
+  return String(s || '').split(/[。！？；!?;]|……|…|——|—/).map(norm).filter((x) => x.length >= min);
 }
 
-/**
- * 解析一份劇本文字。
- * 回傳 { format: 'acts' | 'legacy' | 'unknown', episodes: [{ num, title, lineNo, scenes: [{ id, header, lineNo, lines: [...] }], preamble: [...] }] }
- * lines 的每一項：{ kind: 'action' | 'dialogue' | 'tag' | 'text', speaker, paren, text, tag, raw, lineNo }
- */
-export function parseScript(text) {
-  const rows = String(text || '').replace(/^﻿/, '').split(/\r?\n/);
-  const episodes = [];
-  let format = 'unknown';
-  let ep = null;
-  let scene = null;
-  const pushLine = (item) => {
-    if (scene) scene.lines.push(item);
-    else if (ep) ep.preamble.push(item);
-  };
-  rows.forEach((raw, i) => {
-    const lineNo = i + 1;
-    const line = raw.trim();
-    if (!line) return;
-    let m;
-    if ((m = EPISODE_RE.exec(line))) {
-      format = 'acts';
-      ep = { num: Number(m[1]), title: (m[2] || '').trim(), lineNo, scenes: [], preamble: [] };
-      episodes.push(ep);
-      scene = null;
-      return;
-    }
-    if (format !== 'acts' && (m = LEGACY_EPISODE_RE.exec(line))) {
-      format = 'legacy';
-      ep = { num: Number(m[1]), title: (m[2] || '').trim(), lineNo, scenes: [], preamble: [] };
-      episodes.push(ep);
-      scene = null;
-      return;
-    }
-    if (!ep) return;
-    if (format === 'acts' && (m = SCENE_RE.exec(line))) {
-      scene = { id: `${m[1]}-${m[2]}`, epNum: Number(m[1]), sceneNum: Number(m[2]), header: m[3].trim(), lineNo, lines: [] };
-      ep.scenes.push(scene);
-      return;
-    }
-    if (format === 'legacy' && (m = LEGACY_SCENE_RE.exec(line))) {
-      scene = { id: m[1], epNum: ep.num, sceneNum: Number(m[1]), header: (m[2] || '').trim(), lineNo, lines: [] };
-      ep.scenes.push(scene);
-      return;
-    }
-    if (/^#{1,6}\s/.test(line) || /^---+$/.test(line)) { if (/^#{1,2}\s/.test(line)) scene = null; return; }
-    if (line.startsWith('△')) return pushLine({ kind: 'action', text: line.replace(/^△\s*/, ''), raw: line, lineNo });
-    if ((m = TAG_RE.exec(line))) return pushLine({ kind: 'tag', tag: m[1], text: m[2], raw: line, lineNo });
-    if ((m = BOLD_LINE_RE.exec(line))) return pushLine({ kind: 'dialogue', speaker: m[1].trim(), paren: (m[2] || '').slice(1, -1), text: m[3], raw: line, lineNo });
-    if (format === 'legacy' && scene && (m = PLAIN_LINE_RE.exec(line)) && !/^(人物|目的)$/.test(m[1].trim())) {
-      return pushLine({ kind: 'dialogue', speaker: m[1].trim(), paren: (m[2] || '').slice(1, -1), text: m[3], raw: line, lineNo });
-    }
-    pushLine({ kind: 'text', text: line, raw: line, lineNo });
-  });
-  return { format, episodes };
+export function speakerKey(name) {
+  const value = String(name || '').normalize('NFC').trim().replace(/\s+/gu, ' ');
+  return NARRATOR.test(value) ? '旁白' : value;
 }
 
-/** 依場號找一場：分幕劇本用「1-3」，單集劇本檔用「2」。 */
-export function findScene(parsed, id) {
-  for (const ep of parsed.episodes) for (const s of ep.scenes) if (s.id === String(id)) return s;
+export function spokenTokens(text) {
+  return String(text ?? '').normalize('NFC').match(/[\p{Script=Latin}\p{Nd}\p{M}]+(?:['’][\p{Script=Latin}\p{Nd}\p{M}]+)*|\S/gu) || [];
+}
+
+/** 依序比對，不限一個劇本行對一鏡。表演指示在解析時已從 spoken 移除。 */
+export function dialogueMismatch(expected, actual) {
+  const source = expected.filter(line => line.kind === 'dialogue' && line.spoken)
+    .map(line => ({ ...line, tokens: spokenTokens(line.spoken) }));
+  let next = 0, offset = 0;
+  const at = line => `劇本第 ${line.lineNo} 行「${line.speaker}：${line.spoken}」`;
+  for (const line of actual) {
+    const tokens = spokenTokens(line.spoken);
+    if (!tokens.length) return { where: line.where, msg: '台詞有說話者但沒有可核對的原文' };
+    for (const token of tokens) {
+      const want = source[next];
+      if (!want) return { where: line.where, msg: `比劇本多出一句或一段台詞「${line.speaker}：${line.spoken}」` };
+      if (speakerKey(line.speaker) !== want.speaker) {
+        return { where: line.where, msg: `說話者不符，這裡是「${line.speaker || '未標明'}」，應接續${at(want)}。請核對場次與台詞順序` };
+      }
+      if (want.modeExplicit && want.mode !== line.mode) {
+        return { where: line.where, msg: `聲道不符，${at(want)}指定${MODE_NAME[want.mode]}` };
+      }
+      if (want.tokens[offset] !== token) {
+        return { where: line.where, msg: `原文對不上劇本，這裡是「${line.spoken}」，應接續${at(want)}。請核對字詞、標點與順序` };
+      }
+      offset++;
+      if (offset === want.tokens.length) { next++; offset = 0; }
+    }
+  }
+  if (source[next]) return { msg: `台詞交接不完整，尚未交接${at(source[next])}` };
   return null;
 }
 
-/** 一場戲的全文（比對引用用）。 */
+export function measureSpeech(text, chineseRate = 4.5, wordRate = 2.8) {
+  const cjk = /[㐀-鿿぀-ヿ]/g;
+  const characters = (text.match(cjk) || []).length;
+  const words = (text.replace(cjk, ' ').match(/[\p{Script=Latin}\p{Nd}\p{M}]+(?:['’][\p{Script=Latin}\p{Nd}\p{M}]+)*/gu) || []).length;
+  const unemitted = /[\p{L}]/u.test(text.replace(cjk, '').replace(/[\p{Script=Latin}\p{M}]/gu, ''));
+  return {
+    characters, words, seconds: characters / chineseRate + words / wordRate,
+    incomplete: unemitted,
+  };
+}
+
+function parseLineMode(marker, speaker, paren) {
+  if (marker) return { mode: marker.toLowerCase(), modeExplicit: true };
+  if (/內心|内心|旁白/.test(paren) || speaker === '旁白') return { mode: 'vo', modeExplicit: true };
+  if (/畫外|画外/.test(paren)) return { mode: 'os', modeExplicit: true };
+  // 舊稿常混用放在括號內的 V.O.／OS，估時分類但不限制實際聲道。
+  if (/(?:^|[，,\s])V\.?O\.?(?=$|[，,\s])/i.test(paren)) return { mode: 'vo', modeExplicit: false };
+  if (/(?:^|[，,\s])O\.?S\.?(?=$|[，,\s])/i.test(paren)) return { mode: 'os', modeExplicit: false };
+  return { mode: 'dialogue', modeExplicit: false };
+}
+
+export function parseDialogueLine(raw, knownSpeakers = null) {
+  const m = DIALOGUE.exec(raw.trim());
+  if (!m) return null;
+  const [, bracket, oldTag, bold, plain, wideCue, cue, colon, text] = m;
+  const decorated = /^(.*?)\s*(?:（([^）]*)）|\(([^)]*)\))$/u.exec(bold || '');
+  const speaker = speakerKey(decorated?.[1] || bold || plain);
+  const paren = wideCue ?? cue ?? decorated?.[2] ?? decorated?.[3] ?? '';
+  const marker = bracket || oldTag;
+  if (!speaker || META.test(speaker)) return null;
+  const known = knownSpeakers?.has(speaker) || speaker === '旁白';
+  if (!bold && !marker && (knownSpeakers ? !known : (colon === ':' && !known && !paren))) return null;
+  return {
+    kind: 'dialogue', speaker, paren, text,
+    spoken: text.replace(INLINE_DIRECTION, '').trim(),
+    ...parseLineMode(marker, speaker, paren),
+  };
+}
+
+// 略過 Markdown 範例與註解，保留行號。
+function visibleRows(text) {
+  const rows = String(text || '').replace(/^\uFEFF/, '')
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => comment.replace(/[^\r\n]/g, ' '))
+    .split(/\r?\n/);
+  let fence;
+  return rows.map((raw) => {
+    const marker = /^\s*([`~])\1{2,}/.exec(raw);
+    if (marker) {
+      if (!fence) fence = marker[1];
+      else if (fence === marker[1] && /^\s*[`~]{3,}\s*$/.test(raw)) fence = null;
+      return '';
+    }
+    return fence ? '' : raw;
+  });
+}
+
+function speakerDeclarations(rows, names) {
+  const known = new Set((names || []).map(speakerKey));
+  const counts = new Map();
+  for (const raw of rows) {
+    const declared = /^\s*(?:人物|角色)\s*[：:]\s*(.+)$/u.exec(raw);
+    if (declared) for (const item of declared[1].split(/[、，,／/；;]+/u)) known.add(speakerKey(item));
+    const direct = parseDialogueLine(raw);
+    if (direct && /[\p{L}]/u.test(direct.speaker) && !/^(?:第.+格|一方面|例如|首先|然後|然后|接著|接着|鏡頭|镜头)/u.test(direct.speaker)) {
+      counts.set(direct.speaker, (counts.get(direct.speaker) || 0) + 1);
+      if (direct.modeExplicit || /^\s*\*\*/.test(raw)) known.add(direct.speaker);
+    }
+    const latin = /^\s*([A-Z][a-zA-Z. '-]{0,39}?)\s*(?:\([^)]*\))?\s*:\s*\S/u.exec(raw);
+    if (latin && !direct) counts.set(speakerKey(latin[1]), (counts.get(speakerKey(latin[1])) || 0) + 1);
+  }
+  for (const [speaker, count] of counts) if (count >= 2) known.add(speaker);
+  return known;
+}
+
+function tagType(tag) {
+  if (/^(?:字|字幕|画面文字|畫面文字)$/.test(tag)) return 'screen';
+  if (/^(?:SFX|音效)$/i.test(tag)) return 'sound';
+  if (/^(?:轉場|转场)$/.test(tag)) return 'transition';
+  if (/^(?:連戲|连戏|連續性|连续性)$/.test(tag)) return 'continuity';
+  return 'other';
+}
+
+/** 解析一份劇本，格式未知時仍保留可讀的試算片段。 */
+export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
+  const rows = visibleRows(text);
+  const known = speakerDeclarations(rows, speakers);
+  const episodes = [], loose = [], unclassified = [];
+  let format = 'unknown', ep = null, scene = null, continuing = false;
+  function push(item) {
+    if (scene) scene.lines.push(item);
+    else if (ep) ep.preamble.push(item);
+    else loose.push(item);
+  }
+  rows.forEach((raw, i) => {
+    const lineNo = i + 1;
+    const line = raw.trim();
+    if (!line) { continuing = false; return; }
+    const item = { raw: line, lineNo, episode: ep?.num ?? null };
+    const act = ACT_EP.exec(line), single = SINGLE_EP.exec(line);
+    if (act || single) {
+      format = act ? 'acts' : 'legacy';
+      const [, num, title] = act || single;
+      ep = { id: 'EP' + (act ? num.padStart(2, '0') : num), num: Number(num), title: (title || '').trim(), lineNo, scenes: [], preamble: [] };
+      episodes.push(ep);
+      scene = null;
+      continuing = false;
+      return;
+    }
+    const modern = SCRIPT_SCENE.exec(line), oldAct = ep && format === 'acts' && ACT_SCENE.exec(line);
+    const oldSingle = format !== 'acts' && SINGLE_SCENE.exec(line);
+    if (!ep && oldSingle) {
+      format = 'legacy';
+      ep = { id: 'EP' + String(defaultEpisode).padStart(2, '0'), num: defaultEpisode, title: '', lineNo, scenes: [], preamble: [] };
+      episodes.push(ep);
+    }
+    if (ep && (modern || oldAct || oldSingle)) {
+      if (modern && format === 'legacy') format = 'short-drama';
+      const [id, epNum, sceneNum, header] = modern ? modern.slice(1)
+        : oldAct ? [oldAct[1] + '-' + oldAct[2], oldAct[1], oldAct[2], oldAct[3]]
+          : [oldSingle[1], ep.num, oldSingle[1], oldSingle[2]];
+      scene = { id, epNum: Number(epNum), sceneNum: Number(sceneNum), header: header.trim(), lineNo, lines: [],
+        modern: !!modern };
+      ep.scenes.push(scene);
+      continuing = false;
+      return;
+    }
+    if (/^#{1,6}\s/.test(line) || /^---+$/.test(line)) {
+      if (/^##\s+EP.*SC/i.test(line)) unclassified.push(item);
+      if (/^#{1,2}\s/.test(line) || /^###\s+EP\d+\b/i.test(line)) scene = null;
+      continuing = false;
+      return;
+    }
+    if (line.startsWith('△')) {
+      push({ ...item, kind: 'action', text: line.replace(/^△\s*/, '') });
+      continuing = true;
+      return;
+    }
+    const dialogue = parseDialogueLine(line, known) || ((format === 'legacy' || format === 'unknown')
+      ? parseDialogueLine(line) : null);
+    if (dialogue) {
+      push({ ...item, ...dialogue });
+      if ((ep && !scene) || !dialogue.spoken) unclassified.push(item);
+      continuing = false;
+      return;
+    }
+    const tag = TAG.exec(line);
+    if (tag) {
+      const name = tag[1] || tag[2];
+      push({ ...item, kind: 'tag', tag: name, category: tagType(name), text: tag[3] });
+      if ((!tag[1] && tagType(name) === 'other') || /^(?:VO|OS)$/i.test(name)) unclassified.push(item);
+      continuing = false;
+      return;
+    }
+    const heading = /^\s*(?:[-*]\s*)?([^：:]+)[：:]/u.exec(line)?.[1]?.trim();
+    if (heading && META.test(heading)) { continuing = false; return; }
+    if (scene && (scene.modern || format === 'acts') && DIALOGUE.test(line)) {
+      unclassified.push(item);
+      push({ ...item, kind: 'text', text: line });
+      continuing = false;
+      return;
+    }
+    if (scene?.modern && !/^(?:[-*+]\s|\d+[.)]\s|>|\|)/.test(line)) {
+      push({ ...item, kind: 'action', text: line, continuation: continuing });
+      continuing = true;
+    } else if (ep) {
+      push({ ...item, kind: 'text', text: line });
+      if (scene?.modern) unclassified.push(item);
+      continuing = false;
+    }
+  });
+  return { format, episodes, loose, unclassified };
+}
+
+/** 表演稿的一條原文可把數句台詞連同動作放在同一行。只辨識已知說話者、粗體名或明確聲道標記。 */
+export function quotedDialogue(quote, speakers) {
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const names = [...speakers].filter(Boolean).sort((a, b) => b.length - a.length).map(escape);
+  const who = ['\\*\\*[^*]+\\*\\*', ...names].join('|');
+  const prefix = '(?:\\[(?:VO|OS)\\]\\s*|【(?:VO|OS)】\\s*)?';
+  const cue = '(?:（[^）]*）|\\([^)]*\\))?';
+  const re = new RegExp('(^|[\\s。！？!?…；;「」』」）》】—])(' + prefix + '(?:' + who + ')\\s*' + cue + ')\\s*[：:]', 'giu');
+  const anchors = [...quote.matchAll(re)];
+  return anchors.map((match, i) => {
+    const start = match.index + match[1].length;
+    const limit = anchors[i + 1]?.index;
+    const tail = quote.slice(match.index + match[0].length, limit === undefined ? undefined : limit + anchors[i + 1][1].length);
+    const spoken = tail.split(/【(?!(?:VO|OS)】)|\[?(?:画面文字|畫面文字|SFX|连续性|連續性|转场|轉場)\]|△/iu)[0].trim();
+    return parseDialogueLine(quote.slice(start, match.index + match[0].length) + spoken, speakers);
+  }).filter(Boolean);
+}
+
 export function sceneText(scene) {
   return scene ? scene.lines.map((l) => l.raw).join('\n') : '';
 }
 
-/** 印出檢查結果，回傳錯誤數。 */
 export function report(title, items) {
   const n = (k) => items.filter((x) => x.level === k).length;
-  console.log(`${title}\n檢查：錯誤 ${n('錯誤')}、警告 ${n('警告')}、提示 ${n('提示')}`);
-  for (const k of ['錯誤', '警告', '提示']) for (const x of items.filter((y) => y.level === k)) console.log(`  [${k}] ${x.where ? `${x.where}：` : ''}${x.msg}`);
+  console.log(title + '\n檢查：錯誤 ' + n('錯誤') + '、警告 ' + n('警告') + '、提示 ' + n('提示'));
+  for (const k of ['錯誤', '警告', '提示']) for (const x of items.filter((y) => y.level === k)) {
+    console.log('  [' + k + '] ' + (x.where ? x.where + '：' : '') + x.msg);
+  }
   return n('錯誤');
 }

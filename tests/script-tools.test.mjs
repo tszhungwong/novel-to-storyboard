@@ -109,12 +109,12 @@ test('OS、V.O. 標記與太長的台詞只給提示', (t) => {
 
 // ---------- 表演稿 ----------
 
-function checkPerf(t, edit, scriptPath = LEGACY_SCRIPT, perfText = null) {
+function checkPerf(t, edit, scriptPath = LEGACY_SCRIPT, perfText = null, flags = []) {
   const dir = tmp(t);
   const p = path.join(dir, 'perf.md');
   const text = perfText ?? fs.readFileSync(PERF, 'utf8');
   fs.writeFileSync(p, edit ? edit(text) : text);
-  return runNode('check_performance.mjs', [scriptPath, p]);
+  return runNode('check_performance.mjs', [scriptPath, p, ...flags]);
 }
 
 test('範例表演稿通過表演稿檢查', () => {
@@ -126,6 +126,9 @@ test('範例表演稿通過表演稿檢查', () => {
 
 for (const [name, edit, re] of [
   ['原文改了字', (s) => s.replace('（原文：黑貓坐起來，舔了舔前爪，看向她。墨墨：新掌櫃，開張了。）', '（原文：黑貓坐起來，舔了舔前爪，看向她。墨墨：新掌櫃，開門了。）'), /原文對不上劇本/],
+  ['原文換人說', (s) => s.replace('墨墨：新掌櫃，開張了。', '沈小禾：新掌櫃，開張了。'), /說話者不符/],
+  ['原文換標點', (s) => s.replace('墨墨：新掌櫃，開張了。', '墨墨：新掌櫃，開張了！'), /原文對不上劇本/],
+  ['表演行換了說話者', (s) => s.replace('- 墨墨開口，語氣像在報時。', '- 沈小禾：新掌櫃，開張了。\n- 墨墨開口，語氣像在報時。'), /多了一句劇本沒有的台詞/],
   ['兩個 ★', (s) => s.replace(/(#### 5　外婆（原文：[^\n]*）)/, '$1★'), /★ 有 2 個/],
   ['沒有 ★', (s) => s.replace('）★', '）'), /★ 有 0 個/],
   ['節拍沒有原文', (s) => s.replace(/#### 1　十二點（原文：[^）]*）/, '#### 1　十二點'), /節拍沒有原文/],
@@ -141,10 +144,74 @@ for (const [name, edit, re] of [
   });
 }
 
-test('漏拍：劇本的台詞沒有被任何節拍引用會警告', (t) => {
+test('漏掉節拍中的劇本台詞會阻擋交接', (t) => {
   const r = checkPerf(t, (s) => s.replace('墨墨：我在這裡說了四十年話。', ''));
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /\[警告\].*這句台詞沒有出現在任何節拍的原文裡：「墨墨：我在這裡說了四十年話/);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /\[錯誤\].*原文對不上劇本.*墨墨：我在這裡說了四十年話/);
+});
+
+test('整集表演稿抓漏場；明確指定單場只核對指定場次', (t) => {
+  const asEpisode = s => s.replace('# EP01 第 2 場表演稿（範例）', '# EP01 表演稿');
+  const missing = checkPerf(t, asEpisode);
+  assert.equal(missing.code, 1, missing.out);
+  assert.match(missing.out, /第 1 場.*表演稿缺少這一場/);
+  assert.match(missing.out, /第 3 場.*表演稿缺少這一場/);
+  const single = checkPerf(t, asEpisode, LEGACY_SCRIPT, null, ['--episode', 'EP01', '--scene', '1-2']);
+  assert.equal(single.code, 0, single.out);
+  const wrong = checkPerf(t, asEpisode, LEGACY_SCRIPT, null, ['--scene', 'EP001-SC003']);
+  assert.equal(wrong.code, 1, wrong.out);
+  assert.match(wrong.out, /超出本次核對/);
+});
+
+test('短劇格式的對白、VO、OS 共用同一場及講者解析', (t) => {
+  const dir = tmp(t);
+  const scriptPath = path.join(dir, '三句.md');
+  const modern = [
+    '# EP001 開門', '', '## EP001-SC001 內 · 店舖 · 夜', '人物：沈小禾、墨墨',
+    '', '沈小禾把手放在門把上。', '她側頭聽。', '', '沈小禾：你聽到了嗎？',
+    '[VO] 沈小禾：等一下。', '[OS] 墨墨: 開門。', '',
+    '[畫面文字] 午夜', '[SFX] 敲門', '[轉場] 切黑',
+    '<!-- [OS] 墨墨：這句是註解。 -->', '', '```md', '墨墨：範例。', '```', '',
+  ];
+  fs.writeFileSync(scriptPath, modern.join('\n'));
+  const direct = runNode('check_script.mjs', [scriptPath]);
+  assert.equal(direct.code, 0, direct.out);
+  assert.equal(direct.warnings, 0, direct.out);
+  assert.match(direct.out, /1 集、1 場、台詞 3 句/);
+  const bible = path.join(path.dirname(LEGACY_SCRIPT), 'bible.json');
+  const estimate = runNode('build_storyboard.mjs', [bible, scriptPath, '--episode', 'EP001']);
+  assert.equal(estimate.code, 0, estimate.out);
+  assert.match(estimate.out, /EP001　1 場，台詞 3 句（對白 1、VO 1、OS 1）/);
+  assert.match(estimate.out, /動作 1 段、畫面文字 1 處、其他製作標記 2 處/);
+  assert.doesNotMatch(estimate.out, /估時不完整/);
+  assert.equal(fs.existsSync(path.join(dir, 'out')), false);
+  fs.appendFileSync(scriptPath, '第二格：桌上多了東西。\n');
+  const partial = runNode('build_storyboard.mjs', [bible, scriptPath]);
+  assert.equal(partial.code, 0, partial.out);
+  assert.match(partial.out, /台詞 3 句.*估時不完整/);
+  assert.match(partial.out, /第 \d+ 行：估時不完整，未完整計入「第二格/);
+  const absent = runNode('build_storyboard.mjs', [bible, scriptPath, '--episode', 'EP02']);
+  assert.equal(absent.code, 1, absent.out);
+  assert.match(absent.out, /找不到 --episode 指定的第 2 集/);
+});
+
+test('分幕劇本逐集估算，多集台詞不與單集目標比較', (t) => {
+  const dir = tmp(t);
+  const scriptPath = path.join(dir, '第一幕.md');
+  fs.writeFileSync(scriptPath, [
+    '# 第一幕', '## 第 1 集｜開張', '1-1 日．內．店舖', '△ 墨墨看門。', '**墨墨**：開門。',
+    '## 第 2 集｜打烊', '2-1 夜．內．店舖', '△ 墨墨關燈。', '**墨墨**：關門。', '**墨墨**：明天見。',
+  ].join('\n'));
+  const bible = path.join(path.dirname(LEGACY_SCRIPT), 'bible.json');
+  const all = runNode('build_storyboard.mjs', [bible, scriptPath]);
+  assert.equal(all.code, 0, all.out);
+  assert.match(all.out, /EP01　1 場，台詞 1 句/);
+  assert.match(all.out, /EP02　1 場，台詞 2 句/);
+  assert.doesNotMatch(all.out, /台詞 3 句/);
+  const selected = runNode('build_storyboard.mjs', [bible, scriptPath, '--episode', 'EP02']);
+  assert.equal(selected.code, 0, selected.out);
+  assert.doesNotMatch(selected.out, /EP01/);
+  assert.match(selected.out, /EP02　1 場，台詞 2 句/);
 });
 
 test('表演稿也讀分幕劇本的場號（1-3）', (t) => {

@@ -179,7 +179,9 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.j
 
 產出在 `storyboard/out/`：`settings.md`、`assets.csv`、`EP01-storyboard.md`、`EP01-shots.csv`、`EP01-animatic.csv`（動態分鏡的時間線）、`EP01.srt`（臨時字幕），有機位時另有 `EP01-assets.csv`（這一集的機位背景圖）。使用 `tool_profile` 的集數另產 `EPxx-settings.md` 與 `EPxx-tool-assets.csv`。CSV 留了欄位給使用者記錄生成狀態，重跑不會清掉；怎麼保留、備份在哪裡，見 `references/generation-qa.md` 的「重跑時紀錄怎麼保留」。提示詞欄位不要在 CSV 裡改，改分鏡檔或設定檔再重跑。Markdown 的「各鏡生成資料」把起點、動作和已填的終點放在一起，方便先核對連戲，再使用提示詞。
 
-第二個參數也可以是 `series.json`（產出 `series.md`）或 `EPxx-script.md`（只算台詞長度、不寫檔），見 `fields-bible.md` 的「series.json」「分集劇本（EPxx-script.md）」。
+第二個參數也可以是 `series.json`（產出 `series.md`）或劇本 Markdown（逐集列出台詞估時與未計入的段落，結果印在畫面上）。分幕劇本可用 `--episode EP01` 只看一集。格式與估時口徑見 [分集劇本](references/fields-bible.md#分集劇本epxx-scriptmd)。
+
+正式建置會從工作台的 `documents.script` 或同資料夾的 `EPxx-script.md` 對照可解析的來源劇本。確認逐鏡台詞的說話者、原文與順序，並串到導演表、製作清單與 SRT。場次對應見 [場次設計](references/fields-shots.md)。
 
 逐鏡及合併段的影片提示詞以「素材引用」列出這次影片輸入的順序、素材名稱與用途，方便整段複製。使用 LibTV 時，依[畫布節點綁定](references/prompt-writing.md#在-libtv-綁定參考圖)核對實際掛載。`EPxx-merges.csv` 可留存生成來源、實測切點與採用的鏡號。逐鏡 CSV、動態分鏡與臨時字幕仍按分鏡時長排列，成片剪輯用驗收後的實測區間。
 
