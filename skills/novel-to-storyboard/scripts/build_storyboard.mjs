@@ -22,7 +22,7 @@
  *   加 --check-only 只印內容診斷，不建立資料夾或寫檔
  *
  * 重跑時：CSV 裡使用者手填的欄位（模型、seed、驗收結果…）、自己加的欄位與沒有欄名的欄按鏡號搬到新檔，
- * 同一個鏡號的好幾列都保留；內容有變才把舊檔備份到 out/備份/；已經不在分鏡裡的鏡頭，紀錄移到 <檔名>-已移除.csv。
+ * 同一個鏡號的好幾列都保留；內容有變才把舊檔備份到 out/backups/；已經不在分鏡裡的鏡頭，紀錄移到 <檔名>-removed.csv。
  * 檢查有任何「錯誤」時什麼檔案都不寫，只印檢查結果：out/ 裡原本的產出和 CSV 的手填紀錄都不動。
  * 分鏡檔的 episode 和檔名（或鏡號）的集數對不上也算錯誤，免得蓋掉別一集。
  *
@@ -4921,22 +4921,22 @@ const stamp = () => {
 const BACKUP_KEEP = 5; // 最近幾份
 const BACKUP_DAYS = 7; // 另外保留最近幾個有備份的日子，每天最後一份
 /**
- * 覆蓋前把舊檔複製到 out/備份/。
+ * 覆蓋前把舊檔複製到 out/backups/。
  * 和最新一份備份一模一樣就不再複製，免得「最近五份」全是同一個版本；
  * 除了最近五份，再留最近七個有備份的日子各自的最後一份，同一天重跑很多次也擠不掉前幾天的版本。
- * keep：這次重寫會拿掉舊檔的欄位（換了設定，舊的產生欄位不再產出）時，另外存一份「-保留」的備份，
+ * keep：這次重寫會拿掉舊檔的欄位（換了設定，舊的產生欄位不再產出）時，另外存一份「-preserved」的備份，
  * 不算在上面的份數裡，永遠不會被自動清掉：那幾欄唯一的副本就在這裡。
  */
 function backup(name, keep = false) {
-  const dir = path.join(outDir, '備份');
+  const dir = path.join(outDir, 'backups');
   const base = name.replace(/\.csv$/i, '');
-  // 舊版的檔名沒有毫秒；名字要整個對上，EP01-shots 的備份才不會算到 EP01-shots-已移除 這類檔案
+  // 舊版的檔名沒有毫秒；名字要整個對上，EP01-shots 的備份才不會算到 EP01-shots-removed 這類檔案
   const re = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d{8})-(\\d{6})(?:-(\\d{3}))?\\.csv$`);
   try {
     const src = fs.readFileSync(path.join(outDir, name));
     fs.mkdirSync(dir, { recursive: true });
     if (keep) {
-      const dest = path.join(dir, `${base}-${stamp()}-保留.csv`);
+      const dest = path.join(dir, `${base}-${stamp()}-preserved.csv`);
       fs.writeFileSync(dest, src);
       return path.relative(outDir, dest);
     }
@@ -5031,12 +5031,16 @@ function csvObjects(table) {
  * - 和腳本產生的欄位同名、這次卻不產出的欄：使用者自己加的（例如「參考圖」）改名成「參考圖（手填）」保留；
  *   其餘是換設定前的提示詞，不搬，舊檔另外留一份不會被清掉的備份。
  * - 同一個鍵有好幾列紀錄（使用者複製一列來記第二次抽卡），每一列都保留，接在一起。
- * - 已經不在新檔裡的列（鏡頭刪了或改了鏡號），有手填紀錄的移到「<檔名>-已移除.csv」；鍵回來了，再從那裡搬回來。
+ * - 已經不在新檔裡的列（鏡頭刪了或改了鏡號），有手填紀錄的移到「<檔名>-removed.csv」；鍵回來了，再從那裡搬回來。
  * - 已移除檔裡和舊檔一模一樣的紀錄（上一次寫到一半失敗留下的）不重複算。
  */
 function mergeCsv(name, rows, opt) {
   const p = path.join(outDir, name);
-  const removedName = `${name.replace(/\.csv$/i, '')}-已移除.csv`;
+  const stem = name.replace(/\.csv$/i, '');
+  const englishRemoved = `${stem}-removed.csv`;
+  const legacyRemoved = `${stem}-已移除.csv`;
+  const removedName = fs.existsSync(path.join(outDir, englishRemoved)) || !fs.existsSync(path.join(outDir, legacyRemoved))
+    ? englishRemoved : legacyRemoved;
   const removedPath = path.join(outDir, removedName);
   const res = {
     rows, removedName, notes: [], oldExists: fs.existsSync(p), removedExists: fs.existsSync(removedPath),
@@ -5257,21 +5261,21 @@ function writeCsv(name, rows, opt) {
       // 讀不到就照樣備份
     }
     if (!same) {
-      // 舊檔有欄位這次不搬：那幾欄唯一的副本在備份裡，存成不會被清掉的「-保留」
+      // 舊檔有欄位這次不搬：那幾欄唯一的副本在備份裡，存成不會被清掉的「-preserved」
       b = backup(name, m.dropped.length > 0);
       if (!b && (m.hadData || m.dropped.length)) {
-        writeFailed.push({ name, msg: `舊檔有手填的紀錄或這次不搬的欄位，但備份不起來（out/備份 建不起來或寫不進去），為了保險這次沒有更新` });
+        writeFailed.push({ name, msg: `舊檔有手填的紀錄或這次不搬的欄位，但備份不起來（out/backups 建不起來或寫不進去），為了保險這次沒有更新` });
         return null;
       }
     }
   }
   if (m.removedExists && touchRemoved && !backup(m.removedName)) {
-    writeFailed.push({ name, msg: `${m.removedName} 要改寫，但備份不起來（out/備份 建不起來或寫不進去），為了保險 ${name} 這次也沒有更新` });
+    writeFailed.push({ name, msg: `${m.removedName} 要改寫，但備份不起來（out/backups 建不起來或寫不進去），為了保險 ${name} 這次也沒有更新` });
     return null;
   }
   if (m.before && !write(m.removedName, m.before.text)) return null; // 什麼都還沒動
   const done = write(name, text);
-  if (!done) return null; // 要離開主檔的紀錄已經在已移除檔裡，舊的主檔在 out/備份/；下次重跑會去重
+  if (!done) return null; // 要離開主檔的紀錄已經在已移除檔裡，舊的主檔在 out/backups/；下次重跑會去重
   if (m.before) written.push(path.join(outDir, m.removedName));
   if (m.after?.text != null) {
     try {

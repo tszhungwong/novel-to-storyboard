@@ -203,7 +203,7 @@ test('手填 source、可用鏡、重生鏡和實際切點在重跑、刪組與�
   assert.equal(build().status, 0); assert.ok(read('EP01-merges.csv').includes(used));
   delete ep.merges;
   assert.equal(build().status, 0); assert.ok(!read('EP01-merges.csv').includes(used));
-  assert.ok(read('EP01-merges-已移除.csv').includes(used));
+  assert.ok(read('EP01-merges-removed.csv').includes(used));
   ep.merges = [g]; assert.equal(build().status, 0); assert.ok(read('EP01-merges.csv').includes(used));
 });
 

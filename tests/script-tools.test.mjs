@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPTS = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts');
-const PROJECT = path.join(ROOT, 'skills', 'story-to-script', 'examples', '午夜當鋪_劇本');
+const PROJECT = path.join(ROOT, 'skills', 'story-to-script', 'examples', 'midnight-pawnshop-script');
 const LEGACY_SCRIPT = path.join(ROOT, 'skills', 'story-to-script', 'examples', 'EP01-script.md');
-const PERF = path.join(ROOT, 'skills', 'script-to-performance', 'examples', 'EP01-第2場-表演稿.md');
+const PERF = path.join(ROOT, 'skills', 'script-to-performance', 'examples', 'EP01-scene-2-performance.md');
 
 function tmp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'script-tools-'));
@@ -37,8 +37,8 @@ function checkProject(t, edit) {
   }, dir);
   return runNode('check_script.mjs', [dir]);
 }
-const GUIDE = '00_劇本說明.md';
-const ACT = '01_第一幕_開張.md';
+const GUIDE = '00_script-guide.md';
+const ACT = '01_act-1-opening.md';
 
 test('範例劇本專案通過劇本檢查', () => {
   const r = runNode('check_script.mjs', [PROJECT]);
@@ -49,7 +49,7 @@ test('範例劇本專案通過劇本檢查', () => {
 });
 
 for (const [name, edit, re] of [
-  ['沒有劇本說明', (e, dir) => fs.unlinkSync(path.join(dir, GUIDE)), /找不到 00_劇本說明/],
+  ['沒有劇本說明', (e, dir) => fs.unlinkSync(path.join(dir, GUIDE)), /找不到 00_script-guide\.md/],
   ['劇本說明缺故事核心', (e) => e(GUIDE, (s) => s.replace('## 故事核心', '## 故事')), /缺「## 故事核心」/],
   ['劇本說明缺角色速查', (e) => e(GUIDE, (s) => s.replace('## 角色速查', '## 人物')), /缺「## 角色速查」/],
   ['分幕檔沒有分集表', (e) => e(ACT, (s) => s.replace(/\| 集 \|[\s\S]*?\n\n---/, '---')), /沒有本幕分集表/],

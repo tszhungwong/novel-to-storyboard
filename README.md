@@ -43,6 +43,8 @@
 
 **自動檢查的 hook**：改了 `bible.json`、`EPxx.json`、`series.json` 或分集劇本，就自動跑一次檢查腳本，把錯誤與警告回給模型。它只檢查、不更新 `out/` 的產出，也不動 CSV 裡的手填紀錄。技能本身照樣會叫模型執行腳本，hook 只是保險。
 
+新專案的劇本用 `script/`，單集表演稿用 `storyboard/performance/EPxx-performance.md`，試片和送件紀錄可用 `storyboard/takes/` 與 `storyboard/submissions/`。重建 CSV 時有必要才在 `storyboard/out/backups/` 留備份。工作台附件搬移後，更新 `EPxx-workbench.json` 的相對路徑再重建。
+
 工作台附件 `EPxx-workbench.json` 走附件校驗。草稿用 `--partial` 另存到 `out/drafts/<集數>/`。新版製作清單的逐鏡影片在登記後須執行 `review-clip` 採用，才可交付或接續使用。見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
 
 ## 安裝

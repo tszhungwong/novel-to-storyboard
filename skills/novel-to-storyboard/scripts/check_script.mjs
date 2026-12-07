@@ -4,7 +4,7 @@
  *
  *   node check_script.mjs <專案資料夾或劇本檔>
  *
- * 專案資料夾裡要有 00_劇本說明.md，與 01_第一幕_xx.md 這類分幕檔（檔名以兩位數字開頭）。
+ * 劇本資料夾包含 00_script-guide.md 和 01_act-1-opening.md 這類分幕檔（以兩位數字加底線開頭）。
  *
  * 錯誤（必修）：沒有劇本說明、劇本說明缺必要段落（規格、故事核心、分幕、劇本格式、角色速查）、
  *               分幕檔沒有本幕分集表、寫了的集不在分集表裡、同一集寫了兩次、集裡沒有場、場號和集號對不上、場裡沒有畫面。
@@ -52,7 +52,9 @@ if (fs.statSync(dir).isFile()) {
 if (!fs.statSync(dir).isDirectory()) { console.error(`找不到可讀的劇本或資料夾：${dir}`); process.exit(2); }
 
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
-const guideName = files.find((f) => /^00_/.test(f) && /劇本說明/.test(f)) || files.find((f) => /^00_/.test(f));
+const guideName = files.find((f) => f === '00_script-guide.md') ||
+  files.find((f) => /^00_/.test(f) && /劇本說明/.test(f)) ||
+  files.find((f) => /^00_/.test(f));
 const actFiles = files.filter((f) => /^\d{2}_/.test(f) && !/^00_/.test(f));
 
 /** 讀出 markdown 的 ## 段落：{ 標題: [行] } */
@@ -86,7 +88,7 @@ function findTable(lines, test) {
 // ---------- 劇本說明 ----------
 const cast = new Set(['旁白']);
 if (!guideName) {
-  err('劇本說明', '找不到 00_劇本說明.md：先寫劇本說明（規格、故事核心、分幕、劇本格式、角色速查），再寫劇本');
+  err('劇本說明', '找不到 00_script-guide.md 或其他以 00_ 開頭的劇本說明。先寫劇本說明，再寫分幕劇本');
 } else {
   const text = fs.readFileSync(path.join(dir, guideName), 'utf8').replace(/^﻿/, '');
   const secs = sections(text);

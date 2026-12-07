@@ -89,8 +89,8 @@ function walk(dir) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
 }
-const backups = (p, prefix) => (fs.existsSync(path.join(p.files.out, '備份'))
-  ? fs.readdirSync(path.join(p.files.out, '備份')).filter((x) => new RegExp(`^${prefix}-\\d{8}-\\d{6}(-\\d{3})?\\.csv$`).test(x))
+const backups = (p, prefix) => (fs.existsSync(path.join(p.files.out, 'backups'))
+  ? fs.readdirSync(path.join(p.files.out, 'backups')).filter((x) => new RegExp(`^${prefix}-\\d{8}-\\d{6}(-\\d{3})?\\.csv$`).test(x))
   : []);
 
 // ---------- 基本：手填與自己加的欄位會搬回來 ----------
@@ -123,7 +123,7 @@ test('use_last_frame 改成 false：舊的尾幀欄位不留下，沒有紀錄�
   assert.ok(!rows[0].some((h) => h.startsWith('尾幀提示詞')), `不該留下尾幀欄：${rows[0].join(',')}`);
   assert.doesNotMatch(r.out, /保留自己加的欄位/);
   assert.equal(cellOf(rows, 'EP01-002', 'seed'), '111');
-  assert.ok(!fs.existsSync(p.csv('EP01-shots-已移除.csv')), '沒有手填紀錄的鏡頭不該被搬到已移除');
+  assert.ok(!fs.existsSync(p.csv('EP01-shots-removed.csv')), '沒有手填紀錄的鏡頭不該被搬到已移除');
 });
 
 test('提示詞語言從雙語改成中文：舊的（英文）欄位不留下', (t) => {
@@ -185,7 +185,7 @@ test('主檔寫不進去時，已移除檔不動，紀錄之後還能搬回來',
   const p = project(t);
   p.run();
   const file = p.csv('EP01-shots.csv');
-  const removed = p.csv('EP01-shots-已移除.csv');
+  const removed = p.csv('EP01-shots-removed.csv');
   setCell(file, 'EP01-008', 'seed', '888');
   const last = p.ep.shots.pop();
   p.save();
@@ -215,7 +215,7 @@ test('已移除檔寫不進去時，主檔也不更新', (t) => {
   const p = project(t);
   p.run();
   const file = p.csv('EP01-shots.csv');
-  const removed = p.csv('EP01-shots-已移除.csv');
+  const removed = p.csv('EP01-shots-removed.csv');
   setCell(file, 'EP01-007', 'seed', '777');
   setCell(file, 'EP01-008', 'seed', '888');
   p.ep.shots = p.ep.shots.filter((s) => s.id !== 'EP01-008');
@@ -231,7 +231,7 @@ test('已移除檔寫不進去時，主檔也不更新', (t) => {
   const before = fs.readFileSync(file, 'utf8');
   const r = p.run();
   assert.equal(r.code, 1);
-  assert.match(r.out, /EP01-shots-已移除\.csv/);
+  assert.match(r.out, /EP01-shots-removed\.csv/);
   assert.equal(fs.readFileSync(file, 'utf8'), before, '主檔不該被改');
   assert.equal(cellOf(readTable(file), 'EP01-007', 'seed'), '777');
 });
@@ -262,7 +262,7 @@ test('內容沒變不備份，也不會產生一樣的備份', (t) => {
 test('備份保留最近五份，另外保留前幾天各一份', (t) => {
   const p = project(t);
   p.run();
-  const dir = path.join(p.files.out, '備份');
+  const dir = path.join(p.files.out, 'backups');
   fs.mkdirSync(dir, { recursive: true });
   // 前三天各兩份舊格式（沒有毫秒）的備份
   for (const day of ['20261101', '20261102', '20261103']) {
@@ -293,7 +293,7 @@ test('assets.csv：提示詞語言從中文改成英文，定稿檔名跟著搬�
   const after = readTable(file);
   const hit = after.find((x) => x[0] === first[0] && x[col(after, '類型')] === first[col(rows, '類型')]);
   assert.equal(hit[col(after, '定稿檔名')], 'C01_final.png', r.out);
-  assert.ok(!fs.existsSync(p.csv('assets-已移除.csv')));
+  assert.ok(!fs.existsSync(p.csv('assets-removed.csv')));
 });
 
 // ---------- animatic ----------
@@ -319,7 +319,7 @@ test('EP02.json 的 episode 忘了改：報錯，而且不蓋掉 EP01 的產出'
   assert.match(r.stdout, /episode 寫的是 EP01，檔名卻是 EP02\.json/);
   assert.equal(fs.readFileSync(p.csv('EP01-shots.csv'), 'utf8'), before);
   assert.equal(fs.readFileSync(p.csv('EP01-storyboard.md'), 'utf8'), beforeMd);
-  assert.ok(!fs.existsSync(p.csv('EP01-shots-已移除.csv')));
+  assert.ok(!fs.existsSync(p.csv('EP01-shots-removed.csv')));
 });
 
 test('沒填 episode：檔名看得出集數時警告，照檔名寫', (t) => {
@@ -350,7 +350,29 @@ test('鏡號不是這一集開頭：警告', (t) => {
 
 // ---------- 第二輪：重新審查後找到的問題 ----------
 const rowsOf = (file, id) => readTable(file).filter((x) => x[0] === id);
-const removedRows = (p, id) => (fs.existsSync(p.csv('EP01-shots-已移除.csv')) ? rowsOf(p.csv('EP01-shots-已移除.csv'), id) : []);
+const removedRows = (p, id) => (fs.existsSync(p.csv('EP01-shots-removed.csv')) ? rowsOf(p.csv('EP01-shots-removed.csv'), id) : []);
+
+test('從舊版中文已移除檔回填手填紀錄', (t) => {
+  const p = project(t);
+  const shotId = 'EP01-008';
+  const active = p.csv('EP01-shots.csv');
+  const archived = p.csv('EP01-shots-removed.csv');
+  const legacy = p.csv('EP01-shots-已移除.csv');
+  p.run();
+  setCell(active, shotId, 'seed', '888');
+  const shot = p.ep.shots.pop();
+  p.save();
+  p.run();
+  fs.renameSync(archived, legacy);
+  p.ep.shots.push(shot);
+  p.save();
+  const result = p.run();
+  assert.equal(result.code, 0, result.out);
+  assert.equal(cellOf(readTable(active), shotId, 'seed'), '888');
+  assert.equal(rowsOf(active, shotId).length, 1);
+  assert.ok(!fs.existsSync(legacy) && !fs.existsSync(archived));
+});
+
 /** 模擬 Excel「另存成 Unicode 文字」：UTF-16、Tab 分隔，腳本讀不懂。 */
 const utf16 = (file) => {
   const text = readTable(file).map((r) => r.join('\t')).join('\r\n');
@@ -372,7 +394,7 @@ test('R1：使用者自己加的「參考圖路徑」「影片提示詞（改）
   p.ep.shots = p.ep.shots.filter((s) => s.id !== 'EP01-003');
   p.save();
   p.run();
-  assert.equal(cellOf(readTable(p.csv('EP01-shots-已移除.csv')), 'EP01-003', '參考圖路徑'), 'D:/refs/EP01-003.png');
+  assert.equal(cellOf(readTable(p.csv('EP01-shots-removed.csv')), 'EP01-003', '參考圖路徑'), 'D:/refs/EP01-003.png');
 });
 
 test('R1：animatic.csv 裡叫「參考圖」「影片提示詞」的欄是使用者的，要保留', (t) => {
@@ -395,13 +417,13 @@ test('R2：已移除檔刪不掉時，下次重跑不會變成兩列', (t) => {
   p.run();
   p.ep.shots.push(last);
   p.save();
-  const r = p.run({ fail: ['EP01-shots-已移除.csv'] });
+  const r = p.run({ fail: ['EP01-shots-removed.csv'] });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /刪不掉/);
   assert.equal(cellOf(readTable(p.csv('EP01-shots.csv')), 'EP01-008', 'seed'), '888');
   p.run();
   assert.equal(rowsOf(p.csv('EP01-shots.csv'), 'EP01-008').length, 1);
-  assert.ok(!fs.existsSync(p.csv('EP01-shots-已移除.csv')));
+  assert.ok(!fs.existsSync(p.csv('EP01-shots-removed.csv')));
 });
 
 test('R2：主檔寫到一半失敗，紀錄不丟、也不重複', (t) => {
@@ -412,7 +434,7 @@ test('R2：主檔寫到一半失敗，紀錄不丟、也不重複', (t) => {
   p.save();
   const r = p.run({ fail: ['EP01-shots.csv'] });
   assert.equal(r.code, 1);
-  assert.equal(cellOf(readTable(p.csv('EP01-shots-已移除.csv')), 'EP01-007', 'seed'), '777', '要離開主檔的紀錄要先進已移除檔');
+  assert.equal(cellOf(readTable(p.csv('EP01-shots-removed.csv')), 'EP01-007', 'seed'), '777', '要離開主檔的紀錄要先進已移除檔');
   const r2 = p.run();
   assert.equal(r2.code, 0, r2.out);
   assert.equal(rowsOf(p.csv('EP01-shots.csv'), 'EP01-007').length, 0);
@@ -446,15 +468,15 @@ test('R3：已移除檔讀不懂時不刪也不覆蓋，主檔也不更新', (t)
   const last = p.ep.shots.pop();
   p.save();
   p.run();
-  utf16(p.csv('EP01-shots-已移除.csv'));
-  const before = fs.readFileSync(p.csv('EP01-shots-已移除.csv'));
+  utf16(p.csv('EP01-shots-removed.csv'));
+  const before = fs.readFileSync(p.csv('EP01-shots-removed.csv'));
   const mainBefore = fs.readFileSync(p.csv('EP01-shots.csv'));
   p.ep.shots.push(last);
   p.save();
   const r = p.run();
   assert.equal(r.code, 1);
-  assert.match(r.out, /讀不懂 EP01-shots-已移除\.csv/);
-  assert.ok(fs.readFileSync(p.csv('EP01-shots-已移除.csv')).equals(before));
+  assert.match(r.out, /讀不懂 EP01-shots-removed\.csv/);
+  assert.ok(fs.readFileSync(p.csv('EP01-shots-removed.csv')).equals(before));
   assert.ok(fs.readFileSync(p.csv('EP01-shots.csv')).equals(mainBefore));
 });
 
@@ -488,7 +510,7 @@ test('R4：有手填紀錄卻備份不起來時不覆蓋', (t) => {
   p.run();
   const file = p.csv('EP01-shots.csv');
   setCell(file, 'EP01-002', 'seed', '222');
-  fs.writeFileSync(path.join(p.files.out, '備份'), '這是一個檔案，不是資料夾');
+  fs.writeFileSync(path.join(p.files.out, 'backups'), '這是一個檔案，不是資料夾');
   p.ep.shots[0].duration = 4;
   p.save();
   const before = fs.readFileSync(file);
@@ -532,7 +554,7 @@ test('R6：同一個資產有兩列紀錄，換了提示詞語言也一起跟過
   const r = p.run();
   const after = readTable(file).filter((x) => x[0] === id && x[kindCol] === kind).map((x) => x[name]);
   assert.deepEqual(after, ['v1.png', 'v2.png'], r.out);
-  assert.ok(!fs.existsSync(p.csv('assets-已移除.csv')));
+  assert.ok(!fs.existsSync(p.csv('assets-removed.csv')));
 });
 
 test('R7：EP01-2.json 寫 EP01-2、EP101.json 寫 S1E01，都不擋', (t) => {
@@ -578,7 +600,7 @@ test('R9：舊檔內容和最新一份備份一樣時，不再多一份備份', 
 
 // ---------- 第三輪（review-2026-12-02 H2、H3、M8）：手填紀錄不能在沒有提示的情況下消失 ----------
 const quote = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-const backupDir = (p) => path.join(p.files.out, '備份');
+const backupDir = (p) => path.join(p.files.out, 'backups');
 const backupNames = (p) => (fs.existsSync(backupDir(p)) ? fs.readdirSync(backupDir(p)) : []);
 /** 照原樣寫一份 CSV，EP01-002 的「備註」那一格換成 raw（不加引號）。 */
 function writeRawNote(file, raw, eol = '\r\n') {
@@ -623,7 +645,7 @@ test('H2a：換了設定、舊的提示詞欄不搬時，舊檔另外留一份�
   const r = p.run();
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /舊檔的「尾幀提示詞（拿首幀圖做圖像編輯）」這次不再產出/);
-  const kept = backupNames(p).filter((x) => /^EP01-shots-\d{8}-\d{6}-\d{3}-保留\.csv$/.test(x));
+  const kept = backupNames(p).filter((x) => /^EP01-shots-\d{8}-\d{6}-\d{3}-preserved\.csv$/.test(x));
   assert.equal(kept.length, 1, backupNames(p).join(','));
   assert.match(fs.readFileSync(path.join(backupDir(p), kept[0]), 'utf8'), /尾幀提示詞/);
   // 一般的備份清理不會動到它
@@ -731,7 +753,7 @@ test('已移除檔要改寫時先備份', (t) => {
   p.ep.shots = p.ep.shots.filter((s) => s.id !== 'EP01-007');
   p.save();
   p.run();
-  assert.ok(backupNames(p).some((x) => /^EP01-shots-已移除-\d{8}-\d{6}-\d{3}\.csv$/.test(x)), backupNames(p).join(','));
+  assert.ok(backupNames(p).some((x) => /^EP01-shots-removed-\d{8}-\d{6}-\d{3}\.csv$/.test(x)), backupNames(p).join(','));
   assert.equal(removedRows(p, 'EP01-007').length + removedRows(p, 'EP01-008').length, 2);
 });
 
@@ -748,7 +770,7 @@ test('H3：分鏡檔的 shots 空了：報錯，上一版的產出一個字都�
   assert.match(r.out, /分鏡檔裡沒有任何鏡頭/);
   assert.match(r.out, /這次沒有寫出任何檔案/);
   for (const [name, buf] of Object.entries(snap)) assert.ok(fs.readFileSync(path.join(p.files.out, name)).equals(buf), `${name} 被改了`);
-  assert.ok(!fs.existsSync(p.csv('EP01-shots-已移除.csv')));
+  assert.ok(!fs.existsSync(p.csv('EP01-shots-removed.csv')));
 });
 
 test('H3：參數順序反了，或第二個檔案也是設定檔、不是物件：不寫任何檔案', (t) => {
@@ -796,7 +818,7 @@ test('H3：檔名看不出集數時看鏡號：鏡號全是 EP02-、episode 卻�
   assert.equal(r.status, 1);
   assert.match(r.stdout, /\[錯誤\] 分鏡檔：episode 寫的是 EP01，鏡號卻全是 EP02- 開頭/);
   assert.ok(fs.readFileSync(p.csv('EP01-shots.csv')).equals(before));
-  assert.ok(!fs.existsSync(p.csv('EP01-shots-已移除.csv')));
+  assert.ok(!fs.existsSync(p.csv('EP01-shots-removed.csv')));
   // episode 和鏡號一致就照常寫
   fs.writeFileSync(draft, JSON.stringify({ ...p.ep, episode: 'EP02', shots }));
   const ok = spawnSync(process.execPath, [SCRIPT, p.files.bible, draft], { encoding: 'utf8' });
@@ -831,7 +853,7 @@ test('M8：在最前面插一個造型，原本造型的定稿檔名留在原處
   const row = after.find((x) => x[0] === 'C01-a');
   assert.equal(row[col(after, '類型')], '設定圖（由 C01-z 改）');
   assert.equal(row[col(after, '定稿檔名')], 'C01-a_final.png');
-  assert.ok(!fs.existsSync(p.csv('assets-已移除.csv')), r.out);
+  assert.ok(!fs.existsSync(p.csv('assets-removed.csv')), r.out);
 });
 
 test('M8：場景的 space 改了，不再「由 S01 改」，定稿檔名照樣留著', (t) => {
@@ -849,5 +871,5 @@ test('M8：場景的 space 改了，不再「由 S01 改」，定稿檔名照樣
   const after = readTable(file);
   assert.equal(cellOf(after, 'S02', '類型', '編號'), '場景定稿圖');
   assert.equal(cellOf(after, 'S02', '定稿檔名', '編號'), 'S02_final.png');
-  assert.ok(!fs.existsSync(p.csv('assets-已移除.csv')), r.out);
+  assert.ok(!fs.existsSync(p.csv('assets-removed.csv')), r.out);
 });

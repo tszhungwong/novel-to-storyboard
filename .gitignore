@@ -11,5 +11,7 @@ desktop.ini
 *.zip
 
 # 腳本重跑時的備份與對不上的紀錄（重跑範例時可能產生）
+backups/
+*-removed.csv
 備份/
 *-已移除.csv

@@ -12,6 +12,32 @@ const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.met
 const cli = path.join(skill, 'scripts/build_storyboard.mjs');
 const examples = path.join(skill, 'examples');
 
+test('工作台從 performance/ 讀表演稿，並支援舊版中文路徑', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-performance-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const file of ['bible.json', 'EP01.json']) fs.copyFileSync(path.join(examples, file), path.join(root, file));
+  const english = path.join(root, 'performance', 'EP01-performance.md');
+  const legacy = path.join(root, '表演稿', 'EP01-表演稿.md');
+  for (const file of [english, legacy]) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '# EP01 表演稿\n' + path.basename(file));
+  }
+  function performance() {
+    const run = spawnSync(process.execPath, [cli, 'bible.json', 'EP01.json', '--workbench'], { cwd: root, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const html = fs.readFileSync(path.join(root, 'out', 'EP01-workbench.html'), 'utf8');
+    const data = JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/.exec(html)[1]);
+    return data.docs.find((doc) => doc.id === 'performance');
+  }
+  const latest = performance();
+  assert.match(latest.text, /EP01-performance\.md/);
+  assert.equal(latest.url, '../performance/EP01-performance.md');
+  fs.unlinkSync(english);
+  const old = performance();
+  assert.match(old.text, /EP01-表演稿\.md/);
+  assert.equal(decodeURIComponent(old.url), '../表演稿/EP01-表演稿.md');
+});
+
 test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核對的驗收資料', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

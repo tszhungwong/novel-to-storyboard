@@ -25,7 +25,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 | `references/script-format.md` | 劇本的格式、場戲與台詞的寫法、每集的自查。寫第一集之前 |
 | `references/forms.md` | 短劇、漫劇、劇集、電影各自的結構與長度。確定形式之後 |
 | `../novel-to-storyboard/references/intake.md` | 要做成影片時一起問的參數（形式、媒材、工具、聲音） |
-| `examples/午夜當鋪_劇本/` | 範例專案：劇本說明與第一幕（分集表加第 1 集），照現在的格式寫 |
+| `examples/midnight-pawnshop-script/` | 《午夜當鋪》的劇本說明與第一幕（分集表加第 1 集） |
 | `examples/` 的其他檔 | 同一個故事的大綱、拆鏡專案用的分集表（`series.json`）與單集劇本檔（舊格式） |
 
 ## 什麼時候用
@@ -39,12 +39,12 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 ## 交付的檔案
 
-放在一個專案資料夾裡，例如 `午夜當鋪_劇本/`：
+新專案的劇本放在 `script/`，分鏡設定與分集表放在同層的 `storyboard/`。續寫時先查找專案已有的劇本資料夾和 `00_` 開頭的劇本說明。
 
 | 檔案 | 內容 |
 |---|---|
-| `00_劇本說明.md` | 規格、故事核心、分幕、每集的結構、劇本格式、世界規則與代價、固定視覺提示、進度節點、道具或能力表、伏筆表、角色速查 |
-| `01_第一幕_<幕名>.md`、`02_…` | 一幕一個檔：開頭是本幕的分集表，接著一集一集的劇本 |
+| `script/00_script-guide.md` | 規格、故事核心、分幕、每集的結構、劇本格式、世界規則與代價、固定視覺提示、進度節點、道具或能力表、伏筆表、角色速查 |
+| `script/01_act-1-opening.md`、`script/02_act-2-….md` | 一幕一個檔，檔名以兩位數字和底線開頭。先放本幕分集表，再接各集劇本。 |
 | `storyboard/series.json`、`storyboard/bible.json` | 只在要做成影片時才寫，見「要做成影片時」 |
 
 電影長片沒有集，分幕檔改成一幕一個檔、場次連續編號，見 `references/forms.md`。
@@ -74,7 +74,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 ### 2. 劇本說明
 
-照 `references/architecture.md` 的「劇本說明範本」寫 `00_劇本說明.md`。它是之後每一集的依據，後面幾十集都建立在它上面，所以**寫完停一次**，請使用者確認再寫劇本。使用者說了「直接寫完」「一次做完」，或在同一個要求裡就要了劇本，就不停，照建議值繼續。
+照 `references/architecture.md` 的「劇本說明範本」寫 `00_script-guide.md`。它是之後每一集的依據，後面幾十集都建立在它上面，所以**寫完停一次**，請使用者確認再寫劇本。使用者說了「直接寫完」「一次做完」，或在同一個要求裡就要了劇本，就不停，照建議值繼續。
 
 在對話裡給：一句話劇情、分幕（每幕集數與結尾的轉折）、主要角色一句話、世界規則與代價、結局方向，以及自己決定、待確認的地方。完整的內容在檔案裡，不用整份貼出。
 
@@ -128,12 +128,12 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 劇本寫好的集數，可以直接交給拆鏡：
 
 1. 每集用 [script-to-treatment](../script-to-treatment/SKILL.md) 定下導演闡述，將它與定稿劇本交給 `script-to-performance` 寫表演稿，再由 `novel-to-storyboard` 拆鏡。
-2. 要一路做成分鏡的專案，在 `storyboard/series.json` 寫分集表：`source_type` 填 `劇本`，每一集的 `source` 寫「`01_第一幕_開張.md` 第 1 集」，鉤子、爽點、卡點照分集表。欄位見 `../novel-to-storyboard/references/fields-bible.md` 的「series.json」；寫完執行 `node ../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/bible.json storyboard/series.json` 檢查。
+2. 要一路做成分鏡的專案，在 `storyboard/series.json` 寫分集表。`source_type` 填 `劇本`，每一集的 `source` 註明實際檔案與集數，例如「`script/01_act-1-opening.md` 第 1 集」，鉤子、爽點、卡點照分集表。欄位見 `../novel-to-storyboard/references/fields-bible.md` 的「series.json」。寫完執行 `node ../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/bible.json storyboard/series.json` 檢查。
 3. 角色外貌、聲線、場景在 `bible.json` 由 `novel-to-storyboard` 寫；劇本說明的角色速查與固定視覺提示是它的來源，外貌寫得越具體，設定檔越少暫定。
 
 ## 接著寫、修改
 
-**接著寫**：先讀 `00_劇本說明.md`、最後一個分幕檔的分集表與最後一集，從還沒寫的下一集開始。上一集的卡點就是下一集的鉤子，跨集的狀態（進度節點、傷勢、道具）照劇本說明與上一集的結尾。
+**接著寫**。先讀現有劇本說明（新專案為 `00_script-guide.md`）、最後一個分幕檔的分集表與最後一集，從還沒寫的下一集開始。上一集的卡點就是下一集的鉤子，跨集的狀態（進度節點、傷勢、道具）照劇本說明與上一集的結尾。
 
 **修改**：改情節或角色時先改劇本說明，再改受影響的集數；只改劇本、不改劇本說明，下一次接著寫就會照舊的架構寫回去。已經做了分鏡的集數，台詞改了要告訴使用者那幾集要重拆。
 

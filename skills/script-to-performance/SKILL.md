@@ -16,7 +16,7 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 | 要讀的 | 什麼時候 |
 |---|---|
 | `references/performance-craft.md` | 表演的工具：想要與手段、潛台詞、反應的層次、地位、道具、停頓、喜劇節奏、資訊順序、光與聲音。寫第一份表演稿之前 |
-| `examples/EP01-第2場-表演稿.md` | 範例：《午夜當鋪》第 1 集第 2 場（劇本在 `../story-to-script/examples/EP01-script.md`） |
+| `examples/EP01-scene-2-performance.md` | 範例：《午夜當鋪》第 1 集第 2 場（劇本在 `../story-to-script/examples/EP01-script.md`） |
 | `../novel-to-storyboard/references/prompt-writing.md` 的「情緒對照表」 | 把情緒寫成看得見的眉、眼、嘴、呼吸 |
 | `../novel-to-storyboard/references/creatures-and-effects.md` 的「表情與表演」 | 有動物、器物、異獸這類非人角色時 |
 
@@ -89,7 +89,7 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 
 ### 6. 交付
 
-寫在專案資料夾的 `表演稿/` 裡：一集寫成 `表演稿/EP01-表演稿.md`，只做一場時寫成 `表演稿/EP01-第3場-表演稿.md`（分幕劇本的「1-3」就是第 1 集第 3 場）。格式照下面的範本。
+隨分鏡製作時用 `storyboard/performance/`，單獨交付時可用 `performance/`。單集檔名為 `EP01-performance.md`，單場用 `EP01-scene-3-performance.md`。先找同集已有的表演稿，包括舊專案的 `表演稿/EP01-表演稿.md`，避免寫出重複版本。格式照下面的範本。
 
 在對話裡依序給：
 
@@ -104,7 +104,7 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 ```markdown
 # EP01 表演稿
 
-原文：`01_第一幕_開張.md` 第 1 集（只做一場時寫「第 1 集 1-3」）。情節與台詞一字不改，只補表演、節奏、聲音與光。依據：劇本說明、`storyboard/bible.json`（沒有就寫「沒有設定檔」）。
+原文：`01_act-1-opening.md` 第 1 集（只做一場時寫「第 1 集 1-3」）。情節與台詞一字不改，只補表演、節奏、聲音與光。依據：劇本說明、`storyboard/bible.json`（沒有就寫「沒有設定檔」）。
 
 ## 第 1-2 場　{地點}
 

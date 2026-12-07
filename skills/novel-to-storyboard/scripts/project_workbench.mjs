@@ -112,7 +112,8 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn) {
   const labels = {
     script: ['劇本', [episode + '-script.md']],
     treatment: ['導演闡述', [path.join(outDir, episode + '-director-treatment.md'), path.join(folder, episode + '-director-treatment.md')].map((file) => path.resolve(file))],
-    performance: ['表演稿', [path.join('表演稿', episode + '-表演稿.md'), episode + '-performance.md']],
+    performance: ['表演稿', [path.join('performance', episode + '-performance.md'), episode + '-performance.md',
+      path.join('表演稿', episode + '-表演稿.md')]],
   };
   const docs = Object.entries(labels).map(([id, [label, defaults]]) => {
     const entry = documents[id] ?? defaults.find((candidate) => fs.statSync(path.resolve(folder, candidate), { throwIfNoEntry: false })?.isFile());
