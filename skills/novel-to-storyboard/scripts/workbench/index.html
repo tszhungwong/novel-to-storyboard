@@ -8,20 +8,24 @@
 <style><!-- STYLES --></style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">跳到工作內容</a>
 <header class="masthead">
-  <div class="brand"><i class="film" aria-hidden="true"></i>小說轉分鏡</div>
-  <div id="project" class="project"></div>
+  <div class="mast-identity">
+    <span class="brand"><i class="film" aria-hidden="true"></i>小說轉分鏡</span>
+    <strong id="project" class="project"></strong>
+  </div>
   <span id="episode" class="episode mono"></span>
-  <a class="button open-export" id="storyboard-link">開啟分鏡表 ↗</a>
+  <a class="button open-export" id="storyboard-link">分鏡表 ↗</a>
 </header>
 <nav class="main-nav" aria-label="專案內容">
+  <button type="button" data-view="shots" aria-current="page">分鏡與驗收</button>
+  <button type="button" data-view="asset-library">資產素材</button>
   <button type="button" data-view="overview">專案總覽</button>
   <button type="button" data-view="script">劇本</button>
   <button type="button" data-view="treatment">導演闡述</button>
   <button type="button" data-view="performance">表演稿</button>
-  <button type="button" data-view="shots" aria-current="page">分鏡與驗收</button>
 </nav>
-<main>
+<main id="main-content" tabindex="-1">
   <div class="workspace" id="workspace">
     <aside class="panel queue" aria-labelledby="shots-heading">
       <div class="queue-head"><h2 id="shots-heading">鏡頭</h2><span class="mono muted" id="shot-count"></span></div>
@@ -32,7 +36,7 @@
     <div class="monitor-column">
       <section class="panel monitor" aria-labelledby="shot-heading">
         <div class="monitor-head">
-          <h1 id="shot-heading"></h1>
+          <h1 id="shot-heading" tabindex="-1"></h1>
           <div class="take-controls"><span class="tag" id="take-status"></span><select id="take" aria-label="選擇試片" hidden></select></div>
         </div>
         <div class="screen" id="screen">
@@ -43,6 +47,7 @@
           <div id="shot-meta" class="muted"></div>
           <div class="transport-buttons"><button type="button" id="previous" title="上一鏡" aria-label="上一鏡">‹</button><button type="button" id="next" title="下一鏡" aria-label="下一鏡">›</button></div>
         </div>
+        <div id="frame-shortcuts" class="frame-links" aria-label="對應素材"></div>
       </section>
       <section class="panel timeline" aria-labelledby="timeline-heading">
         <div class="timeline-head"><h2 id="timeline-heading">聲畫驗收</h2><output id="timecode" class="mono">00:00.00</output></div>

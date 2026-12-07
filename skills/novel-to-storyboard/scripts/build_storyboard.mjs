@@ -4379,7 +4379,10 @@ for (const g of new Map(citationGaps.map((x) => [x.id + x.msg, x])).values()) er
 citationGaps.length = 0;
 let workbenchInput;
 if (workbench && !issues.some((x) => x.level === '錯誤')) {
-  try { workbenchInput = loadWorkbench(second, EP_ID, shots, outDir, (context, message) => warn(EP_ID + ' 工作台 ' + context, message)); }
+  try {
+    workbenchInput = loadWorkbench(second, EP_ID, shots, outDir,
+      (context, message) => warn(EP_ID + ' 工作台 ' + context, message), preparedMergedPlan.tasks);
+  }
   catch (e) { err(EP_ID + ' 工作台', e.message); }
 }
 
@@ -6017,9 +6020,15 @@ if (ep && !epBlocked) {
       const plan = preparedMergedPlan || productionPlan(epId, focusOf, postNote);
       if (planPath) writeProductionPlan(plan);
       if (workbench) {
+        const assetNames = new Map([
+          ...charList.flatMap(({ c, vs }) => [[c.id, c.name], ...vs.map((v) => [v.id, c.name])]),
+          ...[...scenes, ...propDefs, ...fxDefs].map(([id, item]) => [id, item.name]),
+          ...[...setups.values()].map((setup) => [setup.id, setup.name || scenes.get(setup.scene)?.name]),
+        ]);
         written.push(renderWorkbench({
           outDir, episode: epId, project: P, shots, scenes: [...scenes.values()], sourceTitle: ep.source_title,
-          input: workbenchInput, issues, plan,
+          input: workbenchInput, issues, plan, assetNames,
+          projectDir: path.resolve(path.dirname(files[0]), episodeLayout ? '../..' : '.'),
         }));
       }
     } catch (e) {

@@ -2,6 +2,7 @@
 
 const data = JSON.parse(document.getElementById('data').textContent);
 const get = (id) => document.getElementById(id);
+const libraryById = new Map(data.library.map((asset) => [asset.id, asset]));
 const clip = get('clip');
 const seek = get('seek');
 const detail = get('detail');
@@ -98,6 +99,7 @@ function showShot() {
   if (!shot) return;
   get('shot-heading').textContent = shot.id + ' ' + shot.title;
   get('shot-meta').textContent = [shot.sceneName, shot.size, shot.angle, shot.camera, shot.duration + ' 秒成片'].filter(Boolean).join(' · ');
+  get('frame-shortcuts').replaceChildren(...frameAssetLinks(shot));
   const index = data.shots.indexOf(shot);
   get('previous').disabled = index <= 0;
   get('next').disabled = index >= data.shots.length - 1;
@@ -118,7 +120,7 @@ function showTake() {
   status.textContent = status.dataset.state = take ? (take.clip ? take.status : '待補試片') : '待製作';
   const empty = get('no-clip');
   empty.querySelector('b').textContent = take ? '找不到這條試片' : '這鏡目前沒有影片';
-  empty.querySelector('p').textContent = take ? '請確認工作台附件的位置。' : '可在鏡頭詳情查看提示詞、首尾幀設計及驗收要求。';
+  empty.querySelector('p').textContent = take ? '請確認工作台附件的位置。' : '可先查看素材與提示詞。';
   clip.hidden = !take?.clip;
   empty.hidden = !!take?.clip;
   if (take?.clip) {
@@ -153,7 +155,7 @@ function paintWave() {
   const peaks = take?.waveform || [];
   const scale = Math.max(.03, ...peaks);
   if (peaks.length) {
-    context.strokeStyle = '#625678';
+    context.strokeStyle = '#577a7d';
     context.lineWidth = 1;
     context.beginPath();
     context.moveTo(0, midpoint);
@@ -162,7 +164,7 @@ function paintWave() {
     peaks.forEach((peak, index) => {
       const x = (index + .5) / peaks.length * width;
       const y = Math.max(1, peak / scale * midpoint * .88);
-      context.strokeStyle = x / width <= state.time / clipDuration() ? '#ecddff' : '#aa94de';
+      context.strokeStyle = x / width <= state.time / clipDuration() ? '#d1f4e8' : '#74b2a9';
       context.lineWidth = Math.max(1, width / peaks.length * .72);
       context.beginPath();
       context.moveTo(x, midpoint - y);
@@ -175,7 +177,7 @@ function paintWave() {
     for (const event of take?.audit?.events || []) {
       if (!Number.isFinite(event.observed)) continue;
       const x = Math.max(2, Math.min(width - 2, width * event.observed / duration));
-      context.fillStyle = event.audio ? '#e7a86c' : '#bca6ea';
+      context.fillStyle = event.audio ? '#e7a86c' : '#9fdccb';
       context.fillRect(x, height - 8, 2, 8);
     }
     const playhead = Math.max(2, Math.min(width - 2, width * state.time / duration));
@@ -223,11 +225,17 @@ function listItems(parent, items) {
 function references(parent, inputs) {
   if (!inputs?.length) return;
   parent.append(el('h3', '生成用素材'));
-  listItems(parent, inputs.map((input) => [bibliography[input.role] || input.role, input.label, value(input.use),
-    value(input.ignore) ? '排除 ' + value(input.ignore) : ''].filter(Boolean).join(' · ')));
+  const list = el('ul');
+  for (const input of inputs) {
+    const item = el('li', (bibliography[input.role] || input.role) + ' · ');
+    item.append(libraryById.has(input.id) ? assetLink(input.id, input.label) : input.label);
+    for (const note of [value(input.use), value(input.ignore) && '排除 ' + value(input.ignore)].filter(Boolean)) item.append(' · ' + note);
+    list.append(item);
+  }
+  parent.append(list);
 }
 
-async function copyPrompt(text, origin) {
+async function copyPrompt(text, origin, promptText) {
   const field = el('textarea');
   field.value = text;
   field.className = 'sr-only';
@@ -246,15 +254,15 @@ async function copyPrompt(text, origin) {
   }
   if (copied) { notify('已複製提示詞'); return; }
   const range = document.createRange();
-  range.selectNodeContents(get('prompt-text'));
+  range.selectNodeContents(promptText);
   window.getSelection().removeAllRanges();
   window.getSelection().addRange(range);
   notify('已選取提示詞，按 Ctrl+C 複製');
 }
 
 function appendPrompt(toolbar, prompt, fallback, metadata) {
-  if (prompt) toolbar.append(button('複製提示詞', (event) => copyPrompt(prompt, event.currentTarget), 'primary'));
   const text = el('pre', prompt || fallback, 'prompt-text');
+  if (prompt) toolbar.append(button('複製提示詞', (event) => copyPrompt(prompt, event.currentTarget, text), 'primary'));
   text.tabIndex = 0;
   text.id = 'prompt-text';
   detail.append(toolbar);
@@ -348,6 +356,7 @@ function showPrompt() {
   }
   const missing = take && !take.submission ? el('p', '這版試片的送件紀錄待補', 'pending') : null;
   appendPrompt(toolbar, value(task.prompts), task.instructions || '此項沿用既有素材。', missing);
+  if (libraryById.has(task.id)) detail.append(assetLink(task.id, '查看對應素材'));
   if (value(task.negatives)) detail.append(el('h3', '負面提示詞'), el('pre', value(task.negatives), 'prompt-text'));
   references(detail, task.inputs);
   if (state.shot.line) detail.append(el('h3', '原台詞'), el('p', state.shot.line));
@@ -372,11 +381,21 @@ function showAssets() {
   }
   if (photos.childElementCount) detail.append(el('h3', '試片附圖'), photos);
   if (!take && !photos.childElementCount) detail.append(el('p', '目前沒有掛載試片素材。', 'muted'));
+  const frames = frameAssetLinks(state.shot);
+  if (frames.length) {
+    const links = el('div', null, 'frame-links');
+    links.append(...frames);
+    detail.append(links);
+  }
   for (const [label, text] of [['首幀設計', state.shot.startFrame], ['尾幀狀態', state.shot.endFrame], ['後製', state.shot.post]]) {
     if (text) detail.append(el('h3', label), el('p', text));
   }
   const task = state.shot.prompts.find((entry) => entry.label === '影片')?.task;
   references(detail, task?.inputs);
+}
+
+function frameAssetLinks(shot) {
+  return shot.frameAssets.map(({ label, id }) => assetLink(id, '查看' + label + '素材', 'button'));
 }
 
 const noteKey = 'workbench-notes:' + location.pathname;
@@ -480,7 +499,7 @@ function showOverview(article) {
   const takes = data.shots.flatMap((shot) => shot.takes).filter((take) => take.clip);
   const scenes = new Set(data.shots.map((shot) => shot.scene).filter(Boolean));
   for (const [label, value] of [['場景', scenes.size], ['鏡頭', data.shots.length], ['成片秒數', data.duration],
-    ['畫面比例', data.aspect], ['已掛載影片', takes.length]]) {
+    ['畫面比例', data.aspect], ['已掛載影片', takes.length], ['素材條目', data.library.length]]) {
     const metric = el('div');
     metric.append(el('dt', label), el('dd', String(value), 'mono'));
     stats.append(metric);
@@ -528,6 +547,7 @@ function selectView(view) {
   clip.pause();
   article.replaceChildren();
   if (view === 'overview') showOverview(article);
+  else if (view === 'asset-library') showAssetLibrary(article);
   else showDocument(article, data.docs.find((doc) => doc.id === view));
   window.scrollTo(0, 0);
 }
@@ -568,3 +588,7 @@ showList();
 showShot();
 const activeRow = shotList.querySelector('[aria-current]');
 if (activeRow) shotList.scrollTop = Math.max(0, activeRow.offsetTop - shotList.offsetTop - shotList.clientHeight * .5);
+if (location.hash.startsWith('#asset=')) {
+  try { revealAsset(decodeURIComponent(location.hash.slice(7))); }
+  catch (error) { if (!(error instanceof URIError)) throw error; }
+}

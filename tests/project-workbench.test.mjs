@@ -76,9 +76,14 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   const first = build('--workbench', '--production-plan', planFile);
   assert.equal(first.status, 0, first.stdout + first.stderr);
   assert.ok(fs.existsSync(page));
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  const firstFrame = plan.shots[0].firstFrame;
+  fs.writeFileSync(path.join(review, 'first.png'), Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=', 'base64'));
   fs.writeFileSync(manifest, JSON.stringify({
     openShot: 'EP01-001',
     documents: { script: { file: '劇本.md', heading: '# 第一集' } },
+    assets: { [firstFrame]: 'review take/first.png' },
     shots: { 'EP01-001': { takes: [{ id: 'a', label: '試片 01', clip: 'review take/take.mp4', audit: 'review take/audit.json' }] } },
   }));
   const auto = build();
@@ -88,9 +93,14 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   const data = JSON.parse(encoded);
   assert.match(data.docs[0].text, /<\/script>/);
   assert.doesNotMatch(data.docs[0].text, /其他內容/);
-  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   assert.deepEqual(data.shots.map((shot) => shot.id), plan.shots.map((shot) => shot.id));
   assert.deepEqual(data.shots[0].prompts[0].task.prompts, plan.tasks.find((task) => task.id === plan.shots[0].video).prompts);
+  const imageTasks = plan.tasks.filter(({ stage, media }) =>
+    ['asset', 'setup', 'first_frame', 'last_frame'].includes(stage) && (!media || media === 'image'));
+  assert.deepEqual(data.library.map(({ id, prompts }) => [id, prompts]), imageTasks.map(({ id, prompts }) => [id, prompts]));
+  assert.deepEqual(data.shots[0].frameAssets[0], { label: '首幀', id: firstFrame });
+  assert.equal(data.library.find(({ id }) => id === firstFrame).image, '../review%20take/first.png');
+  assert.match(html, /data-view="asset-library">資產素材/);
   assert.equal(data.shots[0].takes[0].clip, '../review%20take/take.mp4');
   assert.equal(data.shots[0].takes[0].status, '試片');
   assert.equal(data.shots[0].takes[0].audit.events[0].observed, .3);
@@ -138,10 +148,12 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.equal(build('--check-only', '--workbench').status, 1);
 
   fs.unlinkSync(clip);
+  fs.unlinkSync(path.join(review, 'first.png'));
   fs.unlinkSync(path.join(root, '劇本.md'));
   const missing = build();
   assert.equal(missing.status, 0, missing.stdout + missing.stderr);
   assert.match(missing.stdout, /找不到工作台附件 review take\/take\.mp4/);
+  assert.match(missing.stdout, /找不到工作台附件 review take\/first\.png/);
   assert.match(missing.stdout, /找不到工作台附件 劇本\.md/);
   assert.ok(fs.existsSync(path.join(root, 'out/EP01-storyboard.md')));
   const updated = JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/.exec(fs.readFileSync(page, 'utf8'))[1]);
@@ -149,6 +161,7 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.equal(updated.shots[0].takes[0].clip, null);
   assert.equal(updated.shots[0].takes[0].audit, null);
   assert.deepEqual(updated.shots[0].takes[0].missing, ['影片']);
+  assert.equal(updated.library.find(({ id }) => id === firstFrame).image, null);
 });
 
 test('工作台依試片保留實送提示詞、模型及掛圖次序，拒用其他影片的送件紀錄', (t) => {

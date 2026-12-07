@@ -90,11 +90,14 @@ export function readWorkbenchConfiguration(episodeFile, episode) {
   return fs.existsSync(manifest) ? readJson(manifest) : {};
 }
 
-export function loadWorkbench(episodeFile, episode, shots, outDir, warn) {
+const assetStages = new Set(['asset', 'setup', 'first_frame', 'last_frame']);
+const isImageAsset = (task) => assetStages.has(task.stage) && (!task.media || task.media === 'image');
+
+export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks = []) {
   const manifest = workbenchManifest(episodeFile, episode);
   const folder = path.dirname(manifest);
   const configuration = readWorkbenchConfiguration(episodeFile, episode);
-  const { title, openShot, documents = {}, shots: attachmentMap = {} } = configuration;
+  const { title, openShot, documents = {}, shots: attachmentMap = {}, assets = {} } = configuration;
   const ids = new Set(shots.map((shot) => shot.id));
   for (const id of [...Object.keys(attachmentMap), ...(openShot ? [openShot] : [])]) {
     if (!ids.has(id)) throw new Error('工作台找不到鏡號 ' + id);
@@ -109,6 +112,13 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn) {
       return null;
     }
     return file;
+  }
+  const imageIds = new Set(tasks.filter(isImageAsset).map((task) => task.id));
+  const assetFiles = new Map();
+  for (const [id, value] of Object.entries(assets)) {
+    if (!imageIds.has(id)) throw new Error('工作台找不到圖片素材 ' + id);
+    const file = resolveFile(value, 'image', id);
+    assetFiles.set(id, file ? localUrl(outDir, file) : null);
   }
   const labels = {
     script: ['劇本', [episode + '-script.md']],
@@ -202,10 +212,10 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn) {
     });
     return [id, { title: entry.title, takes }];
   }));
-  return { title, openShot, docs, attachments };
+  return { title, openShot, docs, attachments, assetFiles };
 }
 
-export function renderWorkbench({ outDir, episode, project, shots, scenes, sourceTitle, plan, input, issues }) {
+export function renderWorkbench({ outDir, episode, project, shots, scenes, sourceTitle, plan, input, issues, assetNames, projectDir }) {
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
   const source = new Map(shots.map((shot) => [shot.id, shot]));
   const sceneNames = new Map(scenes.map((scene) => [scene.id, scene.name]));
@@ -214,12 +224,25 @@ export function renderWorkbench({ outDir, episode, project, shots, scenes, sourc
     const task = tasks.get(id);
     if (!task) return null;
     return {
-      label: task.label, duration: task.duration, prompts: task.prompts, negatives: task.negativePrompts,
+      id: task.id, label: task.label, duration: task.duration, prompts: task.prompts, negatives: task.negativePrompts,
       instructions: task.instructions, inputs: [...task.inputs, ...(task.optionalReferences || [])].map((item) => ({
-        role: item.role, label: tasks.get(item.taskId)?.label ?? item.taskId, use: item.use, ignore: item.ignore,
+        id: item.taskId, role: item.role, label: tasks.get(item.taskId)?.label ?? item.taskId, use: item.use, ignore: item.ignore,
       })),
     };
   };
+  const library = plan.tasks.filter(isImageAsset).map((task) => {
+    const raw = source.get(task.shotId);
+    const file = task.sourceFile && media.image.test(task.sourceFile) ? path.resolve(projectDir, task.sourceFile) : null;
+    const image = input.assetFiles.has(task.id) ? input.assetFiles.get(task.id)
+      : file && fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? localUrl(outDir, file) : null;
+    return {
+      ...describeTask(task.id), stage: task.stage, kind: task.kind, aspect: task.aspect, shot: task.shotId, image,
+      name: value(assetNames.get(task.label.split(' ')[0])),
+      design: value(task.stage === 'first_frame' ? raw?.frame : raw?.end),
+      ...(task.color ? { color: task.color } : {}),
+    };
+  });
+  const lastFrames = new Map(library.filter((asset) => asset.kind === 'extract_last_frame').map((asset) => [asset.shot, asset.id]));
   let time = 0;
   const entries = plan.shots.map((shot) => {
     const raw = source.get(shot.id);
@@ -233,6 +256,11 @@ export function renderWorkbench({ outDir, episode, project, shots, scenes, sourc
       angle: value(raw.angle), size: value(raw.size), camera: value(raw.camera), action: value(raw.action),
       line: value(raw.line?.text), startFrame: value(raw.frame), endFrame: value(raw.end),
       post: shot.post, acceptance: shot.acceptance, review: shot.takeReview ?? null,
+      frameAssets: [
+        { label: '首幀', id: shot.firstFrame },
+        { label: '尾幀', id: shot.tailFrame },
+        { label: '影片末幀', id: lastFrames.get(shot.id) },
+      ].filter(({ id }) => tasks.has(id)),
       takes: attachment?.takes ?? [], prompts: [
         { label: '影片', task: describeTask(shot.video) },
         { label: '首幀', task: describeTask(shot.firstFrame) },
@@ -243,7 +271,7 @@ export function renderWorkbench({ outDir, episode, project, shots, scenes, sourc
   });
   const payload = {
     title: input.title || value(project.title) || '小說轉分鏡', episode, sourceTitle, duration: time,
-    aspect: plan.aspect, languages: plan.languages, shots: entries, docs: input.docs, issues,
+    aspect: plan.aspect, languages: plan.languages, shots: entries, docs: input.docs, issues, library,
     openShot: input.openShot ?? entries.find((entry) => entry.takes.length)?.id ?? entries[0]?.id,
     exports: [['分鏡表', '-storyboard.md'], ['逐鏡表', '-shots.csv'], ['粗剪時間線', '-animatic.csv'], ['臨時字幕', '.srt']]
       .map(([label, suffix]) => ({ label, url: encodeURIComponent(episode + suffix) })),
@@ -251,7 +279,7 @@ export function renderWorkbench({ outDir, episode, project, shots, scenes, sourc
   const readTemplate = (name) => fs.readFileSync(new URL('./workbench/' + name, import.meta.url), 'utf8');
   const inserts = {
     STYLES: readTemplate('workbench.css'),
-    SCRIPT: readTemplate('workbench.js') + '\n' + readTemplate('document-reader.js'),
+    SCRIPT: ['workbench.js', 'document-reader.js', 'asset-library.js'].map(readTemplate).join('\n'),
     DATA: JSON.stringify(payload).replace(/</g, '\\u003c'),
   };
   const html = readTemplate('index.html').replace(/<!-- (STYLES|SCRIPT|DATA) -->/g, (_, key) => inserts[key]);
