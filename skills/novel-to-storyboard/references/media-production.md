@@ -19,7 +19,20 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 2. 讀取 `next`，按 `inputs` 的順序與用途傳入檔案，在 `task.prompts` 選模型適用的語言，保留畫幅、動作與聲音要求。依生成服務的欄位區分純參考、起始幀和結束幀。若要附加可選圖，從 `next.optionalReferences` 選已有實圖、服務支援的項目，每張在下步加一次 `--use-ref "候選任務ID"`。未選的候選圖可留空。
 3. `solid_frame` 依下表本機渲染。模型任務下單前執行 `start 任務ID signature`，簽章取自剛讀到的 `next`。圖片任務按回傳的 `imageRequest.prompt` 和 `imageRequest.attachments` 送件。改寫圖片提示詞或調整附件時，先用 `--image-request` 交回實際請求校驗。影片任務依原順序附上必需素材及回傳的 `adoptedReferences`。保存回傳的 `attemptId`，把它與本次請求和服務回報一起保存。素材內容和任務配方的變化仍依既有重用規則處理。
 4. 服務受理後執行 `submitted 任務ID 服務任務ID --attempt 嘗試ID`。重新開啟後，對 `submitted` 以原服務任務 ID 查詢，對 `started` 先向服務核對有無受理。已受理但暫時無法下載時保留原 ID。服務確認失敗後執行 `failed 任務ID "原因" --attempt 嘗試ID`，可重試時才執行 `retry 任務ID --attempt 嘗試ID` 並重新讀取 `next`。新一次 `start` 有自己的嘗試 ID，各次回報一律使用原送件時保存的 ID。
-5. 下載媒體並對照該鏡 `acceptance` 驗收後，執行 `finish 任務ID 本機檔案 --attempt 嘗試ID`。本機渲染可以從 `start` 直接 `finish`。同次嘗試可重送同一完工回報。每次更新後再讀 `next`，只有 `complete: true` 且畫面、鏡長與聲音符合委託，才交付該範圍。
+5. 下載媒體並執行 `finish 任務ID 本機檔案 --attempt 嘗試ID`。本機渲染可以從 `start` 直接 `finish`。同次嘗試可重送同一完工回報。新版清單的逐鏡影片會接著進入待內容驗收，見下節。每次更新後再讀 `next`，只有 `complete: true` 且畫面、鏡長與聲音符合委託，才交付該範圍。
+
+### 逐鏡影片登記和採用
+
+新版製作清單的 `clipAcceptance` 啟用逐鏡驗收。舊清單中本來帶有 `takeReview` 的鏡頭也適用。影片用 `bind` 或 `finish` 登記時，腳本會解碼並檢查畫幅、可用片長與需要的原生音軌。登記後，`next` 提供 `needs_clip_review`、檔案位置、技術檢查結果和 `clipReviewSignature`。此時影片可以觀看，通過內容驗收後才會供交付、剪輯或下一鏡抽末幀使用。
+
+對照 `acceptance` 看完試片後，用下列命令採用或退回。啟用 `take_review` 的鏡頭採用時必須提供通過的驗收單，並核對該份清單和試片的摘要，以及實測時間與順序。退回請留原因，再用同一鏡號重出或重新登記另一條試片。已啟用逐鏡聲畫驗收的鏡頭改走逐鏡製作，其他合併組仍沿用切點驗收。
+
+```text
+node run_production.mjs EP01-production.json review-clip EP01-022:video <clipReviewSignature> accept --audit review/022/audit.json --shots EP01-022
+node run_production.mjs EP01-production.json review-clip EP01-022:video <clipReviewSignature> reject "首句未完就抬手" --shots EP01-022
+```
+
+未設定 `take_review` 的鏡頭可直接用 `review-clip … accept` 記錄人工採用。已驗收的影片如果另存成剪輯檔，重新 `bind` 登記並核對該剪輯版本。
 
 | 任務 | 主技能使用的能力 |
 |---|---|

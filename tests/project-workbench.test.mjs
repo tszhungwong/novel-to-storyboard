@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import vm from 'node:vm';
 
 const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
 const cli = path.join(skill, 'scripts/build_storyboard.mjs');
@@ -55,10 +56,56 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.equal(data.shots[0].takes[0].status, '試片');
   assert.equal(data.shots[0].takes[0].audit.events[0].observed, .3);
 
+  const code = fs.readFileSync(path.join(skill, 'scripts/workbench/workbench.js'), 'utf8');
+  const labels = /const reviewLabels = \{[\s\S]*?\};/.exec(code)[0];
+  const view = code.slice(code.indexOf('function showReview()'), code.indexOf('function showDetail()'));
+  const renderStatus = (status, eventStatus) => {
+    const rendered = [];
+    const element = (tag, text, style) => ({ text, style, append() {}, setAttribute() {} });
+    vm.runInNewContext(labels + '\n' + view + '\nshowReview();', {
+      activeTake: () => ({ audit: { status, url: '', events: [{ id: 'lift', label: '抬手', status: eventStatus }], order: [] } }),
+      detail: { append: (...nodes) => rendered.push(...nodes) },
+      el: element, link: element, button: element, listItems() {},
+      state: { shot: { id: 'EP01-001', acceptance: [] } },
+      savedNotes: [],
+    });
+    return rendered;
+  };
+  const pending = renderStatus('unreviewed', 'unreviewed');
+  assert.ok(pending.some(node => node.text === '登記的聲畫檢查待驗' && node.style === 'pending'));
+  assert.ok(pending.some(node => node.text === '待標記｜抬手'));
+  assert.ok(renderStatus('fail', 'seen').some(node => node.text === '登記的聲畫檢查未通過' && node.style === 'fail'));
+  assert.ok(renderStatus('pass', 'seen').some(node => node.text === '登記的聲畫檢查已通過' && node.style === 'pass'));
+
+  const config = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  config.shots['EP01-001'].takes[0].status = '已採用';
+  fs.writeFileSync(manifest, JSON.stringify(config));
+  fs.writeFileSync(auditFile, JSON.stringify({ ...audit, status: 'unreviewed' }));
+  const conflict = build();
+  assert.equal(conflict.status, 0, conflict.stdout + conflict.stderr);
+  assert.match(conflict.stdout, /聲畫驗收還不能支持採用/);
+  const unresolvedHtml = fs.readFileSync(page, 'utf8');
+  const unresolved = JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/.exec(unresolvedHtml)[1]);
+  assert.equal(unresolved.shots[0].takes[0].status, '試片');
+
   fs.writeFileSync(auditFile, JSON.stringify({ ...audit, clipSha256: 'wrong' }));
   const invalid = build();
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.stdout + invalid.stderr, /驗收附件摘要不符/);
-  assert.equal(fs.readFileSync(page, 'utf8'), html);
+  assert.equal(fs.readFileSync(page, 'utf8'), unresolvedHtml);
   assert.equal(build('--check-only').status, 0);
+  assert.equal(build('--check-only', '--workbench').status, 1);
+
+  fs.unlinkSync(clip);
+  fs.unlinkSync(path.join(root, '劇本.md'));
+  const missing = build();
+  assert.equal(missing.status, 0, missing.stdout + missing.stderr);
+  assert.match(missing.stdout, /找不到工作台附件 review take\/take\.mp4/);
+  assert.match(missing.stdout, /找不到工作台附件 劇本\.md/);
+  assert.ok(fs.existsSync(path.join(root, 'out/EP01-storyboard.md')));
+  const updated = JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/.exec(fs.readFileSync(page, 'utf8'))[1]);
+  assert.equal(updated.docs[0].missing, true);
+  assert.equal(updated.shots[0].takes[0].clip, null);
+  assert.equal(updated.shots[0].takes[0].audit, null);
+  assert.deepEqual(updated.shots[0].takes[0].missing, ['影片']);
 });

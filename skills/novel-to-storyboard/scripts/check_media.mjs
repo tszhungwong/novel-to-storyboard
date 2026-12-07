@@ -131,10 +131,10 @@ function inputFormat(file, kind) {
 }
 
 // media: 'image'、'video' 或 'audio'；舊的呼叫傳 true／false 代表影片／圖片
-export function checkMedia(file, media) {
+export function checkMedia(file, media, { audioTrack = false } = {}) {
   const kind = media === true ? 'video' : media === false || media == null ? 'image' : media;
   const format = inputFormat(file, kind);
-  const audio = kind === 'audio';
+  const audio = kind === 'audio' || audioTrack;
   const result = spawnSync(getFfmpeg(), ['-nostdin', '-nostats', '-v', 'error', '-xerror',
     '-err_detect', 'crccheck+explode', '-f', format, '-i', path.resolve(file),
     '-map', audio ? '0:a:0' : '0:V:0', '-progress', 'pipe:1', '-f', 'null', '-'], options);

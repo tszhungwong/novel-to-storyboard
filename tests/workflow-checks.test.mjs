@@ -16,7 +16,7 @@ const OUTLINE = path.join(ROOT, 'skills', 'story-to-script', 'examples');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 /** 跑一次腳本：有 series 就用 story-to-script 的範例跑分集表，否則用主範例跑分鏡。 */
-function run(t, { bible, ep, series }) {
+function run(t, { bible, ep, series, partial }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-r1128d-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const fromOutline = series !== undefined;
@@ -35,7 +35,8 @@ function run(t, { bible, ep, series }) {
     second = path.join(dir, 'EP01.json');
     fs.writeFileSync(second, JSON.stringify(e));
   }
-  const r = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'bible.json'), second, '--out', path.join(dir, 'out')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'bible.json'), second, '--out', path.join(dir, 'out'),
+    ...(partial ? ['--partial'] : [])], { encoding: 'utf8' });
   const checks = r.stdout.split('\n檢查：')[1] || '';
   const file = (name) => fs.readFileSync(path.join(dir, 'out', name), 'utf8');
   return { checks, out: r.stdout + r.stderr, file };
@@ -64,21 +65,23 @@ const CASES = [
   // ---------- 一場一場寫的途中 ----------
   {
     name: '後面的場次還沒寫：沒有鏡頭的場次與長度不足都只提示',
+    partial: true,
     bible: (b) => { b.project.episode_length = [60, 90]; },
     ep: (e) => { e.plan.push({ id: '2', scene: 'S01', purpose: '陳嶼拆信', pov: 'C02', beats: ['陳嶼拿起信', '他拆開信'], peak: 2 }); },
     expect: [
       /\[提示\] plan 第 2 場：沒有任何鏡頭的 beat 指向這一場；一場一場寫的途中，還沒寫完的場次可以先不管/,
-      /\[提示\] 整體：整集目前約 \d+ 秒，不到單集長度下限 60 秒；plan 還有 1 場沒有鏡頭/,
+      /\[提示\] 整體：分批草稿目前 \d+ 秒/,
     ],
     absent: [/\[警告\] plan 第 2 場/, /\[警告\] 整體：整集約 \d+ 秒，不到單集長度下限/],
   },
   {
     name: '中間的場次沒有鏡頭、後面的有：照舊是警告',
+    partial: true,
     bible: (b) => { b.project.episode_length = [60, 90]; },
     ep: (e) => { e.plan.unshift({ id: '0', scene: 'S01', purpose: '林晚收到信', pov: 'C01', beats: ['郵差把信塞進門縫'], peak: 1 }); },
     expect: [
       /\[警告\] plan 第 0 場：沒有任何鏡頭的 beat 指向這一場/,
-      /\[警告\] 整體：整集約 \d+ 秒，不到單集長度下限 60 秒/,
+      /\[提示\] 整體：分批草稿目前 \d+ 秒/,
     ],
     absent: [/還沒寫完的場次可以先不管/],
   },
@@ -153,4 +156,58 @@ test('用法說明列出 animatic.csv 與 .srt', () => {
   assert.equal(r.status, 0);
   assert.match(r.stdout, /<集數>-animatic\.csv/);
   assert.match(r.stdout, /<集數>\.srt/);
+});
+
+test('草稿保留全套正式輸出並獨立寫到 drafts，完整建置攔下尾場漏拍', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-draft-output-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const file of ['bible.json', 'EP01.json']) fs.copyFileSync(path.join(EXAMPLES, file), path.join(dir, file));
+  const out = path.join(dir, 'out');
+  const build = (...flags) => spawnSync(process.execPath, [SCRIPT, 'bible.json', 'EP01.json', ...flags], { cwd: dir, encoding: 'utf8' });
+  let result = build('--workbench', '--production-plan', 'out/production.json');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const previous = new Map(fs.readdirSync(out).map(name => [name, fs.readFileSync(path.join(out, name))]));
+  const epFile = path.join(dir, 'EP01.json');
+  const ep = readJson(epFile);
+  ep.plan.push({ id: '2', scene: ep.plan[0].scene, purpose: '回到櫃台', beats: ['店門合上'], peak: 1 });
+  ep.shots = ep.shots.slice(0, 2);
+  fs.writeFileSync(epFile, JSON.stringify(ep));
+  result = build('--partial', '--out', 'out');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const draft = fs.readFileSync(path.join(out, 'drafts', 'EP01', 'EP01-shots.csv'), 'utf8');
+  assert.equal(draft.match(/^"EP01-/gm)?.length, 2);
+  result = build('--workbench', '--production-plan', 'out/production.json');
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /第 2 場：正式分鏡沒有任何鏡頭覆蓋這一場/);
+  for (const [name, contents] of previous) assert.deepEqual(fs.readFileSync(path.join(out, name)), contents, name);
+});
+
+test('來源劇本新場次須列入 plan，略過理由可交付且不能同時有鏡頭', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-source-coverage-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const file of ['bible.json', 'EP01.json']) fs.copyFileSync(path.join(EXAMPLES, file), path.join(dir, file));
+  fs.writeFileSync(path.join(dir, 'EP01-script.md'), '# EP01 測試\n## 第 1 場 當鋪\n△ 開門\n## 第 2 場 當鋪\n△ 關門\n');
+  const epFile = path.join(dir, 'EP01.json');
+  const ep = readJson(epFile);
+  const build = (...flags) => spawnSync(process.execPath, [SCRIPT, 'bible.json', 'EP01.json', ...flags], { cwd: dir, encoding: 'utf8' });
+  let result = build('--check-only');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /劇本第 2 場：正式分鏡的 plan 缺少這一場/);
+  const second = { id: 'outro', source_scene: '2', omit_reason: '故事在前一場收束' };
+  ep.plan.push(second);
+  fs.writeFileSync(epFile, JSON.stringify(ep));
+  result = build();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(fs.readFileSync(path.join(dir, 'out/EP01-storyboard.md'), 'utf8'), /略過：故事在前一場收束/);
+  second.omit_reason = '';
+  fs.writeFileSync(epFile, JSON.stringify(ep));
+  result = build('--check-only');
+  assert.match(result.stdout, /omit_reason 需填略過整場的具體理由/);
+  second.omit_reason = '故事在前一場收束';
+  second.beats = ['關門'];
+  ep.shots.at(-1).beat = 'outro.1';
+  fs.writeFileSync(epFile, JSON.stringify(ep));
+  result = build('--check-only');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /已標記 omit_reason，卻仍有鏡頭/);
 });

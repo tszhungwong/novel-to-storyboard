@@ -79,26 +79,31 @@ export function workbenchManifest(episodeFile, episode) {
   return path.join(path.dirname(path.resolve(episodeFile)), episode + '-workbench.json');
 }
 
-export function loadWorkbench(episodeFile, episode, shots, outDir) {
+export function readWorkbenchConfiguration(episodeFile, episode) {
+  const manifest = workbenchManifest(episodeFile, episode);
+  return fs.existsSync(manifest) ? readJson(manifest) : {};
+}
+
+export function loadWorkbench(episodeFile, episode, shots, outDir, warn) {
   const manifest = workbenchManifest(episodeFile, episode);
   const folder = path.dirname(manifest);
-  const configuration = fs.existsSync(manifest) ? readJson(manifest) : {};
+  const configuration = readWorkbenchConfiguration(episodeFile, episode);
   const { title, openShot, documents = {}, shots: attachmentMap = {} } = configuration;
   const ids = new Set(shots.map((shot) => shot.id));
   for (const id of [...Object.keys(attachmentMap), ...(openShot ? [openShot] : [])]) {
     if (!ids.has(id)) throw new Error('工作台找不到鏡號 ' + id);
   }
-  function resolveFile(value, kind) {
+  function resolveFile(value, kind, context) {
     if (typeof value !== 'string' || !media[kind].test(value)) {
       throw new Error('工作台附件格式不符 ' + String(value));
     }
     const file = path.resolve(folder, value);
     if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
-      throw new Error('找不到工作台附件 ' + value);
+      warn(context, '找不到工作台附件 ' + value);
+      return null;
     }
     return file;
   }
-  const url = (value, kind) => value ? localUrl(outDir, resolveFile(value, kind)) : null;
   const labels = {
     script: ['劇本', [episode + '-script.md']],
     treatment: ['導演闡述', [path.join(outDir, episode + '-director-treatment.md'), path.join(folder, episode + '-director-treatment.md')].map((file) => path.resolve(file))],
@@ -107,13 +112,13 @@ export function loadWorkbench(episodeFile, episode, shots, outDir) {
   const docs = Object.entries(labels).map(([id, [label, defaults]]) => {
     const entry = documents[id] ?? defaults.find((candidate) => fs.statSync(path.resolve(folder, candidate), { throwIfNoEntry: false })?.isFile());
     if (!entry) return { id, label };
-    const file = resolveFile(typeof entry === 'string' ? entry : entry.file, 'text');
+    const file = resolveFile(typeof entry === 'string' ? entry : entry.file, 'text', label);
+    if (!file) return { id, label, missing: true };
     return { id, label, url: localUrl(outDir, file), text: documentText(file, entry.heading) };
   });
   const attachments = Object.fromEntries(Object.entries(attachmentMap).map(([id, entry]) => {
     const used = new Set();
     const takes = (entry.takes || []).map((take) => {
-      const clip = resolveFile(take.clip, 'video');
       const takeId = take.id;
       if (typeof takeId !== 'string' || !takeId.trim() || used.has(takeId) || !take.label?.trim()) {
         throw new Error(id + ' 的試片需要各自的 id 與 label');
@@ -122,26 +127,47 @@ export function loadWorkbench(episodeFile, episode, shots, outDir) {
       if (take.status && !['試片', '待返修', '已採用'].includes(take.status)) {
         throw new Error(id + ' 試片狀態須為「試片」、「待返修」或「已採用」');
       }
-      const audit = take.audit ? readJson(resolveFile(take.audit, 'json')) : null;
+      const missing = [];
+      const attachment = (key, kind, label) => {
+        const file = resolveFile(take[key], kind, id + ' ' + take.label);
+        if (!file) missing.push(label);
+        return file;
+      };
+      const url = (file) => file ? localUrl(outDir, file) : null;
+      const clip = attachment('clip', 'video', '影片');
+      const auditFile = take.audit ? attachment('audit', 'json', '聲畫驗收單') : null;
+      const audit = clip && auditFile ? readJson(auditFile) : null;
       if (audit) {
-        if (audit.shotId !== id || !Array.isArray(audit.events) || !Array.isArray(audit.order)) {
+        if (audit.shotId !== id || !Array.isArray(audit.events) || !Array.isArray(audit.order) ||
+            !['pass', 'fail', 'unreviewed'].includes(audit.status)) {
           throw new Error(id + ' 的聲畫驗收單不屬於這個鏡頭或格式不符');
         }
         verifyFile(clip, audit.clipSha256);
       }
-      const audio = take.audio ? resolveFile(take.audio, 'audio') : null;
+      const audio = take.audio ? attachment('audio', 'audio', '音軌') : null;
       if (audio && audit) verifyFile(audio, audit.audio?.sha256);
       const events = audit?.events.map(({ id: eventId, at, observed, frame, audio: description, status }) => ({
         id: eventId, label: take.eventLabels?.[eventId] || eventId, at, observed, frame, audio: description, status,
       }));
+      const poster = take.poster ? attachment('poster', 'image', '試片預覽圖') : null;
+      const assets = {};
+      for (const [key, label] of [['first', '試片首幀'], ['tail', '試片尾幀']]) {
+        if (!take[key]) continue;
+        const file = attachment(key, 'image', label);
+        if (file) assets[key] = url(file);
+      }
+      let status = take.status || (audit?.status === 'fail' ? '待返修' : '試片');
+      if (status === '已採用' && take.audit && audit?.status !== 'pass') {
+        status = audit?.status === 'fail' ? '待返修' : '試片';
+        warn(id + ' ' + take.label, '聲畫驗收還不能支持採用，工作台先顯示為「' + status + '」');
+      }
       return {
-        id: takeId, label: take.label, clip: localUrl(outDir, clip),
-        status: take.status || (audit?.status === 'fail' ? '待返修' : '試片'),
-        poster: url(take.poster, 'image'), duration: audit?.actualDuration ?? take.duration ?? null,
+        id: takeId, label: take.label, clip: url(clip), status,
+        poster: url(poster), duration: clip ? audit?.actualDuration ?? take.duration ?? null : null,
         waveform: audio ? waveform(audio) : [], notes: take.notes || '',
         audit: audit ? { status: audit.status, notes: audit.notes, events, order: audit.order,
-          url: url(take.audit, 'json') } : null,
-        assets: Object.fromEntries(['first', 'tail'].filter((key) => take[key]).map((key) => [key, url(take[key], 'image')])),
+          url: url(auditFile) } : null,
+        assets, ...(missing.length ? { missing } : {}),
       };
     });
     return [id, { title: entry.title, takes }];

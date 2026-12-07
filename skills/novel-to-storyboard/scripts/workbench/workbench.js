@@ -50,6 +50,12 @@ function notify(message) {
 }
 
 const activeTake = () => state.shot?.takes[state.take];
+const reviewLabels = {
+  pass: ['已通過', 'pass'],
+  fail: ['未通過', 'fail'],
+  missing: ['未通過', 'fail'],
+  unreviewed: ['待驗', 'pending'],
+};
 function showList(scroll = false) {
   const query = get('filter').value.trim().toLocaleLowerCase();
   const onlyTakes = get('takes-only').checked;
@@ -107,13 +113,13 @@ function showTake() {
   clip.removeAttribute('src');
   clip.removeAttribute('poster');
   const status = get('take-status');
-  status.textContent = status.dataset.state = take?.status || '待製作';
+  status.textContent = status.dataset.state = take ? (take.clip ? take.status : '待補試片') : '待製作';
   const empty = get('no-clip');
-  empty.querySelector('b').textContent = '這鏡目前沒有影片';
-  empty.querySelector('p').textContent = '可在右欄查看提示詞、首尾幀設計及驗收要求。';
-  clip.hidden = !take;
-  empty.hidden = !!take;
-  if (take) {
+  empty.querySelector('b').textContent = take ? '找不到這條試片' : '這鏡目前沒有影片';
+  empty.querySelector('p').textContent = take ? '請確認工作台附件的位置。' : '可在右欄查看提示詞、首尾幀設計及驗收要求。';
+  clip.hidden = !take?.clip;
+  empty.hidden = !!take?.clip;
+  if (take?.clip) {
     if (take.poster) clip.poster = take.poster;
     clip.src = take.clip;
   }
@@ -192,8 +198,8 @@ function showTimeline() {
   const take = activeTake();
   const duration = clipDuration();
   const track = get('track');
-  track.hidden = !take;
-  get('timeline-empty').hidden = !!take;
+  track.hidden = !take?.clip;
+  get('timeline-empty').hidden = !!take?.clip;
   get('timeline-empty').textContent = state.shot?.review
     ? '關鍵姿勢與音點已規劃，可在驗收紀錄查看。' : '加入試片後可在這裡對照聲畫時間。';
   get('wave-empty').textContent = take?.waveform.length ? '' : '此試片未附波形資料，可拖曳定位';
@@ -284,6 +290,7 @@ function showPrompt() {
 function showAssets() {
   const take = activeTake();
   if (take?.clip) detail.append(link('開啟目前試片 ↗', take.clip, 'button'));
+  if (take?.missing?.length) detail.append(el('p', '待補附件｜' + take.missing.join('、'), 'pending'));
   const photos = el('div', null, 'shot-assets');
   for (const [key, label] of [['first', '試片首幀'], ['tail', '試片尾幀']]) {
     const url = take?.assets[key];
@@ -329,15 +336,17 @@ function showReview() {
   const audit = take?.audit;
   if (audit) {
     if (audit.notes && audit.notes !== take.notes) detail.append(el('p', audit.notes));
-    const failed = audit.status === 'fail';
-    detail.append(el('h3', '聲畫驗收'), el('p', failed ? '登記的聲畫檢查未通過' : '登記的聲畫檢查通過', failed ? 'fail' : 'pass'));
+    const [result, style] = reviewLabels[audit.status] || reviewLabels.unreviewed;
+    detail.append(el('h3', '聲畫驗收'), el('p', '登記的聲畫檢查' + result, style));
     const labels = new Map(audit.events.map((event) => [event.id, event.label]));
     for (const order of audit.order) {
       const gap = Number.isFinite(order.observedGap) ? ' · 實測 ' + order.observedGap.toFixed(2) + ' 秒' : '';
-      const row = el('p', labels.get(order.first) + ' → ' + labels.get(order.second) + gap);
-      row.classList.add(order.status === 'pass' ? 'pass' : 'fail');
+      const [result, style] = reviewLabels[order.status] || reviewLabels.unreviewed;
+      const row = el('p', labels.get(order.first) + ' → ' + labels.get(order.second) + gap + ' · ' + result, style);
       detail.append(row);
     }
+    const need = audit.events.filter((event) => event.status === 'unreviewed').map((event) => event.label);
+    if (need.length) detail.append(el('p', '待標記｜' + need.join('、'), 'pending'));
     detail.append(link('開啟完整驗收單 ↗', audit.url));
   }
   const review = state.shot.review;
@@ -412,7 +421,7 @@ function showOverview(article) {
 function showDocument(article, doc) {
   article.append(el('h1', doc.label));
   if (!doc.text) {
-    article.append(el('p', '本集尚未掛載' + doc.label + '。', 'muted'));
+    article.append(el('p', doc.missing ? '找不到已設定的' + doc.label + '檔案。' : '本集尚未掛載' + doc.label + '。', 'muted'));
     return;
   }
   article.append(link('開啟原文 ↗', doc.url, 'button'));

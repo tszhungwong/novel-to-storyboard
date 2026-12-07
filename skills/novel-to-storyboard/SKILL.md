@@ -175,7 +175,7 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.j
 3. 用編輯檔案的工具把下一場的鏡頭接到同一個檔案的 `shots` 尾端，不要整檔重寫。再執行腳本。
 4. 全部寫完後最後跑一次，看整集的片長和節奏。
 
-單一場超過約 30 鏡時，也拆成前後兩段寫。批次草稿可加 `--partial` 檢查已拍節拍；最終驗收與匯出製作清單時使用完整建置。分批只是寫的方式，仍然是同一集、同一個檔案。寫到一半時，後面還沒有鏡頭的場次和整集不到單集長度下限，腳本只出提示：還沒寫的場次先不管，不要為了它在前面補鏡頭，也不要刪掉 plan。
+單一場超過約 30 鏡時，也拆成前後兩段寫。批次草稿加 `--partial` 存到 `out/drafts/<集數>/`，可同時用 `--check-only` 只檢查。最終驗收與匯出製作清單時使用完整建置，每場要有鏡頭或在 `plan` 寫下 `omit_reason`。分批仍使用同一集的分鏡來源檔。
 
 產出在 `storyboard/out/`：`settings.md`、`assets.csv`、`EP01-storyboard.md`、`EP01-shots.csv`、`EP01-animatic.csv`（動態分鏡的時間線）、`EP01.srt`（臨時字幕），有機位時另有 `EP01-assets.csv`（這一集的機位背景圖）。使用 `tool_profile` 的集數另產 `EPxx-settings.md` 與 `EPxx-tool-assets.csv`。CSV 留了欄位給使用者記錄生成狀態，重跑不會清掉；怎麼保留、備份在哪裡，見 `references/generation-qa.md` 的「重跑時紀錄怎麼保留」。提示詞欄位不要在 CSV 裡改，改分鏡檔或設定檔再重跑。Markdown 的「各鏡生成資料」把起點、動作和已填的終點放在一起，方便先核對連戲，再使用提示詞。
 

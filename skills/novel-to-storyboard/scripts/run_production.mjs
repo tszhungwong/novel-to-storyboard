@@ -7,7 +7,8 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { checkMedia, getFfmpeg } from './check_media.mjs';
-import { reviewCuts, writeTimeline } from './merged_media.mjs';
+import { checkDeliveryClip, reviewCuts, writeTimeline } from './merged_media.mjs';
+import { evaluateTake, takeReviewError } from './take_review.mjs';
 import { keyframeGates, keyframeView, keyframeBoard, frameDecision } from './keyframe_review.mjs';
 import { prepareImageRequest } from './image_request.mjs';
 
@@ -37,6 +38,7 @@ function fingerprint(file) {
 
 function loadGraph(plan, goal, selected, records, single) {
   if (plan.schemaVersion !== 1 || !Array.isArray(plan.tasks) || !Array.isArray(plan.shots)) fail('不支援的製作清單');
+  if (plan.clipAcceptance !== undefined && plan.clipAcceptance !== 1) fail('不支援的影片驗收規格');
   const tasks = new Map();
   for (const t of plan.tasks) {
     if (typeof t.id !== 'string' || !t.id || tasks.has(t.id) || !kinds.has(t.kind) || !Array.isArray(t.inputs)) fail('無效或重複的任務：' + t.id);
@@ -45,6 +47,16 @@ function loadGraph(plan, goal, selected, records, single) {
   const keyframes = keyframeGates(plan, tasks, records);
   const shots = plan.shots.filter(s => !selected.length || selected.includes(s.id));
   const shotIds = new Set(shots.map(s => s.id));
+  const clipReviews = new Map(), clipChecks = new Map();
+  for (const shot of plan.shots) {
+    const task = tasks.get(shot.video);
+    if ((!plan.clipAcceptance && !shot.takeReview) || !task || !isVideo(task.kind)) continue;
+    clipReviews.set(shot.video, shot);
+    clipChecks.set(shot.video, {
+      aspect: task.aspect || plan.aspect, minimum: shot.duration, maximum: task.duration,
+      audio: task.nativeAudio === true || (Array.isArray(shot.takeReview?.events) && shot.takeReview.events.some(e => e.audio)),
+    });
+  }
   const alternatives = new Map(), groups = new Map(), blockedMergeJobs = new Set();
   for (const merge of plan.merges || []) {
     if (!Array.isArray(merge.shots) || merge.shots.length < 2 || !tasks.has(merge.video) || groups.has(merge.video)) fail('無效的合併段：' + merge.id);
@@ -54,10 +66,16 @@ function loadGraph(plan, goal, selected, records, single) {
     const awaitingSolo = records.get(merge.video)?.status === 'retry_requested' &&
       members.some(s => ['started', 'submitted'].includes(records.get(s.video)?.status));
     const automatic = covered && !single && !awaitingSolo && (records.has(merge.video) || members.every(s => !records.has(s.video)));
-    groups.set(merge.video, { merge, covered });
-    if (keyframes.individual.has(merge.video)) {
+    groups.set(merge.video, { merge, covered, members });
+    if (keyframes.individual.has(merge.video) || members.some(s => s.takeReview)) {
       if (!['started', 'submitted'].includes(records.get(merge.video)?.status)) continue;
       blockedMergeJobs.add(merge.video);
+    }
+    if (plan.clipAcceptance) {
+      const task = tasks.get(merge.video);
+      clipChecks.set(merge.video, {
+        aspect: task.aspect || plan.aspect, minimum: merge.duration, maximum: task.duration, audio: task.nativeAudio === true,
+      });
     }
     for (const s of members) {
       if (alternatives.has(s.video)) fail('合併段的鏡號重疊：' + s.id);
@@ -107,7 +125,7 @@ function loadGraph(plan, goal, selected, records, single) {
     }
   }
   if (!targets.size) fail('此範圍沒有對應產物');
-  return { order, targets, alternatives, groups, shots, keyframes, blockedMergeJobs };
+  return { order, targets, alternatives, groups, shots, keyframes, blockedMergeJobs, clipReviews, clipChecks };
 }
 
 function generationSignature(inputSignature, references) {
@@ -115,6 +133,49 @@ function generationSignature(inputSignature, references) {
   const identities = references.map(ref => ref.approvals?.length
     ? [ref.taskId, ref.digest, ref.approvals] : [ref.taskId, ref.digest]);
   return hash(JSON.stringify([inputSignature, identities]));
+}
+
+function clipReviewState(shot, record) {
+  if (!shot) return {};
+  const clipReviewSignature = hash(JSON.stringify([
+    record.signature, record.digest, record.attemptId || record.takeId || record.file,
+    shot.id, shot.duration, shot.acceptance, shot.takeReview, record.technical?.signature,
+  ]));
+  const clipReview = record.clipReview?.signature === clipReviewSignature ? record.clipReview : null;
+  return { clipReviewSignature, clipReview };
+}
+
+const clipStatus = (review) => review?.verdict === 'accept' ? 'done'
+  : review?.verdict === 'reject' ? 'rejected_clip' : 'needs_clip_review';
+
+function validateTaskFile(file, task, requirements) {
+  if (requirements) return checkDeliveryClip(file, requirements);
+  checkMedia(file, mediaKind(task));
+  return null;
+}
+
+function acceptAudit(auditFile, shot, record, planSha256) {
+  if (!auditFile) {
+    if (shot.takeReview) fail('這一鏡需要聲畫驗收單，請以 --audit 指定 take_review 產出的 audit.json');
+    return null;
+  }
+  const raw = fs.readFileSync(auditFile);
+  const audit = JSON.parse(raw.toString('utf8').replace(/^\uFEFF/, ''));
+  if (audit.shotId !== shot.id || audit.planSha256 !== planSha256 || audit.clipSha256 !== record.digest) {
+    fail('聲畫驗收單與本次鏡號、製作清單或影片內容不符');
+  }
+  if (audit.status !== 'pass') fail('聲畫驗收尚未通過，請完成檢查或退回試片');
+  if (shot.takeReview) {
+    const duration = record.technical.duration;
+    const spec = shot.takeReview;
+    if (takeReviewError(spec, Number.POSITIVE_INFINITY) || !Array.isArray(audit.events) ||
+        audit.events.length !== spec.events.length || audit.events.some((e, i) => e.id !== spec.events[i].id || e.status !== 'seen' || !Number.isFinite(e.observed))) {
+      fail('聲畫驗收單缺少已核定的事件');
+    }
+    const observed = Object.fromEntries(audit.events.map(e => [e.id, e.observed]));
+    if (evaluateTake(spec, duration, observed).status !== 'pass') fail('聲畫驗收所列實測時間未達本次要求');
+  }
+  return { file: path.resolve(auditFile), digest: hash(raw) };
 }
 
 function getView(graph, records, goal, candidateLog) {
@@ -126,7 +187,7 @@ function getView(graph, records, goal, candidateLog) {
       if (!job.attemptId) { job.attemptId = crypto.randomUUID(); upgraded = true; }
       byId.set(t.id, { id: t.id, kind: t.kind, task: t, inputs: [], status: 'changed_during_job',
         file: null, digest: null, signature: null, attemptId: job.attemptId, job: job.job,
-        reason: '本版關鍵幀驗收須逐鏡製作。請先用原服務任務 ID 核對、結束在途合併任務，再處理替補' });
+        reason: '本版關鍵幀或聲畫驗收須逐鏡製作。請先用原服務任務 ID 核對、結束在途合併任務，再處理替補' });
       continue;
     }
     if (graph.keyframes.gates.has(t.id)) {
@@ -151,6 +212,8 @@ function getView(graph, records, goal, candidateLog) {
     const adopted = (record?.adoptedReferences || []).map(ref =>
       optionalReferences.find(candidate => candidate.taskId === ref.taskId) || { taskId: ref.taskId, digest: null });
     const computed = generationSignature(inputSignature, adopted);
+    const requirements = graph.clipChecks.get(t.id);
+    const technicalSignature = requirements ? hash(JSON.stringify(requirements)) : null;
     const unknownReferences = optionalReferences.length > 0 && record && !record.adoptedReferences &&
       (record.origin === 'generated' || ['started', 'submitted'].includes(record.status));
     if (record && !record.attemptId && (record.origin === 'generated' || ['started', 'submitted', 'failed'].includes(record.status))) {
@@ -160,12 +223,13 @@ function getView(graph, records, goal, candidateLog) {
     if (record?.status === 'done' && exists(record.file) && !checked.has(record.file)) checked.set(record.file, fingerprint(record.file));
     let intact = record?.status === 'done' && checked.has(record.file) && checked.get(record.file) === record.digest;
     let validationError;
-    if (intact && record.mediaValidation !== mediaValidation) {
+    if (intact && (record.mediaValidation !== mediaValidation || (requirements && record.technical?.signature !== technicalSignature))) {
       try {
-        checkMedia(record.file, mediaKind(t));
+        const technical = validateTaskFile(record.file, t, requirements);
         intact = fingerprint(record.file) === record.digest;
         if (intact) {
           record.mediaValidation = mediaValidation;
+          if (technical) record.technical = { signature: technicalSignature, ...technical };
           upgraded = true;
         }
       } catch (error) {
@@ -177,8 +241,11 @@ function getView(graph, records, goal, candidateLog) {
     const bound = intact && record.origin === 'bound' && record.recipeSignature === recipeSignature;
     const signature = bound ? recipeSignature : computed;
     let status = 'waiting', digest = null, file = null;
+    let evaluation = {};
     if (intact && cleared && !unknownReferences && record.signature === signature) {
-      status = 'done'; file = record.file; digest = record.digest;
+      evaluation = clipReviewState(graph.clipReviews.get(t.id), record);
+      status = evaluation.clipReviewSignature ? clipStatus(evaluation.clipReview) : 'done';
+      if (status === 'done') { file = record.file; digest = record.digest; }
     }
     if (validationError) {
       status = 'needs_validation';
@@ -186,7 +253,7 @@ function getView(graph, records, goal, candidateLog) {
       status = 'failed';
     } else if (record && ['started', 'submitted'].includes(record.status)) {
       status = !unknownReferences && record.signature === signature ? record.status : 'changed_during_job';
-    } else if (status !== 'done') {
+    } else if (status === 'waiting') {
       const needsClip = isVideo(t.kind);
       if (cleared && (t.kind === 'external' || (goal === 'frames' && needsClip))) status = 'needs_file';
       else if (ready) status = 'ready';
@@ -199,19 +266,26 @@ function getView(graph, records, goal, candidateLog) {
       ...(record?.imageRequest ? { imageRequest: record.imageRequest } : {}),
       ...(record?.attemptId ? { attemptId: record.attemptId } : {}),
       ...(record?.job ? { job: record.job } : {}),
+      ...evaluation,
+      ...(evaluation.clipReviewSignature ? { registeredFile: record.file, technical: record.technical,
+        acceptance: graph.clipReviews.get(t.id).acceptance, takeReview: graph.clipReviews.get(t.id).takeReview } : {}),
       ...(validationError ? { registeredFile: record.file, reason: validationError } : record?.reason ? { reason: record.reason } : {}) };
     const group = graph.groups.get(t.id);
     if (group && status === 'done') {
-      item.reviewSignature = hash(JSON.stringify([group.merge, signature, digest, record.attemptId || record.takeId || file]));
+      const cutPolicy = group.members.map(s => graph.clipChecks.get(s.video));
+      const parts = [group.merge, signature, digest, record.attemptId || record.takeId || file];
+      if (requirements) parts.push(technicalSignature, cutPolicy);
+      item.reviewSignature = hash(JSON.stringify(parts));
       item.review = record.review?.signature === item.reviewSignature ? record.review.cuts : null;
     }
     const alt = graph.alternatives.get(t.id);
     const source = alt && byId.get(alt.merge.video);
-    if (source && !['done', 'started', 'submitted', 'changed_during_job'].includes(status)) {
+    if (source && !['done', 'needs_clip_review', 'started', 'submitted', 'changed_during_job'].includes(status)) {
       const cut = source.review?.find(c => c.id === alt.shot.id);
       if (cleared && !alt.individualTake && cut?.file && exists(cut.file) && fingerprint(cut.file) === cut.digest) {
         Object.assign(item, { status: 'done', file: cut.file, digest: cut.digest, cut, mergeId: alt.merge.id,
           attemptId: undefined, job: undefined, reason: undefined, registeredFile: undefined, adoptedReferences: undefined,
+          clipReviewSignature: undefined, clipReview: undefined,
           signature: hash(JSON.stringify([source.reviewSignature, cut])) });
       } else if ((cleared || graph.blockedMergeJobs.has(source.id)) && status !== 'failed' && (['started', 'submitted', 'changed_during_job'].includes(source.status) ||
           (alt.automatic && (cut?.file || !cut) && source.status !== 'failed'))) {
@@ -245,6 +319,8 @@ function main() {
   if ((provider || model) && command !== 'start') fail('供應商與模型在 start 時記錄');
   const imageRequestFile = option('--image-request', null);
   if (imageRequestFile && !['start', 'preview-inputs'].includes(command)) fail('--image-request 只用於圖片任務的 start 或 preview-inputs');
+  const auditFile = option('--audit', null);
+  if (auditFile && command !== 'review-clip') fail('--audit 只用於 review-clip');
   const attemptId = option('--attempt', null);
   const callback = ['submitted', 'finish', 'failed', 'retry'].includes(command);
   if (callback && !attemptId) fail(command + ' 需要送件時保存的 --attempt 嘗試 ID');
@@ -256,7 +332,8 @@ function main() {
     if (useReferences.has(ref)) fail('重複選用參考圖：' + ref);
     useReferences.add(ref);
   }
-  const plan = JSON.parse(fs.readFileSync(planPath, 'utf8').replace(/^\uFEFF/, ''));
+  const planRaw = fs.readFileSync(planPath);
+  const plan = JSON.parse(planRaw.toString('utf8').replace(/^\uFEFF/, ''));
   fs.mkdirSync(runDir, { recursive: true });
   const lock = path.join(runDir, 'write.lock'), state = path.join(runDir, 'state.json');
   // Never steal an active writer's lock. A crashed writer leaves an inspectable PID.
@@ -304,7 +381,8 @@ function main() {
         const active = pending.find(t => ['submitted', 'started', 'failed', 'changed_during_job', 'needs_validation'].includes(t.status));
         let next = active || pending.find(t => t.status === 'needs_keyframe_repair' ||
           (t.status === 'needs_keyframe_review' && !t.keyframeReview.missingPrevious)) ||
-          pending.find(t => t.status === 'needs_review') || pending.find(t => t.status === 'ready') ||
+          pending.find(t => t.status === 'needs_review' || t.status === 'needs_clip_review') ||
+          pending.find(t => t.status === 'rejected_clip' || t.status === 'ready') ||
           pending.find(t => t.status === 'needs_keyframe_review') || pending.find(t => t.status === 'needs_file');
         if (next?.status === 'needs_review') {
           const source = view.get(next.reviewTaskId);
@@ -314,8 +392,8 @@ function main() {
       }
       const adoption = id => (graph.keyframes.owners.get(id) || []).flatMap(g =>
         (view.get(g.id)?.keyframeReview.frames || []).filter(f => f.taskId === id).map(f => ({ shotId: g.shot.id, role: f.role, disposition: f.disposition })));
-      return { complete, tasks: tasks.map(({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review }) =>
-        ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review,
+      return { complete, tasks: tasks.map(({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, clipReviewSignature, clipReview, technical }) =>
+        ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, clipReviewSignature, clipReview, technical,
           ...(view.get(id).keyframeReview ? { signature: view.get(id).signature, keyframeReview: view.get(id).keyframeReview } : {}),
           ...(adoption(id).length ? { adoption: adoption(id) } : {}), ...logOf(records.get(id)) })) };
     }
@@ -328,7 +406,8 @@ function main() {
     function saveFile(file, origin) {
       const absolute = path.resolve(file);
       const digest = fingerprint(absolute);
-      checkMedia(absolute, mediaKind(current.task));
+      const requirements = graph.clipChecks.get(id);
+      const technical = validateTaskFile(absolute, current.task, requirements);
       if (digest !== fingerprint(absolute)) fail('驗收期間檔案已改動，請等寫入完成');
       if (graph.keyframes.owners.has(id)) {
         (data.keyframeCandidates ||= []).push({ taskId: id, digest, file: absolute, origin, time: now(),
@@ -336,7 +415,8 @@ function main() {
       }
       records.set(id, { signature: origin === 'bound' ? current.recipeSignature : signature,
         recipeSignature: current.recipeSignature, status: 'done', file: absolute, digest, origin, mediaValidation, finishedAt: now(),
-        ...(origin === 'bound' && graph.groups.has(id) ? { takeId: crypto.randomUUID() } : {}),
+        ...(technical ? { technical: { signature: hash(JSON.stringify(requirements)), ...technical } } : {}),
+        ...(origin === 'bound' && (graph.groups.has(id) || graph.clipReviews.has(id)) ? { takeId: crypto.randomUUID() } : {}),
         ...(origin === 'generated' ? { provider: old.provider, model: old.model, job: old.job, startedAt: old.startedAt,
           attemptId: old.attemptId, adoptedReferences: old.adoptedReferences || [],
           ...(old.imageRequest ? { imageRequest: old.imageRequest } : {}) } : {}) });
@@ -379,7 +459,8 @@ function main() {
       }
       case 'preview-inputs':
       case 'start': {
-        expect('ready');
+        expect('ready', 'rejected_clip');
+        if (current.status === 'rejected_clip' && current.inputs.some(input => !input.file)) fail('先補齊返修所需的素材');
         if (!needed.has(id)) fail('目前選取的交付範圍不需要此任務');
         if (args.shift() !== signature) fail('清單或依賴已更新，請重新讀取 next');
         if (current.kind === 'extract_last_frame') fail('抽幀請用 extract');
@@ -413,18 +494,39 @@ function main() {
       }
       case 'finish': {
         const file = args.shift() || fail('缺少驗收後的本機檔案');
-        if (current.status === 'done' && current.file === path.resolve(file) && old.origin === 'generated') break;
+        if (['done', 'needs_clip_review', 'rejected_clip'].includes(current.status) &&
+            old?.file === path.resolve(file) && old.origin === 'generated') break;
         expect('submitted', 'started');
         saveFile(file, 'generated');
         break;
       }
       case 'bind': {
-        expect('ready', 'needs_file', 'needs_validation', 'needs_review', 'done', 'waiting');
+        expect('ready', 'needs_file', 'needs_validation', 'needs_review', 'needs_clip_review', 'rejected_clip', 'done', 'waiting');
         const file = args.shift() || fail('缺少已定稿的本機檔案');
         if (graph.groups.has(id) && !graph.groups.get(id).covered) fail('登記合併段須選取完整段落');
         if (current.gateIds?.some(g => view.get(g).status !== 'done')) fail('下游檔案須在相依關鍵幀通過審核後綁定');
-        if (current.status === 'done' && old?.origin === 'bound' && current.file === old.file && old.file === path.resolve(file)) break;
+        if (['done', 'needs_clip_review', 'rejected_clip'].includes(current.status) && old?.origin === 'bound' &&
+            (current.file || current.registeredFile) === old.file && old.file === path.resolve(file)) break;
         saveFile(file, 'bound');
+        break;
+      }
+      case 'review-clip': {
+        expect('needs_clip_review', 'rejected_clip', 'done');
+        const shot = graph.clipReviews.get(id);
+        if (!shot || !current.clipReviewSignature || args.shift() !== current.clipReviewSignature) {
+          fail('請重讀本次試片的 clipReviewSignature');
+        }
+        const verdict = args.shift();
+        const note = args.shift()?.trim();
+        if (!['accept', 'reject'].includes(verdict) || (verdict === 'reject' && !note) || args.length) {
+          fail('請填 accept，或 reject 及原因');
+        }
+        if (auditFile && verdict === 'reject') fail('退回試片只需填寫原因');
+        const audit = verdict === 'accept' ? acceptAudit(auditFile, shot, old, hash(planRaw)) : null;
+        if (fingerprint(old.file) !== old.digest) fail('驗收期間影片已改動');
+        records.set(id, { ...old, clipReview: {
+          signature: current.clipReviewSignature, verdict, note, audit, reviewedAt: now(),
+        } });
         break;
       }
       case 'review': {
@@ -434,7 +536,12 @@ function main() {
         if (args.shift() !== current.reviewSignature) fail('合併來源已改動，請讀取新的 reviewSignature');
         if (args.length) fail('多餘參數：' + args.join(' '));
         const cuts = JSON.parse(fs.readFileSync(cutsFile, 'utf8').replace(/^\uFEFF/, ''));
-        const review = reviewCuts(runDir, group.merge, current, cuts, fingerprint);
+        const validateCut = plan.clipAcceptance ? (file, shotId) => {
+          const member = plan.shots.find(shot => shot.id === shotId);
+          const rules = graph.clipChecks.get(member.video);
+          checkDeliveryClip(file, { aspect: rules?.aspect || plan.aspect, audio: rules?.audio });
+        } : undefined;
+        const review = reviewCuts(runDir, group.merge, current, cuts, fingerprint, validateCut);
         if (fingerprint(current.file) !== current.digest) fail('驗收期間合併來源已改動');
         records.set(id, { ...old, review: { signature: current.reviewSignature, cuts: review } });
         break;
@@ -486,6 +593,12 @@ function main() {
     if (args.length) fail('多餘參數：' + args.join(' '));
     persist();
     const saved = records.get(id);
+    if (graph.clipReviews.has(id) && ['bind', 'finish', 'review-clip'].includes(command)) {
+      const evaluation = clipReviewState(graph.clipReviews.get(id), saved);
+      const status = clipStatus(evaluation.clipReview);
+      return { id, status, ...evaluation, technical: saved.technical, attemptId: saved.attemptId,
+        ...(status === 'done' ? { file: saved.file } : { registeredFile: saved.file }) };
+    }
     const candidate = graph.keyframes.owners.has(id) && ['bind', 'finish', 'extract', 'render-solid'].includes(command);
     const previousVerdicts = (graph.keyframes.owners.get(id) || []).flatMap(g =>
       (view.get(g.id)?.keyframeReview.frames || []).filter(f => f.taskId === id && f.digest === saved?.digest).map(f => f.disposition));

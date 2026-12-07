@@ -257,7 +257,7 @@ const CASES = [
       e.plan.push({ id: '2', scene: 'S09', purpose: '不存在的場景', beats: ['走進來'], peak: 1 }, { id: '3', scene: 'S01' });
       e.plan[0].blocking = '林晚坐在畫面左側的桌前';
     },
-    expect: [/\[錯誤\] plan 第 2 場：場景編號 S09 不在設定檔裡/, /plan 第 3 場：沒有寫 purpose（目的）、beats（節拍）、peak（高點）/, /plan 第 1 場：blocking 寫的是人在空間裡的位置與路線/, /\[提示\] plan 第 2 場：沒有任何鏡頭的 beat 指向這一場/],
+    expect: [/\[錯誤\] plan 第 2 場：場景編號 S09 不在設定檔裡/, /plan 第 3 場：沒有寫 purpose（目的）、beats（節拍）、peak（高點）/, /plan 第 1 場：blocking 寫的是人在空間裡的位置與路線/, /\[錯誤\] plan 第 2 場：正式分鏡沒有任何鏡頭覆蓋這一場/],
   },
   {
     name: '鏡頭：缺鏡號、鏡號重複、缺 action、duration、source，beat 寫錯或寫成數字',

@@ -106,6 +106,22 @@ test('沒有錯誤也沒有警告：不輸出（提示不算）', (t) => {
   assert.equal(hook(dir, { file_path: path.join(dir, 'bible.json') }), '');
 });
 
+test('工作台走附件校驗，導演闡述與工作台不會算成其他分鏡集數', (t) => {
+  const dir = project(t);
+  const manifest = path.join(dir, 'EP01-workbench.json');
+  fs.writeFileSync(manifest, JSON.stringify({ title: '作品', openShot: 'EP01-001' }));
+  fs.writeFileSync(path.join(dir, 'EP01-director-treatment.json'), '{"title":"作品"}');
+  assert.equal(hook(dir, { file_path: manifest }), '');
+  assert.equal(hook(dir, { file_path: path.join(dir, 'bible.json') }), '');
+  fs.writeFileSync(manifest, JSON.stringify({
+    shots: { 'EP01-001': { takes: [{ id: 'a', label: '舊試片', clip: 'missing.mp4' }] } },
+  }));
+  const context = hook(dir, { file_path: manifest });
+  assert.match(context, /EP01-workbench\.json：錯誤 0、警告 1/);
+  assert.match(context, /找不到工作台附件 missing\.mp4/);
+  assert.ok(!fs.existsSync(path.join(dir, 'out')));
+});
+
 test('儲存合併分鏡會回報無效的鏡號範圍，保留上版已交付文件', t => {
   const dir = project(t, { editEp(ep) {
     ep.merges = [{ id: 'G01', from: 'EP01-002', to: 'EP01-001', why: '追逐' }];

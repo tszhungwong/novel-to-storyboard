@@ -14,7 +14,7 @@ function ffmpeg(program, args) {
 }
 
 // Decode timestamped frames. Container duration may include an audio-only tail.
-function frameEdges(program, file) {
+function videoFrames(program, file) {
   const log = ffmpeg(program, ['-i', file, '-map', '0:V:0', '-an', '-vsync', '0',
     '-enc_time_base', '-1', '-c:v', 'wrapped_avframe', '-f', 'framecrc', '-']);
   const timeBase = /^#tb 0: (\d+)\/(\d+)\s*$/m.exec(log);
@@ -23,14 +23,47 @@ function frameEdges(program, file) {
   const scale = Number(timeBase[1]) / Number(timeBase[2]);
   const last = frames.at(-1);
   if (last[3] <= 0) throw new Error('來源最後一幀的時長不明');
-  return [...frames.map(frame => seconds(frame[2] * scale)), seconds((last[2] + last[3]) * scale)];
+  const edges = [...frames.map(frame => seconds(frame[2] * scale)), seconds((last[2] + last[3]) * scale)];
+  const dimensions = /^#dimensions 0: (\d+)x(\d+)\s*$/m.exec(log);
+  const pixelAspect = /^#sar 0: (\d+)\/(\d+)\s*$/m.exec(log);
+  return {
+    edges, width: Number(dimensions?.[1]), height: Number(dimensions?.[2]),
+    pixelRatio: Number(pixelAspect?.[1]) / Number(pixelAspect?.[2]) || 1,
+  };
+}
+
+const frameEdges = (program, file) => videoFrames(program, file).edges;
+
+export function checkDeliveryClip(file, { aspect, minimum, maximum, audio }) {
+  checkMedia(file, 'video');
+  const { edges, width, height, pixelRatio } = videoFrames(getFfmpeg(), file);
+  const duration = seconds(edges.at(-1) - edges[0]);
+  const tolerance = Math.min(.1, edges.at(-1) - edges.at(-2)) + .000001;
+  if (!width || !height || duration <= 0) throw new Error('無法驗證影片畫幅或有效片長');
+  if (aspect) {
+    const match = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(aspect);
+    const ratio = match ? Number(match[1]) / Number(match[2]) : NaN;
+    if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('製作清單畫幅格式不符：' + aspect);
+    if (Math.abs(width * pixelRatio - height * ratio) > Math.max(1.5, ratio * 1.5)) {
+      throw new Error('影片畫幅 ' + width + '×' + height + ' 不符合 ' + aspect);
+    }
+  }
+  if ((Number.isFinite(minimum) && duration + tolerance < minimum) ||
+      (Number.isFinite(maximum) && duration - tolerance > maximum)) {
+    throw new Error('影片實測 ' + duration + ' 秒，不符合片長 ' + (minimum ?? '—') + ' 至 ' + (maximum ?? '—') + ' 秒');
+  }
+  if (audio) {
+    try { checkMedia(file, 'video', { audioTrack: true }); }
+    catch (error) { throw new Error('影片需要可解碼的原生音軌：' + error.message); }
+  }
+  return { duration, width, height, audioChecked: !!audio };
 }
 
 function nearest(edges, value) {
   return edges.reduce((best, edge) => Math.abs(edge - value) < Math.abs(best - value) ? edge : best);
 }
 
-export function reviewCuts(runDir, merge, source, cuts, fingerprint) {
+export function reviewCuts(runDir, merge, source, cuts, fingerprint, checkCut = (file) => checkMedia(file, true)) {
   if (!Array.isArray(cuts) || cuts.length !== merge.shots.length) throw new Error('請按鏡序逐一填寫實測起訖或 reject 原因');
   const program = getFfmpeg();
   const edges = frameEdges(program, source.file);
@@ -59,7 +92,10 @@ export function reviewCuts(runDir, merge, source, cuts, fingerprint) {
     return ranges.map((range, i) => {
       if (range.reject) return range;
       const old = source.review?.[i];
-      if (old?.file && fs.existsSync(old.file) && fingerprint(old.file) === old.digest) return old;
+      if (old?.file && fs.existsSync(old.file) && fingerprint(old.file) === old.digest) {
+        checkCut(old.file, range.id);
+        return old;
+      }
       const file = path.join(runDir, 'cut-' + crypto.randomUUID() + '.mp4');
       created.push(file);
       const frames = 'trim=start_frame=' + edges.indexOf(range.start) + ':end_frame=' + edges.indexOf(range.end);
@@ -68,7 +104,7 @@ export function reviewCuts(runDir, merge, source, cuts, fingerprint) {
         '-vf', frames, '-af', audio, '-output_ts_offset', String(-range.start),
         '-c:v', 'libx264', '-crf', '16', '-fps_mode', 'passthrough', '-enc_time_base:v', '-1',
         '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-n', file]);
-      checkMedia(file, true);
+      checkCut(file, range.id);
       return { ...range, file, digest: fingerprint(file) };
     });
   } catch (error) {

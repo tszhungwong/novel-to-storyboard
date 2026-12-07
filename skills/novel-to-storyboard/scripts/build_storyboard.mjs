@@ -35,7 +35,8 @@ import { randomUUID, createHash } from 'node:crypto';
 import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
 import { selectReferences } from './reference_selection.mjs';
 import { takeReviewError } from './take_review.mjs';
-import { loadWorkbench, renderWorkbench, workbenchManifest } from './project_workbench.mjs';
+import { loadWorkbench, readWorkbenchConfiguration, renderWorkbench, workbenchManifest } from './project_workbench.mjs';
+import { parseScript } from './script_parse.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -47,7 +48,8 @@ function usage(code) {
   再給分集表　　：另外產出 series.md 與檢查結果
   再給分集劇本　：只檢查台詞長度與說話者，結果印在畫面上，不寫檔案
   --check-only　 ：只印內容診斷，不建立資料夾或寫檔
-  --workbench　　：在 out/ 另產出 <集數>-workbench.html
+  --workbench　　：在 out/ 另產出 <集數>-workbench.html；搭配 --check-only 時驗工作台附件
+  --partial　　 ：草稿寫入 out/drafts/<集數>/
   檢查有「錯誤」時什麼檔案都不寫（上一版的產出和 CSV 手填紀錄不動），修好再跑`);
   process.exit(code);
 }
@@ -174,8 +176,8 @@ if (planPath && (!Array.isArray(ep?.shots) || !/\.json$/i.test(planPath))) {
   console.error('--production-plan 需要含 shots 的分鏡檔，並指定 .json 輸出路徑。');
   process.exit(2);
 }
-if (workbench && (checkOnly || partial || !Array.isArray(ep?.shots))) {
-  console.error('--workbench 需使用完整分鏡檔，請去掉 --check-only 或 --partial。');
+if (workbench && (partial || !Array.isArray(ep?.shots))) {
+  console.error('--workbench 需使用完整分鏡檔，請去掉 --partial。');
   process.exit(2);
 }
 // 拆某一集時，bible.json 旁邊有分集表就讀進來，把這一集的鉤子、爽點、卡點列在分鏡表最上面
@@ -1204,7 +1206,7 @@ function mentionsCharacter(vals) {
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
 const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
-const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood'];
+const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason'];
 const SETUP_KEYS = ['id', 'scene', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'blocking_plan', 'keyframe_review', 'take_review', 'post', 'cut'];
 const CAST_KEYS = ['char', 'facing', 'pos', 'gaze', 'hands', 'face', 'partial', 'reveal_in_end'];
@@ -3184,6 +3186,7 @@ if (ep) {
     }
   }
 }
+if (partial && EP_ID) outDir = path.join(outDir, 'drafts', EP_ID);
 const castKey = (s) => (s.cast || []).map((e) => e.char).sort().join('+');
 // 主體是誰、誰只是前景：過肩正反打的兩鏡角色相同，但正面入鏡的人不同
 const subjectKey = (s) => (s.cast || []).map((e) => `${e.char}${e.partial ? '~' : ''}`).sort().join('+');
@@ -3201,6 +3204,22 @@ function checkTerm(id, field, v, known, list) {
 const plans = ep && Array.isArray(ep.plan) ? ep.plan : [];
 const planId = (p, i) => String(p.id ?? i + 1);
 const planById = new Map(plans.map((p, i) => [planId(p, i), p]));
+const omitted = (p) => typeof p.omit_reason === 'string' && !!p.omit_reason.trim();
+function sourceScenes() {
+  if (!ep || partial || !EP_ID) return [];
+  const number = Number(/^(?:EP|第\s*)(\d+)/i.exec(EP_ID)?.[1]);
+  if (!Number.isInteger(number)) return [];
+  try {
+    const entry = readWorkbenchConfiguration(second, EP_ID).documents?.script;
+    const source = typeof entry === 'string' ? entry : entry?.file;
+    const file = path.resolve(path.dirname(path.resolve(second)), source || EP_ID + '-script.md');
+    return parseScript(fs.readFileSync(file, 'utf8')).episodes.find(e => e.num === number)?.scenes || [];
+  } catch {
+    // 沒有可讀的劇本來源時仍檢查分鏡的 plan。工作台的附件校驗會另外回報。
+    return [];
+  }
+}
+const originalScenes = sourceScenes();
 const beatsOf = (p) => (Array.isArray(p?.beats) ? p.beats : []);
 /** 高點是第幾個節拍（從 0 起算）；peak 可以寫節拍序號，或和 beats 裡的文字一樣。對不上回傳 -1。 */
 function peakIndex(p) {
@@ -3266,6 +3285,8 @@ if (ep) {
     checkKeys(where, p, PLAN_KEYS, 'plan');
     if (planById.get(planId(p, i)) !== p) err(where, '場次編號重複');
     if (p.scene && !scenes.has(p.scene)) err(where, `場景編號 ${p.scene} 不在設定檔裡`);
+    if (p.omit_reason !== undefined && !omitted(p)) err(where, 'omit_reason 需填略過整場的具體理由');
+    if (omitted(p)) return;
     const miss = [['purpose', '目的'], ['beats', '節拍'], ['peak', '高點']].filter(([k]) => (k === 'beats' ? !beatsOf(p).length : !p[k])).map(([k, n]) => `${k}（${n}）`);
     if (miss.length) hint(where, `沒有寫 ${miss.join('、')}；鏡頭的景別與長短都要從這幾個答案來`);
     if (p.blocking && SCREEN_RE.test(String(p.blocking))) {
@@ -3919,28 +3940,41 @@ if (ep) {
   }
 
   // 節拍與高點：鏡頭有沒有照著場次設計安排
-  let unwrittenPlans = 0; // 最後一場有鏡頭的場次之後，還沒有鏡頭的場數（一場一場寫的途中）
+  if (originalScenes.length) {
+    const sourceIds = plans.map((p, i) => String(p.source_scene ?? planId(p, i)));
+    const matches = (scene, id) => scene.id === id || String(scene.sceneNum) === id;
+    for (const scene of originalScenes) {
+      if (!sourceIds.some(id => matches(scene, id))) {
+        err('劇本第 ' + scene.id + ' 場', '正式分鏡的 plan 缺少這一場；補上場次及鏡頭，或以 omit_reason 記錄略過理由');
+      }
+    }
+  }
   if (plans.length && shots.length) {
     const tagged = shots.map((s) => ({ s, b: beatOf(s) })).filter((x) => x.b && !x.b.bad);
+    const untagged = shots.filter((s) => !beatOf(s));
+    const lastWritten = plans.map((p, pi) => tagged.some((x) => x.b.pid === planId(p, pi))).lastIndexOf(true);
+    plans.forEach((p, i) => {
+      const pid = planId(p, i);
+      const where = 'plan 第 ' + pid + ' 場';
+      const explicit = tagged.some(x => x.b.pid === pid);
+      const uniquePlace = p.scene && plans.filter(item => item.scene === p.scene).length === 1;
+      const fallback = !omitted(p) && uniquePlace && untagged.some(shot => shot.scene === p.scene);
+      if (omitted(p) && explicit) err(where, '已標記 omit_reason，卻仍有鏡頭指向這一場');
+      if (omitted(p) || explicit || fallback) return;
+      if (!partial) err(where, '正式分鏡沒有任何鏡頭覆蓋這一場；補上對應 beat，或寫 omit_reason 記錄略過理由');
+      else if (i > lastWritten) hint(where, '沒有任何鏡頭的 beat 指向這一場；一場一場寫的途中，還沒寫完的場次可以先不管');
+      else warn(where, '沒有任何鏡頭的 beat 指向這一場');
+    });
     if (!tagged.length) {
       hint('beat', '鏡頭都沒有填 beat（這一鏡屬於哪一場的哪個節拍，例如 "1.3"）；填了腳本才能檢查節拍有沒有漏拍');
     } else {
-      const untagged = shots.filter((s) => s.beat == null || s.beat === '');
       if (untagged.length) warn('beat', `${untagged.map((s) => s.id).join('、')} 沒有填 beat；其他鏡頭都有，這幾鏡不會算進高點與節拍的檢查`);
-      // 以節拍與原文檢查漏拍，高點的景別與時長留給創作審查。
-      // 一場一場寫時，後面還沒寫到的場次本來就沒有鏡頭：只提示，不叫模型補鏡頭或刪 plan
-      const lastWritten = plans.map((p, pi) => tagged.some((x) => x.b.pid === planId(p, pi))).lastIndexOf(true);
-      unwrittenPlans = plans.length - 1 - lastWritten;
       plans.forEach((p, pi) => {
         const pid = planId(p, pi);
         const where = `plan 第 ${pid} 場`;
         const beats = beatsOf(p);
         const mine = tagged.filter((x) => x.b.pid === pid);
-        if (!mine.length && pi > lastWritten) {
-          hint(where, '沒有任何鏡頭的 beat 指向這一場；一場一場寫的途中，還沒寫完的場次可以先不管，不用為它補鏡頭或從 plan 刪掉。整集寫完還是沒有，才是漏拍');
-          return;
-        }
-        if (!mine.length) { warn(where, '沒有任何鏡頭的 beat 指向這一場'); return; }
+        if (!mine.length || omitted(p)) return;
         // 兩個以上的角色同場，就有站位、走位與軸線要先決定
         const people = new Set(mine.flatMap((x) => (x.s.cast || []).map((e) => chars.get(e.char)?.c).filter((c) => c && kindOf(c) !== '器物').map((c) => c.id)));
         if (people.size >= 2 && !p.blocking) {
@@ -3995,8 +4029,6 @@ if (ep) {
       warn('整體', `整集約 ${Math.round(totalSec)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒；先刪台詞、合併過場鏡頭，還是太長就把一個節拍移到下一集，並同時改分集表`);
     } else if (totalSec < EP_LEN[0] && partial) {
       hint('整體', `分批草稿目前 ${Math.round(totalSec)} 秒；全部節拍拍完再核對單集下限。`);
-    } else if (totalSec < EP_LEN[0] && unwrittenPlans > 0) {
-      hint('整體', `整集目前約 ${Math.round(totalSec)} 秒，不到單集長度下限 ${EP_LEN[0]} 秒；plan 還有 ${unwrittenPlans} 場沒有鏡頭，還沒寫完的場次可以先不管，全部寫完再看長度`);
     } else if (totalSec < EP_LEN[0]) {
       warn('整體', `整集約 ${Math.round(totalSec)} 秒，不到單集長度下限 ${EP_LEN[0]} 秒；不要用放慢的鏡頭撐，補反應鏡頭、插入鏡頭，或把下一集開頭的內容提前`);
     }
@@ -4271,7 +4303,7 @@ for (const g of new Map(citationGaps.map((x) => [x.id + x.msg, x])).values()) er
 citationGaps.length = 0;
 let workbenchInput;
 if (workbench && !issues.some((x) => x.level === '錯誤')) {
-  try { workbenchInput = loadWorkbench(second, EP_ID, shots, outDir); }
+  try { workbenchInput = loadWorkbench(second, EP_ID, shots, outDir, (context, message) => warn(EP_ID + ' 工作台 ' + context, message)); }
   catch (e) { err(EP_ID + ' 工作台', e.message); }
 }
 
@@ -4738,7 +4770,7 @@ function productionPlan(episode, focusOf, postNote) {
       if (extra.length) citationGaps.push({ id, msg: `${lang}提示詞引用了不存在的第 ${extra.join('、')} 張素材` });
     }
   }
-  return { schemaVersion: 1, episode, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
+  return { schemaVersion: 1, clipAcceptance: 1, episode, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
     ...(REF_NUM ? { imageReferenceSyntax: languageMap(l => refToken('{n}', l)) } : {}),
     ...(Object.keys(promptRefs).length ? { referenceTemplates: promptRefs } : {}),
     ...(mergeList.length ? { merges: mergeList } : {}) };
@@ -5612,7 +5644,8 @@ if (ep && !epBlocked) {
           const ids = shots.filter((s) => { const x = beatOf(s); return x && !x.bad && x.pid === pid && x.idx === j; }).map(shortId);
           return `${j + 1}. ${b}${j === pk ? ' ★' : ''}${anyBeat ? `（${ids.join('、') || '沒有鏡頭'}）` : ''}`;
         }).join('<br>');
-        return [p.id || i + 1, p.scene || '', p.purpose || '', chars.get(p.pov)?.c.name || p.pov || '', beatCell, p.peak || '', ...(anyBlocking ? [p.blocking || ''] : []), p.mood || ''];
+        const purpose = omitted(p) ? '略過：' + p.omit_reason : p.purpose || '';
+        return [p.id || i + 1, p.scene || '', purpose, chars.get(p.pov)?.c.name || p.pov || '', beatCell, p.peak || '', ...(anyBlocking ? [p.blocking || ''] : []), p.mood || ''];
       }),
     ), '');
   }

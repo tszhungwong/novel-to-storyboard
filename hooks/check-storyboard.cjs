@@ -49,6 +49,8 @@ async function main() {
       const eps = episodesIn(dir);
       notChecked += eps.skipped;
       for (const ep of eps.files) targets.set(ep, [bible, ep]);
+    } else if (kind === 'workbench') {
+      targets.set(file, [bible, file.replace(/-workbench\.json$/i, '.json'), '--workbench']);
     } else {
       targets.set(file, [bible, file]);
     }
@@ -99,6 +101,8 @@ function classify(file) {
   if (base === 'bible.json') return 'bible';
   if (base === 'series.json') return 'series';
   if (/^EP\d+.*-script\.md$/i.test(base)) return 'script';
+  if (/^EP\d+.*-workbench\.json$/i.test(base)) return 'workbench';
+  if (/^EP\d+.*-(?:director-treatment|production)\.json$/i.test(base)) return null;
   if (/^EP\d+[^\\/]*\.json$/i.test(base)) return 'episode';
   return null;
 }
@@ -123,7 +127,7 @@ function looksLikeBible(p) {
 function episodesIn(dir) {
   try {
     const all = fs.readdirSync(dir)
-      .filter((n) => /^EP\d+[^\\/]*\.json$/i.test(n))
+      .filter((n) => classify(n) === 'episode')
       .map((n) => {
         const p = path.join(dir, n);
         let t = 0;
@@ -146,6 +150,7 @@ async function readOutput(stream) {
 }
 
 function checkLabel(args, cwd) {
+  if (args.includes('--workbench')) return path.relative(cwd, args[1].replace(/\.json$/i, '-workbench.json'));
   return path.relative(cwd, args[args.length - 1]) || path.basename(args[0]);
 }
 

@@ -6,7 +6,7 @@
 node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --workbench
 ```
 
-`--out` 可指定輸出資料夾。頁面使用與分鏡表相同的提示詞建置器及製作計畫，不需要另行匯出 JSON。只檢查或匯出未完成草稿時不產出工作台。
+`--out` 可指定輸出資料夾。頁面使用與分鏡表相同的提示詞建置器及製作計畫，不需要另行匯出 JSON。`--check-only --workbench` 可核對附件，草稿不匯出工作台。找不到已設定的文件或試片時列出警告，照常匯出一般分鏡，頁面將缺少的附件標為待補。
 
 ## 掛載一集的資料
 
@@ -40,5 +40,5 @@ node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --workbench
 
 - `title` 可指定專案顯示名稱。每鏡可指定短標題及多個試片，影片必填。其餘可加入 `poster`、`first`、`tail`、`duration`、`notes`。試片狀態為「試片」、「待返修」或「已採用」。只有已決定採用的素材才填「已採用」。
 - 文件可用路徑，或用 `file` 和完整 Markdown `heading` 只顯示其中一段。另可使用 `documents.treatment`、`documents.performance`。省略時會查找同集的 `EPxx-script.md`、`EPxx-director-treatment.md`（可位於 `out/`）和 `表演稿/EPxx-表演稿.md` 或 `EPxx-performance.md`。
-- `audit` 沿用 `take_review.mjs audit`，可一起掛載該試片抽取的 16-bit PCM `audio`。建置會核對驗收單的鏡號、影片與音軌摘要。畫面上的可點時間點使用實測紀錄。現有驗收單的「通過」只涵蓋該單所列檢查，試片採用狀態由附件設定另行記錄。
+- `audit` 沿用 `take_review.mjs audit`，可一起掛載該試片抽取的 16-bit PCM `audio`。建置會核對驗收單的鏡號、影片與音軌摘要。畫面上的可點時間點使用實測紀錄，並分別顯示待驗、通過與未通過。驗收只涵蓋該單所列檢查，試片採用狀態由附件設定另行記錄。
 - 頁面備註按鏡頭、試片和播放位置存於瀏覽器，可下載 JSON 留存。正式驗收仍走原有流程。工作台不會把瀏覽器備註寫回分鏡、製作清單或驗收單。
