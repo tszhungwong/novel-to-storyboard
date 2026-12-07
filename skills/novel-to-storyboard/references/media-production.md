@@ -25,6 +25,8 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 
 新版製作清單的 `clipAcceptance` 啟用逐鏡驗收。舊清單中本來帶有 `takeReview` 的鏡頭也適用。影片用 `bind` 或 `finish` 登記時，腳本會解碼並檢查畫幅、可用片長與需要的原生音軌。登記後，`next` 提供 `needs_clip_review`、檔案位置、技術檢查結果和 `clipReviewSignature`。此時影片可以觀看，通過內容驗收後才會供交付、剪輯或下一鏡抽末幀使用。
 
+逐鏡影片要留存送件版本時，在服務受理後加 `submitted --video-request <JSON>`，提供實際送出的模型、提示詞、附件次序及選填的返修資料。`finish` 為每條影片寫出自己的 `submissionFile`。工作台可掛載這個檔案，格式見 [留存試片的送件資料](project-workbench.md#留存試片的送件資料)。
+
 對照 `acceptance` 看完試片後，用下列命令採用或退回。啟用 `take_review` 的鏡頭採用時必須提供通過的驗收單，並核對該份清單和試片的摘要，以及實測時間與順序。退回請留原因，再用同一鏡號重出或重新登記另一條試片。已啟用逐鏡聲畫驗收的鏡頭改走逐鏡製作，其他合併組仍沿用切點驗收。
 
 ```text

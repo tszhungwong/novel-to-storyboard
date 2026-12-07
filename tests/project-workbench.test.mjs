@@ -111,3 +111,60 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.equal(updated.shots[0].takes[0].audit, null);
   assert.deepEqual(updated.shots[0].takes[0].missing, ['影片']);
 });
+
+test('工作台依試片保留實送提示詞、模型及掛圖次序，拒用其他影片的送件紀錄', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-submissions-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const name of ['bible.json', 'EP01.json']) fs.copyFileSync(path.join(examples, name), path.join(root, name));
+  const shotId = 'EP01-002';
+  const takes = ['one-frame.mp4', 'signal.mp4'].map((fixture, i) => {
+    const clip = i + '.mp4';
+    const submission = i + '.json';
+    fs.copyFileSync(new URL('./fixtures/' + fixture, import.meta.url), path.join(root, clip));
+    const clipSha256 = createHash('sha256').update(fs.readFileSync(path.join(root, clip))).digest('hex');
+    const request = {
+      provider: '試片平台', model: 'model-' + i, prompt: ' 試片原文 ' + i + '\n</script>\n',
+      attachments: [
+        { role: 'first_frame', label: '試片首幀', referenceId: 'frame-' + i },
+        { role: 'reference_image', label: '取景參考', referenceId: 'angle-' + i },
+      ],
+    };
+    if (i) request.attachments.reverse();
+    fs.writeFileSync(path.join(root, submission), JSON.stringify({ schemaVersion: 1, shotId, clipSha256, request,
+      ...(i ? { revision: { fromTake: 'take-0', changes: ['先掛取景參考'] } } : {}) }));
+    return { id: 'take-' + i, label: '試片 ' + i, clip, submission };
+  });
+  const manifest = { openShot: shotId, shots: { [shotId]: { takes } } };
+  const manifestFile = path.join(root, 'EP01-workbench.json');
+  const build = (...args) => spawnSync(process.execPath, [cli, 'bible.json', 'EP01.json', ...args], { cwd: root, encoding: 'utf8' });
+  const load = () => {
+    const page = fs.readFileSync(path.join(root, 'out', 'EP01-workbench.html'), 'utf8');
+    return JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/.exec(page)[1]).shots.find(shot => shot.id === shotId);
+  };
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+  const good = build();
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.match(good.stdout, /錯誤 0、警告 0/);
+  const shot = load();
+  assert.deepEqual(shot.takes.map(take => take.submission.request.model), ['model-0', 'model-1']);
+  assert.equal(shot.takes[1].submission.request.prompt, ' 試片原文 1\n</script>\n');
+  const currentPrompts = shot.prompts[0].task.prompts;
+  assert.ok(Object.keys(currentPrompts).length);
+  assert.doesNotMatch(JSON.stringify(currentPrompts), /試片原文/);
+  assert.deepEqual(shot.takes.map(take => take.submission.request.attachments.map(item => item.referenceId)),
+    [['frame-0', 'angle-0'], ['angle-1', 'frame-1']]);
+  assert.deepEqual(shot.takes[1].submission.revision, { fromTake: 'take-0', changes: ['先掛取景參考'] });
+  assert.equal(shot.takes[1].submission.url, '../1.json');
+
+  takes[0].submission = takes[1].submission;
+  takes[1].submission = 'missing.json';
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+  const invalid = build();
+  assert.equal(invalid.status, 0, invalid.stdout + invalid.stderr);
+  assert.match(invalid.stdout, /送件紀錄與這版試片的鏡號或影片摘要不符/);
+  assert.match(invalid.stdout, /找不到工作台附件 missing\.json/);
+  for (const take of load().takes) {
+    assert.equal(take.submission, undefined);
+    assert.deepEqual(take.missing, ['送件紀錄']);
+  }
+});

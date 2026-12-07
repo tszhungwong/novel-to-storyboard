@@ -11,7 +11,7 @@
 | 你可以這樣說 | 交付內容 |
 |---|---|
 |「把第一章拆成分鏡」| 設定、逐鏡表、提示詞、時間線與字幕稿。這是預設交付。 |
-|「先給我第一集的導演闡述」| 一份獨立 Markdown，寫清戲的核心、情緒、視覺母題、節奏、鏡頭、光與聲，以及最後一格。見[導演闡述](skills/novel-to-storyboard/references/director-treatment.md)。 |
+|「先給我第一集的導演闡述」| 一份獨立 Markdown，寫清戲的核心、情緒、視覺母題、節奏、鏡頭、光與聲，以及最後一格。見[劇本轉導演闡述](skills/script-to-treatment/SKILL.md)。 |
 |「給我一頁式專案工作台」| 在 `out/` 產出可離線開啟的 HTML，從同一頁看劇本、導演闡述、表演稿、提示詞與已掛載試片的聲畫驗收。見[專案工作台](skills/novel-to-storyboard/references/project-workbench.md)。 |
 |「用我的角色圖，把第一場做成關鍵幀」| 指定鏡頭需要的首幀及適用的尾幀影像。 |
 |「把 EP01 的分鏡生成逐鏡影片」| 逐鏡可播放的片段，保留鏡號供剪接。 |
@@ -31,8 +31,9 @@
 | 技能 | 什麼時候用 |
 |---|---|
 | `story-to-script` | 只有一句話、題材或大綱：寫出劇本說明（故事核心、分幕、規則、角色）、分集表與一幕一個檔的劇本；也能把大綱或小說切成短集。短劇、漫劇、劇集、電影都適用 |
-| `script-to-performance` | 有劇本、要拍或拆鏡之前：寫表演稿，補上每場戲人物想要什麼、潛台詞、反應、停頓、光與聲音，情節與台詞不改 |
-| `novel-to-storyboard` | 統一入口。從故事、素材或設定開始，交付分鏡、關鍵幀、逐鏡影片或整集。拿到劇本時先接表演稿再拆鏡 |
+| `script-to-treatment` | 依劇本定下觀眾視點、情緒與拍法，交付導演闡述 |
+| `script-to-performance` | 依劇本和採用的導演闡述寫表演稿，補上每場戲人物想要什麼、潛台詞、反應、停頓、光與聲音，情節與台詞不改 |
+| `novel-to-storyboard` | 統一入口。從故事、素材或設定開始，交付分鏡、關鍵幀、逐鏡影片或整集。拿到劇本時依序接導演闡述、表演稿與分鏡 |
 | `storyboard-fix` | 分鏡做好之後：選定或換了生成工具、要修改、生成出來的結果不對 |
 
 **三個審查角色**：攝影與連戲、表演、美術。拆完一集、腳本檢查乾淨之後，三個角色各從自己的角度挑問題，只回報不改檔，由主流程（導演）決定改不改。
@@ -63,6 +64,7 @@ codex plugin add novel-to-storyboard@novel-to-storyboard
 skills/
   novel-to-storyboard/  核心技能、參考文件、範例、scripts/build_storyboard.mjs 與 scripts/run_production.mjs
   story-to-script/       一句話或大綱寫成劇本：SKILL.md、references/、examples/
+  script-to-treatment/   劇本寫成導演闡述：SKILL.md
   script-to-performance/ 劇本寫成表演稿：SKILL.md、references/、examples/
   storyboard-fix/       換工具、修改、生成結果不對：SKILL.md
 hooks/                codex-hooks.json、check-storyboard.cjs
@@ -72,7 +74,7 @@ tests/                腳本的測試（node --test）
 
 其他技能共用核心技能的腳本與參考文件，用相對路徑 `../novel-to-storyboard/` 指過去，所以四個技能要一起安裝。
 
-從一句話到影片的順序：`story-to-script`（劇本）→ `script-to-performance`（表演稿）→ `novel-to-storyboard`（分鏡與媒體）→ `storyboard-fix`（返修）。從哪一步進來都可以：已經有劇本就從表演稿開始。
+從一句話到影片的順序：`story-to-script`（劇本）→ `script-to-treatment`（導演闡述）→ `script-to-performance`（表演稿）→ `novel-to-storyboard`（分鏡與媒體）→ `storyboard-fix`（返修）。從哪一步進來都可以：已有劇本就接導演闡述。已有採用的闡述則直接帶進表演稿。
 
 ## 分鏡盲審
 

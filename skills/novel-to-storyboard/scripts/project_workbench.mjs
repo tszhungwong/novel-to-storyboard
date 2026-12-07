@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
+import { readTakeSubmission } from './take_submission.mjs';
 
 const media = {
   video: /\.(mp4|webm|mov|m4v)$/i,
@@ -27,7 +28,7 @@ function documentText(file, heading) {
   return lines.slice(start, end === -1 ? undefined : end).join('\n');
 }
 
-function verifyFile(file, expected) {
+function fileDigest(file) {
   const hash = createHash('sha256');
   const buffer = Buffer.alloc(1024 * 1024);
   const fd = fs.openSync(file, 'r');
@@ -39,7 +40,11 @@ function verifyFile(file, expected) {
   } finally {
     fs.closeSync(fd);
   }
-  if (hash.digest('hex') !== expected) throw new Error('驗收附件摘要不符 ' + path.basename(file));
+  return hash.digest('hex');
+}
+
+function verifyFile(file, expected, digest = fileDigest(file)) {
+  if (digest !== expected) throw new Error('驗收附件摘要不符 ' + path.basename(file));
 }
 
 // take_review 匯出的 PCM WAV，按畫面欄寬縮成等時距峰值。
@@ -137,12 +142,29 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn) {
       const clip = attachment('clip', 'video', '影片');
       const auditFile = take.audit ? attachment('audit', 'json', '聲畫驗收單') : null;
       const audit = clip && auditFile ? readJson(auditFile) : null;
+      const clipDigest = clip && (audit || take.submission !== undefined) ? fileDigest(clip) : null;
       if (audit) {
         if (audit.shotId !== id || !Array.isArray(audit.events) || !Array.isArray(audit.order) ||
             !['pass', 'fail', 'unreviewed'].includes(audit.status)) {
           throw new Error(id + ' 的聲畫驗收單不屬於這個鏡頭或格式不符');
         }
-        verifyFile(clip, audit.clipSha256);
+        verifyFile(clip, audit.clipSha256, clipDigest);
+      }
+      let submission;
+      if (take.submission !== undefined) {
+        try {
+          const file = attachment('submission', 'json', '送件紀錄');
+          if (file) {
+            const record = readTakeSubmission(readJson(file));
+            if (record.shotId !== id || record.clipSha256 !== clipDigest) {
+              throw new Error('送件紀錄與這版試片的鏡號或影片摘要不符');
+            }
+            submission = { ...record, url: url(file) };
+          }
+        } catch (error) {
+          missing.push('送件紀錄');
+          warn(id + ' ' + take.label, '無法載入此試片的送件紀錄。' + error.message);
+        }
       }
       const audio = take.audio ? attachment('audio', 'audio', '音軌') : null;
       if (audio && audit) verifyFile(audio, audit.audio?.sha256);
@@ -167,7 +189,7 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn) {
         waveform: audio ? waveform(audio) : [], notes: take.notes || '',
         audit: audit ? { status: audit.status, notes: audit.notes, events, order: audit.order,
           url: url(auditFile) } : null,
-        assets, ...(missing.length ? { missing } : {}),
+        assets, ...(submission ? { submission } : {}), ...(missing.length ? { missing } : {}),
       };
     });
     return [id, { title: entry.title, takes }];

@@ -144,6 +144,44 @@ test('舊綁定片缺少新版必需的原生音軌時可以重試', t => {
   assert.ok(fs.existsSync(still));
 });
 
+test('沿著已受理任務保存實送影片請求，下一輪返修留存獨立紀錄', t => {
+  const { task, folder, media, ok, bad, write } = project(t);
+  const requestFile = path.join(folder, 'video-request.json');
+  const request = {
+    provider: '實送平台', model: 'real-model', mode: 'reference', duration: 1,
+    prompt: '第一版實送內容\n',
+    attachments: [
+      { role: 'reference_image', label: '取景', referenceId: 'ref-a' },
+      { role: 'reference_image', label: '人物', referenceId: 'ref-b' },
+    ],
+  };
+  write(requestFile, { request });
+  const started = ok('start', task.id, ok('next').next.signature, '--model', 'planned-model');
+  const args = ['submitted', task.id, 'remote-1', '--attempt', started.attemptId, '--video-request', requestFile];
+  assert.equal(ok(...args).status, 'submitted');
+  assert.equal(ok(...args).status, 'submitted');
+  write(requestFile, { request: { ...request, prompt: '覆蓋歷史提示詞' } });
+  bad(/送件紀錄已保存/, ...args);
+  const first = ok('finish', task.id, media, '--attempt', started.attemptId);
+  const expected = { schemaVersion: 1, clipSha256: sha(media), shotId: 'A', jobId: 'remote-1', request };
+  assert.equal(first.status, 'needs_clip_review');
+  assert.deepEqual(JSON.parse(fs.readFileSync(first.submissionFile, 'utf8')), expected);
+  assert.equal(ok('finish', task.id, media, '--attempt', started.attemptId).submissionFile, first.submissionFile);
+  assert.equal(ok('status').tasks.find(item => item.id === task.id).model, 'real-model');
+
+  ok('review-clip', task.id, first.clipReviewSignature, 'reject', '換掛圖順序');
+  const secondStart = ok('start', task.id, ok('next').next.signature);
+  const secondRequest = { ...request, model: 'real-model-2', prompt: '第二版實送內容', attachments: [...request.attachments].reverse() };
+  const revision = { fromTake: 'take-01', changes: ['交換兩張參考圖的順序'] };
+  write(requestFile, { request: secondRequest, revision });
+  ok('submitted', task.id, 'remote-2', '--attempt', secondStart.attemptId, '--video-request', requestFile);
+  const second = ok('finish', task.id, media, '--attempt', secondStart.attemptId);
+  assert.notEqual(second.submissionFile, first.submissionFile);
+  assert.deepEqual(JSON.parse(fs.readFileSync(second.submissionFile, 'utf8')),
+    { ...expected, jobId: 'remote-2', request: secondRequest, revision });
+  assert.deepEqual(JSON.parse(fs.readFileSync(first.submissionFile, 'utf8')), expected);
+});
+
 test('新版製作清單保留合併段切點採用，聲畫所需鏡頭才回到逐鏡', t => {
   const { plan, shot, task, folder, save, ok, write } = project(t);
   task.nativeAudio = false;

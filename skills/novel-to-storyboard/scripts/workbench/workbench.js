@@ -7,7 +7,8 @@ const seek = get('seek');
 const detail = get('detail');
 const shotList = get('shot-list');
 const takeSelect = get('take');
-const state = { shot: data.shots.find((item) => item.id === data.openShot), take: 0, detail: 'prompt', prompt: 0, lang: data.languages[0], time: 0 };
+const state = { shot: data.shots.find((item) => item.id === data.openShot), take: 0, detail: 'prompt',
+  promptSource: 'storyboard', prompt: 0, lang: data.languages[0], time: 0 };
 const bibliography = { first_frame: '首幀', last_frame: '尾幀', reference: '參考素材', source: '來源素材' };
 const languageName = { zh: '繁體中文', en: 'English' };
 const value = (value) => typeof value === 'string' ? value : value?.[state.lang] || Object.values(value || {})[0] || '';
@@ -109,6 +110,7 @@ function showShot() {
 function showTake() {
   const take = activeTake();
   state.time = 0;
+  state.promptSource = take?.submission ? 'submission' : 'storyboard';
   clip.pause();
   clip.removeAttribute('src');
   clip.removeAttribute('poster');
@@ -126,6 +128,7 @@ function showTake() {
   clip.load();
   showTimeline();
   showDetail();
+  detail.scrollTop = 0;
 }
 
 function clipDuration() {
@@ -249,11 +252,78 @@ async function copyPrompt(text, origin) {
   notify('已選取提示詞，按 Ctrl+C 複製');
 }
 
+function appendPrompt(toolbar, prompt, fallback, metadata) {
+  if (prompt) toolbar.append(button('複製提示詞', (event) => copyPrompt(prompt, event.currentTarget), 'primary'));
+  const text = el('pre', prompt || fallback, 'prompt-text');
+  text.tabIndex = 0;
+  text.id = 'prompt-text';
+  detail.append(toolbar);
+  if (metadata) detail.append(metadata);
+  detail.append(text);
+}
+
+function showSubmission(toolbar, take) {
+  const submission = take.submission;
+  if (!submission) {
+    detail.append(toolbar, el('p', '待補這版試片的送件紀錄', 'pending'));
+    return;
+  }
+  const { request, revision, jobId, url } = submission;
+  const model = request.modelLabel && request.modelLabel !== request.model
+    ? request.modelLabel + '（' + request.model + '）' : request.model;
+  const info = el('p', [request.provider, model, request.mode, request.duration && '送件 ' + request.duration + ' 秒']
+    .filter(Boolean).join(' · '), 'submission-model');
+  appendPrompt(toolbar, request.prompt, '', info);
+  if (request.negativePrompt) detail.append(el('h3', '負面提示詞'), el('pre', request.negativePrompt, 'prompt-text'));
+  detail.append(el('h3', '實際掛載順序'));
+  if (request.attachments.length) {
+    const list = el('ol', null, 'submission-attachments');
+    for (const attachment of request.attachments) {
+      const role = Object.prototype.hasOwnProperty.call(bibliography, attachment.role) ? bibliography[attachment.role] : attachment.role;
+      list.append(el('li', [role, attachment.label, attachment.referenceId].filter(Boolean).join(' · ')));
+    }
+    detail.append(list);
+  } else {
+    detail.append(el('p', '送件附件 0 項', 'muted'));
+  }
+  if (revision) {
+    detail.append(el('h3', '返修紀錄'));
+    if (revision.fromTake) {
+      const previous = state.shot.takes.find((item) => item.id === revision.fromTake);
+      detail.append(el('p', '對照 ' + (previous?.label || revision.fromTake), 'muted'));
+    }
+    for (const [key, label] of [['changes', '這次變更'], ['reused', '這次沿用'], ['toRedo', '下輪待修']]) {
+      if (!revision[key]?.length) continue;
+      detail.append(el('p', label));
+      listItems(detail, revision[key]);
+    }
+  }
+  detail.append(link('開啟送件紀錄 ↗', url));
+  if (jobId) detail.append(el('p', '生成任務 ' + jobId, 'muted'));
+}
+
 function showPrompt() {
-  const entry = state.shot.prompts[state.prompt];
-  if (!entry) return;
-  const task = entry.task;
+  const take = activeTake();
   const toolbar = el('div', null, 'tools');
+  if (take) {
+    const source = el('select');
+    source.setAttribute('aria-label', '提示詞版本');
+    source.append(new Option('當時送件', 'submission'), new Option('目前分鏡', 'storyboard'));
+    source.value = state.promptSource;
+    source.addEventListener('change', () => {
+      state.promptSource = source.value;
+      showDetail();
+      detail.querySelector('[aria-label="提示詞版本"]').focus();
+    });
+    toolbar.append(source);
+    if (state.promptSource === 'submission') {
+      showSubmission(toolbar, take);
+      return;
+    }
+  }
+  const entry = state.shot.prompts[state.prompt];
+  if (!entry) { detail.append(toolbar); return; }
+  const task = entry.task;
   const selector = el('select');
   selector.setAttribute('aria-label', '提示詞類型');
   selector.replaceChildren(...state.shot.prompts.map((prompt, index) => new Option(prompt.label, index)));
@@ -276,12 +346,8 @@ function showPrompt() {
     });
     toolbar.append(language);
   }
-  const prompt = value(task.prompts);
-  if (prompt) toolbar.append(button('複製提示詞', (event) => copyPrompt(prompt, event.currentTarget), 'primary'));
-  const text = el('pre', prompt || task.instructions || '此項沿用既有素材。', 'prompt-text');
-  text.tabIndex = 0;
-  text.id = 'prompt-text';
-  detail.append(toolbar, text);
+  const missing = take && !take.submission ? el('p', '這版試片的送件紀錄待補', 'pending') : null;
+  appendPrompt(toolbar, value(task.prompts), task.instructions || '此項沿用既有素材。', missing);
   if (value(task.negatives)) detail.append(el('h3', '負面提示詞'), el('pre', value(task.negatives), 'prompt-text'));
   references(detail, task.inputs);
   if (state.shot.line) detail.append(el('h3', '原台詞'), el('p', state.shot.line));

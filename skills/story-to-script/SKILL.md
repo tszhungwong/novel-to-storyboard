@@ -1,6 +1,6 @@
 ---
 name: story-to-script
-description: 從一句話的點子、題材或故事大綱，做出一整套專業劇本：先定故事核心、世界規則與代價、角色、全季或全片的分幕架構（劇本說明），再排分集表（每集的鉤子、爽點、卡點），然後一幕一幕寫成有場次、畫面、台詞與基本表演的劇本。適用豎屏短劇、漫劇、動畫或真人劇集、電影長片；要做成影片時接 script-to-performance 與 novel-to-storyboard。使用者說「幫我寫一部……的短劇／劇本」、只給一句話或一段梗概、要寫世界觀、人物小傳、分幕、分集大綱、分集表或分集劇本、要把大綱或小說切成短集，或問一集該演到哪裡、鉤子卡點怎麼下、付費卡點放哪幾集時使用，即使沒有說「劇本」。接著寫下一幕或下一集、修改既有劇本的架構，或接著做大綱專案的下一集時也使用。只問編劇的一般知識、手上沒有要寫的故事時，直接回答。已經有寫好的劇本、要做成分鏡或影片時，用 script-to-performance 與 novel-to-storyboard。
+description: 從一句話的點子、題材或故事大綱，做出一整套專業劇本：先定故事核心、世界規則與代價、角色、全季或全片的分幕架構（劇本說明），再排分集表（每集的鉤子、爽點、卡點），然後一幕一幕寫成有場次、畫面、台詞與基本表演的劇本。適用豎屏短劇、漫劇、動畫或真人劇集、電影長片；要做成影片時接 script-to-treatment、script-to-performance 與 novel-to-storyboard。使用者說「幫我寫一部……的短劇／劇本」、只給一句話或一段梗概、要寫世界觀、人物小傳、分幕、分集大綱、分集表或分集劇本、要把大綱或小說切成短集，或問一集該演到哪裡、鉤子卡點怎麼下、付費卡點放哪幾集時使用，即使沒有說「劇本」。接著寫下一幕或下一集、修改既有劇本的架構，或接著做大綱專案的下一集時也使用。只問編劇的一般知識、手上沒有要寫的故事時，直接回答。已經有寫好的劇本、要做成分鏡或影片時，從 script-to-treatment 開始。
 ---
 
 # 從故事到劇本
@@ -35,7 +35,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 | 一句話、一個題材、一個「如果……會怎樣」 | 問參數 → 故事核心 → 劇本說明 → 分集表 → 劇本 |
 | 故事大綱、梗概、人物小傳加劇情走向 | 先讀出大綱已經決定的事，沒決定的照同樣的順序補，再寫劇本說明 |
 | 小說，要切成每集固定長度的短集 | 只排分集表，不寫劇本：小說已經有對白和動作，拆鏡時直接用原文，見 `references/episodes.md` 的「小說切成短集」 |
-| 已經寫好的劇本 | 不用這個技能。要拍得有感覺，先用 `script-to-performance` 寫表演稿，再用 `novel-to-storyboard` 拆鏡 |
+| 已經寫好的劇本 | 不用這個技能。先用 `script-to-treatment` 定導演闡述，再寫表演稿和分鏡 |
 
 ## 交付的檔案
 
@@ -127,7 +127,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 劇本寫好的集數，可以直接交給拆鏡：
 
-1. 每一集先用 `script-to-performance` 寫表演稿（`表演稿/EPxx-表演稿.md`），再用 `novel-to-storyboard` 拆鏡。這一步把劇本裡的反應與停頓補到可以拍的程度。
+1. 每集用 [script-to-treatment](../script-to-treatment/SKILL.md) 定下導演闡述，將它與定稿劇本交給 `script-to-performance` 寫表演稿，再由 `novel-to-storyboard` 拆鏡。
 2. 要一路做成分鏡的專案，在 `storyboard/series.json` 寫分集表：`source_type` 填 `劇本`，每一集的 `source` 寫「`01_第一幕_開張.md` 第 1 集」，鉤子、爽點、卡點照分集表。欄位見 `../novel-to-storyboard/references/fields-bible.md` 的「series.json」；寫完執行 `node ../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/bible.json storyboard/series.json` 檢查。
 3. 角色外貌、聲線、場景在 `bible.json` 由 `novel-to-storyboard` 寫；劇本說明的角色速查與固定視覺提示是它的來源，外貌寫得越具體，設定檔越少暫定。
 
@@ -139,4 +139,4 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 **舊專案（大綱與單集劇本檔）**：`storyboard/series.json` 的 `source_type` 是 `大綱`、旁邊有 `EPxx-script.md` 的專案，照舊一集一個單集劇本檔寫，格式與長度檢查見 `references/script-format.md` 的「單集劇本檔」，寫完一集就照 `novel-to-storyboard` 拆那一集。`source_type` 是 `小說` 或 `劇本` 時不寫劇本，依 `source` 找原文拆鏡。沒有 `source_type` 的舊專案：前面幾集有 `EPxx-script.md` 就當大綱，沒有就問使用者原文是什麼，問到後補上這個欄位。
 
-**接著做下一集**（拆鏡專案）：先讀 `bible.json`（含 `log`）與 `series.json`，從還沒做的下一集開始。分集表只排到這一批的最後一集時，先排下一批。下一集的劇本還沒寫，就先照上面「接著寫」寫好那一集，再交給表演稿與拆鏡。
+**接著做下一集**（拆鏡專案）：先讀 `bible.json`（含 `log`）與 `series.json`，從還沒做的下一集開始。分集表只排到這一批的最後一集時，先排下一批。下一集的劇本還沒寫，就先照上面「接著寫」寫好那一集，再接導演闡述、表演稿與拆鏡。

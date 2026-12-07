@@ -30,6 +30,7 @@ node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --workbench
           "poster": "../review/022/poster.jpg",
           "audio": "../review/022/take-audio.wav",
           "audit": "../review/022/audit.json",
+          "submission": "送件紀錄/EP01-022/take-02.json",
           "eventLabels": { "first_end": "首句句尾", "lift": "抬手" }
         }
       ]
@@ -41,4 +42,37 @@ node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --workbench
 - `title` 可指定專案顯示名稱。每鏡可指定短標題及多個試片，影片必填。其餘可加入 `poster`、`first`、`tail`、`duration`、`notes`。試片狀態為「試片」、「待返修」或「已採用」。只有已決定採用的素材才填「已採用」。
 - 文件可用路徑，或用 `file` 和完整 Markdown `heading` 只顯示其中一段。另可使用 `documents.treatment`、`documents.performance`。省略時會查找同集的 `EPxx-script.md`、`EPxx-director-treatment.md`（可位於 `out/`）和 `表演稿/EPxx-表演稿.md` 或 `EPxx-performance.md`。
 - `audit` 沿用 `take_review.mjs audit`，可一起掛載該試片抽取的 16-bit PCM `audio`。建置會核對驗收單的鏡號、影片與音軌摘要。畫面上的可點時間點使用實測紀錄，並分別顯示待驗、通過與未通過。驗收只涵蓋該單所列檢查，試片採用狀態由附件設定另行記錄。
+- `submission` 指向該版試片的送件紀錄。建置核對鏡號和影片 SHA-256。切換試片時，可在「當時送件」看實送提示詞、模型、附件提交順序與返修內容，另可切回「目前分鏡」查看最新提示詞。缺檔或摘要不符時，該版的送件紀錄會顯示待補。
 - 頁面備註按鏡頭、試片和播放位置存於瀏覽器，可下載 JSON 留存。正式驗收仍走原有流程。工作台不會把瀏覽器備註寫回分鏡、製作清單或驗收單。
+
+## 留存試片的送件資料
+
+使用製作腳本逐鏡生成時，服務受理後在 `submitted` 加 `--video-request <JSON>`，交回從實際請求取得的 `request`，可同時填 `revision`。每次 `finish` 通過檔案檢查後，會保留該次生成的獨立送件紀錄，並回傳 `submissionFile`。將此檔掛到對應試片的 `submission` 即可查看。外部生成或舊試片可由平台回執建立同一格式。
+
+```json
+{
+  "schemaVersion": 1,
+  "shotId": "EP01-022",
+  "clipSha256": "<試片的 SHA-256>",
+  "jobId": "<服務回傳的任務 ID>",
+  "request": {
+    "provider": "LibTV",
+    "model": "wanx3.0",
+    "modelLabel": "Wan 3.0",
+    "mode": "frames2video",
+    "duration": 8,
+    "prompt": "<完整實送提示詞>",
+    "attachments": [
+      { "role": "first_frame", "label": "右手貼腰的首幀", "referenceId": "<實際素材 ID>" }
+    ]
+  },
+  "revision": {
+    "fromTake": "take-01",
+    "changes": ["更換首幀，讓白素右手從腰側起手。"],
+    "reused": ["沿用白素與小滿的造型。"],
+    "toRedo": ["用定好的對白核對抬手時點。"]
+  }
+}
+```
+
+附件依實際送件順序排列，專用幀使用 `first_frame` 或 `last_frame`。有獨立負面詞時可填 `request.negativePrompt`。`jobId`、`modelLabel`、`mode`、`duration`、`referenceId` 與 `revision` 可依平台回執及已知資料選填。
