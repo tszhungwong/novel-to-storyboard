@@ -3215,9 +3215,10 @@ const omitted = (p) => typeof p.omit_reason === 'string' && !!p.omit_reason.trim
 const scriptSpeakers = charList.map(({ c }) => c.name).filter(Boolean);
 function sourceScript() {
   if (!ep || partial || !EP_ID) return null;
-  const number = episodeNumber(/^(?:EP|第\s*)(\d+)/i.exec(EP_ID)?.[1]);
+  const seasonEpisode = /^S\d+E(\d+)$/i.exec(EP_ID);
+  const number = episodeNumber(/^(?:EP|第\s*)(\d+)/i.exec(EP_ID)?.[1] ?? seasonEpisode?.[1]);
   if (number == null) return null;
-  let selected;
+  let selected, sourceNumber = number;
   try {
     const entry = readWorkbenchConfiguration(second, EP_ID).documents?.script;
     const source = typeof entry === 'string' ? entry : entry?.file;
@@ -3225,14 +3226,21 @@ function sourceScript() {
     const { problem, text } = decodeFile(file);
     if (problem) return null;
     selected = parseScript(text, { speakers: scriptSpeakers, defaultEpisode: number });
+    if (seasonEpisode) {
+      const rows = text.split(/\r?\n/);
+      const explicitHeading = typeof entry?.heading === 'string' ? entry.heading.trim() : '';
+      const fromHeading = explicitHeading && selected.episodes.find(e => rows[e.lineNo - 1]?.trim() === explicitHeading);
+      const fromFilename = episodeNumber(/^EP(\d+)/i.exec(path.basename(second))?.[1]);
+      sourceNumber = fromHeading?.num ?? (selected.episodes.some(e => e.num === number) ? number : fromFilename ?? number);
+    }
   } catch {
     // 沒有可讀的劇本來源時仍檢查分鏡的 plan。附件交給工作台驗證。
     return null;
   }
   if (!selected.episodes.length) return null;
-  const episodes = selected.episodes.filter(e => e.num === number);
+  const episodes = selected.episodes.filter(e => e.num === sourceNumber);
   const sourceEpisode = episodes.length === 1 ? episodes[0] : null;
-  return { episode: sourceEpisode, unreadable: selected.unclassified.filter(l => l.episode === number) };
+  return { episode: sourceEpisode, unreadable: selected.unclassified.filter(l => l.episode === sourceNumber) };
 }
 const originalScript = sourceScript();
 const beatsOf = (p) => (Array.isArray(p?.beats) ? p.beats : []);
@@ -3271,16 +3279,24 @@ function sourceDialogueChecks(script) {
   const sceneOfPlan = new Map(plans.map((p, i) => [p, findEpisodeScene(source, p.source_scene ?? planId(p, i))]));
   const open = new Set([...sceneOfPlan].filter(([p, sc]) => sc && !omitted(p)).map(([, sc]) => sc));
   const actual = new Map([...open].map(sc => [sc, []]));
+  const sourceOrder = new Map(source.scenes.map((scene, index) => [scene, index]));
+  let latestDialogueScene = -1;
   for (const s of shots) {
     if (!isObj(s.line) || !s.line.text) continue;
     const tagged = beatOf(s);
     const places = tagged ? [] : plans.filter(p => p.scene && p.scene === s.scene && !omitted(p));
     const p = tagged?.p ?? (places.length === 1 ? places[0] : null);
-    const transcript = actual.get(sceneOfPlan.get(p));
+    const scene = sceneOfPlan.get(p);
+    const transcript = actual.get(scene);
     if (!transcript) {
       problems.push({ where: s.id, msg: '台詞找不到對應的來源場次，請指定有效的 beat 與 plan.source_scene' });
       continue;
     }
+    const index = sourceOrder.get(scene);
+    if (index < latestDialogueScene) {
+      problems.push({ where: s.id, msg: `台詞場次順序與劇本不符，第 ${scene.id} 場排到了第 ${source.scenes[latestDialogueScene].id} 場之後。已核定的剪輯順序請同步到來源劇本` });
+    }
+    latestDialogueScene = index;
     const { line } = s;
     const mode = ['旁白', '內心獨白', 'VO'].includes(line.type) ? 'vo' : ['畫外音', 'OS'].includes(line.type) ? 'os' : 'dialogue';
     const name = chars.get(line.who)?.c.name || line.who || (mode === 'vo' ? '旁白' : '');
@@ -4002,8 +4018,8 @@ if (ep) {
       const where = 'plan 第 ' + pid + ' 場';
       const explicit = tagged.some(x => x.b.pid === pid);
       const uniquePlace = p.scene && plans.filter(item => item.scene === p.scene).length === 1;
-      const fallback = !omitted(p) && uniquePlace && untagged.some(shot => shot.scene === p.scene);
-      if (omitted(p) && explicit) err(where, '已標記 omit_reason，卻仍有鏡頭指向這一場');
+      const fallback = uniquePlace && untagged.some(shot => shot.scene === p.scene);
+      if (omitted(p) && (explicit || fallback)) err(where, '已標記 omit_reason，卻仍有鏡頭指向這一場');
       if (omitted(p) || explicit || fallback) return;
       if (!partial) err(where, '正式分鏡沒有任何鏡頭覆蓋這一場；補上對應 beat，或寫 omit_reason 記錄略過理由');
       else if (i > lastWritten) hint(where, '沒有任何鏡頭的 beat 指向這一場；一場一場寫的途中，還沒寫完的場次可以先不管');

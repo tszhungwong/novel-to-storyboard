@@ -127,7 +127,7 @@ node --test
 
 測試只在暫存資料夾裡建專案，不動範例的 `out/`。
 
-腳本加了新的檢查，就要在 `check-messages.test.mjs` 加一筆會觸發它的案例。跑這個看有沒有漏：
+腳本加了新的檢查，就在 `check-messages.test.mjs` 或對應的流程測試加一筆會觸發它的案例。跑下面的涵蓋率檢查確認每項都有重現。
 
 ```
 node tests/coverage-gate.mjs

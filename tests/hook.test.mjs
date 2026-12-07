@@ -122,6 +122,18 @@ test('工作台走附件校驗，導演闡述與工作台不會算成其他分�
   assert.ok(!fs.existsSync(path.join(dir, 'out')));
 });
 
+test('工作台附件依宣告集數查找使用通用檔名的分鏡', (t) => {
+  const dir = project(t);
+  fs.renameSync(path.join(dir, 'EP01.json'), path.join(dir, 'draft.json'));
+  const workbench = path.join(dir, 'EP01-workbench.json');
+  fs.writeFileSync(workbench, JSON.stringify({
+    shots: { 'EP01-001': { takes: [{ id: 'take-1', label: '試片', clip: 'missing.mp4' }] } },
+  }));
+  const context = hook(dir, { file_path: workbench });
+  assert.match(context, /EP01-workbench\.json：錯誤 0、警告 1/);
+  assert.match(context, /missing\.mp4/);
+});
+
 test('儲存合併分鏡會回報無效的鏡號範圍，保留上版已交付文件', t => {
   const dir = project(t, { editEp(ep) {
     ep.merges = [{ id: 'G01', from: 'EP01-002', to: 'EP01-001', why: '追逐' }];

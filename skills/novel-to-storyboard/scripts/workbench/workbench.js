@@ -334,6 +334,7 @@ function showReview() {
   const take = activeTake();
   if (take?.notes) detail.append(el('p', take.notes));
   const audit = take?.audit;
+  const review = state.shot.review;
   if (audit) {
     if (audit.notes && audit.notes !== take.notes) detail.append(el('p', audit.notes));
     const [result, style] = reviewLabels[audit.status] || reviewLabels.unreviewed;
@@ -347,9 +348,12 @@ function showReview() {
     }
     const need = audit.events.filter((event) => event.status === 'unreviewed').map((event) => event.label);
     if (need.length) detail.append(el('p', '待標記｜' + need.join('、'), 'pending'));
+    const missing = audit.events.filter((event) => event.status === 'missing').map((event) => event.label);
+    if (missing.length) detail.append(el('p', '實測未出現｜' + missing.join('、'), reviewLabels.fail[1]));
     detail.append(link('開啟完整驗收單 ↗', audit.url));
+  } else if (take && review?.events.length) {
+    detail.append(el('h3', '聲畫驗收'), el('p', '待補這版試片的聲畫驗收單', 'pending'));
   }
-  const review = state.shot.review;
   if (review?.events.length) {
     detail.append(el('h3', '關鍵姿勢與音點'));
     listItems(detail, review.events.map((event) => event.at + 's ' + (event.frame || event.audio)));

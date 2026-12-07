@@ -13,7 +13,8 @@ const webm = fixture('one-frame.webm');
 
 function scratch(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-media-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Windows can keep the temporary FFmpeg executable open briefly after decoding.
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 }));
   return dir;
 }
 

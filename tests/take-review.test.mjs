@@ -39,6 +39,9 @@ test('姿勢和音軌事件有序且必須對應清單中的時刻',()=>{
   assert.equal(evaluateTake(spec,1,{word:0.2,lift:null}).status,'fail');
   assert.equal(evaluateTake(spec,1,{word:0.2,lift:0.6}).status,'unreviewed');
   assert.throws(()=>evaluateTake(spec,1,{rest:1}),/越界/);
+  const ownOnly = { events: [{ id: 'constructor', at: 0.2, frame: '入畫' }] };
+  assert.equal(evaluateTake(ownOnly, 1, {}).status, 'unreviewed');
+  assert.equal(evaluateTake(ownOnly, 1, { constructor: .2 }).status, 'pass');
 });
 
 test('建置匯出逐鏡預演資料，無效事件攔截建置',t=>{
@@ -64,7 +67,7 @@ test('建置匯出逐鏡預演資料，無效事件攔截建置',t=>{
 test('從同一樣片擷取預演幀及音軌，驗收提早抬手',t=>{
   const dir=scratch(t), clip=path.join(dir,'sample.mp4');
   const made=spawnSync(getFfmpeg(),['-v','error','-f','lavfi','-i','color=c=black:s=32x32:r=25:d=1.25',
-    '-f','lavfi','-i','sine=frequency=900:duration=1.25','-c:v','libx264','-c:a','aac','-shortest',clip],{encoding:'utf8'});
+    '-f','lavfi','-i','sine=frequency=900:duration=1.75','-c:v','libx264','-c:a','aac',clip],{encoding:'utf8'});
   assert.equal(made.status,0,made.stderr);
   save(dir,'plan.json',{shots:[{id:'EP01-002',video:'EP01-002:video',takeReview:spec}],
     tasks:[{id:'EP01-002:video',duration:1.25,inputs:[]}]});
@@ -74,12 +77,17 @@ test('從同一樣片擷取預演幀及音軌，驗收提早抬手',t=>{
   const result=node('take_review.mjs',['sample',...args,'sample.mp4'],dir);
   assert.equal(result.status,0,result.stderr);
   const evidence=read(dir,'review/media-evidence.json');
+  assert.ok(evidence.duration >= 1.25 && evidence.duration < 1.3, evidence.duration);
   assert.equal(evidence.frames.length,2);
   assert.ok(evidence.audio.sha256 && fs.existsSync(evidence.audio.file));
   save(dir,'observed.json',{clipSha256:evidence.clipSha256,observed:{word:0.62,lift:0.58,rest:0.87}});
   const audit=node('take_review.mjs',['audit',...args,'sample.mp4','observed.json'],dir);
   assert.equal(audit.status,0,audit.stderr);
   assert.equal(read(dir,'review/audit.json').status,'fail');
+  save(dir, 'observed.json', { clipSha256: evidence.clipSha256, observed: { word: 1.5, lift: 0.58, rest: 0.87 } });
+  const outsideFrameRange = node('take_review.mjs', ['audit', ...args, 'sample.mp4', 'observed.json'], dir);
+  assert.equal(outsideFrameRange.status, 1);
+  assert.match(outsideFrameRange.stderr, /越界.*word/);
   save(dir,'observed.json',{clipSha256:'wrong',observed:{}});
   assert.notEqual(node('take_review.mjs',['audit',...args,'sample.mp4','observed.json'],dir).status,0);
 });

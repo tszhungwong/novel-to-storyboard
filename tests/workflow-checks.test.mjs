@@ -212,11 +212,22 @@ test('來源劇本新場次須列入 plan，略過理由可交付且不能同時
   assert.match(result.stdout, /omit_reason 需填略過整場的具體理由/);
   second.omit_reason = '故事在前一場收束';
   second.beats = ['關門'];
-  ep.shots.at(-1).beat = 'outro.1';
+  const last = ep.shots.at(-1);
+  const previousBeat = last.beat;
+  last.beat = 'outro.1';
   fs.writeFileSync(epFile, JSON.stringify(ep));
   result = build('--check-only');
   assert.equal(result.status, 1);
   assert.match(result.stdout, /已標記 omit_reason，卻仍有鏡頭/);
+  last.beat = previousBeat;
+  const silent = ep.shots.find(s => !s.line?.text);
+  delete ep.plan[0].scene;
+  delete silent.beat;
+  second.scene = silent.scene;
+  fs.writeFileSync(epFile, JSON.stringify(ep));
+  result = build('--check-only');
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /plan 第 outro 場：已標記 omit_reason，卻仍有鏡頭/);
 });
 
 test('正式台詞核對允許拆句入鏡，攔下改字、換人、錯場、換序及漏句', (t) => {
@@ -261,4 +272,35 @@ test('正式台詞核對允許拆句入鏡，攔下改字、換人、錯場、�
     assert.equal(read('EP01-storyboard.md'), previousDirector);
     assert.equal(read('plan.json'), previousPlan);
   }
+  const split = readJson(path.join(EXAMPLES, 'EP01.json'));
+  const lastLine = split.shots.find(s => s.id.endsWith('-008'));
+  split.plan.push({ id: '2', scene: lastLine.scene, beats: ['她把信推過去'], peak: 1 });
+  lastLine.beat = '2.1';
+  const scriptWithTwoScenes = [...lines];
+  scriptWithTwoScenes.splice(lines.length - 2, 0, '## EP001-SC002 內 · 客廳 · 夜');
+  fs.writeFileSync(sourceFile, scriptWithTwoScenes.join('\n'));
+  fs.writeFileSync(epFile, JSON.stringify(split));
+  const chronological = build('--check-only');
+  assert.equal(chronological.status, 0, chronological.stdout + chronological.stderr);
+  split.shots = [lastLine, ...split.shots.filter(s => s !== lastLine)];
+  fs.writeFileSync(epFile, JSON.stringify(split));
+  const reversedScenes = build('--check-only');
+  assert.equal(reversedScenes.status, 1, reversedScenes.stdout + reversedScenes.stderr);
+  assert.match(reversedScenes.stdout, /台詞場次順序與劇本不符/);
+  assert.equal(read('EP01.srt'), srt);
+
+  const seasonFile = path.join(dir, 'EP101.json');
+  const seasonal = JSON.parse(JSON.stringify(readJson(path.join(EXAMPLES, 'EP01.json'))).replace(/EP01-/g, 'S1E01-'));
+  seasonal.episode = 'S1E01';
+  fs.writeFileSync(sourceFile, lines.join('\n').replace(/EP001/g, 'EP101'));
+  fs.writeFileSync(path.join(dir, 'S1E01-workbench.json'), JSON.stringify({ documents: { script: { file: '原稿.md', heading: '# EP101 信' } } }));
+  fs.writeFileSync(seasonFile, JSON.stringify(seasonal));
+  const seasonBuild = () => spawnSync(process.execPath, [SCRIPT, 'bible.json', seasonFile, '--check-only'], { cwd: dir, encoding: 'utf8' });
+  const seasonGood = seasonBuild();
+  assert.equal(seasonGood.status, 0, seasonGood.stdout + seasonGood.stderr);
+  seasonal.shots.find(s => s.id.endsWith('-006')).line.text = '假的。';
+  fs.writeFileSync(seasonFile, JSON.stringify(seasonal));
+  const seasonBad = seasonBuild();
+  assert.equal(seasonBad.status, 1, seasonBad.stdout + seasonBad.stderr);
+  assert.match(seasonBad.stdout, /S1E01-006：原文對不上劇本/);
 });

@@ -10,6 +10,7 @@ import { getFfmpeg } from '../skills/novel-to-storyboard/scripts/check_media.mjs
 
 const runner = fileURLToPath(new URL('../skills/novel-to-storyboard/scripts/run_production.mjs', import.meta.url));
 const still = fileURLToPath(new URL('./fixtures/one-frame.mp4', import.meta.url));
+const frame = fileURLToPath(new URL('./fixtures/one-frame.png', import.meta.url));
 const shots = fileURLToPath(new URL('./fixtures/signal.mp4', import.meta.url));
 const sha = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -109,6 +110,38 @@ test('聲畫驗收鏡頭拒收待驗、失敗或其他試片的單，原版清�
   shot.acceptance = ['要看清食指'];
   save();
   assert.equal(ok('next').next.status, 'needs_clip_review');
+});
+
+test('試片退回後先排入尚未綁定的首幀', t => {
+  const { plan, task, media, save, ok } = project(t);
+  const first = { id: 'A:first', kind: 'image', inputs: [] };
+  plan.tasks.unshift(first);
+  task.inputs = [{ taskId: first.id, role: 'first_frame' }];
+  save();
+  const received = ok('bind', task.id, media);
+  ok('review-clip', task.id, received.clipReviewSignature, 'reject', '手勢被遮住');
+  assert.equal(ok('next').next.id, first.id);
+  ok('bind', first.id, frame);
+  const { next } = ok('next');
+  assert.equal(next.id, task.id);
+  assert.equal(next.status, 'rejected_clip');
+  assert.equal(ok('start', task.id, next.signature).status, 'started');
+});
+
+test('舊綁定片缺少新版必需的原生音軌時可以重試', t => {
+  const { plan, task, save, ok } = project(t);
+  delete plan.clipAcceptance;
+  save();
+  assert.equal(ok('bind', task.id, still).status, 'done');
+  plan.clipAcceptance = 1;
+  save();
+  const { next } = ok('next');
+  assert.equal(next.status, 'needs_validation');
+  assert.match(next.reason, /原生音軌/);
+  assert.ok(next.attemptId);
+  ok('retry', task.id, '--attempt', next.attemptId);
+  assert.equal(ok('next').next.status, 'ready');
+  assert.ok(fs.existsSync(still));
 });
 
 test('新版製作清單保留合併段切點採用，聲畫所需鏡頭才回到逐鏡', t => {

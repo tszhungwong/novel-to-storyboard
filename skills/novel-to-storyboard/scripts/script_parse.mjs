@@ -102,7 +102,7 @@ function parseLineMode(marker, speaker, paren) {
   return { mode: 'dialogue', modeExplicit: false };
 }
 
-export function parseDialogueLine(raw, knownSpeakers = null) {
+export function parseDialogueLine(raw, knownSpeakers = null, { legacy = false } = {}) {
   const m = DIALOGUE.exec(raw.trim());
   if (!m) return null;
   const [, bracket, oldTag, bold, plain, wideCue, cue, colon, text] = m;
@@ -112,9 +112,9 @@ export function parseDialogueLine(raw, knownSpeakers = null) {
   const marker = bracket || oldTag;
   if (!speaker || META.test(speaker)) return null;
   const known = knownSpeakers?.has(speaker) || speaker === '旁白';
-  if (!bold && !marker && (knownSpeakers ? !known : (colon === ':' && !known && !paren))) return null;
+  if (!bold && !marker && !known && !legacy && (knownSpeakers || (colon === ':' && !paren))) return null;
   return {
-    kind: 'dialogue', speaker, paren, text,
+    kind: 'dialogue', speaker, paren, colon, text,
     spoken: text.replace(INLINE_DIRECTION, '').trim(),
     ...parseLineMode(marker, speaker, paren),
   };
@@ -146,7 +146,10 @@ function speakerDeclarations(rows, names) {
     const direct = parseDialogueLine(raw);
     if (direct && /[\p{L}]/u.test(direct.speaker) && !/^(?:第.+格|一方面|例如|首先|然後|然后|接著|接着|鏡頭|镜头)/u.test(direct.speaker)) {
       counts.set(direct.speaker, (counts.get(direct.speaker) || 0) + 1);
-      if (direct.modeExplicit || /^\s*\*\*/.test(raw)) known.add(direct.speaker);
+      const name = direct.speaker.replace(/[\s·・.\-]/gu, '');
+      if (direct.modeExplicit || /^\s*\*\*/.test(raw) || (direct.colon === '：' && /^\p{Script=Han}{1,6}$/u.test(name))) {
+        known.add(direct.speaker);
+      }
     }
     const latin = /^\s*([A-Z][a-zA-Z. '-]{0,39}?)\s*(?:\([^)]*\))?\s*:\s*\S/u.exec(raw);
     if (latin && !direct) counts.set(speakerKey(latin[1]), (counts.get(speakerKey(latin[1])) || 0) + 1);
@@ -219,7 +222,7 @@ export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
       return;
     }
     const dialogue = parseDialogueLine(line, known) || ((format === 'legacy' || format === 'unknown')
-      ? parseDialogueLine(line) : null);
+      ? parseDialogueLine(line, null, { legacy: format === 'legacy' && !!scene }) : null);
     if (dialogue) {
       push({ ...item, ...dialogue });
       if ((ep && !scene) || !dialogue.spoken) unclassified.push(item);

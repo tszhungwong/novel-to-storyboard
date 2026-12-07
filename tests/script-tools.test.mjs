@@ -163,12 +163,21 @@ test('整集表演稿抓漏場；明確指定單場只核對指定場次', (t) =
   assert.match(wrong.out, /超出本次核對/);
 });
 
+test('舊單集的半角冒號單句角色仍會讀成台詞', (t) => {
+  const dir = tmp(t);
+  const script = path.join(dir, 'EP01-script.md');
+  fs.writeFileSync(script, '# EP01 開門\n## 第 1 場 門口 夜 內\n△ 開門。\nAlice: Hello.\n林晚: 你好。\n');
+  const direct = runNode('check_script.mjs', [script]);
+  assert.equal(direct.code, 0, direct.out);
+  assert.match(direct.out, /1 集、1 場、台詞 2 句/);
+});
+
 test('短劇格式的對白、VO、OS 共用同一場及講者解析', (t) => {
   const dir = tmp(t);
   const scriptPath = path.join(dir, '三句.md');
   const modern = [
     '# EP001 開門', '', '## EP001-SC001 內 · 店舖 · 夜', '人物：沈小禾、墨墨',
-    '', '沈小禾把手放在門把上。', '她側頭聽。', '', '沈小禾：你聽到了嗎？',
+    '', '沈小禾把手放在門把上。', '她側頭聽。', '', '葛晴（壓低聲音）：你聽到了嗎？',
     '[VO] 沈小禾：等一下。', '[OS] 墨墨: 開門。', '',
     '[畫面文字] 午夜', '[SFX] 敲門', '[轉場] 切黑',
     '<!-- [OS] 墨墨：這句是註解。 -->', '', '```md', '墨墨：範例。', '```', '',

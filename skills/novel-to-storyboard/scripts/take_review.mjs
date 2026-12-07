@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { checkMedia, getFfmpeg } from './check_media.mjs';
+import { checkDeliveryClip } from './merged_media.mjs';
 
 const nonblank = value => typeof value === 'string' && !!value.trim();
 const seconds = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -48,13 +49,14 @@ export function evaluateTake(spec, duration, observed) {
       throw new Error('未知事件或越界的實測時間：' + id);
     }
   }
+  const observation = id => Object.prototype.hasOwnProperty.call(observed, id) ? observed[id] : undefined;
   const events = spec.events.map(e => {
-    const value = observed[e.id];
+    const value = observation(e.id);
     return { ...e, observed: value ?? null, deviation: seconds(value) ? round(value - e.at) : null,
       status: value === null ? 'missing' : value === undefined ? 'unreviewed' : 'seen' };
   });
   const order = (spec.before ?? []).map(([first, second, gap = 0]) => {
-    const a = observed[first], b = observed[second];
+    const a = observation(first), b = observation(second);
     let status = 'unreviewed';
     if (a === null || b === null) status = 'missing';
     else if (seconds(a) && seconds(b)) status = b > a && b - a + 1e-9 >= gap ? 'pass' : 'fail';
@@ -82,14 +84,6 @@ function previewFrame(exe, file, at, output) {
   ffmpeg(exe,['-ss',String(at),'-i',file,'-map','0:V:0','-frames:v','1',output]);
   checkMedia(output, 'image');
 }
-function clipDuration(exe, file) {
-  const r = spawnSync(exe,['-nostdin','-hide_banner','-i',file,'-map','0:V:0','-frames:v','1','-f','null','-'],
-    {encoding:'utf8',windowsHide:true});
-  const stamp = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/u.exec(r.stderr ?? '');
-  if (r.status !== 0 || !stamp) throw new Error('無法量出樣片長度');
-  const [, h, m, s] = stamp.map(Number);
-  return h * 3600 + m * 60 + s;
-}
 function main(args) {
   const [cmd, planPath, shotId, outputDir, clipPath, observedPath] = args;
   if (!['prepare','sample','audit'].includes(cmd) || !planPath || !shotId || !outputDir ||
@@ -114,8 +108,7 @@ function main(args) {
   const clipSha256 = hash(key);
   const exe = getFfmpeg();
   if (cmd === 'sample') {
-    checkMedia(key,'video');
-    const duration = clipDuration(exe,key);
+    const { duration } = checkDeliveryClip(key, {});
     let audio = null;
     if (spec.events.some(e => e.audio)) {
       const wave = path.join(dir,'take-audio.wav');
@@ -138,14 +131,15 @@ function main(args) {
       (evidence.audio && hash(evidence.audio.file) !== evidence.audio.sha256)) {
     throw new Error('請使用同一份清單、樣片及抽取音軌；實測須填樣片摘要');
   }
-  const result = evaluateTake(spec, evidence.duration, notes.observed);
+  const { duration } = checkDeliveryClip(key, {});
+  const result = evaluateTake(spec, duration, notes.observed);
   const frames = result.events.filter(e => e.frame && e.status === 'seen').map(e => {
     const file = path.join(dir,'observed-' + e.id + '.png');
     previewFrame(exe,key,e.observed,file);
     return {id:e.id,at:e.observed,file,sha256:hash(file)};
   });
   if (hash(key) !== clipSha256) throw new Error('樣片取證期間有變更');
-  return write(dir,'audit.json',{shotId,planSha256,clipSha256,actualDuration:evidence.duration,
+  return write(dir,'audit.json',{shotId,planSha256,clipSha256,actualDuration:duration,
     audio:evidence.audio,observationSha256:hash(observedPath),notes:notes.notes ?? '',frames,...result});
 }
 

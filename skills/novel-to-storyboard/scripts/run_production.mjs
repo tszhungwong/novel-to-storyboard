@@ -249,6 +249,10 @@ function getView(graph, records, goal, candidateLog) {
     }
     if (validationError) {
       status = 'needs_validation';
+      if (record.origin === 'bound' && !record.attemptId) {
+        record.attemptId = crypto.randomUUID();
+        upgraded = true;
+      }
     } else if (record?.status === 'failed') {
       status = 'failed';
     } else if (record && ['started', 'submitted'].includes(record.status)) {
@@ -361,7 +365,7 @@ function main() {
       const item = view.get(id);
       if (needed.has(id) || item.status === 'done') return;
       needed.add(id);
-      if (['waiting', 'ready', 'needs_review'].includes(item.status)) {
+      if (['waiting', 'ready', 'needs_review', 'rejected_clip'].includes(item.status)) {
         item.inputs.forEach(i => need(i.taskId));
         for (const gateId of item.gateIds || []) need(gateId);
       }
@@ -382,7 +386,7 @@ function main() {
         let next = active || pending.find(t => t.status === 'needs_keyframe_repair' ||
           (t.status === 'needs_keyframe_review' && !t.keyframeReview.missingPrevious)) ||
           pending.find(t => t.status === 'needs_review' || t.status === 'needs_clip_review') ||
-          pending.find(t => t.status === 'rejected_clip' || t.status === 'ready') ||
+          pending.find(t => t.status === 'ready' || (t.status === 'rejected_clip' && t.inputs.every(input => input.file))) ||
           pending.find(t => t.status === 'needs_keyframe_review') || pending.find(t => t.status === 'needs_file');
         if (next?.status === 'needs_review') {
           const source = view.get(next.reviewTaskId);

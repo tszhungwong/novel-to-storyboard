@@ -36,6 +36,8 @@ async function main() {
   }
   const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
   const targets = new Map(); // 要跑的參數組合，key 去重
+  const unresolved = [];
+  const deadline = started + BUDGET_MS;
   let notChecked = 0; // 集數超過上限、沒有連帶檢查的
   for (const raw of changedFiles(input.tool_input)) {
     const file = path.resolve(cwd, raw);
@@ -50,15 +52,16 @@ async function main() {
       notChecked += eps.skipped;
       for (const ep of eps.files) targets.set(ep, [bible, ep]);
     } else if (kind === 'workbench') {
-      targets.set(file, [bible, file.replace(/-workbench\.json$/i, '.json'), '--workbench']);
+      const linked = workbenchEpisode(file, deadline);
+      if (linked.file) targets.set(file, [bible, linked.file, '--workbench']);
+      else unresolved.push({ label: checkLabel(file, cwd), failed: linked.reason });
     } else {
       targets.set(file, [bible, file]);
     }
   }
-  if (!targets.size || !fs.existsSync(SCRIPT)) return;
+  if ((!targets.size && !unresolved.length) || !fs.existsSync(SCRIPT)) return;
 
-  const deadline = started + BUDGET_MS;
-  const checks = [...targets.values()];
+  const checks = [...targets];
   const blocks = [];
   let next = 0;
   async function checkNext() {
@@ -66,14 +69,15 @@ async function main() {
       const now = Date.now();
       if (now >= deadline) return;
       const index = next++;
-      blocks[index] = await runCheck(checks[index], cwd, Math.min(deadline, now + 60000));
+      const [file, args] = checks[index];
+      blocks[index] = await runCheck(args, checkLabel(file, cwd), Math.min(deadline, now + 60000));
     }
   }
   // availableParallelism 會依執行環境的 CPU 親和性回報。舊版 Node 無此 API 時逐檔檢查。
   const lanes = Math.min(2, checks.length, os.availableParallelism ? os.availableParallelism() : 1);
   await Promise.all(Array.from({ length: lanes }, checkNext));
-  const notStarted = checks.slice(next).map((args) => checkLabel(args, cwd));
-  const text = summarize(blocks, { notChecked, notStarted });
+  const notStarted = checks.slice(next).map(([file]) => checkLabel(file, cwd));
+  const text = summarize([...unresolved, ...blocks], { notChecked, notStarted });
   if (!text) return;
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text },
@@ -101,10 +105,29 @@ function classify(file) {
   if (base === 'bible.json') return 'bible';
   if (base === 'series.json') return 'series';
   if (/^EP\d+.*-script\.md$/i.test(base)) return 'script';
-  if (/^EP\d+.*-workbench\.json$/i.test(base)) return 'workbench';
+  if (/^(?:EP\d+.*|S\d+E\d+)-workbench\.json$/i.test(base)) return 'workbench';
   if (/^EP\d+.*-(?:director-treatment|production)\.json$/i.test(base)) return null;
   if (/^EP\d+[^\\/]*\.json$/i.test(base)) return 'episode';
   return null;
+}
+
+function workbenchEpisode(manifest, deadline) {
+  const dir = path.dirname(manifest);
+  const id = path.basename(manifest).replace(/-workbench\.json$/i, '');
+  const conventional = path.join(dir, id + '.json');
+  if (fs.existsSync(conventional)) return { file: conventional };
+  const matches = [];
+  for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (Date.now() >= deadline) return { reason: '檢查沒有跑完：工作台對應分鏡的查找超過時間上限' };
+    if (!item.isFile() || !/\.json$/i.test(item.name) || item.name === path.basename(manifest)) continue;
+    const file = path.join(dir, item.name);
+    try {
+      const entry = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/u, ''));
+      if (entry?.episode === id && Array.isArray(entry.shots)) matches.push(file);
+    } catch { /* 旁邊其他尚未寫完的 JSON 不算對應分鏡。 */ }
+  }
+  if (matches.length === 1) return { file: matches[0] };
+  return { reason: matches.length ? '有多份分鏡宣告同一集數 ' + id : '找不到宣告集數 ' + id + ' 的分鏡檔' };
 }
 
 // 只認分鏡用的設定檔；改壞了、暫時不是合法 JSON 的也算，讓腳本把錯誤說出來
@@ -149,13 +172,11 @@ async function readOutput(stream) {
   return text;
 }
 
-function checkLabel(args, cwd) {
-  if (args.includes('--workbench')) return path.relative(cwd, args[1].replace(/\.json$/i, '-workbench.json'));
-  return path.relative(cwd, args[args.length - 1]) || path.basename(args[0]);
+function checkLabel(file, cwd) {
+  return path.relative(cwd, file) || path.basename(file);
 }
 
-async function runCheck(args, cwd, deadline) {
-  const label = checkLabel(args, cwd);
+async function runCheck(args, label, deadline) {
   let worker;
   let timer;
   try {

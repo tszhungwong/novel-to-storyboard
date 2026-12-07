@@ -63,10 +63,10 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
     const rendered = [];
     const element = (tag, text, style) => ({ text, style, append() {}, setAttribute() {} });
     vm.runInNewContext(labels + '\n' + view + '\nshowReview();', {
-      activeTake: () => ({ audit: { status, url: '', events: [{ id: 'lift', label: '抬手', status: eventStatus }], order: [] } }),
+      activeTake: () => ({ audit: status ? { status, url: '', events: [{ id: 'lift', label: '抬手', status: eventStatus }], order: [] } : null }),
       detail: { append: (...nodes) => rendered.push(...nodes) },
       el: element, link: element, button: element, listItems() {},
-      state: { shot: { id: 'EP01-001', acceptance: [] } },
+      state: { shot: { id: 'EP01-001', acceptance: [], review: { events: [{ id: 'lift', at: .2, frame: '抬手' }] } } },
       savedNotes: [],
     });
     return rendered;
@@ -75,6 +75,8 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.ok(pending.some(node => node.text === '登記的聲畫檢查待驗' && node.style === 'pending'));
   assert.ok(pending.some(node => node.text === '待標記｜抬手'));
   assert.ok(renderStatus('fail', 'seen').some(node => node.text === '登記的聲畫檢查未通過' && node.style === 'fail'));
+  assert.ok(renderStatus('fail', 'missing').some(node => node.text === '實測未出現｜抬手' && node.style === 'fail'));
+  assert.ok(renderStatus().some(node => node.text === '待補這版試片的聲畫驗收單' && node.style === 'pending'));
   assert.ok(renderStatus('pass', 'seen').some(node => node.text === '登記的聲畫檢查已通過' && node.style === 'pass'));
 
   const config = JSON.parse(fs.readFileSync(manifest, 'utf8'));
