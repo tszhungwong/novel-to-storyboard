@@ -155,7 +155,7 @@ function paintWave() {
   const peaks = take?.waveform || [];
   const scale = Math.max(.03, ...peaks);
   if (peaks.length) {
-    context.strokeStyle = '#577a7d';
+    context.strokeStyle = '#896a90';
     context.lineWidth = 1;
     context.beginPath();
     context.moveTo(0, midpoint);
@@ -164,7 +164,7 @@ function paintWave() {
     peaks.forEach((peak, index) => {
       const x = (index + .5) / peaks.length * width;
       const y = Math.max(1, peak / scale * midpoint * .88);
-      context.strokeStyle = x / width <= state.time / clipDuration() ? '#d1f4e8' : '#74b2a9';
+      context.strokeStyle = x / width <= state.time / clipDuration() ? '#f8deef' : '#c69bc6';
       context.lineWidth = Math.max(1, width / peaks.length * .72);
       context.beginPath();
       context.moveTo(x, midpoint - y);
@@ -177,7 +177,7 @@ function paintWave() {
     for (const event of take?.audit?.events || []) {
       if (!Number.isFinite(event.observed)) continue;
       const x = Math.max(2, Math.min(width - 2, width * event.observed / duration));
-      context.fillStyle = event.audio ? '#e7a86c' : '#9fdccb';
+      context.fillStyle = event.audio ? '#e7a86c' : '#dfafe4';
       context.fillRect(x, height - 8, 2, 8);
     }
     const playhead = Math.max(2, Math.min(width - 2, width * state.time / duration));
