@@ -22,9 +22,9 @@
 在獨立的 `EP01-director-treatment.json` 填 `title` 和上述八個欄位，值均為文字。改方案時修改這份來源再匯出。若使用者只要可讀的稿件，可以只交 Markdown。
 
 ```text
-node <novel-to-storyboard 技能資料夾>/scripts/write_director_treatment.mjs storyboard/EP01-director-treatment.json --out storyboard/out
+node <novel-to-storyboard 技能資料夾>/scripts/write_director_treatment.mjs storyboard/episodes/EP01/source/EP01-director-treatment.json
 ```
 
-省略 `--out` 時用來源檔旁的 `out/`。輸出為 `EP01-director-treatment.md`。此指令只寫闡述，可以在 `bible.json` 和逐鏡資料出現前執行，分鏡、提示詞、資產及媒體任務維持原有流程。沒有 Node 時按同一順序直接交 Markdown。
+省略 `--out` 時優先寫到分集目錄的 `out/`，平面目錄則寫到來源檔旁的 `out/`。輸出為 `EP01-director-treatment.md`。可在 `bible.json` 和逐鏡資料出現前執行。沒有 Node 時按同一順序直接交 Markdown。
 
 八個決定改編自 Serge Shima 的 [video · Director treatment](https://github.com/smixs/visual-skills)（CC BY 4.0）。

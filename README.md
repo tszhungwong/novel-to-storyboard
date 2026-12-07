@@ -43,7 +43,7 @@
 
 **自動檢查的 hook**：改了 `bible.json`、`EPxx.json`、`series.json` 或分集劇本，就自動跑一次檢查腳本，把錯誤與警告回給模型。它只檢查、不更新 `out/` 的產出，也不動 CSV 裡的手填紀錄。技能本身照樣會叫模型執行腳本，hook 只是保險。
 
-新專案的劇本用 `script/`，單集表演稿用 `storyboard/performance/EPxx-performance.md`，試片和送件紀錄可用 `storyboard/takes/` 與 `storyboard/submissions/`。重建 CSV 時有必要才在 `storyboard/out/backups/` 留備份。工作台附件搬移後，更新 `EPxx-workbench.json` 的相對路徑再重建。
+多集專案用 `script/` 存劇本，`storyboard/shared/` 存共用設定與素材，`storyboard/episodes/EP01/` 存單集來源、媒體及匯出。先建置共用表，再按集建置。舊平面專案可沿用原有路徑。[多集製作目錄及命令](skills/novel-to-storyboard/references/project-layout.md)
 
 工作台附件 `EPxx-workbench.json` 走附件校驗。草稿用 `--partial` 另存到 `out/drafts/<集數>/`。新版製作清單的逐鏡影片在登記後須執行 `review-clip` 採用，才可交付或接續使用。見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
 
@@ -74,7 +74,7 @@ tests/                腳本的測試（node --test）
 .github/workflows/    GitHub Actions：每個 PR 自動跑測試
 ```
 
-其他技能共用核心技能的腳本與參考文件，用相對路徑 `../novel-to-storyboard/` 指過去，所以四個技能要一起安裝。
+其他技能透過相對路徑 `../novel-to-storyboard/` 共用核心技能的腳本和參考文件。
 
 從一句話到影片的順序：`story-to-script`（劇本）→ `script-to-treatment`（導演闡述）→ `script-to-performance`（表演稿）→ `novel-to-storyboard`（分鏡與媒體）→ `storyboard-fix`（返修）。從哪一步進來都可以：已有劇本就接導演闡述。已有採用的闡述則直接帶進表演稿。
 

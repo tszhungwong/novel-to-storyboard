@@ -10,4 +10,4 @@ description: 從劇本寫成導演闡述，定下觀眾的視點與情緒走向�
 1. 用一句話寫觀眾先以為什麼、最後看懂什麼，再找出原稿裡使理解改變的事件。把選定的視點和揭示先後寫清楚。
 2. 依[闡述欄位與匯出](../novel-to-storyboard/references/director-treatment.md)寫八項決定。把表演分寸和觀眾情緒連在一起，明確指出誰照常做事、誰先察覺異常、何時把反應留給畫面或聲音。每項取捨要在原文找到落點。
 3. 保留原稿事件及台詞。拍法若牽涉改戲，把改動留為待採用提案。若比較拍法，說清每案會改變觀眾何時看見什麼、對誰產生何種感受；已有採用版本時繼續以該版交接。
-4. 單交闡述時輸出可獨立閱讀的 Markdown。接續製作時，把來源放在 `storyboard/EPxx-director-treatment.json` 並匯出 `storyboard/out/EPxx-director-treatment.md`；既有專案有固定位置時沿用。確認闡述對應這一版劇本，再把劇本和採用的闡述一起交給 [script-to-performance](../script-to-performance/SKILL.md)。表演稿將相關取捨落在實際場次和節拍，分鏡再定構圖、時長和提示詞。
+4. 單交闡述時輸出可獨立閱讀的 Markdown。接續製作時，把 `EPxx-director-treatment.json` 放在本集的 `source/`，可讀版匯出到本集的 `out/`。既有專案有固定位置時沿用。確認闡述對應這一版劇本，再把兩份資料交給 [script-to-performance](../script-to-performance/SKILL.md)。表演稿將相關取捨落在場次和節拍，分鏡再定構圖、時長和提示詞。

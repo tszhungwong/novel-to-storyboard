@@ -45,6 +45,8 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ## 資料分三層，各寫一次
 
+新專案請按[多集製作目錄](references/project-layout.md)放置資料。續作時先查現有專案採用的路徑。
+
 | 層 | 內容 | 放在哪裡 |
 |---|---|---|
 | 設定 | 專案參數、角色、場景、道具、風格鎖定句 | `bible.json`，整個專案共用 |
@@ -71,7 +73,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 - **現成素材或設定**：先查看使用者指定的資料夾、附件及已有分鏡，辨認角色、場景、道具、聲音和可沿用的鏡頭。把可用檔案對應到設定或鏡號，記下缺件。已有劇本照劇本拍；只有設定而使用者委託發展故事時，依素材寫出人物目標、衝突和結局，再進分集或拆鏡。只委託整理現成故事、又找不到原文時，先詢問來源。
 - **小說**：把敘述轉成拍得出來的動作。心理描寫改用微表情、小動作、環境細節或旁白表現，例如「她很難過」寫成「她盯著杯子，手指停在杯緣，視線垂下」。概述、背景交代、比喻、潛台詞各有處理方式，見 `references/shot-craft.md` 的「小說怎麼變成畫面」。
-- **劇本**：沿用場次和原文對白。先找這一集的導演闡述，沒有就按 [script-to-treatment](../script-to-treatment/SKILL.md) 寫。再找表演稿（`storyboard/performance/EPxx-performance.md`，舊名稱也可沿用），已有且符合採用的拍法就沿用，否則按 [script-to-performance](../script-to-performance/SKILL.md) 寫或更新。依節拍、反應與停頓拆鏡。使用者指定省略某份前置文件時，依可用材料交付。
+- **劇本**：沿用場次和原文對白。先找這一集的導演闡述，沒有就按 [script-to-treatment](../script-to-treatment/SKILL.md) 寫。再找本集 `source/EPxx-performance.md` 或現有的表演稿，已有且符合採用的拍法就沿用，否則按 [script-to-performance](../script-to-performance/SKILL.md) 寫或更新。依節拍、反應與停頓拆鏡。使用者指定省略某份前置文件時，依可用材料交付。
 - **一句話、大綱或故事梗概**：照 [story-to-script](../story-to-script/SKILL.md) 先寫成劇本，再走導演闡述、表演稿與拆鏡。大綱寫了集數與單集長度的，照它的規格。
 - **使用者給了時長**：先確認指定的交付範圍。已有單集劇本或只做一集時，把秒數用作本集剪輯目標，直接拆鏡。原文要重新切成多集時才先排分集表，填 `source_type` 並按原文拆鏡。
 - **接續既有專案**：`bible.json` 旁邊有 `series.json` 時，先看它的 `source_type` 決定下一集要不要先寫分集劇本，見 `references/intake.md` 的「不問、直接開始的情況」。
@@ -86,9 +88,9 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ### 3. 設定檔
 
-先找有沒有現成的設定：工作資料夾裡的 `storyboard/bible.json`，或使用者貼上來的前一章設定表。有就沿用，已有的角色與場景描述一個字都不要改，只新增（新角色、新造型、新場景）。改寫舊描述會讓前後集的角色長得不一樣；真的要改，先問使用者（審查意見也一樣，見「檢查與審查」）。
+先找現有的 `storyboard/shared/bible.json`、平面專案的 `storyboard/bible.json`，或使用者貼上來的前一章設定表。有就沿用，已有的角色與場景描述一個字都不要改，只新增（新角色、新造型、新場景）。改寫舊描述會讓前後集的角色長得不一樣；真的要改，先問使用者（審查意見也一樣，見「檢查與審查」）。
 
-沒有才新建，放在工作資料夾的 `storyboard/bible.json`。寫之前讀 `references/fields-bible.md`（欄位）與 `references/prompt-writing.md` 的「六條通則」「設定檔的片段」（寫法、用詞與好壞對照）。設定檔裡的片段會進到每一鏡的提示詞，寫得不好會錯一整部。最重要的一條：只寫看得見的東西，「氣質清冷」「溫馨的房間」這類形容畫不出固定的樣子。
+新設定放在 `storyboard/shared/bible.json`。寫之前讀 `references/fields-bible.md`（欄位）與 `references/prompt-writing.md` 的「六條通則」「設定檔的片段」（寫法、用詞與好壞對照）。設定檔裡的片段會進到每一鏡的提示詞。用具體的外觀、材料和光線描述，「氣質清冷」「溫馨的房間」這類形容畫不出固定的樣子。
 
 | 要寫的 | 要點 | 完整寫法 |
 |---|---|---|
@@ -163,10 +165,11 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ### 6. 寫分鏡檔、跑腳本
 
-把分鏡寫成 `storyboard/EPxx.json`，鏡號用 `EP01-001` 這種格式，換集不重號。分鏡檔的 `episode` 要和檔名一致（`EP02.json` 就寫 `EP02`），對不上時腳本報錯、什麼都不寫。然後執行：
+把分鏡寫到本集的 `source/EPxx.json`，鏡號用 `EP01-001` 這種格式，換集不重號。分鏡檔的 `episode` 要和檔名與分集資料夾一致。以 EP01 為例，先建置共用表，再建置本集。
 
 ```bash
-node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.json storyboard/EP01.json
+node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/shared/bible.json
+node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json
 ```
 
 **一集有兩場以上時，一場一場寫。** 一次寫幾十鏡，後段容易變敷衍、漏欄位，甚至被輸出長度截斷。做法（範例見 `examples/multi-scene/`）：
@@ -178,7 +181,7 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/bible.j
 
 單一場超過約 30 鏡時，也拆成前後兩段寫。批次草稿加 `--partial` 存到 `out/drafts/<集數>/`，可同時用 `--check-only` 只檢查。最終驗收與匯出製作清單時使用完整建置，每場要有鏡頭或在 `plan` 寫下 `omit_reason`。分批仍使用同一集的分鏡來源檔。
 
-產出在 `storyboard/out/`：`settings.md`、`assets.csv`、`EP01-storyboard.md`、`EP01-shots.csv`、`EP01-animatic.csv`（動態分鏡的時間線）、`EP01.srt`（臨時字幕），有機位時另有 `EP01-assets.csv`（這一集的機位背景圖）。使用 `tool_profile` 的集數另產 `EPxx-settings.md` 與 `EPxx-tool-assets.csv`。CSV 留了欄位給使用者記錄生成狀態，重跑不會清掉；怎麼保留、備份在哪裡，見 `references/generation-qa.md` 的「重跑時紀錄怎麼保留」。提示詞欄位不要在 CSV 裡改，改分鏡檔或設定檔再重跑。Markdown 的「各鏡生成資料」把起點、動作和已填的終點放在一起，方便先核對連戲，再使用提示詞。
+共用建置把 `settings.md`、`assets.csv` 放在 `storyboard/shared/out/`。單集的分鏡表、逐鏡表、動態分鏡、字幕、機位背景圖提示詞及製作清單放在該集的 `out/`。使用 `tool_profile` 的集數另產 `EPxx-settings.md` 與 `EPxx-tool-assets.csv`。舊平面專案沿用原本的 `storyboard/out/`。CSV 的手填紀錄會在重跑時保留，見 `references/generation-qa.md` 的「重跑時紀錄怎麼保留」。提示詞請改來源分鏡或設定後再重跑。
 
 第二個參數也可以是 `series.json`（產出 `series.md`）或劇本 Markdown（逐集列出台詞估時與未計入的段落，結果印在畫面上）。分幕劇本可用 `--episode EP01` 只看一集。格式與估時口徑見 [分集劇本](references/fields-bible.md#分集劇本epxx-scriptmd)。
 

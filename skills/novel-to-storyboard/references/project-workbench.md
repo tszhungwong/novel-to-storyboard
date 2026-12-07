@@ -1,9 +1,9 @@
 # 專案工作台
 
-`build_storyboard.mjs` 可把一集的分鏡與附加資料寫到同一個 HTML。直接用瀏覽器開啟 `out/EP01-workbench.html`。頁面離線可用，影片及附圖沿用專案裡的檔案。移動專案時請保留相對路徑，或重新匯出。
+`build_storyboard.mjs` 可把一集的分鏡與附加資料寫到同一個 HTML。直接用瀏覽器開啟該集的 `out/EP01-workbench.html`。頁面離線可用，影片及附圖沿用專案裡的檔案。移動專案時請保留相對路徑，或重新匯出。舊平面專案沿用原有的工作台位置。
 
 ```sh
-node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --workbench
+node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --workbench
 ```
 
 `--out` 可指定輸出資料夾。頁面使用與分鏡表相同的提示詞建置器及製作計畫，不需要另行匯出 JSON。`--check-only --workbench` 可核對附件，草稿不匯出工作台。找不到已設定的文件或試片時列出警告，照常匯出一般分鏡，頁面將缺少的附件標為待補。
@@ -16,7 +16,7 @@ node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --workbench
 {
   "openShot": "EP01-022",
   "documents": {
-    "script": { "file": "../script/01_act-1-opening.md", "heading": "## 第 1 集" }
+    "script": { "file": "../../../../script/01_act-1.md", "heading": "## 第 1 集" }
   },
   "shots": {
     "EP01-022": {
@@ -26,11 +26,11 @@ node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --workbench
           "id": "take-02",
           "label": "試片 02",
           "status": "待返修",
-          "clip": "takes/EP01/022/take-02.mp4",
-          "poster": "takes/EP01/022/poster.jpg",
-          "audio": "takes/EP01/022/take-audio.wav",
-          "audit": "takes/EP01/022/audit.json",
-          "submission": "submissions/EP01-022/take-02.json",
+          "clip": "../media/takes/022/take-02/clip.mp4",
+          "poster": "../media/takes/022/take-02/poster.jpg",
+          "audio": "../media/takes/022/take-02/take-audio.wav",
+          "audit": "../media/takes/022/take-02/audit.json",
+          "submission": "../media/takes/022/take-02/submission.json",
           "eventLabels": { "first_end": "首句句尾", "lift": "抬手" }
         }
       ]

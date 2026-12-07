@@ -26,11 +26,11 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 
 ## 先讀現況
 
-1. 找到專案的 `storyboard/bible.json`（含 `project` 的工具欄位、`pending`、`log`）和要改的那幾集 `EPxx.json`。找不到就問使用者放在哪裡；使用者只貼了提示詞、沒有分鏡檔時，照 `generation-qa.md` 給改法，並說明有分鏡檔才能一起改、重跑。
+1. 找到 `storyboard/shared/bible.json`（舊專案為 `storyboard/bible.json`）和要改的那幾集 `EPxx.json`。多集專案的分鏡檔在 `episodes/EPxx/source/`。找不到就問使用者放在哪裡。使用者只貼了提示詞時，照 `generation-qa.md` 給改法，並說明有分鏡檔才能一起改、重跑。
 2. 先跑一次腳本，看現在的檢查結果，改完才分得出哪些是新出現的問題：
 
 ```bash
-node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/bible.json storyboard/EP01.json
+node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json
 ```
 
 3. 參數不重問。形式、媒材、聲音方案都在 `project` 裡；這次要改的正是其中一項時，才照使用者說的改。

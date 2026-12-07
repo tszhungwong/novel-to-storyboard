@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import layout from './project_layout.cjs';
 
 const sections = [
   ['core', '核心命題'],
@@ -41,7 +42,7 @@ function main([source, flag, outputDir, ...rest]) {
   const markdown = render(JSON.parse(fs.readFileSync(source, 'utf8').replace(/^\uFEFF/u, '')));
   const stem = path.parse(source).name;
   const name = (stem.endsWith('-director-treatment') ? stem : stem + '-director-treatment') + '.md';
-  const dir = path.resolve(outputDir ?? path.join(path.dirname(source), 'out'));
+  const dir = path.resolve(outputDir ?? layout.episodeLayout(source)?.out ?? path.join(path.dirname(source), 'out'));
   const target = path.join(dir, name);
   fs.mkdirSync(dir, { recursive: true });
   if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === markdown) return target;

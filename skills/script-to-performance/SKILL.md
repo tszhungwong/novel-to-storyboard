@@ -89,7 +89,7 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 
 ### 6. 交付
 
-隨分鏡製作時用 `storyboard/performance/`，單獨交付時可用 `performance/`。單集檔名為 `EP01-performance.md`，單場用 `EP01-scene-3-performance.md`。先找同集已有的表演稿，包括舊專案的 `表演稿/EP01-表演稿.md`，避免寫出重複版本。格式照下面的範本。
+多集專案把表演稿放在 `storyboard/episodes/EP01/source/EP01-performance.md`，單場可用 `EP01-scene-3-performance.md` 並在工作台指定附件。舊平面專案可用 `storyboard/performance/` 或沿用已有的位置。格式照下面的範本。
 
 在對話裡依序給：
 

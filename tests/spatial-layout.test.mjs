@@ -50,6 +50,29 @@ function fixture(t) {
   return { dir, local, bible, ep, shot, guide, build, produce, run };
 }
 
+test('分集建置連到共用場景平面圖，逐鏡疊圖與清單供本集使用', t => {
+  const f = fixture(t);
+  const bible = f.local('shared/bible.json');
+  const source = f.local('episodes/EP01/source/EP01.json');
+  const out = f.local('episodes/EP01/out');
+  for (const [file, data] of [[bible, f.bible], [source, f.ep]]) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(data));
+  }
+  for (const args of [[bible], [bible, source]]) {
+    const result = spawnSync(process.execPath, [path.join(skill, 'scripts/build_storyboard.mjs'), ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+  const board = read(path.join(out, 'EP01-storyboard.md'));
+  const base = /\[S01 場景平面圖\]\(([^)]+)\)/u.exec(board)[1];
+  assert.match(base, /\.\.\/\.\.\/\.\.\/shared\/out\//u);
+  assert.ok(fs.existsSync(path.resolve(out, base)));
+  assert.equal(fs.existsSync(path.join(out, path.basename(base))), false);
+  const task = readJSON(path.join(out, 'production/EP01.json')).tasks.find(entry => entry.id === 'external:' + f.guide);
+  assert.equal(path.dirname(task.sourceFile), out);
+  assert.ok(fs.existsSync(task.sourceFile));
+});
+
 // Decode RGB scanlines independently of the drawing code. Fixture coordinates use a square site.
 function rgbAt(file) {
   const png = fs.readFileSync(file);

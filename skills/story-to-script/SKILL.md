@@ -39,13 +39,13 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 ## 交付的檔案
 
-新專案的劇本放在 `script/`，分鏡設定與分集表放在同層的 `storyboard/`。續寫時先查找專案已有的劇本資料夾和 `00_` 開頭的劇本說明。
+新專案的劇本放在 `script/`，分鏡設定與分集表放在 `storyboard/shared/`。續寫時先查找專案已有的劇本資料夾和 `00_` 開頭的劇本說明。
 
 | 檔案 | 內容 |
 |---|---|
 | `script/00_script-guide.md` | 規格、故事核心、分幕、每集的結構、劇本格式、世界規則與代價、固定視覺提示、進度節點、道具或能力表、伏筆表、角色速查 |
 | `script/01_act-1-opening.md`、`script/02_act-2-….md` | 一幕一個檔，檔名以兩位數字和底線開頭。先放本幕分集表，再接各集劇本。 |
-| `storyboard/series.json`、`storyboard/bible.json` | 只在要做成影片時才寫，見「要做成影片時」 |
+| `storyboard/shared/series.json`、`storyboard/shared/bible.json` | 只在要做成影片時才寫，見「要做成影片時」 |
 
 電影長片沒有集，分幕檔改成一幕一個檔、場次連續編號，見 `references/forms.md`。
 
@@ -128,7 +128,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 劇本寫好的集數，可以直接交給拆鏡：
 
 1. 每集用 [script-to-treatment](../script-to-treatment/SKILL.md) 定下導演闡述，將它與定稿劇本交給 `script-to-performance` 寫表演稿，再由 `novel-to-storyboard` 拆鏡。
-2. 要一路做成分鏡的專案，在 `storyboard/series.json` 寫分集表。`source_type` 填 `劇本`，每一集的 `source` 註明實際檔案與集數，例如「`script/01_act-1-opening.md` 第 1 集」，鉤子、爽點、卡點照分集表。欄位見 `../novel-to-storyboard/references/fields-bible.md` 的「series.json」。寫完執行 `node ../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/bible.json storyboard/series.json` 檢查。
+2. 要一路做成分鏡的專案，在 `storyboard/shared/series.json` 寫分集表。舊平面專案沿用既有的分集表位置。`source_type` 填 `劇本`，每一集的 `source` 註明實際檔案與集數，例如「`script/01_act-1-opening.md` 第 1 集」，鉤子、爽點、卡點照分集表。欄位見 `../novel-to-storyboard/references/fields-bible.md` 的「series.json」。寫完執行 `node ../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/shared/bible.json storyboard/shared/series.json` 檢查。
 3. 角色外貌、聲線、場景在 `bible.json` 由 `novel-to-storyboard` 寫；劇本說明的角色速查與固定視覺提示是它的來源，外貌寫得越具體，設定檔越少暫定。
 
 ## 接著寫、修改

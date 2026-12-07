@@ -64,3 +64,15 @@ test('從同一份來源更新闡述，無效內容保留上一版交付', t => 
   assert.match(invalid.stderr, /缺少有效文字：ending/);
   assert.equal(fs.readFileSync(output, 'utf8'), accepted);
 });
+
+test('分集目錄的闡述稿匯出到該集 out/', t => {
+  const cwd = sandbox(t);
+  const source = path.join(cwd, 'storyboard', 'episodes', 'EP01', 'source');
+  fs.mkdirSync(source, { recursive: true });
+  const input = path.join(source, 'EP01-director-treatment.json');
+  fs.writeFileSync(input, JSON.stringify(data));
+  const result = run(cwd, [input]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(fs.readFileSync(path.join(source, '../out/EP01-director-treatment.md'), 'utf8'), /## 核心命題/);
+  assert.equal(fs.existsSync(path.join(source, 'out')), false);
+});

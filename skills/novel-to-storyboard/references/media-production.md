@@ -7,8 +7,8 @@
 沿用本集的設定和鏡號，以 Node 執行插件內 `scripts/` 下的兩個腳本。例：
 
 ```text
-node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --production-plan storyboard/out/EP01-production.json
-node run_production.mjs storyboard/out/EP01-production.json next --goal clips --shots EP01-001,EP01-002
+node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json
+node run_production.mjs storyboard/episodes/EP01/out/production/EP01.json next --goal clips --shots EP01-001,EP01-002
 ```
 
 `--goal frames` 交付選定鏡頭的實際首幀與適用的尾幀。續接前段尚缺的影片時，先尋找已完成片段綁定；新增影片生成需要在委託範圍內。`--goal clips` 交付逐鏡影片，省略 `--shots` 會涵蓋本集。根據現有授權決定服務、模型和用量。自動模式由插件持續呼叫工具、查詢現有任務到交付或出現阻礙。
@@ -91,8 +91,8 @@ node run_production.mjs EP01-production.json review-clip EP01-022:video <clipRev
 3. 用剛讀到的 `reviewSignature` 登記。以下命令中的 `<reviewSignature>` 換成實際值。
 
    ```text
-   node run_production.mjs storyboard/out/EP01-production.json review G01:merged-video cuts.json <reviewSignature> --shots EP01-002,EP01-003
-   node run_production.mjs storyboard/out/EP01-production.json next --shots EP01-002,EP01-003
+   node run_production.mjs storyboard/episodes/EP01/out/production/EP01.json review G01:merged-video cuts.json <reviewSignature> --shots EP01-002,EP01-003
+   node run_production.mjs storyboard/episodes/EP01/out/production/EP01.json next --shots EP01-002,EP01-003
    ```
 
    `review` 會核對鏡序、時間範圍與交疊，按最近的來源影格邊界裁切。每個採用區間用 FFmpeg 的 H.264 與 AAC 編碼器輸出獨立可解碼 MP4，保留第一條音軌。狀態一次寫入各鏡採用結果。相同來源與裁點可重送，已驗收的姊妹鏡會保留；檔案遺失時同一份驗收單能補切。修訂已採用的裁點可將來源綁定到獨立狀態目錄，或綁定另一版本的整段來源後重新看片。
@@ -101,7 +101,7 @@ node run_production.mjs EP01-production.json review-clip EP01-022:video <clipRev
 若已採用分切片段，後來需要重做其中一鏡，在原狀態目錄的返修命令同時加上 `--no-merges --shots 鏡號`。例如：
 
 ```text
-node run_production.mjs storyboard/out/EP01-production.json next --goal clips --no-merges --shots EP01-003
+node run_production.mjs storyboard/episodes/EP01/out/production/EP01.json next --goal clips --no-merges --shots EP01-003
 ```
 
 沿用相同參數處理需要的幀圖、送件與完工回報。其他鏡號和接入用的上一鏡末幀會沿用已採用檔案。已在途的任務會傳回原嘗試與服務任務 ID。若返修失敗，一般剪輯流程仍可取用已採用的分切片段；重試返修時沿用指定鏡號與 `--no-merges`。個別版本完成後，整集時間線會採用新版。只指定 `--shots` 可以查看目前採用檔案。若返修仍需修剪頭尾或中段，先另存剪輯檔，再 `bind 該鏡影片任務ID 剪輯檔`；下游的末幀和接續任務也會依新版重新核對。
@@ -126,7 +126,7 @@ node take_review.mjs audit EP01-production.json EP01-022 review/022 sample.mp4 o
 選定鏡頭都已驗收後，用 `timeline` 匯出實際剪輯表。例如：
 
 ```text
-node run_production.mjs storyboard/out/EP01-production.json timeline --goal clips
+node run_production.mjs storyboard/episodes/EP01/out/production/EP01.json timeline --goal clips
 ```
 
 回傳的 `timelineFile` 列出每鏡採用檔案、實際片長與剪輯時間線起訖。合併段另有來源切點 `sourceStart`、`sourceEnd`，剪輯時直接使用已分切的檔案。逐鏡檔長於預定秒數而還有可裁影格時，執行器會指出待剪鏡號。按該鏡的裁切指示保留銜接幀、完整動作和台詞，將剪好的版本另存後用 `bind` 登記，再匯出時間線。含字幕資料的製作清單另輸出 `subtitlesFile`，按採用鏡長等比例調整鏡內字幕、重算各鏡開始時間。選取部分鏡頭時，時間線從所選首鏡的零秒開始。

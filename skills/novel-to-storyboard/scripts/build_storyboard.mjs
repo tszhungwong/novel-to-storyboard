@@ -30,12 +30,14 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { sceneGuide, shotGuide, guideLegend, guideRole, drawGuide } from './spatial_layout.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
 import { selectReferences } from './reference_selection.mjs';
 import { takeReviewError } from './take_review.mjs';
 import { loadWorkbench, readWorkbenchConfiguration, renderWorkbench, workbenchManifest } from './project_workbench.mjs';
+import layout from './project_layout.cjs';
 import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 
 // ---------- 參數 ----------
@@ -51,6 +53,7 @@ function usage(code) {
   --check-only　 ：只印內容診斷，不建立資料夾或寫檔
   --workbench　　：在 out/ 另產出 <集數>-workbench.html；搭配 --check-only 時驗工作台附件
   --partial　　 ：草稿寫入 out/drafts/<集數>/
+  分集目錄使用 shared/bible.json 與 episodes/<集數>/source/<集數>.json。單集匯出和製作清單預設寫入該集 out/。
   檢查有「錯誤」時什麼檔案都不寫（上一版的產出和 CSV 手填紀錄不動），修好再跑`);
   process.exit(code);
 }
@@ -175,6 +178,8 @@ if (second && scriptText == null) {
 // episodes 寫成物件（以集數當鍵）也算分集表，下面的 normList 會報錯並照順序讀成清單
 const series = isObj(secondJson) && secondJson.episodes != null && secondJson.shots == null ? secondJson : null;
 const ep = secondJson && !series ? secondJson : null;
+const structured = ep ? layout.episodeLayout(second) : null;
+const episodeLayout = structured && path.relative(structured.bible, files[0]) === '' ? structured : null;
 if (partial && (planPath || !Array.isArray(ep?.shots))) {
   console.error('--partial 只供尚未完成的分鏡草稿使用，不能同時匯出製作清單。');
   process.exit(2);
@@ -207,7 +212,7 @@ const epKey = ep ? String(ep.episode ?? '').trim() || epFileId : null;
 const epPlan = ep && seriesForEp && Array.isArray(seriesForEp.episodes)
   ? seriesForEp.episodes.find((e) => e && e.episode === epKey) || null
   : null;
-outDir = outDir || path.join(path.dirname(path.resolve(files[0])), 'out');
+outDir = outDir || episodeLayout?.out || path.join(path.dirname(path.resolve(files[0])), 'out');
 // 資料夾等檢查完、確定要寫檔時才建（見「有錯誤時不寫檔」）
 if (!checkOnly && scriptText == null && fs.existsSync(outDir) && !fs.statSync(outDir).isDirectory()) {
   console.error(`--out 指到的是一個檔案，不是資料夾：${outDir}`);
@@ -262,6 +267,7 @@ if (series) {
 // ---------- 專案參數 ----------
 const P = { ...(isObj(bible.project) ? bible.project : {}) };
 const profile = ep?.tool_profile;
+const usesSharedSettings = !!episodeLayout && profile === undefined;
 if (profile !== undefined) {
   const toolFields = [
     'image_tool', 'video_tool', 'prompt_langs', 'video_mode', 'audio_plan', 'speech_lang',
@@ -1450,6 +1456,10 @@ for (const shot of ep?.shots || []) {
     guidesByLabel.set(guide.label, guide);
   } catch (e) { err(shot.id + '.blocking_plan', e.message); }
 }
+const sharedGuideFiles = new Set(usesSharedSettings ? [...sceneGuides.values()]
+  .map((guide) => guide.file)
+  .filter((file) => fs.statSync(path.join(episodeLayout.sharedOut, file), { throwIfNoEntry: false })?.isFile()) : []);
+const guideFile = (guide) => path.resolve(sharedGuideFiles.has(guide.file) ? episodeLayout.sharedOut : outDir, guide.file);
 function shotRefRole(shot, name) {
   const guide = guidesByLabel.get(name);
   const override = shot.ref_roles?.[name];
@@ -3194,6 +3204,12 @@ if (ep) {
   }
 }
 if (partial && EP_ID) outDir = path.join(outDir, 'drafts', EP_ID);
+if (episodeLayout && EP_ID && !epBlocked) {
+  if (episodeLayout.episode !== EP_ID) err('分集資料夾', `episode 是 ${EP_ID}，應放在 episodes/${EP_ID}/source/，目前資料夾是 ${episodeLayout.episode}`);
+  if (!checkOnly && !partial && !planPath && Array.isArray(ep.shots)) {
+    planPath = path.join(path.resolve(outDir), 'production', `${EP_ID}.json`);
+  }
+}
 const castKey = (s) => (s.cast || []).map((e) => e.char).sort().join('+');
 // 主體是誰、誰只是前景：過肩正反打的兩鏡角色相同，但正面入鏡的人不同
 const subjectKey = (s) => (s.cast || []).map((e) => `${e.char}${e.partial ? '~' : ''}`).sort().join('+');
@@ -4671,7 +4687,7 @@ function productionPlan(episode, focusOf, postNote) {
     if (guide) {
       const id = 'external:' + guide.label;
       if (!tasks.has(id)) add({ id, kind: 'external', stage: 'asset', label, inputs: [], prompts: {},
-        aspect: '1:1', sourceFile: path.resolve(outDir, guide.file) });
+        aspect: '1:1', sourceFile: guideFile(guide) });
       return id;
     }
     if (/^(face|expr):/.test(ref.key)) label = `${ref.key.split(':')[1]} ${ref.key.startsWith('face:') ? '頭像' : '表情組圖'}`;
@@ -5373,19 +5389,34 @@ const minSec = (sec) => {
 
 // ---------- settings.md / assets.csv（只檢查分集劇本時不寫） ----------
 const failedGuides = new Set();
+function outputLink(file) {
+  const link = path.relative(outDir, file);
+  return path.isAbsolute(link) ? pathToFileURL(file).href : link.split(path.sep).map(encodeURIComponent).join('/');
+}
 function writeGuideSection(lines, guides) {
   const entries = [...guides];
   if (!entries.length) return;
   lines.push('## 空間參考圖', '');
   for (const guide of entries) {
-    const output = write(guide.file, drawGuide(guide));
-    if (!output) failedGuides.add(guide.label);
-    written.push(output);
-    lines.push('- [' + guide.label + '](' + guide.file + ')　' + guideLegend(guide), '');
+    if (!sharedGuideFiles.has(guide.file)) {
+      const output = write(guide.file, drawGuide(guide));
+      if (!output) failedGuides.add(guide.label);
+      written.push(output);
+    }
+    lines.push('- [' + guide.label + '](' + outputLink(guideFile(guide)) + ')　' + guideLegend(guide), '');
   }
 }
 const settingsName = profile === undefined ? 'settings.md' : `${EP_ID}-settings.md`;
-if (scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
+function settingsReference() {
+  if (!usesSharedSettings) return `設定表與資產提示詞見 ${settingsName}`;
+  const settings = path.join(episodeLayout.sharedOut, 'settings.md');
+  const assetTable = path.join(episodeLayout.sharedOut, 'assets.csv');
+  if (fs.existsSync(settings) && fs.existsSync(assetTable)) {
+    return `查閱[共用設定表](${outputLink(settings)})及[共用資產提示詞](${outputLink(assetTable)})`;
+  }
+  return `參考[共用設定](${outputLink(episodeLayout.bible)})，可單獨建置此設定檔以匯出共用設定表及資產提示詞`;
+}
+if (!usesSharedSettings && scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
   const L = [];
   L.push(`# ${P.title || '未命名專案'}　設定表`, '');
   writeGuideSection(L, sceneGuides.values());
@@ -5691,11 +5722,11 @@ if (ep && !epBlocked) {
 
   const L = [];
   L.push(`# ${P.title || '未命名專案'}　${epId}　分鏡表`, '');
-  writeGuideSection(L, shotGuides.values());
+  writeGuideSection(L, usesSharedSettings ? [...sceneGuides.values(), ...shotGuides.values()] : shotGuides.values());
   if (ep.source_title) L.push(`原文範圍：${ep.source_title}`, '');
   const stills = shots.filter(isStill).length;
   const split = stills ? `（影片 ${shots.length - stills} 鏡、靜幀 ${stills} 鏡）` : '';
-  L.push(`共 ${shots.length} 鏡${split}，成片約 ${Math.round(total)} 秒${lenText ? `（單集長度 ${lenText}）` : ''}${P.aspect ? `，畫幅 ${P.aspect}（在生成工具裡選）` : ''}。設定表與資產提示詞見 ${settingsName}。用 ${epId}-animatic.csv 與 ${epId}.srt 排一版動態分鏡，見「動態分鏡」一節。`, '');
+  L.push(`共 ${shots.length} 鏡${split}，成片約 ${Math.round(total)} 秒${lenText ? `（單集長度 ${lenText}）` : ''}${P.aspect ? `，畫幅 ${P.aspect}（在生成工具裡選）` : ''}。${settingsReference()}。用 ${epId}-animatic.csv 與 ${epId}.srt 排一版動態分鏡，見「動態分鏡」一節。`, '');
   if (epPlan) {
     L.push('## 這一集要做到的事', '', '來自分集表（series.json）。前三秒要看到鉤子，最後一鏡接住約定的懸念或結果。', '');
     L.push(table(['項目', '內容'], [

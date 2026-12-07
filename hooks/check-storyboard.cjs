@@ -9,7 +9,7 @@
  *   要更新產出，照技能的流程自己執行腳本。
  * - 被改的檔案從 hook 輸入的 tool_input 找：Write／Edit 的 file_path，或 Codex apply_patch
  *   補丁裡的「*** Update File:」「*** Add File:」「*** Move to:」。
- * - 旁邊沒有分鏡用的 bible.json 就不做事。任何意外都安靜結束（exit 0、不輸出），不擋住工具。
+ * - 查找同層或 shared/ 內的分鏡設定。任何意外都安靜結束（exit 0、不輸出），不擋住工具。
  * - 沒有錯誤也沒有警告就不輸出，免得每改一次檔就在對話裡多一段字。
  * - 改了 bible.json 時連帶檢查最近改過的幾集；整個 hook 有時間上限，超過就停，說還有哪些沒檢查。
  */
@@ -18,6 +18,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { Worker } = require('worker_threads');
+const { episodeLayout } = require('../skills/novel-to-storyboard/scripts/project_layout.cjs');
 
 const SCRIPT = path.join(__dirname, '..', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const MAX_LINES = 40; // 回給模型的錯誤與警告最多幾行
@@ -44,8 +45,9 @@ async function main() {
     const kind = classify(file);
     if (!kind) continue;
     const dir = path.dirname(file);
-    const bible = path.join(dir, 'bible.json');
-    if (!looksLikeBible(bible)) continue;
+    const groupedBible = episodeLayout(file)?.bible;
+    const bible = [groupedBible, path.join(dir, 'bible.json')].find((candidate) => candidate && looksLikeBible(candidate));
+    if (!bible) continue;
     if (kind === 'bible') {
       targets.set(bible, [bible]);
       const eps = episodesIn(dir);
@@ -149,14 +151,25 @@ function looksLikeBible(p) {
 /** 這個資料夾的分集檔：集數多時只取最近改過的 MAX_EPISODES 集（新寫的最需要檢查），再照集數排好。 */
 function episodesIn(dir) {
   try {
-    const all = fs.readdirSync(dir)
-      .filter((n) => classify(n) === 'episode')
-      .map((n) => {
-        const p = path.join(dir, n);
+    const sources = [dir];
+    if (path.basename(dir) === 'shared') {
+      const episodes = path.join(path.dirname(dir), 'episodes');
+      if (fs.statSync(episodes, { throwIfNoEntry: false })?.isDirectory()) {
+        for (const entry of fs.readdirSync(episodes, { withFileTypes: true })) {
+          if (!entry.isDirectory()) continue;
+          const source = path.join(episodes, entry.name, 'source');
+          if (fs.statSync(source, { throwIfNoEntry: false })?.isDirectory()) sources.push(source);
+        }
+      }
+    }
+    const all = sources.flatMap((source) => fs.readdirSync(source, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && classify(entry.name) === 'episode')
+      .map(({ name: n }) => {
+        const p = path.join(source, n);
         let t = 0;
         try { t = fs.statSync(p).mtimeMs; } catch { /* 讀不到修改時間就排最後 */ }
         return { n, p, t };
-      });
+      }));
     const picked = all.sort((a, b) => b.t - a.t).slice(0, MAX_EPISODES)
       .sort((a, b) => a.n.localeCompare(b.n, 'en', { numeric: true }));
     return { files: picked.map((x) => x.p), skipped: all.length - picked.length };
