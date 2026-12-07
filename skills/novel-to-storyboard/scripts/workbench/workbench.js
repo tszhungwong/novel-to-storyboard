@@ -118,7 +118,7 @@ function showTake() {
   status.textContent = status.dataset.state = take ? (take.clip ? take.status : '待補試片') : '待製作';
   const empty = get('no-clip');
   empty.querySelector('b').textContent = take ? '找不到這條試片' : '這鏡目前沒有影片';
-  empty.querySelector('p').textContent = take ? '請確認工作台附件的位置。' : '可在右欄查看提示詞、首尾幀設計及驗收要求。';
+  empty.querySelector('p').textContent = take ? '請確認工作台附件的位置。' : '可在鏡頭詳情查看提示詞、首尾幀設計及驗收要求。';
   clip.hidden = !take?.clip;
   empty.hidden = !!take?.clip;
   if (take?.clip) {
@@ -470,22 +470,44 @@ function showDetail() {
 }
 
 function showOverview(article) {
-  article.append(el('h1', data.episode + '｜' + data.title));
-  if (data.sourceTitle) article.append(el('p', data.sourceTitle, 'muted'));
-  const stats = el('div', null, 'stats');
-  const takes = data.shots.flatMap((shot) => shot.takes);
-  const groups = new Set(data.shots.map((shot) => shot.scene));
-  for (const text of [groups.size + ' 個場景', data.shots.length + ' 鏡', data.duration + ' 秒成片', takes.length + ' 條已掛載影片', data.aspect]) {
-    if (text) stats.append(el('span', text, 'mono'));
+  const heading = el('header', null, 'reader-header');
+  const title = el('div');
+  title.append(el('h1', data.episode + '｜' + data.title));
+  if (data.sourceTitle && data.sourceTitle !== data.title) title.append(el('p', data.sourceTitle, 'muted'));
+  heading.append(title);
+
+  const stats = el('dl', null, 'overview-stats');
+  const takes = data.shots.flatMap((shot) => shot.takes).filter((take) => take.clip);
+  const scenes = new Set(data.shots.map((shot) => shot.scene).filter(Boolean));
+  for (const [label, value] of [['場景', scenes.size], ['鏡頭', data.shots.length], ['成片秒數', data.duration],
+    ['畫面比例', data.aspect], ['已掛載影片', takes.length]]) {
+    const metric = el('div');
+    metric.append(el('dt', label), el('dd', String(value), 'mono'));
+    stats.append(metric);
   }
-  article.append(stats);
-  const exports = el('div', null, 'article-links');
+
+  const section = el('section', null, 'overview-section');
+  const exports = el('div', null, 'overview-exports');
   exports.append(...data.exports.map((asset) => link(asset.label + ' ↗', asset.url, 'button')));
-  article.append(el('h2', '本集匯出'), exports);
+  section.append(el('h2', '本集匯出'), exports);
+
+  const checks = el('section', null, 'overview-section');
+  checks.append(el('h2', '分鏡檢查'));
+  const counts = ['錯誤', '警告', '提示'].map((level) => data.issues.filter((item) => item.level === level).length + ' ' + level);
+  checks.append(el('p', counts.join(' · '), 'muted'));
   if (data.issues.length) {
-    article.append(el('h2', '分鏡檢查'));
-    listItems(article, data.issues.map((item) => [item.level, item.where, item.msg].join(' · ')));
+    const disclosure = el('details', null, 'overview-checks');
+    disclosure.append(el('summary', '查看檢查明細'));
+    const issues = el('ul');
+    for (const { level, where, msg } of data.issues) {
+      const issue = el('li');
+      issue.append(el('strong', [level, where].filter(Boolean).join(' · ')), el('p', msg));
+      issues.append(issue);
+    }
+    disclosure.append(issues);
+    checks.append(disclosure);
   }
+  article.append(heading, stats, section, checks);
 }
 
 function selectView(view) {
@@ -493,7 +515,8 @@ function selectView(view) {
   const article = get('document');
   get('workspace').hidden = !isShots;
   article.hidden = isShots;
-  article.classList.toggle('reader', !isShots && view !== 'overview');
+  article.classList.toggle('reader', !isShots);
+  article.classList.toggle('overview', view === 'overview');
   for (const control of document.querySelectorAll('[data-view]')) {
     if (control.dataset.view === view) control.setAttribute('aria-current', 'page');
     else control.removeAttribute('aria-current');
