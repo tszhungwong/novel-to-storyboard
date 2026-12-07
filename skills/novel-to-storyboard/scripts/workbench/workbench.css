@@ -35,6 +35,10 @@ h3{font-size:14px}
 .film { width:15px; height:12px; display:inline-block; color:var(--highlight); border:1px solid currentColor; border-radius:2px; background:linear-gradient(90deg,currentColor 2px,transparent 2px calc(100% - 2px),currentColor calc(100% - 2px)); flex:none; }
 .project { font:750 clamp(19px,3vw,30px)/1.25 var(--serif); overflow-wrap:anywhere; }
 .episode { padding:5px 9px; border-radius:5px; color:var(--highlight); background:var(--dark-raised); border:1px solid var(--dark-line); white-space:nowrap; }
+#episode-select { max-width:clamp(110px,23vw,300px); min-height:42px; color-scheme:dark; text-overflow:ellipsis; }
+#episode-select:hover { background:var(--dark-raised); border-color:var(--highlight); }
+.unavailable-episodes { margin-top:20px; }
+.unavailable-episodes summary { cursor:pointer; color:var(--ember); }
 .masthead .open-export { margin-left:auto; min-height:42px; white-space:nowrap; color:var(--dark-ink); background:var(--dark-raised); border-color:var(--dark-line); }
 .masthead .open-export:hover { border-color:var(--highlight); }
 .masthead :focus-visible,.main-nav :focus-visible { outline-color:var(--highlight); outline-offset:-3px; }

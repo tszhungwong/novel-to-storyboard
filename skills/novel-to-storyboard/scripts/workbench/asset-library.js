@@ -4,7 +4,9 @@ function assetElementId(id) {
 
 function assetLink(id, label, className) {
   const anchor = el('a', label, className);
-  anchor.href = '#asset=' + encodeURIComponent(id);
+  const target = new URLSearchParams({ asset: id });
+  if (workbook.episodes) target.set('episode', data.episode);
+  anchor.href = '#' + target;
   anchor.addEventListener('click', (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -50,6 +52,7 @@ function assetRow(asset) {
   const body = el('div', null, 'asset-body');
   const tools = el('div', null, 'asset-tools');
   if (asset.aspect) tools.append(el('span', '畫幅 ' + asset.aspect, 'muted'));
+  if (asset.edition) tools.append(el('span', '適用 ' + asset.edition, 'muted'));
   if (asset.image) tools.append(link('開啟原圖 ↗', asset.image, 'button'));
   if (asset.shot) {
     tools.append(button('回到 ' + asset.shot, () => {
@@ -88,7 +91,7 @@ function assetRow(asset) {
 
 function showAssetLibrary(article) {
   const header = el('header', null, 'reader-header');
-  header.append(el('h1', '資產素材'));
+  header.append(el('h1', workbook.episodes ? '資產素材｜' + data.episode : '資產素材'));
   const search = el('input');
   search.id = 'asset-search';
   search.type = 'search';
@@ -105,6 +108,7 @@ function showAssetLibrary(article) {
   const sections = [
     ['共用資產', ['asset']],
     ['機位背景', ['setup']],
+    ...(data.library.some((asset) => asset.stage === 'episode_asset') ? [['本集參考素材', ['episode_asset']]] : []),
     ['鏡頭首尾幀', ['first_frame', 'last_frame']],
   ].map(([label, stages]) => {
     const assets = data.library.filter((asset) => stages.includes(asset.stage));

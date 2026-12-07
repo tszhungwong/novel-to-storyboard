@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { parseScript } from './script_parse.mjs';
 import { readTakeSubmission } from './take_submission.mjs';
 
@@ -93,20 +94,21 @@ export function readWorkbenchConfiguration(episodeFile, episode) {
 const assetStages = new Set(['asset', 'setup', 'first_frame', 'last_frame']);
 const isImageAsset = (task) => assetStages.has(task.stage) && (!task.media || task.media === 'image');
 
-export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks = []) {
+export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks = [], options = {}) {
   const manifest = workbenchManifest(episodeFile, episode);
   const folder = path.dirname(manifest);
+  const linkDir = options.linkDir ?? outDir;
   const configuration = readWorkbenchConfiguration(episodeFile, episode);
   const { title, openShot, documents = {}, shots: attachmentMap = {}, assets = {} } = configuration;
   const ids = new Set(shots.map((shot) => shot.id));
   for (const id of [...Object.keys(attachmentMap), ...(openShot ? [openShot] : [])]) {
     if (!ids.has(id)) throw new Error('工作台找不到鏡號 ' + id);
   }
-  function resolveFile(value, kind, context) {
+  function resolveFile(value, kind, context, base = folder) {
     if (typeof value !== 'string' || !media[kind].test(value)) {
       throw new Error('工作台附件格式不符 ' + String(value));
     }
-    const file = path.resolve(folder, value);
+    const file = path.resolve(base, value);
     if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
       warn(context, '找不到工作台附件 ' + value);
       return null;
@@ -115,10 +117,20 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
   }
   const imageIds = new Set(tasks.filter(isImageAsset).map((task) => task.id));
   const assetFiles = new Map();
+  if (options.sharedDirectory) {
+    const sharedFile = path.join(options.sharedDirectory, 'workbench.json');
+    const bindings = fs.existsSync(sharedFile) ? readJson(sharedFile).assets ?? {} : {};
+    for (const [id, value] of Object.entries(bindings)) {
+      if (!id.startsWith('asset:')) throw new Error('共用工作台只接受共用圖片素材 ' + id);
+      if (!tasks.some((task) => task.id === id && task.stage === 'asset' && isImageAsset(task))) continue;
+      const file = resolveFile(value, 'image', id, options.sharedDirectory);
+      assetFiles.set(id, file ? localUrl(linkDir, file) : null);
+    }
+  }
   for (const [id, value] of Object.entries(assets)) {
     if (!imageIds.has(id)) throw new Error('工作台找不到圖片素材 ' + id);
     const file = resolveFile(value, 'image', id);
-    assetFiles.set(id, file ? localUrl(outDir, file) : null);
+    assetFiles.set(id, file ? localUrl(linkDir, file) : null);
   }
   const labels = {
     script: ['劇本', [episode + '-script.md']],
@@ -132,7 +144,7 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
     const file = resolveFile(typeof entry === 'string' ? entry : entry.file, 'text', label);
     if (!file) return { id, label, missing: true };
     const text = documentText(file, entry.heading);
-    const doc = { id, label, url: localUrl(outDir, file), text };
+    const doc = { id, label, url: localUrl(linkDir, file), text };
     if (id === 'script') {
       const { episodes } = parseScript(text, { defaultEpisode: Number(episode.slice(2)) });
       doc.sceneLines = episodes.flatMap((episode) => episode.scenes.map((scene) => scene.lineNo));
@@ -156,7 +168,7 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
         if (!file) missing.push(label);
         return file;
       };
-      const url = (file) => file ? localUrl(outDir, file) : null;
+      const url = (file) => file ? localUrl(linkDir, file) : null;
       const clip = attachment('clip', 'video', '影片');
       const auditFile = take.audit ? attachment('audit', 'json', '聲畫驗收單') : null;
       const audit = clip && auditFile ? readJson(auditFile) : null;
@@ -215,7 +227,7 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
   return { title, openShot, docs, attachments, assetFiles };
 }
 
-export function renderWorkbench({ outDir, episode, project, shots, scenes, sourceTitle, plan, input, issues, assetNames, projectDir }) {
+export function workbenchData({ outDir, episodeOut = outDir, episode, project, shots, scenes, sourceTitle, plan, input, issues, assetNames, projectDir }) {
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
   const source = new Map(shots.map((shot) => [shot.id, shot]));
   const sceneNames = new Map(scenes.map((scene) => [scene.id, scene.name]));
@@ -269,13 +281,19 @@ export function renderWorkbench({ outDir, episode, project, shots, scenes, sourc
       ].filter((entry) => entry.task),
     };
   });
-  const payload = {
+  const exports = [['分鏡表', '-storyboard.md'], ['逐鏡表', '-shots.csv'], ['粗剪時間線', '-animatic.csv'], ['臨時字幕', '.srt']]
+    .map(([label, suffix]) => ({ label, file: path.resolve(episodeOut, episode + suffix) }))
+    .filter(({ file }) => fs.statSync(file, { throwIfNoEntry: false })?.isFile())
+    .map(({ label, file }) => ({ label, url: localUrl(outDir, file) }));
+  return {
     title: input.title || value(project.title) || '小說轉分鏡', episode, sourceTitle, duration: time,
-    aspect: plan.aspect, languages: plan.languages, shots: entries, docs: input.docs, issues, library,
+    aspect: plan.aspect, languages: plan.languages, shots: entries, docs: input.docs, issues: [...issues], library,
     openShot: input.openShot ?? entries.find((entry) => entry.takes.length)?.id ?? entries[0]?.id,
-    exports: [['分鏡表', '-storyboard.md'], ['逐鏡表', '-shots.csv'], ['粗剪時間線', '-animatic.csv'], ['臨時字幕', '.srt']]
-      .map(([label, suffix]) => ({ label, url: encodeURIComponent(episode + suffix) })),
+    exports,
   };
+}
+
+function writeWorkbench(destination, payload) {
   const readTemplate = (name) => fs.readFileSync(new URL('./workbench/' + name, import.meta.url), 'utf8');
   const inserts = {
     STYLES: readTemplate('workbench.css'),
@@ -283,7 +301,7 @@ export function renderWorkbench({ outDir, episode, project, shots, scenes, sourc
     DATA: JSON.stringify(payload).replace(/</g, '\\u003c'),
   };
   const html = readTemplate('index.html').replace(/<!-- (STYLES|SCRIPT|DATA) -->/g, (_, key) => inserts[key]);
-  const destination = path.join(outDir, episode + '-workbench.html');
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
   const temporary = destination + '.' + randomUUID() + '.tmp';
   try {
     fs.writeFileSync(temporary, html, { flag: 'wx' });
@@ -292,4 +310,63 @@ export function renderWorkbench({ outDir, episode, project, shots, scenes, sourc
     if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
   }
   return destination;
+}
+
+export function renderWorkbench(options) {
+  return writeWorkbench(path.join(options.outDir, options.episode + '-workbench.html'), workbenchData(options));
+}
+
+export function projectWorkbenchPath(bibleFile) {
+  const shared = path.dirname(path.resolve(bibleFile));
+  return path.basename(shared) === 'shared' && path.basename(bibleFile) === 'bible.json'
+    ? path.join(shared, 'out', 'workbench.html') : null;
+}
+
+export function renderProjectWorkbench({ bibleFile, cli, current, warn }) {
+  const destination = projectWorkbenchPath(bibleFile);
+  if (!destination) throw new Error('全劇工作台需要 shared/bible.json 與同層的 episodes/ 資料夾。');
+  const episodesDir = path.resolve(path.dirname(bibleFile), '../episodes');
+  const sources = fs.readdirSync(episodesDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && /^(?:EP\d+|S\d+E\d+)$/u.test(entry.name))
+    .map(({ name }) => ({ name, file: path.join(episodesDir, name, 'source', name + '.json') }))
+    .filter(({ file }) => fs.statSync(file, { throwIfNoEntry: false })?.isFile())
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  const episodes = [];
+  const unavailable = [];
+  const shared = new Map();
+  for (const { name, file } of sources) {
+    let data = current?.episode === name ? current : null;
+    if (!data) {
+      const result = spawnSync(process.execPath, [cli, bibleFile, file, '--workbench-data', path.dirname(destination)],
+        { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, windowsHide: true });
+      if (result.status === 0) {
+        data = JSON.parse(result.stdout);
+      } else {
+        const lines = (result.stderr || result.stdout || '').split(/\r?\n/u).filter(Boolean);
+        const errors = lines.filter((line) => /^\s*\[錯誤\]/u.test(line));
+        const reason = result.error?.message || (errors.length ? errors.slice(0, 8) : lines.slice(-8)).join('\n');
+        unavailable.push({ episode: name, reason });
+        warn(name, '工作台未載入此集。' + (reason ? '\n' + reason : ''));
+        continue;
+      }
+    }
+    const library = [];
+    for (const item of data.library) {
+      if (item.stage !== 'asset' || !item.id.startsWith('asset:')) {
+        library.push(item);
+        continue;
+      }
+      if (!shared.has(item.id)) shared.set(item.id, new Map());
+      const variants = shared.get(item.id);
+      const key = JSON.stringify(item);
+      if (!variants.has(key)) variants.set(key, { item, episodes: [] });
+      variants.get(key).episodes.push(name);
+    }
+    episodes.push({ ...data, library });
+  }
+  if (!episodes.length) throw new Error('找不到可載入的正式分鏡集數。');
+  return writeWorkbench(destination, {
+    title: episodes[0].title,
+    episodes, unavailable, sharedAssets: Array.from(shared.values(), (variants) => Array.from(variants.values())),
+  });
 }

@@ -14,6 +14,8 @@ const fixture = path.join(skill, 'examples/multi-scene');
 const bible = 'shared/bible.json';
 const source = (id) => `episodes/${id}/source/${id}.json`;
 const output = (id, name) => `episodes/${id}/out/${name}`;
+const workbench = 'shared/out/workbench.html';
+const readWorkbench = (html) => JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/.exec(html)[1]);
 
 function project(t) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'chapter-layout-'));
@@ -39,7 +41,9 @@ test('分集建置分開匯出並保留共用 CSV，工具快照和正式製作�
   const initial = p.build(source('EP01'), '--workbench');
   assert.equal(initial.status, 0, initial.text);
   assert.match(p.read(output('EP01', 'EP01-storyboard.md')), /\.\.\/\.\.\/\.\.\/shared\/bible\.json/u);
-  assert.equal(p.exists('shared/out'), false);
+  assert.equal(p.exists(workbench), true);
+  assert.equal(p.exists('shared/out/assets.csv'), false);
+  assert.equal(p.exists(output('EP01', 'EP01-workbench.html')), false);
   const shared = p.build();
   assert.equal(shared.status, 0, shared.text);
   const table = 'shared/out/assets.csv';
@@ -54,20 +58,24 @@ test('分集建置分開匯出並保留共用 CSV，工具快照和正式製作�
   assert.equal(first.status, 0, first.text);
   const guide = p.read(output('EP01', 'EP01-storyboard.md'));
   assert.match(guide, /\.\.\/\.\.\/\.\.\/shared\/out\/assets\.csv/u);
-  const html = p.read(output('EP01', 'EP01-workbench.html'));
-  assert.match(html, /\.\.\/source\/EP01-performance\.md/u);
+  const html = p.read(workbench);
+  assert.match(html, /\.\.\/\.\.\/episodes\/EP01\/source\/EP01-performance\.md/u);
   assert.equal(p.exists(output('EP01', 'assets.csv')), false);
   assert.equal(JSON.parse(p.read(output('EP01', 'production/EP01.json'))).episode, 'EP01');
 
   const secondSource = JSON.parse(p.read(source('EP02')));
   secondSource.tool_profile = {};
   p.write(source('EP02'), JSON.stringify(secondSource));
-  const second = p.build(source('EP02'), '--workbench');
+  const second = p.build(source('EP02'));
   assert.equal(second.status, 0, second.text);
   assert.equal(JSON.parse(p.read(output('EP02', 'production/EP02.json'))).episode, 'EP02');
   assert.ok(p.exists(output('EP02', 'EP02-settings.md')));
   assert.ok(p.exists(output('EP02', 'EP02-tool-assets.csv')));
-  assert.equal(p.read(output('EP01', 'EP01-workbench.html')), html);
+  assert.equal(p.exists(output('EP02', 'EP02-workbench.html')), false);
+  const updated = readWorkbench(p.read(workbench));
+  assert.deepEqual(updated.episodes.map(({ episode }) => episode), ['EP01', 'EP02']);
+  assert.deepEqual(updated.episodes[0], readWorkbench(html).episodes[0]);
+  assert.ok(updated.episodes[1].exports.every(({ url }) => url.startsWith('../../episodes/EP02/out/')));
   assert.equal(p.read(table), tracked);
   assert.equal(p.read('shared/out/settings.md'), settings);
 
@@ -75,6 +83,48 @@ test('分集建置分開匯出並保留共用 CSV，工具快照和正式製作�
   assert.equal(draft.status, 0, draft.text);
   assert.ok(p.exists(output('EP01', 'drafts/EP01/EP01-storyboard.md')));
   assert.equal(p.exists(output('EP01', 'drafts/EP01/production')), false);
+});
+
+test('全劇工作台可獨立重建、共用資產只列一次，並移除失效集數', (t) => {
+  const p = project(t);
+  const built = p.build('--workbench-only');
+  assert.equal(built.status, 0, built.text);
+  assert.equal(p.exists(output('EP01', 'EP01-storyboard.md')), false);
+  assert.equal(p.exists(output('EP02', 'EP02-storyboard.md')), false);
+  assert.equal(p.exists('shared/out/assets.csv'), false);
+  const initial = readWorkbench(p.read(workbench));
+  assert.deepEqual(initial.episodes.map(({ episode }) => episode), ['EP01', 'EP02']);
+  assert.ok(initial.sharedAssets.length > 0);
+  assert.ok(initial.sharedAssets.every((variants) => variants.length === 1
+    && variants[0].episodes.join(',') === 'EP01,EP02'));
+  assert.ok(initial.episodes.every((entry) => !entry.library.some(({ id }) => id.startsWith('asset:') && !id.includes('機位背景圖'))));
+
+  const asset = initial.sharedAssets[0][0].item.id;
+  p.write('shared/assets/sheet.png', Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=', 'base64'));
+  p.write('shared/workbench.json', JSON.stringify({ assets: { [asset]: 'assets/sheet.png' } }));
+  const existing = JSON.parse(p.read(source('EP02')));
+  existing.tool_profile = { prompt_langs: ['en', 'zh'] };
+  p.write(source('EP02'), JSON.stringify(existing));
+  const withBinding = p.build('--workbench-only');
+  assert.equal(withBinding.status, 0, withBinding.text);
+  const bound = readWorkbench(p.read(workbench));
+  const versions = bound.sharedAssets.find((variants) => variants[0].item.id === asset);
+  assert.deepEqual(versions.map(({ episodes }) => episodes), [['EP01'], ['EP02']]);
+  assert.ok(versions.every(({ item }) => item.image === '../assets/sheet.png'));
+
+  existing.shots[0].duration = -1;
+  p.write(source('EP02'), JSON.stringify(existing));
+  const invalid = p.build('--workbench-only');
+  assert.equal(invalid.status, 0, invalid.text);
+  assert.match(invalid.text, /EP02-001.*duration/u);
+  assert.deepEqual(readWorkbench(p.read(workbench)).unavailable.map(({ episode }) => episode), ['EP02']);
+  fs.unlinkSync(p.absolute(source('EP02')));
+  assert.equal(p.build('--workbench-only').status, 0);
+  const remaining = readWorkbench(p.read(workbench));
+  assert.deepEqual(remaining.episodes.map(({ episode }) => episode), ['EP01']);
+  assert.deepEqual(remaining.unavailable, []);
+  assert.ok(remaining.sharedAssets.every((variants) => variants[0].episodes.join() === 'EP01'));
 });
 
 test('共用設定 hook 跨集檢查，工作台及分集來源從新路徑找到共用設定', (t) => {

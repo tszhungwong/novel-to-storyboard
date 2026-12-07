@@ -36,6 +36,6 @@ node write_director_treatment.mjs storyboard/episodes/EP01/source/EP01-director-
 node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --workbench
 ```
 
-共用設定表與資產表寫到 `storyboard/shared/out/`。單集的分鏡表、工作台、逐鏡 CSV、字幕和 `production/EP01.json` 寫到該集的 `out/`。單集建置不會改寫共用表。填了 `tool_profile` 時，該集另外匯出自己的設定表與工具資產表。草稿用 `--partial`，放在該集的 `out/drafts/EP01/`。需要核對附件時用 `--check-only --workbench`。
+共用設定表、資產表和全劇工作台寫到 `storyboard/shared/out/`。單集的分鏡表、逐鏡 CSV、字幕和 `production/EP01.json` 寫到該集的 `out/`。單集建置不會改寫共用表。填了 `tool_profile` 時，該集另外匯出自己的設定表與工具資產表。可只給 `shared/bible.json` 並加 `--workbench-only` 刷新全劇工作台。草稿用 `--partial`，放在該集的 `out/drafts/EP01/`。需要核對附件時用 `--check-only --workbench`。
 
 既有平面目錄仍可用原命令建置，像是 `storyboard/bible.json` 與 `storyboard/EP01.json` 同層的專案。搬移既有分鏡時，先把有手填欄的原 CSV 和備份一併帶到對應匯出目錄，更新工作台文件與媒體路徑後再重建。

@@ -35,7 +35,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 | 目標 | 完成條件 |
 |---|---|
 | 導演闡述或拍法比選 | 由 [script-to-treatment](../script-to-treatment/SKILL.md) 獨立交付。委託包含分鏡時，把採用的闡述交給表演稿。 |
-| 專案工作台或一頁查看分鏡與試片 | 用 `build_storyboard.mjs --workbench` 在 `out/` 匯出瀏覽器可開啟的工作台。已有工作台附件設定時，完整重建會同步更新頁面。見[專案工作台](references/project-workbench.md)。 |
+| 專案工作台或一頁查看分鏡與試片 | 用 `build_storyboard.mjs --workbench` 匯出工作台。分集目錄一律使用 `storyboard/shared/out/workbench.html` 切換集數。用 `build_storyboard.mjs storyboard/shared/bible.json --workbench-only` 可以只重建工作台。見[專案工作台](references/project-workbench.md)。 |
 | 分鏡 | 交付設定、逐鏡分鏡與提示詞。此處結案。 |
 | 關鍵幀 | 交付所選鏡頭可開啟的首幀及流程需要的尾幀圖。 |
 | 逐鏡影片 | 所選鏡頭各自有可播放且已核對的片段。 |

@@ -116,7 +116,7 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
       detail: { append: (...nodes) => rendered.push(...nodes) },
       el: element, link: element, button: element, listItems() {},
       state: { shot: { id: 'EP01-001', acceptance: [], review: { events: [{ id: 'lift', at: .2, frame: '抬手' }] } } },
-      savedNotes: [],
+      savedNotes: [], episodeNotes: () => [],
     });
     return rendered;
   };

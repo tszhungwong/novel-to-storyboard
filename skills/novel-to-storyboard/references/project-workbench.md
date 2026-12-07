@@ -1,16 +1,19 @@
 # 專案工作台
 
-`build_storyboard.mjs` 可把一集的分鏡與附加資料寫到同一個 HTML。直接用瀏覽器開啟該集的 `out/EP01-workbench.html`。頁面離線可用，影片及附圖沿用專案裡的檔案。移動專案時請保留相對路徑，或重新匯出。舊平面專案沿用原有的工作台位置。
+`build_storyboard.mjs` 可把各集的分鏡與附加資料寫到 `storyboard/shared/out/workbench.html`。在頁首切換集數，劇本、分鏡、試片、機位背景和首尾幀會跟著切換。頁面離線可用，影片及附圖沿用專案裡的檔案。移動專案時請保留相對路徑，或重新匯出。平面專案沿用 `out/EP01-workbench.html`。
 
 ```sh
 node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --workbench
+node build_storyboard.mjs storyboard/shared/bible.json --workbench-only
 ```
 
-`--out` 可指定輸出資料夾。頁面使用與分鏡表相同的提示詞建置器及製作計畫，不需要另行匯出 JSON。`--check-only --workbench` 可核對附件，草稿不匯出工作台。找不到已設定的文件或試片時列出警告，照常匯出一般分鏡，頁面將缺少的附件標為待補。
+啟用全劇工作台後，一般單集建置也會刷新同一個入口。`--workbench-only` 只讀取各集正式來源並重建工作台 HTML，可在共用資料變動或移除集數後使用。找不到已設定的文件或試片時列出警告，將缺少的附件標為待補。有錯誤的集數會在總覽列為未載入。加 `--out` 時可獨立匯出單集預覽。`--check-only --workbench` 核對指定集數的附件，草稿不匯出工作台。
 
 每集沿用插件的工作台版面。專案總覽列出本集規格、匯出連結和分鏡檢查結果。劇本依場次編排，導演闡述與表演稿依原文標題建目錄，並呈現原稿的段落、表格與清單。分鏡與驗收頁在寬螢幕並排鏡頭清單、預覽與詳情，窄螢幕則依閱讀順序排列。附件仍由各集設定，生成新集數時可直接重建。
 
 「資產素材」直接使用本集的製作清單，列出共用資產、機位背景和鏡頭首尾幀。可搜尋、展開複製提示詞及追到來源素材。分鏡的「素材」與「提示詞」也可開啟對應條目。資產條目上的圖片代表已綁定的圖檔，試片的首尾幀仍在所屬試片下查看。
+
+共用資產依製作任務 ID 合併。同一項有不同提示詞或圖檔時，工作台會依所選集數顯示對應版本。可在 `storyboard/shared/workbench.json` 設定 `"assets": { "asset:C01-a 設定圖": "assets/C01-a.png" }`，圖檔路徑以 `shared/` 為準，各集共用。單集附件設定可覆蓋該集的綁定。
 
 ## 掛載一集的資料
 

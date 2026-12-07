@@ -1,15 +1,28 @@
 'use strict';
 
-const data = JSON.parse(document.getElementById('data').textContent);
+const workbook = JSON.parse(document.getElementById('data').textContent);
 const get = (id) => document.getElementById(id);
-const libraryById = new Map(data.library.map((asset) => [asset.id, asset]));
+const episodes = new Map((workbook.episodes || [workbook]).map((entry) => [entry.episode, entry]));
+function route() { return new URLSearchParams(location.hash.slice(1)); }
+function episodeData(id) {
+  const entry = episodes.get(id) || episodes.values().next().value;
+  if (!workbook.sharedAssets) return entry;
+  const common = workbook.sharedAssets.map((variants) => {
+    const variant = variants.find(({ episodes }) => episodes.includes(entry.episode)) || variants[0];
+    return variants.length === 1 ? variant.item : { ...variant.item, edition: variant.episodes.join('、') };
+  });
+  const local = entry.library.map((item) => item.stage === 'asset' ? { ...item, stage: 'episode_asset' } : item);
+  return { ...entry, library: [...common, ...local] };
+}
+let data = episodeData(route().get('episode'));
+let libraryById = new Map(data.library.map((asset) => [asset.id, asset]));
 const clip = get('clip');
 const seek = get('seek');
 const detail = get('detail');
 const shotList = get('shot-list');
 const takeSelect = get('take');
 const state = { shot: data.shots.find((item) => item.id === data.openShot), take: 0, detail: 'prompt',
-  promptSource: 'storyboard', prompt: 0, lang: data.languages[0], time: 0 };
+  promptSource: 'storyboard', prompt: 0, lang: data.languages[0], time: 0, view: 'shots' };
 const bibliography = { first_frame: '首幀', last_frame: '尾幀', reference: '參考素材', source: '來源素材' };
 const languageName = { zh: '繁體中文', en: 'English' };
 const value = (value) => typeof value === 'string' ? value : value?.[state.lang] || Object.values(value || {})[0] || '';
@@ -405,8 +418,54 @@ try {
   if (Array.isArray(existing)) savedNotes = existing;
 } catch { /* 可用下載保存瀏覽器禁止儲存的資料 */ }
 
+function episodeNotes() {
+  const shotIds = new Set(data.shots.map(({ id }) => id));
+  return savedNotes.filter((note) => shotIds.has(note.shotId));
+}
+
+function importLegacyNotes() {
+  if (!workbook.episodes || location.protocol !== 'file:') return;
+  const known = new Set(savedNotes.map((note) => JSON.stringify(note)));
+  const before = savedNotes.length;
+  function addNotes(entry, value) {
+    if (!entry || !value) return;
+    const ids = new Set(entry.shots.map(({ id }) => id));
+    const notes = JSON.parse(value);
+    if (!Array.isArray(notes)) return;
+    for (const note of notes) {
+      if (!ids.has(note?.shotId) || typeof note.text !== 'string' || !note.text.trim()
+        || (note.takeId !== null && typeof note.takeId !== 'string')
+        || (note.seconds !== null && !(Number.isFinite(note.seconds) && note.seconds >= 0))) continue;
+      const normalized = { shotId: note.shotId, takeId: note.takeId, seconds: note.seconds, text: note.text };
+      const key = JSON.stringify(normalized);
+      if (known.has(key)) continue;
+      savedNotes.push(normalized);
+      known.add(key);
+    }
+  }
+  for (const entry of episodes.values()) {
+    const id = encodeURIComponent(entry.episode);
+    const old = new URL('../../episodes/' + id + '/out/' + id + '-workbench.html', location.href);
+    try { addNotes(entry, localStorage.getItem('workbench-notes:' + old.pathname)); }
+    catch { /* 瀏覽器可限制讀取舊路徑的備註 */ }
+  }
+  const routeData = route();
+  if (routeData.has('notes')) {
+    try { addNotes(episodes.get(routeData.get('episode')), routeData.get('notes')); }
+    catch { /* 舊版備註無法讀取時，仍可開啟全劇工作台 */ }
+    routeData.delete('notes');
+    try { history.replaceState(null, '', '#' + routeData); }
+    catch { /* 備註已載入 */ }
+  }
+  if (savedNotes.length !== before) {
+    try { localStorage.setItem(noteKey, JSON.stringify(savedNotes)); }
+    catch { /* 可用下載保存瀏覽器禁止儲存的資料 */ }
+  }
+}
+importLegacyNotes();
+
 function downloadNotes() {
-  const file = new Blob([JSON.stringify({ episode: data.episode, notes: savedNotes }, null, 2)], { type: 'application/json' });
+  const file = new Blob([JSON.stringify({ episode: data.episode, notes: episodeNotes() }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(file);
   const a = el('a');
   a.href = url;
@@ -475,7 +534,7 @@ function showReview() {
     showDetail();
     detail.querySelector('textarea').focus();
   }, 'primary'));
-  if (savedNotes.length) tools.append(button('下載備註', downloadNotes));
+  if (episodeNotes().length) tools.append(button('下載備註', downloadNotes));
   detail.append(field, tools);
 }
 
@@ -508,7 +567,7 @@ function showOverview(article) {
   const section = el('section', null, 'overview-section');
   const exports = el('div', null, 'overview-exports');
   exports.append(...data.exports.map((asset) => link(asset.label + ' ↗', asset.url, 'button')));
-  section.append(el('h2', '本集匯出'), exports);
+  section.append(el('h2', '本集匯出'), data.exports.length ? exports : el('p', '本集尚無匯出文件。', 'muted'));
 
   const checks = el('section', null, 'overview-section');
   checks.append(el('h2', '分鏡檢查'));
@@ -527,9 +586,16 @@ function showOverview(article) {
     checks.append(disclosure);
   }
   article.append(heading, stats, section, checks);
+  if (workbook.unavailable?.length) {
+    const pending = el('details', null, 'unavailable-episodes');
+    pending.append(el('summary', '未載入的集數'));
+    for (const item of workbook.unavailable) pending.append(el('h3', item.episode), el('p', item.reason));
+    article.append(pending);
+  }
 }
 
 function selectView(view) {
+  state.view = view;
   const isShots = view === 'shots';
   const article = get('document');
   get('workspace').hidden = !isShots;
@@ -552,10 +618,50 @@ function selectView(view) {
   window.scrollTo(0, 0);
 }
 
-get('project').textContent = data.title;
-get('episode').textContent = data.episode;
-get('storyboard-link').href = data.exports[0].url;
-document.title = data.episode + '｜' + data.title + ' · 專案工作台';
+function updateEpisodeHeader() {
+  get('project').textContent = workbook.title;
+  get('episode').textContent = data.episode;
+  get('episode-select').value = data.episode;
+  const exported = data.exports.find((item) => item.label === '分鏡表');
+  const anchor = get('storyboard-link');
+  anchor.hidden = !exported;
+  if (exported) anchor.href = exported.url;
+  else anchor.removeAttribute('href');
+  document.title = data.episode + '｜' + workbook.title + ' · 專案工作台';
+}
+
+function selectEpisode(id) {
+  if (!episodes.has(id) || id === data.episode) return;
+  data = episodeData(id);
+  libraryById = new Map(data.library.map((asset) => [asset.id, asset]));
+  state.shot = data.shots.find((item) => item.id === data.openShot);
+  state.take = 0;
+  state.prompt = 0;
+  state.lang = data.languages[0];
+  get('filter').value = '';
+  get('takes-only').checked = false;
+  updateEpisodeHeader();
+  showShot();
+  selectView(state.view);
+}
+
+if (workbook.episodes) {
+  const select = get('episode-select');
+  select.append(...[...episodes.values()].map((entry) => new Option(
+    [entry.episode, entry.sourceTitle].filter(Boolean).join('｜'), entry.episode)));
+  for (const item of workbook.unavailable) {
+    const option = new Option(item.episode + '（未載入）', item.episode);
+    option.disabled = true;
+    select.append(option);
+  }
+  select.hidden = false;
+  get('episode').hidden = true;
+  select.addEventListener('change', () => {
+    selectEpisode(select.value);
+    location.hash = new URLSearchParams({ episode: data.episode });
+  });
+}
+updateEpisodeHeader();
 for (const control of document.querySelectorAll('[data-view]')) {
   control.addEventListener('click', () => selectView(control.dataset.view));
 }
@@ -588,7 +694,10 @@ showList();
 showShot();
 const activeRow = shotList.querySelector('[aria-current]');
 if (activeRow) shotList.scrollTop = Math.max(0, activeRow.offsetTop - shotList.offsetTop - shotList.clientHeight * .5);
-if (location.hash.startsWith('#asset=')) {
-  try { revealAsset(decodeURIComponent(location.hash.slice(7))); }
-  catch (error) { if (!(error instanceof URIError)) throw error; }
+function applyRoute() {
+  const target = route();
+  selectEpisode(target.get('episode'));
+  if (target.has('asset')) revealAsset(target.get('asset'));
 }
+window.addEventListener('hashchange', applyRoute);
+applyRoute();

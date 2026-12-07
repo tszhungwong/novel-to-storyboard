@@ -6,7 +6,7 @@
  *   - settings.md           設定表（角色、場景、道具、風格、待確認事項）＋ 資產提示詞
  *   - assets.csv            母圖、場景定稿圖、道具圖、特效參考圖的提示詞
  *   - <集數>-storyboard.md  精簡表、導演表、每鏡可直接複製的提示詞、檢查結果
- *   - <集數>-workbench.html 專案工作台（加 --workbench 時）
+ *   - workbench.html         全劇工作台（分集目錄）；平面目錄匯出 <集數>-workbench.html
  *   - <集數>-shots.csv      同樣內容的試算表版本（含生成狀態與驗收欄，Excel 可直接開）
  *   - <集數>-animatic.csv   動態分鏡的時間線（首幀排上剪輯軟體用）
  *   - <集數>.srt            臨時字幕（台詞與旁白，配臨時配音用）
@@ -30,13 +30,16 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sceneGuide, shotGuide, guideLegend, guideRole, drawGuide } from './spatial_layout.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
 import { selectReferences } from './reference_selection.mjs';
 import { takeReviewError } from './take_review.mjs';
-import { loadWorkbench, readWorkbenchConfiguration, renderWorkbench, workbenchManifest } from './project_workbench.mjs';
+import {
+  loadWorkbench, projectWorkbenchPath, readWorkbenchConfiguration, renderProjectWorkbench,
+  renderWorkbench, workbenchData, workbenchManifest,
+} from './project_workbench.mjs';
 import layout from './project_layout.cjs';
 import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 
@@ -51,7 +54,8 @@ function usage(code) {
   再給分集劇本　：估算已辨識的台詞，列出未計入的項目，不寫檔案
   --episode EP01：只估算指定集數，可用於包含多集的分幕劇本
   --check-only　 ：只印內容診斷，不建立資料夾或寫檔
-  --workbench　　：在 out/ 另產出 <集數>-workbench.html；搭配 --check-only 時驗工作台附件
+  --workbench　　：分集目錄更新 shared/out/workbench.html；平面目錄及指定 --out 時匯出單集工作台
+  --workbench-only：只給 shared/bible.json，只重建全劇工作台
   --partial　　 ：草稿寫入 out/drafts/<集數>/
   分集目錄使用 shared/bible.json 與 episodes/<集數>/source/<集數>.json。單集匯出和製作清單預設寫入該集 out/。
   檢查有「錯誤」時什麼檔案都不寫（上一版的產出和 CSV 手填紀錄不動），修好再跑`);
@@ -63,14 +67,17 @@ let planPath = null;
 let partial = false;
 let checkOnly = false;
 let workbench = false;
+let workbenchOnly = false;
+let workbenchLinkDir = null;
 let estimateEpisode = null;
 const files = [];
 for (let i = 0; i < argv.length; i++) {
-  if (['--production-plan', '--out', '--episode'].includes(argv[i])) {
+  if (['--production-plan', '--out', '--episode', '--workbench-data'].includes(argv[i])) {
     const option = argv[i];
     const value = argv[++i];
     if (!value || !value.trim() || value.startsWith('--')) usage(2);
     if (option === '--production-plan') planPath = path.resolve(value);
+    else if (option === '--workbench-data') { workbenchLinkDir = path.resolve(value); workbench = true; }
     else if (option === '--episode') {
       estimateEpisode = episodeNumber(value);
       if (estimateEpisode == null) usage(2);
@@ -80,6 +87,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (argv[i] === '--partial') partial = true;
   else if (argv[i] === '--check-only') checkOnly = true;
   else if (argv[i] === '--workbench') workbench = true;
+  else if (argv[i] === '--workbench-only') workbenchOnly = true;
   else if (argv[i] === '-h' || argv[i] === '--help') usage(0);
   else files.push(argv[i]);
 }
@@ -88,6 +96,20 @@ if (checkOnly && planPath) {
   console.error('--check-only 不能同時匯出 --production-plan。');
   process.exit(2);
 }
+const entryPoint = fileURLToPath(import.meta.url);
+if (workbenchOnly) {
+  if (files.length !== 1 || workbench || outDir || planPath || partial || checkOnly) usage(2);
+  try {
+    const result = renderProjectWorkbench({ bibleFile: files[0], cli: entryPoint,
+      warn: (episode, message) => console.warn(`[${episode}] ${message}`) });
+    await new Promise((resolve) => process.stdout.write(`已寫出：${result}\n`, resolve));
+  } catch (e) {
+    await new Promise((resolve) => process.stderr.write(`全劇工作台：${e.message}\n`, resolve));
+    process.exitCode = 1;
+  }
+  process.exit(process.exitCode || 0);
+}
+if (workbenchLinkDir && (checkOnly || outDir || partial || planPath)) usage(2);
 
 /**
  * 讀成文字。不是 UTF-8（記事本或 Excel 在中文 Windows 上另存的 Big5、GBK，或「Unicode」的 UTF-16），
@@ -180,6 +202,8 @@ const series = isObj(secondJson) && secondJson.episodes != null && secondJson.sh
 const ep = secondJson && !series ? secondJson : null;
 const structured = ep ? layout.episodeLayout(second) : null;
 const episodeLayout = structured && path.relative(structured.bible, files[0]) === '' ? structured : null;
+const projectWorkbench = episodeLayout && !outDir && !workbenchLinkDir ? projectWorkbenchPath(files[0]) : null;
+const workbenchOutputDir = workbenchLinkDir || (projectWorkbench && path.dirname(projectWorkbench));
 if (partial && (planPath || !Array.isArray(ep?.shots))) {
   console.error('--partial 只供尚未完成的分鏡草稿使用，不能同時匯出製作清單。');
   process.exit(2);
@@ -4363,7 +4387,8 @@ function buildMergeGroups() {
   return groups;
 }
 const mergeGroups = buildMergeGroups();
-if (second && EP_ID && ep && !checkOnly && !partial && fs.existsSync(workbenchManifest(second, EP_ID))) workbench = true;
+if (second && EP_ID && ep && !checkOnly && !partial
+    && (fs.existsSync(workbenchManifest(second, EP_ID)) || (projectWorkbench && fs.existsSync(projectWorkbench)))) workbench = true;
 // 即使只檢查或只輸出表格，也確認實際 DAG 中存在這些參考，且不必先生成組內影片。
 let preparedMergedPlan;
 // productionPlan 核對每個任務的提示詞是否指到全部編號素材，缺漏收在這裡，每次建置都報
@@ -4381,7 +4406,8 @@ let workbenchInput;
 if (workbench && !issues.some((x) => x.level === '錯誤')) {
   try {
     workbenchInput = loadWorkbench(second, EP_ID, shots, outDir,
-      (context, message) => warn(EP_ID + ' 工作台 ' + context, message), preparedMergedPlan.tasks);
+      (context, message) => warn(EP_ID + ' 工作台 ' + context, message), preparedMergedPlan.tasks,
+      { linkDir: workbenchOutputDir || outDir, sharedDirectory: episodeLayout && path.dirname(episodeLayout.bible) });
   }
   catch (e) { err(EP_ID + ' 工作台', e.message); }
 }
@@ -4554,7 +4580,7 @@ if (errorCount && scriptText == null) {
   console.log(`有 ${errorCount} 個錯誤，這次沒有寫出任何檔案：${outDir} 裡原本的產出和 CSV 的手填紀錄都沒有動。照下面的清單修好再跑一次。`);
   await finishChecks();
 }
-if (scriptText == null) {
+if (scriptText == null && !workbenchLinkDir) {
   try {
     fs.mkdirSync(outDir, { recursive: true });
   } catch (e) {
@@ -5419,7 +5445,7 @@ function settingsReference() {
   }
   return `參考[共用設定](${outputLink(episodeLayout.bible)})，可單獨建置此設定檔以匯出共用設定表及資產提示詞`;
 }
-if (!usesSharedSettings && scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
+if (!workbenchLinkDir && !usesSharedSettings && scriptText == null && (profile === undefined || (!epBlocked && EP_ID))) {
   const L = [];
   L.push(`# ${P.title || '未命名專案'}　設定表`, '');
   writeGuideSection(L, sceneGuides.values());
@@ -5707,6 +5733,27 @@ if (ep && !epBlocked) {
     if (s.risk) f.push('風險項見備註，不行就照備案換拍法');
     return f;
   };
+  function workbenchOptions(plan) {
+    const assetNames = new Map([
+      ...charList.flatMap(({ c, vs }) => [[c.id, c.name], ...vs.map((v) => [v.id, c.name])]),
+      ...[...scenes, ...propDefs, ...fxDefs].map(([id, item]) => [id, item.name]),
+      ...[...setups.values()].map((setup) => [setup.id, setup.name || scenes.get(setup.scene)?.name]),
+    ]);
+    return {
+      outDir: workbenchOutputDir || outDir, episodeOut: outDir, episode: epId, project: P,
+      shots, scenes: [...scenes.values()], sourceTitle: ep.source_title,
+      input: workbenchInput, issues, plan, assetNames,
+      projectDir: path.resolve(path.dirname(files[0]), episodeLayout ? '../..' : '.'),
+    };
+  }
+  if (workbenchLinkDir) {
+    preparedMergedPlan.shots.forEach((shot, i) => {
+      shot.post = postNote(shots[i]);
+      shot.acceptance = focusOf(shots[i], i);
+    });
+    await new Promise((resolve) => process.stdout.write(JSON.stringify(workbenchData(workbenchOptions(preparedMergedPlan))), resolve));
+    process.exit(0);
+  }
   const firstFrame = (s, i, l) => (reusesLast(s) && shots[i - 1] ? T[l].reuse(shots[i - 1].id) : imagePrompt(s, l));
   // 累計時間：播到這一鏡結束是第幾秒（用成片秒數，也就是裁完頭尾的長度）
   const ends = [];
@@ -6020,16 +6067,11 @@ if (ep && !epBlocked) {
       const plan = preparedMergedPlan || productionPlan(epId, focusOf, postNote);
       if (planPath) writeProductionPlan(plan);
       if (workbench) {
-        const assetNames = new Map([
-          ...charList.flatMap(({ c, vs }) => [[c.id, c.name], ...vs.map((v) => [v.id, c.name])]),
-          ...[...scenes, ...propDefs, ...fxDefs].map(([id, item]) => [id, item.name]),
-          ...[...setups.values()].map((setup) => [setup.id, setup.name || scenes.get(setup.scene)?.name]),
-        ]);
-        written.push(renderWorkbench({
-          outDir, episode: epId, project: P, shots, scenes: [...scenes.values()], sourceTitle: ep.source_title,
-          input: workbenchInput, issues, plan, assetNames,
-          projectDir: path.resolve(path.dirname(files[0]), episodeLayout ? '../..' : '.'),
-        }));
+        const options = workbenchOptions(plan);
+        written.push(projectWorkbench ? renderProjectWorkbench({
+          bibleFile: files[0], cli: entryPoint, current: workbenchData(options),
+          warn: (episode, message) => warn(episode + ' 工作台', message),
+        }) : renderWorkbench(options));
       }
     } catch (e) {
       writeFailed.push({ name: planPath && !workbench ? planPath : epId + ' 製作清單／工作台', msg: e.message });
