@@ -1,0 +1,211 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+
+const media = {
+  video: /\.(mp4|webm|mov|m4v)$/i,
+  image: /\.(png|jpe?g|webp|avif|gif)$/i,
+  audio: /\.wav$/i,
+  json: /\.json$/i,
+  text: /\.(md|markdown|txt)$/i,
+};
+
+function localUrl(outDir, file) {
+  const relative = path.relative(path.resolve(outDir), file);
+  if (path.isAbsolute(relative)) throw new Error('工作台的附件需與輸出位於同一磁碟');
+  return relative.split(path.sep).map(encodeURIComponent).join('/');
+}
+
+function documentText(file, heading) {
+  const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  if (!heading) return text;
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === heading);
+  const depth = /^#{1,6}(?= )/.exec(heading)?.[0].length;
+  if (start === -1 || !depth) throw new Error('找不到文件標題 ' + heading);
+  const end = lines.findIndex((line, i) => i > start && /^#{1,6}(?= )/.exec(line)?.[0].length <= depth);
+  return lines.slice(start, end === -1 ? undefined : end).join('\n');
+}
+
+function verifyFile(file, expected) {
+  const hash = createHash('sha256');
+  const buffer = Buffer.alloc(1024 * 1024);
+  const fd = fs.openSync(file, 'r');
+  try {
+    let bytes;
+    while ((bytes = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) {
+      hash.update(buffer.subarray(0, bytes));
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (hash.digest('hex') !== expected) throw new Error('驗收附件摘要不符 ' + path.basename(file));
+}
+
+// take_review 匯出的 PCM WAV，按畫面欄寬縮成等時距峰值。
+function waveform(file) {
+  const wav = fs.readFileSync(file);
+  if (wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') return [];
+  let format, data;
+  for (let at = 12; at + 8 <= wav.length;) {
+    const type = wav.toString('ascii', at, at + 4);
+    const size = wav.readUInt32LE(at + 4);
+    const start = at + 8;
+    if (size > wav.length - start) break;
+    if (type === 'fmt ' && size >= 16) format = wav.subarray(start, start + size);
+    if (type === 'data') data = wav.subarray(start, start + size);
+    at = start + size + (size % 2);
+  }
+  if (!format || !data || format.readUInt16LE(0) !== 1 || format.readUInt16LE(14) !== 16) return [];
+  const stride = format.readUInt16LE(12);
+  if (stride < 2 || stride % 2) return [];
+  const frames = Math.floor(data.length / stride);
+  if (!frames) return [];
+  const peaks = Array(Math.min(450, frames)).fill(0);
+  for (let i = 0; i < frames; i++) {
+    const bin = Math.floor(i * peaks.length / frames);
+    for (let channel = 0; channel < stride; channel += 2) {
+      peaks[bin] = Math.max(peaks[bin], Math.abs(data.readInt16LE(i * stride + channel)));
+    }
+  }
+  return peaks.map((peak) => Math.round(peak / 32768 * 1000) / 1000);
+}
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+export function workbenchManifest(episodeFile, episode) {
+  return path.join(path.dirname(path.resolve(episodeFile)), episode + '-workbench.json');
+}
+
+export function loadWorkbench(episodeFile, episode, shots, outDir) {
+  const manifest = workbenchManifest(episodeFile, episode);
+  const folder = path.dirname(manifest);
+  const configuration = fs.existsSync(manifest) ? readJson(manifest) : {};
+  const { title, openShot, documents = {}, shots: attachmentMap = {} } = configuration;
+  const ids = new Set(shots.map((shot) => shot.id));
+  for (const id of [...Object.keys(attachmentMap), ...(openShot ? [openShot] : [])]) {
+    if (!ids.has(id)) throw new Error('工作台找不到鏡號 ' + id);
+  }
+  function resolveFile(value, kind) {
+    if (typeof value !== 'string' || !media[kind].test(value)) {
+      throw new Error('工作台附件格式不符 ' + String(value));
+    }
+    const file = path.resolve(folder, value);
+    if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+      throw new Error('找不到工作台附件 ' + value);
+    }
+    return file;
+  }
+  const url = (value, kind) => value ? localUrl(outDir, resolveFile(value, kind)) : null;
+  const labels = {
+    script: ['劇本', [episode + '-script.md']],
+    treatment: ['導演闡述', [path.join(outDir, episode + '-director-treatment.md'), path.join(folder, episode + '-director-treatment.md')].map((file) => path.resolve(file))],
+    performance: ['表演稿', [path.join('表演稿', episode + '-表演稿.md'), episode + '-performance.md']],
+  };
+  const docs = Object.entries(labels).map(([id, [label, defaults]]) => {
+    const entry = documents[id] ?? defaults.find((candidate) => fs.statSync(path.resolve(folder, candidate), { throwIfNoEntry: false })?.isFile());
+    if (!entry) return { id, label };
+    const file = resolveFile(typeof entry === 'string' ? entry : entry.file, 'text');
+    return { id, label, url: localUrl(outDir, file), text: documentText(file, entry.heading) };
+  });
+  const attachments = Object.fromEntries(Object.entries(attachmentMap).map(([id, entry]) => {
+    const used = new Set();
+    const takes = (entry.takes || []).map((take) => {
+      const clip = resolveFile(take.clip, 'video');
+      const takeId = take.id;
+      if (typeof takeId !== 'string' || !takeId.trim() || used.has(takeId) || !take.label?.trim()) {
+        throw new Error(id + ' 的試片需要各自的 id 與 label');
+      }
+      used.add(takeId);
+      if (take.status && !['試片', '待返修', '已採用'].includes(take.status)) {
+        throw new Error(id + ' 試片狀態須為「試片」、「待返修」或「已採用」');
+      }
+      const audit = take.audit ? readJson(resolveFile(take.audit, 'json')) : null;
+      if (audit) {
+        if (audit.shotId !== id || !Array.isArray(audit.events) || !Array.isArray(audit.order)) {
+          throw new Error(id + ' 的聲畫驗收單不屬於這個鏡頭或格式不符');
+        }
+        verifyFile(clip, audit.clipSha256);
+      }
+      const audio = take.audio ? resolveFile(take.audio, 'audio') : null;
+      if (audio && audit) verifyFile(audio, audit.audio?.sha256);
+      const events = audit?.events.map(({ id: eventId, at, observed, frame, audio: description, status }) => ({
+        id: eventId, label: take.eventLabels?.[eventId] || eventId, at, observed, frame, audio: description, status,
+      }));
+      return {
+        id: takeId, label: take.label, clip: localUrl(outDir, clip),
+        status: take.status || (audit?.status === 'fail' ? '待返修' : '試片'),
+        poster: url(take.poster, 'image'), duration: audit?.actualDuration ?? take.duration ?? null,
+        waveform: audio ? waveform(audio) : [], notes: take.notes || '',
+        audit: audit ? { status: audit.status, notes: audit.notes, events, order: audit.order,
+          url: url(take.audit, 'json') } : null,
+        assets: Object.fromEntries(['first', 'tail'].filter((key) => take[key]).map((key) => [key, url(take[key], 'image')])),
+      };
+    });
+    return [id, { title: entry.title, takes }];
+  }));
+  return { title, openShot, docs, attachments };
+}
+
+export function renderWorkbench({ outDir, episode, project, shots, scenes, sourceTitle, plan, input, issues }) {
+  const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
+  const source = new Map(shots.map((shot) => [shot.id, shot]));
+  const sceneNames = new Map(scenes.map((scene) => [scene.id, scene.name]));
+  const value = (entry) => typeof entry === 'string' ? entry : entry?.zh || entry?.[plan.languages[0]] || '';
+  const describeTask = (id) => {
+    const task = tasks.get(id);
+    if (!task) return null;
+    return {
+      label: task.label, duration: task.duration, prompts: task.prompts, negatives: task.negativePrompts,
+      instructions: task.instructions, inputs: [...task.inputs, ...(task.optionalReferences || [])].map((item) => ({
+        role: item.role, label: tasks.get(item.taskId)?.label ?? item.taskId, use: item.use, ignore: item.ignore,
+      })),
+    };
+  };
+  let time = 0;
+  const entries = plan.shots.map((shot) => {
+    const raw = source.get(shot.id);
+    const attachment = input.attachments[shot.id];
+    const start = time;
+    time = Math.round((time + shot.duration) * 1000) / 1000;
+    const merges = (plan.merges || []).filter((merge) => merge.shots.some((segment) => segment.id === shot.id));
+    return {
+      id: shot.id, title: attachment?.title || value(raw.action) || shot.id, start, end: time,
+      duration: shot.duration, scene: shot.scene, sceneName: value(sceneNames.get(shot.scene)) || shot.scene,
+      angle: value(raw.angle), size: value(raw.size), camera: value(raw.camera), action: value(raw.action),
+      line: value(raw.line?.text), startFrame: value(raw.frame), endFrame: value(raw.end),
+      post: shot.post, acceptance: shot.acceptance, review: shot.takeReview ?? null,
+      takes: attachment?.takes ?? [], prompts: [
+        { label: '影片', task: describeTask(shot.video) },
+        { label: '首幀', task: describeTask(shot.firstFrame) },
+        { label: '尾幀', task: describeTask(shot.tailFrame) },
+        ...merges.map((merge) => ({ label: merge.id + ' 合併', task: describeTask(merge.video) })),
+      ].filter((entry) => entry.task),
+    };
+  });
+  const payload = {
+    title: input.title || value(project.title) || '小說轉分鏡', episode, sourceTitle, duration: time,
+    aspect: plan.aspect, languages: plan.languages, shots: entries, docs: input.docs, issues,
+    openShot: input.openShot ?? entries.find((entry) => entry.takes.length)?.id ?? entries[0]?.id,
+    exports: [['分鏡表', '-storyboard.md'], ['逐鏡表', '-shots.csv'], ['粗剪時間線', '-animatic.csv'], ['臨時字幕', '.srt']]
+      .map(([label, suffix]) => ({ label, url: encodeURIComponent(episode + suffix) })),
+  };
+  const readTemplate = (name) => fs.readFileSync(new URL('./workbench/' + name, import.meta.url), 'utf8');
+  const inserts = {
+    STYLES: readTemplate('workbench.css'),
+    SCRIPT: readTemplate('workbench.js'),
+    DATA: JSON.stringify(payload).replace(/</g, '\\u003c'),
+  };
+  const html = readTemplate('index.html').replace(/<!-- (STYLES|SCRIPT|DATA) -->/g, (_, key) => inserts[key]);
+  const destination = path.join(outDir, episode + '-workbench.html');
+  const temporary = destination + '.' + randomUUID() + '.tmp';
+  try {
+    fs.writeFileSync(temporary, html, { flag: 'wx' });
+    fs.renameSync(temporary, destination);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+  return destination;
+}

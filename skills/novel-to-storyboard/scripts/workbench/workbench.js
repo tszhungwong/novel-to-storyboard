@@ -1,0 +1,486 @@
+'use strict';
+
+const data = JSON.parse(document.getElementById('data').textContent);
+const get = (id) => document.getElementById(id);
+const clip = get('clip');
+const seek = get('seek');
+const detail = get('detail');
+const shotList = get('shot-list');
+const takeSelect = get('take');
+const state = { shot: data.shots.find((item) => item.id === data.openShot), take: 0, detail: 'prompt', prompt: 0, lang: data.languages[0], time: 0 };
+const bibliography = { first_frame: '首幀', last_frame: '尾幀', reference: '參考素材', source: '來源素材' };
+const languageName = { zh: '繁體中文', en: 'English' };
+const value = (value) => typeof value === 'string' ? value : value?.[state.lang] || Object.values(value || {})[0] || '';
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function button(label, onClick, className) {
+  const control = el('button', label, className);
+  control.type = 'button';
+  control.addEventListener('click', onClick);
+  return control;
+}
+
+function link(label, url, className) {
+  const a = el('a', label, className);
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
+}
+
+function clock(seconds) {
+  const centiseconds = Math.round((seconds || 0) * 100);
+  const pad = (v) => String(v).padStart(2, '0');
+  return pad(Math.floor(centiseconds / 6000)) + ':' + pad(Math.floor(centiseconds / 100) % 60) + '.' + pad(centiseconds % 100);
+}
+
+let toastTimer;
+function notify(message) {
+  const toast = get('feedback');
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
+}
+
+const activeTake = () => state.shot?.takes[state.take];
+function showList(scroll = false) {
+  const query = get('filter').value.trim().toLocaleLowerCase();
+  const onlyTakes = get('takes-only').checked;
+  const shots = data.shots.filter((shot) => (!onlyTakes || shot.takes.length)
+    && [shot.id, shot.title, shot.action, shot.scene, shot.sceneName].some((text) => text.toLocaleLowerCase().includes(query)));
+  get('shot-count').textContent = shots.length + ' / ' + data.shots.length;
+  shotList.replaceChildren();
+  for (const shot of shots) {
+    const row = button('', () => pickShot(shot, false, true), 'shot-row');
+    row.dataset.id = shot.id;
+    if (shot === state.shot) row.setAttribute('aria-current', 'true');
+    const poster = shot.takes.find((take) => take.poster)?.poster;
+    const thumb = el(poster ? 'img' : 'span', poster ? null : shot.id.split('-').pop(), 'thumb mono');
+    if (poster) { thumb.src = poster; thumb.alt = ''; thumb.loading = 'lazy'; }
+    const description = el('span');
+    const title = el('strong', (poster ? shot.id.split('-').pop() + ' ' : '') + shot.title, 'shot-name');
+    title.title = shot.id + ' ' + shot.title;
+    description.append(title, el('span', clock(shot.start) + ' – ' + clock(shot.end), 'shot-time mono'));
+    row.setAttribute('aria-label', shot.id + ' ' + shot.title);
+    row.append(thumb, description);
+    shotList.append(row);
+  }
+  if (!shots.length) shotList.append(el('p', '沒有符合條件的鏡頭。', 'muted'));
+  if (scroll) shotList.querySelector('[aria-current]')?.scrollIntoView({ block:'nearest', inline:'nearest' });
+}
+
+function pickShot(shot, scroll = false, focus = false) {
+  if (!shot) return;
+  state.shot = shot;
+  state.take = 0;
+  state.prompt = 0;
+  showList(scroll);
+  if (focus) shotList.querySelector('[aria-current]')?.focus({ preventScroll: true });
+  showShot();
+}
+
+function showShot() {
+  const shot = state.shot;
+  if (!shot) return;
+  get('shot-heading').textContent = shot.id + ' ' + shot.title;
+  get('shot-meta').textContent = [shot.sceneName, shot.size, shot.angle, shot.camera, shot.duration + ' 秒成片'].filter(Boolean).join(' · ');
+  const index = data.shots.indexOf(shot);
+  get('previous').disabled = index <= 0;
+  get('next').disabled = index >= data.shots.length - 1;
+  takeSelect.replaceChildren(...shot.takes.map((take, i) => new Option(take.label, i)));
+  takeSelect.hidden = !shot.takes.length;
+  takeSelect.value = state.take;
+  showTake();
+}
+
+function showTake() {
+  const take = activeTake();
+  state.time = 0;
+  clip.pause();
+  clip.removeAttribute('src');
+  clip.removeAttribute('poster');
+  const status = get('take-status');
+  status.textContent = status.dataset.state = take?.status || '待製作';
+  const empty = get('no-clip');
+  empty.querySelector('b').textContent = '這鏡目前沒有影片';
+  empty.querySelector('p').textContent = '可在右欄查看提示詞、首尾幀設計及驗收要求。';
+  clip.hidden = !take;
+  empty.hidden = !!take;
+  if (take) {
+    if (take.poster) clip.poster = take.poster;
+    clip.src = take.clip;
+  }
+  clip.load();
+  showTimeline();
+  showDetail();
+}
+
+function clipDuration() {
+  return (Number.isFinite(clip.duration) && clip.duration > 0 ? clip.duration : activeTake()?.duration) || 0;
+}
+
+function jump(seconds) {
+  if (!activeTake()) return;
+  if (!clipDuration()) return;
+  state.time = Math.min(seconds, clipDuration());
+  clip.currentTime = state.time;
+  paintWave();
+}
+
+function paintWave() {
+  const take = activeTake();
+  const canvas = get('waveform');
+  const context = canvas.getContext('2d');
+  const { width, height } = canvas;
+  const midpoint = height / 2;
+  context.clearRect(0, 0, width, height);
+  const peaks = take?.waveform || [];
+  const scale = Math.max(.03, ...peaks);
+  if (peaks.length) {
+    context.strokeStyle = '#625678';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(0, midpoint);
+    context.lineTo(width, midpoint);
+    context.stroke();
+    peaks.forEach((peak, index) => {
+      const x = (index + .5) / peaks.length * width;
+      const y = Math.max(1, peak / scale * midpoint * .88);
+      context.strokeStyle = x / width <= state.time / clipDuration() ? '#ecddff' : '#aa94de';
+      context.lineWidth = Math.max(1, width / peaks.length * .72);
+      context.beginPath();
+      context.moveTo(x, midpoint - y);
+      context.lineTo(x, midpoint + y);
+      context.stroke();
+    });
+  }
+  const duration = clipDuration();
+  if (duration) {
+    for (const event of take?.audit?.events || []) {
+      if (!Number.isFinite(event.observed)) continue;
+      const x = Math.max(2, Math.min(width - 2, width * event.observed / duration));
+      context.fillStyle = event.audio ? '#e7a86c' : '#bca6ea';
+      context.fillRect(x, height - 8, 2, 8);
+    }
+    const playhead = Math.max(2, Math.min(width - 2, width * state.time / duration));
+    context.fillStyle = '#f5d6a7';
+    context.fillRect(playhead - 1, 0, 2, height);
+  }
+  get('timecode').textContent = take ? clock(state.time) + ' / ' + clock(clipDuration()) : clock(0);
+  seek.value = state.time;
+  seek.setAttribute('aria-valuetext', clock(state.time));
+}
+
+function timeButton(event) {
+  const time = event.observed;
+  const caption = Number.isFinite(time) ? time.toFixed(2) + 's ' + event.label : event.label;
+  const control = button(caption, () => jump(time), 'mono');
+  control.disabled = !Number.isFinite(time);
+  control.title = event.audio || event.frame || event.label;
+  if (event.audio) control.dataset.audio = '';
+  return control;
+}
+
+function showTimeline() {
+  const take = activeTake();
+  const duration = clipDuration();
+  const track = get('track');
+  track.hidden = !take;
+  get('timeline-empty').hidden = !!take;
+  get('timeline-empty').textContent = state.shot?.review
+    ? '關鍵姿勢與音點已規劃，可在驗收紀錄查看。' : '加入試片後可在這裡對照聲畫時間。';
+  get('wave-empty').textContent = take?.waveform.length ? '' : '此試片未附波形資料，可拖曳定位';
+  seek.max = duration || 1;
+  seek.disabled = !duration;
+  get('ruler').replaceChildren(...[0, .25, .5, .75, 1].map((ratio) => el('span', (duration * ratio).toFixed(2) + 's')));
+  get('markers').replaceChildren(...(take?.audit?.events || []).filter((event) => Number.isFinite(event.observed))
+    .sort((a, b) => a.observed - b.observed).map(timeButton));
+  paintWave();
+}
+
+function listItems(parent, items) {
+  const list = el('ul');
+  for (const item of items.filter(Boolean)) list.append(el('li', item));
+  if (list.children.length) parent.append(list);
+}
+
+function references(parent, inputs) {
+  if (!inputs?.length) return;
+  parent.append(el('h3', '生成用素材'));
+  listItems(parent, inputs.map((input) => [bibliography[input.role] || input.role, input.label, value(input.use),
+    value(input.ignore) ? '排除 ' + value(input.ignore) : ''].filter(Boolean).join(' · ')));
+}
+
+async function copyPrompt(text, origin) {
+  const field = el('textarea');
+  field.value = text;
+  field.className = 'sr-only';
+  document.body.append(field);
+  field.select();
+  let copied = false;
+  try { copied = document.execCommand('copy'); }
+  catch { /* 使用可用的 Clipboard API 或選取文字 */ }
+  field.remove();
+  origin.focus({ preventScroll: true });
+  if (!copied) {
+    try {
+      await Promise.race([navigator.clipboard.writeText(text), new Promise((_, reject) => setTimeout(reject, 750))]);
+      copied = true;
+    } catch { /* 讓使用者直接以鍵盤複製 */ }
+  }
+  if (copied) { notify('已複製提示詞'); return; }
+  const range = document.createRange();
+  range.selectNodeContents(get('prompt-text'));
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(range);
+  notify('已選取提示詞，按 Ctrl+C 複製');
+}
+
+function showPrompt() {
+  const entry = state.shot.prompts[state.prompt];
+  if (!entry) return;
+  const task = entry.task;
+  const toolbar = el('div', null, 'tools');
+  const selector = el('select');
+  selector.setAttribute('aria-label', '提示詞類型');
+  selector.replaceChildren(...state.shot.prompts.map((prompt, index) => new Option(prompt.label, index)));
+  selector.value = state.prompt;
+  selector.addEventListener('change', () => {
+    state.prompt = Number(selector.value);
+    showDetail();
+    detail.querySelector('[aria-label="提示詞類型"]').focus();
+  });
+  toolbar.append(selector);
+  if (data.languages.length > 1) {
+    const language = el('select');
+    language.setAttribute('aria-label', '提示詞語言');
+    language.replaceChildren(...data.languages.map((code) => new Option(languageName[code] || code, code)));
+    language.value = state.lang;
+    language.addEventListener('change', () => {
+      state.lang = language.value;
+      showDetail();
+      detail.querySelector('[aria-label="提示詞語言"]').focus();
+    });
+    toolbar.append(language);
+  }
+  const prompt = value(task.prompts);
+  if (prompt) toolbar.append(button('複製提示詞', (event) => copyPrompt(prompt, event.currentTarget), 'primary'));
+  const text = el('pre', prompt || task.instructions || '此項沿用既有素材。', 'prompt-text');
+  text.tabIndex = 0;
+  text.id = 'prompt-text';
+  detail.append(toolbar, text);
+  if (value(task.negatives)) detail.append(el('h3', '負面提示詞'), el('pre', value(task.negatives), 'prompt-text'));
+  references(detail, task.inputs);
+  if (state.shot.line) detail.append(el('h3', '原台詞'), el('p', state.shot.line));
+}
+
+function showAssets() {
+  const take = activeTake();
+  if (take?.clip) detail.append(link('開啟目前試片 ↗', take.clip, 'button'));
+  const photos = el('div', null, 'shot-assets');
+  for (const [key, label] of [['first', '試片首幀'], ['tail', '試片尾幀']]) {
+    const url = take?.assets[key];
+    if (!url) continue;
+    const figure = el('figure');
+    const a = link('', url);
+    const img = el('img');
+    img.src = url;
+    img.alt = label;
+    a.append(img);
+    figure.append(a, el('figcaption', label));
+    photos.append(figure);
+  }
+  if (photos.childElementCount) detail.append(el('h3', '試片附圖'), photos);
+  if (!take && !photos.childElementCount) detail.append(el('p', '目前沒有掛載試片素材。', 'muted'));
+  for (const [label, text] of [['首幀設計', state.shot.startFrame], ['尾幀狀態', state.shot.endFrame], ['後製', state.shot.post]]) {
+    if (text) detail.append(el('h3', label), el('p', text));
+  }
+  const task = state.shot.prompts.find((entry) => entry.label === '影片')?.task;
+  references(detail, task?.inputs);
+}
+
+const noteKey = 'workbench-notes:' + location.pathname;
+let savedNotes = [];
+try {
+  const existing = JSON.parse(localStorage.getItem(noteKey) || '[]');
+  if (Array.isArray(existing)) savedNotes = existing;
+} catch { /* 可用下載保存瀏覽器禁止儲存的資料 */ }
+
+function downloadNotes() {
+  const file = new Blob([JSON.stringify({ episode: data.episode, notes: savedNotes }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(file);
+  const a = el('a');
+  a.href = url;
+  a.download = data.episode + '-workbench-notes.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function showReview() {
+  const take = activeTake();
+  if (take?.notes) detail.append(el('p', take.notes));
+  const audit = take?.audit;
+  if (audit) {
+    if (audit.notes && audit.notes !== take.notes) detail.append(el('p', audit.notes));
+    const failed = audit.status === 'fail';
+    detail.append(el('h3', '聲畫驗收'), el('p', failed ? '登記的聲畫檢查未通過' : '登記的聲畫檢查通過', failed ? 'fail' : 'pass'));
+    const labels = new Map(audit.events.map((event) => [event.id, event.label]));
+    for (const order of audit.order) {
+      const gap = Number.isFinite(order.observedGap) ? ' · 實測 ' + order.observedGap.toFixed(2) + ' 秒' : '';
+      const row = el('p', labels.get(order.first) + ' → ' + labels.get(order.second) + gap);
+      row.classList.add(order.status === 'pass' ? 'pass' : 'fail');
+      detail.append(row);
+    }
+    detail.append(link('開啟完整驗收單 ↗', audit.url));
+  }
+  const review = state.shot.review;
+  if (review?.events.length) {
+    detail.append(el('h3', '關鍵姿勢與音點'));
+    listItems(detail, review.events.map((event) => event.at + 's ' + (event.frame || event.audio)));
+  } else if (audit?.events.length) {
+    detail.append(el('h3', '此試片的關鍵姿勢與音點'));
+    listItems(detail, audit.events.map((event) => event.at + 's ' + (event.frame || event.audio || event.label)));
+  }
+  if (state.shot.acceptance.length) {
+    detail.append(el('h3', '分鏡驗收要求'));
+    listItems(detail, state.shot.acceptance);
+  }
+  const notes = savedNotes.filter((note) => note.shotId === state.shot.id && note.takeId === (take?.id || null));
+  detail.append(el('h3', '工作台備註'));
+  for (const note of notes) {
+    const row = el('div', null, 'note');
+    if (Number.isFinite(note.seconds)) row.append(button(note.seconds.toFixed(2) + 's', () => jump(note.seconds), 'mono'));
+    row.append(el('span', note.text));
+    detail.append(row);
+  }
+  const field = el('textarea', null, 'note-field');
+  field.setAttribute('aria-label', '驗收備註');
+  field.placeholder = take ? '輸入備註，會一併記錄目前播放位置' : '輸入這個鏡頭的備註';
+  const tools = el('div', null, 'tools');
+  tools.append(button('儲存備註', () => {
+    const text = field.value.trim();
+    if (!text) { field.focus(); return; }
+    savedNotes.push({ shotId: state.shot.id, takeId: take?.id || null, seconds: take ? state.time : null, text });
+    try {
+      localStorage.setItem(noteKey, JSON.stringify(savedNotes));
+      notify('備註已存到此瀏覽器');
+    } catch {
+      notify('瀏覽器禁止本機儲存，可下載備註保留');
+    }
+    showDetail();
+    detail.querySelector('textarea').focus();
+  }, 'primary'));
+  if (savedNotes.length) tools.append(button('下載備註', downloadNotes));
+  detail.append(field, tools);
+}
+
+function showDetail() {
+  detail.replaceChildren();
+  detail.scrollTop = 0;
+  if (!state.shot) return;
+  if (state.detail === 'prompt') showPrompt();
+  if (state.detail === 'assets') showAssets();
+  if (state.detail === 'review') showReview();
+}
+
+function showOverview(article) {
+  article.append(el('h1', data.episode + '｜' + data.title));
+  if (data.sourceTitle) article.append(el('p', data.sourceTitle, 'muted'));
+  const stats = el('div', null, 'stats');
+  const takes = data.shots.flatMap((shot) => shot.takes);
+  const groups = new Set(data.shots.map((shot) => shot.scene));
+  for (const text of [groups.size + ' 個場景', data.shots.length + ' 鏡', data.duration + ' 秒成片', takes.length + ' 條已掛載影片', data.aspect]) {
+    if (text) stats.append(el('span', text, 'mono'));
+  }
+  article.append(stats);
+  const exports = el('div', null, 'article-links');
+  exports.append(...data.exports.map((asset) => link(asset.label + ' ↗', asset.url, 'button')));
+  article.append(el('h2', '本集匯出'), exports);
+  if (data.issues.length) {
+    article.append(el('h2', '分鏡檢查'));
+    listItems(article, data.issues.map((item) => [item.level, item.where, item.msg].join(' · ')));
+  }
+}
+
+function showDocument(article, doc) {
+  article.append(el('h1', doc.label));
+  if (!doc.text) {
+    article.append(el('p', '本集尚未掛載' + doc.label + '。', 'muted'));
+    return;
+  }
+  article.append(link('開啟原文 ↗', doc.url, 'button'));
+  for (const row of doc.text.split(/\r?\n/)) {
+    const heading = /^#{1,6}\s+(.+)/.exec(row);
+    if (heading) article.append(el(row.startsWith('###') ? 'h3' : 'h2', heading[1]));
+    else if (row.trim() && !/^---+\s*$/.test(row)) {
+      const paragraph = el('p', null, 'document-line');
+      row.split(/(\*\*[^*]+\*\*)/g).forEach((part) => {
+        paragraph.append(part.startsWith('**') && part.endsWith('**') ? el('strong', part.slice(2, -2)) : part);
+      });
+      article.append(paragraph);
+    }
+  }
+}
+
+function selectView(view) {
+  const isShots = view === 'shots';
+  const article = get('document');
+  get('workspace').hidden = !isShots;
+  article.hidden = isShots;
+  for (const control of document.querySelectorAll('[data-view]')) {
+    if (control.dataset.view === view) control.setAttribute('aria-current', 'page');
+    else control.removeAttribute('aria-current');
+  }
+  if (isShots) {
+    showList(true);
+    return;
+  }
+  clip.pause();
+  article.replaceChildren();
+  if (view === 'overview') showOverview(article);
+  else showDocument(article, data.docs.find((doc) => doc.id === view));
+}
+
+get('project').textContent = data.title;
+get('episode').textContent = data.episode;
+get('storyboard-link').href = data.exports[0].url;
+document.title = data.episode + '｜' + data.title + ' · 專案工作台';
+for (const control of document.querySelectorAll('[data-view]')) {
+  control.addEventListener('click', () => selectView(control.dataset.view));
+}
+for (const control of document.querySelectorAll('[data-detail]')) {
+  control.addEventListener('click', () => {
+    state.detail = control.dataset.detail;
+    for (const item of document.querySelectorAll('[data-detail]')) {
+      if (item === control) item.setAttribute('aria-current', 'true');
+      else item.removeAttribute('aria-current');
+    }
+    showDetail();
+  });
+}
+get('filter').addEventListener('input', () => showList());
+get('takes-only').addEventListener('change', () => showList());
+get('previous').addEventListener('click', () => pickShot(data.shots[data.shots.indexOf(state.shot) - 1], true));
+get('next').addEventListener('click', () => pickShot(data.shots[data.shots.indexOf(state.shot) + 1], true));
+takeSelect.addEventListener('change', () => { state.take = Number(takeSelect.value); showTake(); });
+clip.addEventListener('loadedmetadata', showTimeline);
+clip.addEventListener('timeupdate', () => { state.time = clip.currentTime; paintWave(); });
+clip.addEventListener('error', () => {
+  if (!activeTake() || !clip.error) return;
+  get('no-clip').querySelector('b').textContent = '無法播放此試片';
+  get('no-clip').querySelector('p').textContent = '可從素材頁開啟檔案，或確認試片仍在原位置。';
+  get('no-clip').hidden = false;
+  clip.hidden = true;
+});
+seek.addEventListener('input', () => jump(Number(seek.value)));
+showList();
+showShot();
+const activeRow = shotList.querySelector('[aria-current]');
+if (activeRow) shotList.scrollTop = Math.max(0, activeRow.offsetTop - shotList.offsetTop - shotList.clientHeight * .5);

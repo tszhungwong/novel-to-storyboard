@@ -6,6 +6,7 @@
  *   - settings.md           設定表（角色、場景、道具、風格、待確認事項）＋ 資產提示詞
  *   - assets.csv            母圖、場景定稿圖、道具圖、特效參考圖的提示詞
  *   - <集數>-storyboard.md  精簡表、導演表、每鏡可直接複製的提示詞、檢查結果
+ *   - <集數>-workbench.html 專案工作台（加 --workbench 時）
  *   - <集數>-shots.csv      同樣內容的試算表版本（含生成狀態與驗收欄，Excel 可直接開）
  *   - <集數>-animatic.csv   動態分鏡的時間線（首幀排上剪輯軟體用）
  *   - <集數>.srt            臨時字幕（台詞與旁白，配臨時配音用）
@@ -34,17 +35,19 @@ import { randomUUID, createHash } from 'node:crypto';
 import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
 import { selectReferences } from './reference_selection.mjs';
 import { takeReviewError } from './take_review.mjs';
+import { loadWorkbench, renderWorkbench, workbenchManifest } from './project_workbench.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
   console.log(`用法：
-  node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>] [--partial] [--check-only]
+  node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>] [--workbench] [--partial] [--check-only]
 
   只給 bible.json：產出 settings.md 與 assets.csv
   再給分鏡檔　　：另外產出 <集數>-storyboard.md、<集數>-shots.csv、<集數>-animatic.csv、<集數>.srt 與檢查結果
   再給分集表　　：另外產出 series.md 與檢查結果
   再給分集劇本　：只檢查台詞長度與說話者，結果印在畫面上，不寫檔案
   --check-only　 ：只印內容診斷，不建立資料夾或寫檔
+  --workbench　　：在 out/ 另產出 <集數>-workbench.html
   檢查有「錯誤」時什麼檔案都不寫（上一版的產出和 CSV 手填紀錄不動），修好再跑`);
   process.exit(code);
 }
@@ -53,6 +56,7 @@ let outDir = null;
 let planPath = null;
 let partial = false;
 let checkOnly = false;
+let workbench = false;
 const files = [];
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--production-plan' || argv[i] === '--out') {
@@ -64,6 +68,7 @@ for (let i = 0; i < argv.length; i++) {
   }
   else if (argv[i] === '--partial') partial = true;
   else if (argv[i] === '--check-only') checkOnly = true;
+  else if (argv[i] === '--workbench') workbench = true;
   else if (argv[i] === '-h' || argv[i] === '--help') usage(0);
   else files.push(argv[i]);
 }
@@ -167,6 +172,10 @@ if (partial && (planPath || !Array.isArray(ep?.shots))) {
 }
 if (planPath && (!Array.isArray(ep?.shots) || !/\.json$/i.test(planPath))) {
   console.error('--production-plan 需要含 shots 的分鏡檔，並指定 .json 輸出路徑。');
+  process.exit(2);
+}
+if (workbench && (checkOnly || partial || !Array.isArray(ep?.shots))) {
+  console.error('--workbench 需使用完整分鏡檔，請去掉 --check-only 或 --partial。');
   process.exit(2);
 }
 // 拆某一集時，bible.json 旁邊有分集表就讀進來，把這一集的鉤子、爽點、卡點列在分鏡表最上面
@@ -4246,19 +4255,25 @@ function buildMergeGroups() {
   return groups;
 }
 const mergeGroups = buildMergeGroups();
+if (second && EP_ID && ep && !checkOnly && !partial && fs.existsSync(workbenchManifest(second, EP_ID))) workbench = true;
 // 即使只檢查或只輸出表格，也確認實際 DAG 中存在這些參考，且不必先生成組內影片。
 let preparedMergedPlan;
 // productionPlan 核對每個任務的提示詞是否指到全部編號素材，缺漏收在這裡，每次建置都報
 const citationGaps = [];
-if (mergeGroups.length && !issues.some((x) => x.level === '錯誤')) {
+if ((mergeGroups.length || workbench) && !issues.some((x) => x.level === '錯誤')) {
   try { preparedMergedPlan = productionPlan(EP_ID, () => [], () => ''); }
-  catch (e) { err('merges', e.message); }
+  catch (e) { err(mergeGroups.length ? 'merges' : EP_ID, e.message); }
 } else if (ep && shots.length && !issues.some((x) => x.level === '錯誤')) {
   // 只為了核對引用；製作清單本身的其他問題在匯出 --production-plan 時回報
   try { productionPlan(EP_ID, () => [], () => ''); } catch { /* 同上 */ }
 }
 for (const g of new Map(citationGaps.map((x) => [x.id + x.msg, x])).values()) err(g.id, g.msg);
 citationGaps.length = 0;
+let workbenchInput;
+if (workbench && !issues.some((x) => x.level === '錯誤')) {
+  try { workbenchInput = loadWorkbench(second, EP_ID, shots, outDir); }
+  catch (e) { err(EP_ID + ' 工作台', e.message); }
+}
 
 // ---------- 分集表檢查 ----------
 const CLIFF_TYPES = ['危機', '揭露', '反轉', '抉擇', '登場'];
@@ -5841,7 +5856,7 @@ if (ep && !epBlocked) {
   });
   const subs = subCues.map((c, k) => `${k + 1}\r\n${srtTime(c.a)} --> ${srtTime(c.b)}\r\n${c.text}\r\n`);
   written.push(write(`${epId}.srt`, subs.join('\r\n')));
-  if (planPath) {
+  if (planPath || workbench) {
     try {
       if (issues.some((x) => x.level === '錯誤')) throw new Error('請先修正分鏡檢查中的錯誤');
       if (preparedMergedPlan) {
@@ -5854,9 +5869,16 @@ if (ep && !epBlocked) {
         });
       }
       if (failedGuides.size) throw new Error('空間參考圖寫入失敗：' + [...failedGuides].join('、'));
-      writeProductionPlan(preparedMergedPlan || productionPlan(epId, focusOf, postNote));
+      const plan = preparedMergedPlan || productionPlan(epId, focusOf, postNote);
+      if (planPath) writeProductionPlan(plan);
+      if (workbench) {
+        written.push(renderWorkbench({
+          outDir, episode: epId, project: P, shots, scenes: [...scenes.values()], sourceTitle: ep.source_title,
+          input: workbenchInput, issues, plan,
+        }));
+      }
     } catch (e) {
-      writeFailed.push({ name: planPath, msg: e.message });
+      writeFailed.push({ name: planPath && !workbench ? planPath : epId + ' 製作清單／工作台', msg: e.message });
     }
   }
 

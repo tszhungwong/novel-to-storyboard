@@ -1,0 +1,44 @@
+# 專案工作台
+
+`build_storyboard.mjs` 可把一集的分鏡與附加資料寫到同一個 HTML。直接用瀏覽器開啟 `out/EP01-workbench.html`。頁面離線可用，影片及附圖沿用專案裡的檔案。移動專案時請保留相對路徑，或重新匯出。
+
+```sh
+node build_storyboard.mjs storyboard/bible.json storyboard/EP01.json --workbench
+```
+
+`--out` 可指定輸出資料夾。頁面使用與分鏡表相同的提示詞建置器及製作計畫，不需要另行匯出 JSON。只檢查或匯出未完成草稿時不產出工作台。
+
+## 掛載一集的資料
+
+附件設定可選填。需要指定檔案時，把 `EP01-workbench.json` 放在該集分鏡檔旁，所有附件路徑以這個資料夾為準。只需填已有的文件和素材。有這份設定時，之後完整重建分鏡會一併更新工作台。
+
+```json
+{
+  "openShot": "EP01-022",
+  "documents": {
+    "script": { "file": "../劇本/第一幕.md", "heading": "## 第 1 集" }
+  },
+  "shots": {
+    "EP01-022": {
+      "title": "推眼鏡",
+      "takes": [
+        {
+          "id": "take-02",
+          "label": "試片 02",
+          "status": "待返修",
+          "clip": "../review/022/take-02.mp4",
+          "poster": "../review/022/poster.jpg",
+          "audio": "../review/022/take-audio.wav",
+          "audit": "../review/022/audit.json",
+          "eventLabels": { "first_end": "首句句尾", "lift": "抬手" }
+        }
+      ]
+    }
+  }
+}
+```
+
+- `title` 可指定專案顯示名稱。每鏡可指定短標題及多個試片，影片必填。其餘可加入 `poster`、`first`、`tail`、`duration`、`notes`。試片狀態為「試片」、「待返修」或「已採用」。只有已決定採用的素材才填「已採用」。
+- 文件可用路徑，或用 `file` 和完整 Markdown `heading` 只顯示其中一段。另可使用 `documents.treatment`、`documents.performance`。省略時會查找同集的 `EPxx-script.md`、`EPxx-director-treatment.md`（可位於 `out/`）和 `表演稿/EPxx-表演稿.md` 或 `EPxx-performance.md`。
+- `audit` 沿用 `take_review.mjs audit`，可一起掛載該試片抽取的 16-bit PCM `audio`。建置會核對驗收單的鏡號、影片與音軌摘要。畫面上的可點時間點使用實測紀錄。現有驗收單的「通過」只涵蓋該單所列檢查，試片採用狀態由附件設定另行記錄。
+- 頁面備註按鏡頭、試片和播放位置存於瀏覽器，可下載 JSON 留存。正式驗收仍走原有流程。工作台不會把瀏覽器備註寫回分鏡、製作清單或驗收單。
