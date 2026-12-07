@@ -91,6 +91,21 @@ node run_production.mjs storyboard/out/EP01-production.json next --goal clips --
 
 沿用相同參數處理需要的幀圖、送件與完工回報。其他鏡號和接入用的上一鏡末幀會沿用已採用檔案。已在途的任務會傳回原嘗試與服務任務 ID。若返修失敗，一般剪輯流程仍可取用已採用的分切片段；重試返修時沿用指定鏡號與 `--no-merges`。個別版本完成後，整集時間線會採用新版。只指定 `--shots` 可以查看目前採用檔案。若返修仍需修剪頭尾或中段，先另存剪輯檔，再 `bind 該鏡影片任務ID 剪輯檔`；下游的末幀和接續任務也會依新版重新核對。
 
+## 關鍵姿勢預演與樣片聲畫驗收
+
+只在鏡內有接觸、遮擋、眼神接力或台詞卡動作的鏡頭填 `take_review`。事件按預演時間排列。每項填 `id`、鏡內秒數 `at`，再填一項 `frame`（這一格看得見的姿勢）或 `audio`（要聽見的起音、字尾或音效）。`before` 每組為 `[先發生的 ID, 後發生的 ID, 選填的最小間隔秒數]`。例如 `["first_end","lift",0.03]` 要求字尾先結束，至少隔 0.03 秒才抬手。
+
+```text
+node take_review.mjs prepare EP01-production.json EP01-022 review/022
+node take_review.mjs sample EP01-production.json EP01-022 review/022 sample.mp4
+node take_review.mjs audit EP01-production.json EP01-022 review/022 sample.mp4 observed.json
+```
+
+- 先用 `prepare` 產出姿勢卡、音軌落點和掛圖角色。用同一構圖預演手、臉或道具的關鍵位置，核對紙面、接觸點、視線和先後。可用實圖、手繪或測試幀。預演卡供製作與審查，不會自動加進影片參考素材。
+- `sample` 從實際樣片抽取規劃時間的影格。有音訊事件時，同步抽出同一樣片的 WAV。用聲軌標出音節或音效落點，用實際畫格標姿勢。可用已錄音軌排節奏，再用樣片音軌或最後合成的音軌核對成片。
+- `observed.json` 填 `media-evidence.json` 的 `clipSha256` 和 `observed` 物件，如 `{"first_end":2.96,"lift":2.1,"return":null}`。秒數是實測時刻，`null` 是沒出現，省略是未審。可補 `notes` 記錄口型、字音或取樣誤差。
+- `audit` 核對同一版清單、影片和抽出的音軌，檢查實測順序與最小間隔，保存實測幀和結果。這個步驟計算人工核定時間，語音辨識和逐格表演由審查者確認。規劃秒數可因演出變動，`before` 明列的條件仍須符合。關鍵姿勢或聲畫規則未通過時，先留成試片。
+
 ## 整集成片
 
 選定鏡頭都已驗收後，用 `timeline` 匯出實際剪輯表。例如：

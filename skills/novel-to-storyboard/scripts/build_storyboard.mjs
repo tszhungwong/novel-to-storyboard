@@ -33,6 +33,7 @@ import { sceneGuide, shotGuide, guideLegend, guideRole, drawGuide } from './spat
 import { randomUUID, createHash } from 'node:crypto';
 import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
 import { selectReferences } from './reference_selection.mjs';
+import { takeReviewError } from './take_review.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -1196,7 +1197,7 @@ function mentionsCharacter(vals) {
 const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood'];
 const SETUP_KEYS = ['id', 'scene', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
-const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'blocking_plan', 'keyframe_review', 'post', 'cut'];
+const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'blocking_plan', 'keyframe_review', 'take_review', 'post', 'cut'];
 const CAST_KEYS = ['char', 'facing', 'pos', 'gaze', 'hands', 'face', 'partial', 'reveal_in_end'];
 /** 不認得的欄位。名稱以 _ 開頭的當成給人看的備註，不檢查。 */
 function checkKeys(where, obj, known, level = 'shot') {
@@ -3718,6 +3719,11 @@ if (ep) {
     }
     checkDialogueCues(s);
     checkVideoPromptStates(s, d);
+    if (s.take_review !== undefined) {
+      const reviewError = isStill(s) || reuseClip(s) ? 'take_review 需用於生成影片的鏡頭' :
+        takeReviewError(s.take_review, genLength(s) ?? d);
+      if (reviewError) err(id, reviewError);
+    }
     if (HAS_CLIP && !still && !reuseClip(s) && genLength(s) === null) {
       warn(id, `成片 ${d} 秒超過工具單次可生成的 ${MAX_CLIP} 秒；請拆鏡`);
     }
@@ -4647,6 +4653,7 @@ function productionPlan(episode, focusOf, postNote) {
         keyframeReview: isObj(s.keyframe_review) ? s.keyframe_review : {},
       } : {}),
       ...(physicalByShot.get(s)?.length ? { physicalContinuity: physicalByShot.get(s) } : {}),
+      ...(s.take_review ? { takeReview: s.take_review } : {}),
       ...(v ? { videoInputMode: v.mode } : {}),
       video, ...(s.tail_reason ? { tailReason: languageMap((l) => pick(s.tail_reason, l)) } : {}),
       post: postNote(s), acceptance: focusOf(s, i) };
@@ -5704,6 +5711,13 @@ if (ep && !epBlocked) {
     if (noEndNote(s, 'zh')) L.push(`- 尾幀：${noEndNote(s, 'zh')}`);
     const focus = focusOf(s, i);
     if (focus.length) L.push(`- 驗收重點：${focus.join('；')}`);
+    if (s.take_review) {
+      L.push('- 關鍵姿勢與聲畫預演（數字為鏡內規劃秒數）');
+      for (const event of s.take_review.events) L.push(`  - ${event.at}s ${event.id}｜${event.frame ?? event.audio}`);
+      for (const [first, second, gap] of s.take_review.before ?? []) {
+        L.push(`  - 先 ${first}，再 ${second}${gap ? `，至少隔 ${gap} 秒` : ''}`);
+      }
+    }
     if (!reuseClip(s)) L.push(`- 提示詞版本：${shotVersion(s, i)}（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）`);
     L.push('');
     if (s.video_inputs && (isStill(s) || reuseClip(s))) L.push(`**影片輸入｜${VIDEO_INPUT_MODES[s.video_inputs.mode]}** · ${videoInputText(s)}`, '');

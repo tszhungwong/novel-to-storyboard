@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { evaluateTake, takeReviewError } from '../skills/novel-to-storyboard/scripts/take_review.mjs';
+import { getFfmpeg } from '../skills/novel-to-storyboard/scripts/check_media.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const skill=path.join(root,'skills','novel-to-storyboard');
+const spec={
+  events:[{id:'word',at:0.2,audio:'字尾落下'},{id:'lift',at:0.5,frame:'右手離腰'},{id:'rest',at:0.85,frame:'手回腰側'}],
+  before:[['word','lift',0.05],['lift','rest']]
+};
+const scratch=t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'take-review-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  return dir;
+};
+const read=(dir,file)=>JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
+const save=(dir,file,value)=>fs.writeFileSync(path.join(dir,file),JSON.stringify(value));
+function node(name,args,cwd) {
+  const r=spawnSync(process.execPath,[path.join(skill,'scripts',name),...args],{cwd,encoding:'utf8'});
+  assert.ifError(r.error);
+  return r;
+}
+
+test('姿勢和音軌事件有序且必須對應清單中的時刻',()=>{
+  assert.equal(takeReviewError(spec,2),'');
+  assert.match(takeReviewError({...spec,before:[['rest','lift']]},2),/順序/);
+  assert.match(takeReviewError({...spec,events:[...spec.events,{...spec.events[2]}]},2),/唯一/);
+  assert.match(takeReviewError(spec,0.8),/片段內/);
+  assert.equal(evaluateTake(spec,1,{word:0.2,lift:0.52,rest:0.86}).status,'pass');
+  assert.equal(evaluateTake(spec,1,{word:0.51,lift:0.3,rest:0.86}).status,'fail');
+  assert.equal(evaluateTake(spec,1,{word:0.2,lift:0.24,rest:0.86}).status,'fail');
+  assert.equal(evaluateTake(spec,1,{word:0.2,lift:null}).status,'fail');
+  assert.equal(evaluateTake(spec,1,{word:0.2,lift:0.6}).status,'unreviewed');
+  assert.throws(()=>evaluateTake(spec,1,{rest:1}),/越界/);
+});
+
+test('建置匯出逐鏡預演資料，無效事件攔截建置',t=>{
+  const dir=scratch(t),examples=path.join(skill,'examples');
+  fs.copyFileSync(path.join(examples,'bible.json'),path.join(dir,'bible.json'));
+  const episode=read(examples,'EP01.json');
+  const shot=episode.shots[1];
+  shot.take_review=spec;
+  save(dir,'EP01.json',episode);
+  const args=['bible.json','EP01.json','--production-plan','plan.json'];
+  const build=node('build_storyboard.mjs',args,dir);
+  assert.equal(build.status,0,build.stdout+build.stderr);
+  assert.deepEqual(read(dir,'plan.json').shots[1].takeReview,spec);
+  assert.match(fs.readFileSync(path.join(dir,'out','EP01-storyboard.md'),'utf8'),/關鍵姿勢與聲畫預演/);
+  shot.take_review={...spec,before:[['unknown','rest']]};
+  save(dir,'EP01.json',episode);
+  const failure=node('build_storyboard.mjs',args,dir);
+  assert.notEqual(failure.status,0);
+  assert.match(failure.stdout+failure.stderr,/take_review.before/);
+  assert.deepEqual(read(dir,'plan.json').shots[1].takeReview,spec);
+});
+
+test('從同一樣片擷取預演幀及音軌，驗收提早抬手',t=>{
+  const dir=scratch(t), clip=path.join(dir,'sample.mp4');
+  const made=spawnSync(getFfmpeg(),['-v','error','-f','lavfi','-i','color=c=black:s=32x32:r=25:d=1.25',
+    '-f','lavfi','-i','sine=frequency=900:duration=1.25','-c:v','libx264','-c:a','aac','-shortest',clip],{encoding:'utf8'});
+  assert.equal(made.status,0,made.stderr);
+  save(dir,'plan.json',{shots:[{id:'EP01-002',video:'EP01-002:video',takeReview:spec}],
+    tasks:[{id:'EP01-002:video',duration:1.25,inputs:[]}]});
+  const args=['plan.json','EP01-002','review'];
+  const prepare=node('take_review.mjs',['prepare',...args],dir);
+  assert.equal(prepare.status,0,prepare.stderr);
+  const result=node('take_review.mjs',['sample',...args,'sample.mp4'],dir);
+  assert.equal(result.status,0,result.stderr);
+  const evidence=read(dir,'review/media-evidence.json');
+  assert.equal(evidence.frames.length,2);
+  assert.ok(evidence.audio.sha256 && fs.existsSync(evidence.audio.file));
+  save(dir,'observed.json',{clipSha256:evidence.clipSha256,observed:{word:0.62,lift:0.58,rest:0.87}});
+  const audit=node('take_review.mjs',['audit',...args,'sample.mp4','observed.json'],dir);
+  assert.equal(audit.status,0,audit.stderr);
+  assert.equal(read(dir,'review/audit.json').status,'fail');
+  save(dir,'observed.json',{clipSha256:'wrong',observed:{}});
+  assert.notEqual(node('take_review.mjs',['audit',...args,'sample.mp4','observed.json'],dir).status,0);
+});
