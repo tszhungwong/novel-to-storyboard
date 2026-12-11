@@ -40,6 +40,17 @@ function checkProject(t, edit) {
 const GUIDE = '00_script-guide.md';
 const ACT = '01_act-1-opening.md';
 
+test('本幕分集表逐欄核對必填欄位，集號可在任一欄', t => {
+  for (const [header, field] of [['集', '集'], ['鉤子', '鉤子'], ['核心事件', '核心事件'], ['卡點（類型）', '卡點']]) {
+    const missing = checkProject(t, edit => edit(ACT, text => text.replace('| ' + header + ' |', '| 備註 |')));
+    assert.equal(missing.code, 1, missing.out);
+    assert.match(missing.out, new RegExp('本幕分集表缺少欄位：' + field));
+  }
+  const reordered = checkProject(t, edit => edit(ACT, text => text.replace(/^\| ([^|]+) \| ([^|]+) \|/gm,
+    (_, first, second) => '| ' + second + ' | ' + (first === '集' ? 'EP' : first) + ' |')));
+  assert.equal(reordered.code, 0, reordered.out);
+});
+
 test('範例劇本專案通過劇本檢查', () => {
   const r = runNode('check_script.mjs', [PROJECT]);
   assert.equal(r.code, 0, r.out);

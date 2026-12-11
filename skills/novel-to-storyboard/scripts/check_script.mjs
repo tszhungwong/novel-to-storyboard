@@ -123,13 +123,33 @@ if (!actFiles.length) hint('專案', '還沒有分幕檔（01_第一幕_xx.md）
 const written = new Map(); // 集號 → 檔名
 const planned = new Set();
 const unknownSpeakers = new Map(); // 名字 → 檔名集合
+const outlineFields = ['集', '鉤子', '核心事件', '卡點'];
+function outlineField(heading) {
+  const label = heading.replace(/\*\*/g, '').replace(/\s*[（(][^）)]*[）)]\s*$/, '').trim();
+  if (/^(?:集數|集號|EP)$/i.test(label)) return '集';
+  if (label === '開場鉤子') return '鉤子';
+  if (/^爽點[／/]核心事件$/.test(label)) return '核心事件';
+  return label;
+}
 for (const f of actFiles) {
   const text = fs.readFileSync(path.join(dir, f), 'utf8').replace(/^﻿/, '');
   const lines = text.split(/\r?\n/);
-  const table = findTable(lines, (h) => h.some((c) => /^集/.test(c) || c === 'EP') && h.some((c) => /卡點/.test(c)));
+  const firstEpisode = lines.findIndex(line => /^(?:##\s*第\s*\d+\s*集|#\s+EP\d+)/i.test(line.trim()));
+  const intro = firstEpisode < 0 ? lines : lines.slice(0, firstEpisode);
+  const table = findTable(intro, header => outlineFields.every(field => header.map(outlineField).includes(field)))
+    ?? findTable(intro, header => header.some(cell => outlineFields.includes(outlineField(cell))));
+  const fields = table?.header.map(outlineField) ?? [];
+  const episodeColumn = fields.indexOf('集');
   const tablePlanned = new Set();
   if (!table) err(f, '沒有本幕分集表：檔案最上面要有一張表，欄位至少有集、鉤子、核心事件、卡點');
-  else for (const r of table.rows) { const m = /(\d+)/.exec(r[0] || ''); if (m) { tablePlanned.add(Number(m[1])); planned.add(Number(m[1])); } }
+  else {
+    const missing = outlineFields.filter(field => !fields.includes(field));
+    if (missing.length) err(f, '本幕分集表缺少欄位：' + missing.join('、'));
+    for (const row of table.rows) {
+      const match = /(\d+)/.exec(row[episodeColumn] || '');
+      if (match) { tablePlanned.add(Number(match[1])); planned.add(Number(match[1])); }
+    }
+  }
 
   const parsed = parseScript(text, { speakers: [...cast] });
   if (parsed.format === 'legacy') warn(f, '這個分幕檔用的是單集劇本檔的格式（# EP01、## 第 1 場）；分幕檔照「## 第 1 集｜集名」「1-1　夜．內．地點」寫');
@@ -137,7 +157,7 @@ for (const f of actFiles) {
     const where = `${f} 第 ${ep.num} 集`;
     if (written.has(ep.num)) err(where, `第 ${ep.num} 集寫了兩次（另一份在 ${written.get(ep.num)}）`);
     written.set(ep.num, f);
-    if (table && !tablePlanned.has(ep.num)) err(where, '這一集不在本幕分集表裡：先把它排進分集表（鉤子、核心事件、卡點）');
+    if (episodeColumn >= 0 && !tablePlanned.has(ep.num)) err(where, '這一集不在本幕分集表裡：先把它排進分集表（鉤子、核心事件、卡點）');
     if (!ep.scenes.length) { err(where, '沒有場：每一場用「1-1　夜．內．地點」開頭'); continue; }
     ep.scenes.forEach((s, i) => {
       const sw = `${f} 第 ${s.id} 場`;
