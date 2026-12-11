@@ -21,15 +21,61 @@ function localUrl(outDir, file) {
   return relative.split(path.sep).map(encodeURIComponent).join('/');
 }
 
-function documentText(file, heading) {
-  const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-  if (!heading) return text;
-  const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trim() === heading);
-  const depth = /^#{1,6}(?= )/.exec(heading)?.[0].length;
-  if (start === -1 || !depth) throw new Error('找不到文件標題 ' + heading);
-  const end = lines.findIndex((line, i) => i > start && /^#{1,6}(?= )/.exec(line)?.[0].length <= depth);
-  return lines.slice(start, end === -1 ? undefined : end).join('\n');
+export function episodeMarker(title) {
+  const normalized = title.normalize('NFKC').replace(/第\s*([零〇一二兩两三四五六七八九十百千]+)\s*集/gu, (_, number) => {
+    const digits = '零一二三四五六七八九';
+    let total = 0, digit = 0;
+    for (const char of number.replace(/[兩两]/gu, '二').replace(/〇/gu, '零')) {
+      if (digits.includes(char)) digit = digit * 10 + digits.indexOf(char);
+      else { total += (digit || 1) * ({ 十: 10, 百: 100, 千: 1000 })[char]; digit = 0; }
+    }
+    return '第' + (total + digit) + '集';
+  });
+  const token = /(?:^|[^A-Za-z\d])((?:EP(?:isode)?\s*\d+|S\d+E\d+|第\s*\d+\s*集)(?:-\d+)?)(?=$|[^A-Za-z\d])/iu.exec(normalized)?.[1];
+  return names.parseEpisodeName(token?.replace(/^ep(?:isode)?\s*/iu, 'EP'));
+}
+
+export function manuscriptHeadings(lines) {
+  const headings = [], open = [];
+  const firstText = lines.findIndex(line => line.trim());
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index].trim();
+    if (!line) continue;
+    const match = /^(#{1,6})\s+(.+)$/u.exec(line);
+    const title = match?.[2] ?? line;
+    const setext = /^\s*(={2,}|-{2,})\s*$/u.exec(lines[index + 1] ?? '');
+    let depth = match?.[1].length;
+    if (!depth && setext) depth = setext[1][0] === '=' ? 1 : 2;
+    if (!depth && index === firstText && episodeMarker(title)) depth = 1;
+    if (!depth) continue;
+    while (open.length && open[open.length - 1].depth >= depth) open.pop().end = index;
+    const row = { index, depth, title, marker: episodeMarker(title), end: lines.length };
+    headings.push(row);
+    open.push(row);
+  }
+  return headings;
+}
+
+export function documentRange(lines, heading, episode, headings) {
+  if (heading == null) return [0, lines.length];
+  const outline = headings ?? manuscriptHeadings(lines);
+  let candidates = outline.filter(row => lines[row.index].trim() === heading && /^#{1,6}\s+\S/u.test(heading));
+  if (!candidates.length) throw new Error('找不到文件標題 ' + heading);
+  const target = names.parseEpisodeName(episode);
+  if (candidates.length > 1 && target) {
+    candidates = candidates.filter(({ index }) => {
+      const enclosing = outline.filter(row => row.marker && row.index <= index && row.end > index);
+      return enclosing.length && enclosing.every(row => !names.episodesConflict(row.marker, target));
+    });
+  }
+  if (candidates.length !== 1) throw new Error('找不到唯一的文件標題 ' + heading + (episode ? '（' + episode + '）' : ''));
+  return [candidates[0].index, candidates[0].end];
+}
+
+export function documentText(file) {
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(file));
+  if (/[\u0000\uFFFD]/u.test(text)) throw new Error('文件需使用可閱讀的 UTF-8 文字 ' + file);
+  return text;
 }
 
 function fileDigest(file) {
@@ -93,6 +139,27 @@ export function readWorkbenchConfiguration(episodeFile, episode) {
   return fs.existsSync(manifest) ? readJson(manifest) : {};
 }
 
+// Declared paths take precedence over discovered files, including when the declared file is missing.
+export function episodeDocuments(episodeFile, episode, outDir, documents, bibleFile, projectPlan) {
+  const folder = path.dirname(path.resolve(episodeFile));
+  const normalOut = layout.episodeOutputDir(episodeFile);
+  const bibleFolder = path.dirname(path.resolve(bibleFile ?? layout.episodeLayout(episodeFile)?.bible ?? episodeFile));
+  const episodePlan = Object.prototype.hasOwnProperty.call(documents, 'director_plan');
+  const choices = [
+    ['script', '劇本', documents.script, folder, [episode + '-script.md']],
+    ['treatment', '導演闡述', documents.treatment, folder, [outDir ?? normalOut, normalOut, folder]
+      .map(dir => path.resolve(dir, episode + '-director-treatment.md'))],
+    ['performance', '表演稿', documents.performance, folder, [path.join('performance', episode + '-performance.md'), episode + '-performance.md',
+      path.join('表演稿', episode + '-表演稿.md')]],
+    ['director_plan', '影片導演方案', episodePlan ? documents.director_plan : projectPlan, episodePlan ? folder : bibleFolder,
+      [path.join(folder, episode + '-director-plan.md'), path.join(bibleFolder, 'director-plan.md')]],
+  ];
+  return choices.map(([id, label, declared, base, defaults]) => {
+    const entry = declared === undefined ? defaults.find(candidate => fs.statSync(path.resolve(base, candidate), { throwIfNoEntry: false })?.isFile()) : declared;
+    return { id, label, entry, base };
+  });
+}
+
 const assetStages = new Set(['asset', 'setup', 'first_frame', 'last_frame']);
 const isImageAsset = (task) => assetStages.has(task.stage) && (!task.media || task.media === 'image');
 
@@ -134,19 +201,16 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
     const file = resolveFile(value, 'image', id);
     assetFiles.set(id, file ? localUrl(linkDir, file) : null);
   }
-  const labels = {
-    script: ['劇本', [episode + '-script.md']],
-    treatment: ['導演闡述', [outDir, layout.episodeOutputDir(episodeFile), folder]
-      .map(dir => path.resolve(dir, episode + '-director-treatment.md'))],
-    performance: ['表演稿', [path.join('performance', episode + '-performance.md'), episode + '-performance.md',
-      path.join('表演稿', episode + '-表演稿.md')]],
-  };
-  const docs = Object.entries(labels).map(([id, [label, defaults]]) => {
-    const entry = documents[id] ?? defaults.find((candidate) => fs.statSync(path.resolve(folder, candidate), { throwIfNoEntry: false })?.isFile());
+  const docs = episodeDocuments(episodeFile, episode, outDir, documents, options.bibleFile, options.projectPlan)
+    .filter(({ id, entry }) => id !== 'director_plan' || entry !== undefined).map(({ id, label, entry, base }) => {
     if (!entry) return { id, label };
-    const file = resolveFile(typeof entry === 'string' ? entry : entry.file, 'text', label);
+    const file = resolveFile(typeof entry === 'string' ? entry : entry.file, 'text', label, base);
     if (!file) return { id, label, missing: true };
-    const text = documentText(file, entry.heading);
+    let text = documentText(file);
+    if (entry.heading != null) {
+      const lines = text.split(/\r?\n/u);
+      text = lines.slice(...documentRange(lines, entry.heading, episode)).join('\n');
+    }
     const doc = { id, label, url: localUrl(linkDir, file), text };
     if (id === 'script') {
       const { episodes } = parseScript(text, { defaultEpisode: names.parseEpisodeName(episode)?.number });
