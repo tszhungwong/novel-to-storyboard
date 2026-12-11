@@ -76,3 +76,39 @@ test('分集目錄的闡述稿匯出到該集 out/', t => {
   assert.match(fs.readFileSync(path.join(source, '../out/EP01-director-treatment.md'), 'utf8'), /## 核心命題/);
   assert.equal(fs.existsSync(path.join(source, 'out')), false);
 });
+
+test('獨立工作台預覽保留平面與分集目錄的正式闡述，亦可覆寫', t => {
+  const cwd = sandbox(t);
+  const examples = new URL('../skills/novel-to-storyboard/examples/', import.meta.url);
+  const builder = path.join(path.dirname(script), 'build_storyboard.mjs');
+  for (const grouped of [false, true]) {
+    const root = path.join(cwd, grouped ? 'grouped' : 'flat');
+    const source = grouped ? path.join(root, 'episodes/EP01/source') : root;
+    const bible = path.join(root, grouped ? 'shared/bible.json' : 'bible.json');
+    const preview = path.join(root, 'preview');
+    fs.mkdirSync(path.dirname(bible), { recursive: true });
+    fs.mkdirSync(source, { recursive: true });
+    fs.copyFileSync(new URL('bible.json', examples), bible);
+    const ep = path.join(source, 'EP01.json');
+    fs.copyFileSync(new URL('EP01.json', examples), ep);
+    const input = path.join(source, 'EP01-director-treatment.json');
+    fs.writeFileSync(input, JSON.stringify(data));
+    assert.equal(run(root, [input]).status, 0);
+    function treatment() {
+      const built = spawnSync(process.execPath, [builder, bible, ep, '--workbench', '--out', preview], { encoding: 'utf8' });
+      assert.equal(built.status, 0, built.stderr + built.stdout);
+      const html = fs.readFileSync(path.join(preview, 'EP01-workbench.html'), 'utf8');
+      const page = JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/.exec(html)[1]);
+      return page.docs.find(d => d.id === 'treatment');
+    }
+    const doc = treatment();
+    const expected = path.join(grouped ? path.dirname(source) : root, 'out', 'EP01-director-treatment.md');
+    assert.equal(path.resolve(preview, decodeURIComponent(doc.url)), expected);
+    assert.equal(doc.text, fs.readFileSync(expected, 'utf8'));
+    fs.writeFileSync(path.join(preview, 'EP01-director-treatment.md'), '預覽用闡述');
+    assert.equal(treatment().text, '預覽用闡述');
+    fs.writeFileSync(path.join(source, '核定.md'), '本集核定稿');
+    fs.writeFileSync(path.join(source, 'EP01-workbench.json'), JSON.stringify({ documents: { treatment: '核定.md' } }));
+    assert.equal(treatment().text, '本集核定稿');
+  }
+});

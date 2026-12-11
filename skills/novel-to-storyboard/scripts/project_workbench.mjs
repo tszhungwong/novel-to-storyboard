@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { parseScript } from './script_parse.mjs';
 import names from './episode_names.cjs';
+import layout from './project_layout.cjs';
 import { readTakeSubmission } from './take_submission.mjs';
 
 const media = {
@@ -135,7 +136,8 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
   }
   const labels = {
     script: ['劇本', [episode + '-script.md']],
-    treatment: ['導演闡述', [path.join(outDir, episode + '-director-treatment.md'), path.join(folder, episode + '-director-treatment.md')].map((file) => path.resolve(file))],
+    treatment: ['導演闡述', [outDir, layout.episodeOutputDir(episodeFile), folder]
+      .map(dir => path.resolve(dir, episode + '-director-treatment.md'))],
     performance: ['表演稿', [path.join('performance', episode + '-performance.md'), episode + '-performance.md',
       path.join('表演稿', episode + '-表演稿.md')]],
   };

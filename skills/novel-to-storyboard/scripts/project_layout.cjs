@@ -16,4 +16,8 @@ function episodeLayout(file) {
   };
 }
 
-module.exports = { episodeLayout };
+function episodeOutputDir(source) {
+  return episodeLayout(source)?.out ?? path.join(path.dirname(path.resolve(source)), 'out');
+}
+
+module.exports = { episodeLayout, episodeOutputDir };
