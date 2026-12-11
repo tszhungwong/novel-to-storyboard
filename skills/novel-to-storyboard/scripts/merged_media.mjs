@@ -34,7 +34,7 @@ function videoFrames(program, file) {
 
 const frameEdges = (program, file) => videoFrames(program, file).edges;
 
-export function checkDeliveryClip(file, { aspect, minimum, maximum, audio }) {
+export function checkDeliveryClip(file, { aspect, minimum, maximum, audio, includeFrameEdges }) {
   checkMedia(file, 'video');
   const { edges, width, height, pixelRatio } = videoFrames(getFfmpeg(), file);
   const duration = seconds(edges.at(-1) - edges[0]);
@@ -56,7 +56,8 @@ export function checkDeliveryClip(file, { aspect, minimum, maximum, audio }) {
     try { checkMedia(file, 'video', { audioTrack: true }); }
     catch (error) { throw new Error('影片需要可解碼的原生音軌：' + error.message); }
   }
-  return { duration, width, height, audioChecked: !!audio };
+  return { duration, width, height, audioChecked: !!audio,
+    ...(includeFrameEdges ? { frameEdges: edges.map(edge => seconds(edge - edges[0])) } : {}) };
 }
 
 function nearest(edges, value) {

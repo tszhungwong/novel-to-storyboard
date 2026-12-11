@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -90,4 +91,57 @@ test('從同一樣片擷取預演幀及音軌，驗收提早抬手',t=>{
   assert.match(outsideFrameRange.stderr, /越界.*word/);
   save(dir,'observed.json',{clipSha256:'wrong',observed:{}});
   assert.notEqual(node('take_review.mjs',['audit',...args,'sample.mp4','observed.json'],dir).status,0);
+});
+
+test('重用驗收目錄時，末幀區間的證據取自當次樣片', t => {
+  const dir = scratch(t);
+  const plan = { shots: [{ id: 'shot', video: 'video', takeReview: { events: [{ id: 'end', at: .93, frame: '末幀' }] } }],
+    tasks: [{ id: 'video', duration: 2 }] };
+  save(dir, 'plan.json', plan);
+  function review(clip, folder) {
+    const args = ['plan.json', 'shot', folder, clip];
+    const sample = node('take_review.mjs', ['sample', ...args], dir);
+    assert.equal(sample.status, 0, sample.stderr);
+    const evidence = read(dir, folder + '/media-evidence.json');
+    save(dir, 'notes.json', { clipSha256: evidence.clipSha256, observed: { end: .98 } });
+    const audit = node('take_review.mjs', ['audit', ...args, 'notes.json'], dir);
+    assert.equal(audit.status, 0, audit.stderr);
+    const result = read(dir, folder + '/audit.json');
+    assert.equal(result.status, 'pass');
+    assert.equal(result.frames[0].sha256, evidence.frames[0].sha256);
+    return result.frames[0];
+  }
+  for (const [color, fps] of [['red', 30], ['blue', 2]]) {
+    const clip = spawnSync(getFfmpeg(), ['-v','error','-f','lavfi','-i',
+      'color=' + color + ':s=64x64:r=' + fps + ':d=1','-c:v','libx264',path.join(dir, color + '.mp4')], { encoding: 'utf8' });
+    assert.equal(clip.status, 0, clip.stderr);
+  }
+  const red = review('red.mp4', 'reuse');
+  const blue = review('blue.mp4', 'reuse');
+  assert.notEqual(blue.sha256, red.sha256);
+  assert.equal(blue.sha256, review('blue.mp4', 'fresh').sha256);
+  const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  assert.equal(digest(red.file), red.sha256);
+  assert.equal(digest(blue.file), blue.sha256);
+  assert.equal(digest(path.join(dir, 'reuse', 'observed-end.png')), blue.sha256);
+  const evidence = read(dir, 'reuse/media-evidence.json');
+  plan.shots[0].takeReview.events[0].at = 1;
+  save(dir, 'plan.json', plan);
+  const outside = node('take_review.mjs', ['sample','plan.json','shot','reuse','blue.mp4'], dir);
+  assert.equal(outside.status, 1);
+  assert.match(outside.stderr, /越界/);
+  assert.deepEqual(read(dir, 'reuse/media-evidence.json'), evidence);
+
+  const changing = spawnSync(getFfmpeg(), ['-v','error','-f','lavfi','-i',
+    "color=red:s=64x64:r=2:d=1,drawbox=color=blue:t=fill:enable='gte(t,0.5)'",
+    '-c:v','libx264',path.join(dir, 'change.mp4')], { encoding: 'utf8' });
+  assert.equal(changing.status, 0, changing.stderr);
+  plan.shots[0].takeReview.events = [0, .499, .5, .93].map((at, i) => ({ id: 'frame' + i, at, frame: '顏色' }));
+  save(dir, 'plan.json', plan);
+  const sampled = node('take_review.mjs', ['sample','plan.json','shot','reuse','change.mp4'], dir);
+  assert.equal(sampled.status, 0, sampled.stderr);
+  const [first, beforeCut, atCut, last] = read(dir, 'reuse/media-evidence.json').frames.map(f => f.sha256);
+  assert.equal(first, beforeCut);
+  assert.notEqual(beforeCut, atCut);
+  assert.equal(atCut, last);
 });

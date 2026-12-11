@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { checkMedia, getFfmpeg } from './check_media.mjs';
@@ -80,9 +80,34 @@ function ffmpeg(exe, args) {
   const r = spawnSync(exe,['-nostdin','-v','error','-y', ...args],{encoding:'utf8',windowsHide:true});
   if (r.error || r.status !== 0) throw new Error(r.error?.message || r.stderr || 'FFmpeg 執行失敗');
 }
-function previewFrame(exe, file, at, output) {
-  ffmpeg(exe,['-ss',String(at),'-i',file,'-map','0:V:0','-frames:v','1',output]);
-  checkMedia(output, 'image');
+function extractEvidence(exe, args, output, kind) {
+  const ext = path.extname(output), nonce = randomUUID();
+  const temporary = output + '.' + nonce + ext;
+  const archive = path.join(path.dirname(output), 'evidence');
+  const staged = path.join(archive, nonce + '.tmp');
+  fs.mkdirSync(archive, { recursive: true });
+  try {
+    ffmpeg(exe, [...args, temporary]);
+    checkMedia(temporary, kind);
+    const sha256 = hash(temporary);
+    const file = path.join(archive, sha256 + ext);
+    // Manifests retain their evidence across retries. The familiar filename follows the latest take.
+    fs.copyFileSync(temporary, staged);
+    fs.renameSync(staged, file);
+    fs.renameSync(temporary, output);
+    return { file, sha256 };
+  } finally {
+    fs.rmSync(temporary, { force: true });
+    fs.rmSync(staged, { force: true });
+  }
+}
+function previewFrame(exe, file, edges, at, output) {
+  // The frame on screen covers [PTS, next PTS), including the final frame.
+  const end = edges.findIndex(edge => edge > at);
+  if (end < 1) throw new Error('取幀時間越界：' + at);
+  const frame = extractEvidence(exe, ['-i',file,'-map','0:V:0','-vf','select=eq(n\\,' + (end - 1) + ')',
+    '-frames:v','1'], output, 'image');
+  return { at, ...frame };
 }
 function main(args) {
   const [cmd, planPath, shotId, outputDir, clipPath, observedPath] = args;
@@ -108,18 +133,16 @@ function main(args) {
   const clipSha256 = hash(key);
   const exe = getFfmpeg();
   if (cmd === 'sample') {
-    const { duration } = checkDeliveryClip(key, {});
+    const { duration, frameEdges } = checkDeliveryClip(key, { includeFrameEdges: true });
+    if (spec.events.some(e => e.at >= duration)) throw new Error('預演事件時間越界，超出樣片的實測片長');
     let audio = null;
     if (spec.events.some(e => e.audio)) {
       const wave = path.join(dir,'take-audio.wav');
-      ffmpeg(exe,['-i',key,'-map','0:a:0','-ac','1','-ar','16000','-c:a','pcm_s16le',wave]);
-      checkMedia(wave,'audio');
-      audio = {file:wave,sha256:hash(wave)};
+      audio = extractEvidence(exe, ['-i',key,'-map','0:a:0','-ac','1','-ar','16000','-c:a','pcm_s16le'], wave, 'audio');
     }
     const frames = spec.events.filter(e => e.frame).map(e => {
       const file = path.join(dir, 'planned-' + e.id + '.png');
-      previewFrame(exe,key,e.at,file);
-      return {id:e.id,at:e.at,file,sha256:hash(file)};
+      return {id:e.id,...previewFrame(exe,key,frameEdges,e.at,file)};
     });
     if (hash(key) !== clipSha256) throw new Error('樣片取證期間有變更');
     return write(dir,'media-evidence.json',{shotId,planSha256,clip:key,clipSha256,duration,audio,frames});
@@ -131,12 +154,11 @@ function main(args) {
       (evidence.audio && hash(evidence.audio.file) !== evidence.audio.sha256)) {
     throw new Error('請使用同一份清單、樣片及抽取音軌；實測須填樣片摘要');
   }
-  const { duration } = checkDeliveryClip(key, {});
+  const { duration, frameEdges } = checkDeliveryClip(key, { includeFrameEdges: true });
   const result = evaluateTake(spec, duration, notes.observed);
   const frames = result.events.filter(e => e.frame && e.status === 'seen').map(e => {
     const file = path.join(dir,'observed-' + e.id + '.png');
-    previewFrame(exe,key,e.observed,file);
-    return {id:e.id,at:e.observed,file,sha256:hash(file)};
+    return {id:e.id,...previewFrame(exe,key,frameEdges,e.observed,file)};
   });
   if (hash(key) !== clipSha256) throw new Error('樣片取證期間有變更');
   return write(dir,'audit.json',{shotId,planSha256,clipSha256,actualDuration:duration,
