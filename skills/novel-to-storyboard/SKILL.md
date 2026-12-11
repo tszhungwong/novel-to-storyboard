@@ -185,7 +185,7 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/shared/
 
 第二個參數也可以是 `series.json`（產出 `series.md`）或劇本 Markdown（逐集列出台詞估時與未計入的段落，結果印在畫面上）。分幕劇本可用 `--episode EP01` 只看一集。格式與估時口徑見 [分集劇本](references/fields-bible.md#分集劇本epxx-scriptmd)。
 
-正式建置會從工作台的 `documents.script` 或同資料夾的 `EPxx-script.md` 對照可解析的來源劇本。確認逐鏡台詞的說話者、原文與順序，並串到導演表、製作清單與 SRT。場次對應見 [場次設計](references/fields-shots.md)。
+正式建置會從工作台的 `documents.script` 或同資料夾的 `EPxx-script.md` 對照逐鏡台詞的說話者、原文與順序，並串到導演表、製作清單與 SRT。請使用 UTF-8 劇本並標明集數、場次。已指定的原稿缺失或無法解析時會停止正式匯出。直接從小說製作且沒有劇本時，可省略此附件。場次對應見 [場次設計](references/fields-shots.md)。
 
 逐鏡及合併段的影片提示詞以「素材引用」列出這次影片輸入的順序、素材名稱與用途，方便整段複製。使用 LibTV 時，依[畫布節點綁定](references/prompt-writing.md#在-libtv-綁定參考圖)核對實際掛載。`EPxx-merges.csv` 可留存生成來源、實測切點與採用的鏡號。逐鏡 CSV、動態分鏡與臨時字幕仍按分鏡時長排列，成片剪輯用驗收後的實測區間。
 

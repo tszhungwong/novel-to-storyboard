@@ -254,6 +254,17 @@ test('正式台詞核對允許拆句入鏡，攔下改字、換人、錯場、�
   assert.match(read('EP01-storyboard.md'), /對白 林晚：「我怕裡面寫的是真的。」/);
   const previousPlan = read('plan.json');
   const previousDirector = read('EP01-storyboard.md');
+  for (const broken of [Buffer.from('\uFEFF' + lines.join('\n'), 'utf16le'), '只有無法辨識的標題']) {
+    fs.writeFileSync(sourceFile, broken);
+    for (const flags of [['--check-only'], ['--check-only', '--workbench'], ['--production-plan', 'out/plan.json']]) {
+      const result = build(...flags);
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stdout, /原稿\.md：無法核對正式台詞/);
+      assert.match(result.stdout, Buffer.isBuffer(broken) ? /UTF-16/ : /找不到唯一且有場次/);
+      assert.equal(read('plan.json'), previousPlan);
+    }
+  }
+  fs.writeFileSync(sourceFile, lines.join('\n'));
   for (const [edit, expected] of [
     [(e) => { e.shots.find(s => s.id.endsWith('-006')).line.text = '我怕裡面寫的是假的。'; }, /EP01-006：原文對不上劇本/],
     [(e) => { e.shots.find(s => s.id.endsWith('-005')).line.who = 'C01'; }, /EP01-005：說話者不符/],

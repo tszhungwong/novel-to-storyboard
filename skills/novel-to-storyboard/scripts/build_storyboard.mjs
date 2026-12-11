@@ -3257,30 +3257,32 @@ function sourceScript() {
   if (!ep || partial || !EP_ID) return null;
   const seasonEpisode = /^S\d+E(\d+)$/i.exec(EP_ID);
   const number = episodeNumber(/^(?:EP|第\s*)(\d+)/i.exec(EP_ID)?.[1] ?? seasonEpisode?.[1]);
-  if (number == null) return null;
-  let selected, sourceNumber = number;
+  let file = workbenchManifest(second, EP_ID);
+  let optional = false;
   try {
     const entry = readWorkbenchConfiguration(second, EP_ID).documents?.script;
+    optional = entry == null;
     const source = typeof entry === 'string' ? entry : entry?.file;
-    const file = path.resolve(path.dirname(path.resolve(second)), source || EP_ID + '-script.md');
+    if (!optional && (typeof source !== 'string' || !source.trim())) throw new Error('documents.script 缺少劇本檔名');
+    file = path.resolve(path.dirname(file), source || EP_ID + '-script.md');
     const { problem, text } = decodeFile(file);
-    if (problem) return null;
-    selected = parseScript(text, { speakers: scriptSpeakers, defaultEpisode: number });
-    if (seasonEpisode) {
-      const rows = text.split(/\r?\n/);
-      const explicitHeading = typeof entry?.heading === 'string' ? entry.heading.trim() : '';
-      const fromHeading = explicitHeading && selected.episodes.find(e => rows[e.lineNo - 1]?.trim() === explicitHeading);
+    if (problem) throw new Error(problem);
+    const selected = parseScript(text, { speakers: scriptSpeakers, defaultEpisode: number });
+    const rows = text.split(/\r?\n/);
+    const heading = typeof entry?.heading === 'string' ? entry.heading.trim() : '';
+    const fromHeading = heading && selected.episodes.find(e => rows[e.lineNo - 1]?.trim() === heading);
+    let sourceNumber = number;
+    if (seasonEpisode || number == null) {
       const fromFilename = episodeNumber(/^EP(\d+)/i.exec(path.basename(second))?.[1]);
       sourceNumber = fromHeading?.num ?? (selected.episodes.some(e => e.num === number) ? number : fromFilename ?? number);
     }
-  } catch {
-    // 沒有可讀的劇本來源時仍檢查分鏡的 plan。附件交給工作台驗證。
+    const episodes = selected.episodes.filter(e => e.num === sourceNumber);
+    if (episodes.length !== 1 || !episodes[0].scenes.length) throw new Error(`找不到唯一且有場次的 ${EP_ID}`);
+    return { episode: episodes[0], unreadable: selected.unclassified.filter(l => l.episode === sourceNumber) };
+  } catch (error) {
+    if (!optional || error.code !== 'ENOENT') err(path.basename(file), '無法核對正式台詞：' + error.message);
     return null;
   }
-  if (!selected.episodes.length) return null;
-  const episodes = selected.episodes.filter(e => e.num === sourceNumber);
-  const sourceEpisode = episodes.length === 1 ? episodes[0] : null;
-  return { episode: sourceEpisode, unreadable: selected.unclassified.filter(l => l.episode === sourceNumber) };
 }
 const originalScript = sourceScript();
 const beatsOf = (p) => (Array.isArray(p?.beats) ? p.beats : []);
@@ -3312,7 +3314,6 @@ function speakSeconds(text) {
 
 function sourceDialogueChecks(script) {
   const source = script.episode;
-  if (!source?.scenes.length) return [{ where: '劇本', msg: `來源劇本找不到唯一且有場次的 ${EP_ID}，無法核對正式台詞` }];
   const problems = script.unreadable.map(l => ({
     where: '劇本第 ' + l.lineNo + ' 行', msg: `這段格式無法確認，請核對「${l.raw.slice(0, 40)}」後再正式匯出`,
   }));

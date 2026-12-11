@@ -67,7 +67,9 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
     order: [], events: [{ id: 'turn', at: .2, observed: .3 }],
   };
   fs.writeFileSync(auditFile, JSON.stringify(audit));
-  fs.writeFileSync(path.join(root, '劇本.md'), '# 第一集\n這是測試 </script>\n# 第二集\n其他內容');
+  fs.writeFileSync(path.join(root, '劇本.md'), ['# EP01 第一集', '## 第 1 場 客廳', '△ 這是測試 </script>',
+    '[VO] 旁白：那封信，在桌上放了三天。她不敢拆。', '[OS] 陳嶼：你還沒拆？',
+    '林晚：我怕裡面寫的是真的。', '[VO] 旁白：過了很久，她把信推了過去。', '# EP02 第二集', '其他內容'].join('\n'));
   const manifest = path.join(root, 'EP01-workbench.json');
   const build = (...args) => spawnSync(process.execPath, [cli, 'bible.json', 'EP01.json', ...args], { cwd: root, encoding: 'utf8' });
   const planFile = path.join(root, 'plan.json');
@@ -82,7 +84,7 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=', 'base64'));
   fs.writeFileSync(manifest, JSON.stringify({
     openShot: 'EP01-001',
-    documents: { script: { file: '劇本.md', heading: '# 第一集' } },
+    documents: { script: { file: '劇本.md', heading: '# EP01 第一集' } },
     assets: { [firstFrame]: 'review take/first.png' },
     shots: { 'EP01-001': { takes: [{ id: 'a', label: '試片 01', clip: 'review take/take.mp4', audit: 'review take/audit.json' }] } },
   }));
@@ -150,14 +152,20 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   fs.unlinkSync(clip);
   fs.unlinkSync(path.join(review, 'first.png'));
   fs.unlinkSync(path.join(root, '劇本.md'));
+  const blocked = build();
+  assert.equal(blocked.status, 1, blocked.stdout + blocked.stderr);
+  assert.match(blocked.stdout, /劇本\.md：無法核對正式台詞/);
+  assert.equal(fs.readFileSync(page, 'utf8'), unresolvedHtml);
+  const bindings = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  delete bindings.documents.script;
+  fs.writeFileSync(manifest, JSON.stringify(bindings));
   const missing = build();
   assert.equal(missing.status, 0, missing.stdout + missing.stderr);
   assert.match(missing.stdout, /找不到工作台附件 review take\/take\.mp4/);
   assert.match(missing.stdout, /找不到工作台附件 review take\/first\.png/);
-  assert.match(missing.stdout, /找不到工作台附件 劇本\.md/);
   assert.ok(fs.existsSync(path.join(root, 'out/EP01-storyboard.md')));
   const updated = JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/.exec(fs.readFileSync(page, 'utf8'))[1]);
-  assert.equal(updated.docs[0].missing, true);
+  assert.equal(updated.docs[0].text, undefined);
   assert.equal(updated.shots[0].takes[0].clip, null);
   assert.equal(updated.shots[0].takes[0].audit, null);
   assert.deepEqual(updated.shots[0].takes[0].missing, ['影片']);
