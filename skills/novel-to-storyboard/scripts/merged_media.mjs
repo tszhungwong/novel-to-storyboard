@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { checkMedia, getFfmpeg } from './check_media.mjs';
+import { parseAspect } from './aspect_ratio.mjs';
 
 const seconds = value => Number(value.toFixed(6));
 
@@ -41,9 +42,9 @@ export function checkDeliveryClip(file, { aspect, minimum, maximum, audio, inclu
   const tolerance = Math.min(.1, edges.at(-1) - edges.at(-2)) + .000001;
   if (!width || !height || duration <= 0) throw new Error('無法驗證影片畫幅或有效片長');
   if (aspect) {
-    const match = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(aspect);
-    const ratio = match ? Number(match[1]) / Number(match[2]) : NaN;
-    if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('製作清單畫幅格式不符：' + aspect);
+    const parsed = parseAspect(aspect);
+    if (!parsed) throw new Error('製作清單畫幅格式不符：' + aspect);
+    const { ratio } = parsed;
     if (Math.abs(width * pixelRatio - height * ratio) > Math.max(1.5, ratio * 1.5)) {
       throw new Error('影片畫幅 ' + width + '×' + height + ' 不符合 ' + aspect);
     }

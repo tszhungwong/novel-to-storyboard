@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { solidFrameSize } from '../skills/novel-to-storyboard/scripts/aspect_ratio.mjs';
 
 const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
 const bilingual = (zh, en) => ({ zh, en });
@@ -286,7 +287,8 @@ test('visible start facts are emitted only where needed and moving hands can cha
 });
 
 test('a pure-color still bypasses image generation and renders locally', t => {
-  const { ep, run, plan } = fixture(t);
+  const { bible, ep, run, plan } = fixture(t);
+  bible.project.aspect = '2.39:1';
   const [, , shot] = ep.shots;
   shot.render = '靜幀';
   shot.solid_color = '#29598A';
@@ -302,10 +304,20 @@ test('a pure-color still bypasses image generation and renders locally', t => {
   assert.notEqual(call('start', id, next.signature).status, 0);
   const rendered = call('render-solid', id, next.signature);
   assert.equal(rendered.status, 0, rendered.stderr);
+  const png = fs.readFileSync(JSON.parse(rendered.stdout).file);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1912, 800]);
   assert.equal(JSON.parse(call('next').stdout).complete, true);
 
   shot.solid_color = '#29598';
   const invalid = run();
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.output, /solid_color.*#RRGGBB/);
+});
+
+test('solid frame dimensions handle integer, oversized and invalid ratios', () => {
+  assert.deepEqual(solidFrameSize('720:486'), [1440, 972]);
+  assert.deepEqual(solidFrameSize('3840:2160'), [1920, 1080]);
+  assert.deepEqual(solidFrameSize('1 : 2.3917'), [803, 1920]);
+  assert.deepEqual(solidFrameSize('2.3917:1'), [1920, 803]);
+  for (const invalid of ['0:1', '1:0', '16x9', '1:99999']) assert.equal(solidFrameSize(invalid), null);
 });

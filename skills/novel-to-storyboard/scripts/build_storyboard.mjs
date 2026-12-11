@@ -42,6 +42,7 @@ import {
 } from './project_workbench.mjs';
 import layout from './project_layout.cjs';
 import names from './episode_names.cjs';
+import { parseAspect } from './aspect_ratio.mjs';
 import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 
 // ---------- 參數 ----------
@@ -485,16 +486,7 @@ function mediaOverLimit(list) {
  * {ar} 代入的畫幅。Midjourney 的 --ar 只收整數（官方文件：用 139:100，不要寫 1.39:1），
  * 所以 2.39:1 這種小數比例換成整數比例 239:100；給人看的畫幅照原樣寫。
  */
-function intRatio(ar) {
-  const m = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(String(ar));
-  if (!m || !/\./.test(m[0])) return String(ar).trim();
-  const f = 10 ** Math.max(...[m[1], m[2]].map((x) => (x.split('.')[1] || '').length));
-  const a = Math.round(Number(m[1]) * f);
-  const b = Math.round(Number(m[2]) * f);
-  const gcd = (x, y) => (y ? gcd(y, x % y) : x);
-  const g = gcd(a, b) || 1;
-  return `${a / g}:${b / g}`;
-}
+const intRatio = ar => parseAspect(ar)?.integerRatio ?? String(ar).trim();
 const AR_PARAM = intRatio(P.aspect || '16:9');
 // 填 false 等於沒填：false 這個字不進提示詞
 const sfxText = (v) => (v == null || v === false ? '' : String(v).trim());
@@ -3171,7 +3163,7 @@ if (/mid[\s_-]?journey|\bmj\b/i.test(String(P.image_tool || "")) && !IMAGE_SUFFI
   hint("project.image_suffix", "Midjourney 的畫幅與參數寫在提示詞最後；填 image_suffix（例如 \"--ar 9:16\"），資產圖另外填 asset_suffix（例如 \"--ar 3:2\"）");
 }
 const arOf = (s) => (/--(?:ar|aspect)\s+(\d+(?:\.\d+)?:\d+(?:\.\d+)?)/.exec(s) || [])[1];
-const ratioOf = (s) => { const m = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(String(s || '')); return m ? Number(m[1]) / Number(m[2]) : null; };
+const ratioOf = s => parseAspect(s)?.ratio;
 if (arOf(IMAGE_SUFFIX) && P.aspect && (ratioOf(P.aspect) == null ? arOf(IMAGE_SUFFIX) !== P.aspect : Math.abs(ratioOf(arOf(IMAGE_SUFFIX)) - ratioOf(P.aspect)) > 0.005)) {
   warn("project.image_suffix", `image_suffix 的 --ar ${arOf(IMAGE_SUFFIX)} 和畫幅 ${P.aspect} 不一樣；首幀的比例要和影片一致`);
 }

@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import { checkMedia, getFfmpeg } from './check_media.mjs';
 import { checkDeliveryClip, reviewCuts, writeTimeline } from './merged_media.mjs';
+import { solidFrameSize } from './aspect_ratio.mjs';
 import { evaluateTake, takeReviewError } from './take_review.mjs';
 import { keyframeGates, keyframeView, keyframeBoard, frameDecision } from './keyframe_review.mjs';
 import { prepareImageRequest } from './image_request.mjs';
@@ -602,13 +603,10 @@ function main() {
         if (!needed.has(id) || current.kind !== 'solid_frame') fail('此任務不是目前範圍內的剪輯色底');
         if (args.shift() !== signature || args.length) fail('請指定本次剪輯色底的 signature');
         const { aspect, color } = current.task;
-        const ratio = /^(\d+):(\d+)$/.exec(aspect);
-        if (!ratio || !/^#[0-9a-f]{6}$/i.test(color)) fail('剪輯色底須有有效的畫幅與 #RRGGBB 顏色');
-        const [w, h] = ratio.slice(1).map(Number);
-        const scale = Math.floor(1920 / Math.max(w, h));
-        if (scale < 1 || Math.min(w, h) < 1) fail('剪輯色底的畫幅無法轉成有效尺寸');
+        const size = solidFrameSize(aspect);
+        if (!size || !/^#[0-9a-f]{6}$/i.test(color)) fail('剪輯色底須有有效的畫幅與 #RRGGBB 顏色');
         const output = path.join(runDir, hash(id + signature) + '.png');
-        const filter = `color=c=0x${color.slice(1)}:s=${w * scale}x${h * scale},format=rgb24`;
+        const filter = `color=c=0x${color.slice(1)}:s=${size.join('x')},format=rgb24`;
         const result = spawnSync(getFfmpeg(), ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi',
           '-i', filter, '-frames:v', '1', '-threads', '1', '-update', '1', output], { encoding: 'utf8' });
         if (result.status !== 0) fail(result.error?.message || result.stderr || 'ffmpeg 色底渲染失敗');
