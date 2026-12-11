@@ -49,10 +49,12 @@ const hint = (where, msg) => items.push({ level: '提示', where, msg });
 
 const rows = perfText.split(/\r?\n/);
 const title = rows.find(line => /^#\s+/.test(line)) || '';
-const namedScope = [title, path.basename(perfPath)].map(value =>
+const filename = path.basename(perfPath);
+const namedScope = [title, filename].map(value =>
   /\bEP\d+\b\s*[-－]?\s*第\s*(\d+(?:-\d+)?)\s*[場场]/i.exec(value)?.[1] ||
   /\b(EP\d+-SC\d+)(?=\s|[-_－｜|]|表演稿|$)/i.exec(value)?.[1]).find(Boolean);
-const sceneId = scope.scene || namedScope;
+const fileScope = /^EP(\d+)-scene-(\d+)-performance\.md$/i.exec(filename);
+const sceneId = scope.scene || namedScope || (fileScope && `EP${fileScope[1]}-SC${fileScope[2]}`);
 const hintedEpisode = /^(?:EP(\d+)-SC|(\d+)-)\d+$/i.exec(sceneId || '');
 const inferred = /\bEP(\d+)/i.exec(title)?.[1] || hintedEpisode?.[1] || hintedEpisode?.[2];
 const number = episodeNumber(scope.episode || inferred) ?? (script.episodes.length === 1 ? script.episodes[0].num : null);

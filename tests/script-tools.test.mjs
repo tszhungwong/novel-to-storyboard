@@ -161,6 +161,13 @@ test('整集表演稿抓漏場；明確指定單場只核對指定場次', (t) =
   const wrong = checkPerf(t, asEpisode, LEGACY_SCRIPT, null, ['--scene', 'EP001-SC003']);
   assert.equal(wrong.code, 1, wrong.out);
   assert.match(wrong.out, /超出本次核對/);
+  const named = path.join(tmp(t), 'EP01-scene-2-performance.md');
+  fs.writeFileSync(named, asEpisode(fs.readFileSync(PERF, 'utf8')).replace('# EP01 表演稿', '# 表演稿'));
+  const inferred = runNode('check_performance.mjs', [LEGACY_SCRIPT, named]);
+  assert.equal(inferred.code, 0, inferred.out);
+  const override = runNode('check_performance.mjs', [LEGACY_SCRIPT, named, '--scene', '1-3']);
+  assert.equal(override.code, 1, override.out);
+  assert.match(override.out, /超出本次核對/);
 });
 
 test('舊單集的半角冒號單句角色仍會讀成台詞', (t) => {

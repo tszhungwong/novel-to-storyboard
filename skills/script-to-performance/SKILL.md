@@ -73,7 +73,13 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
    node <這個技能的資料夾>/../novel-to-storyboard/scripts/check_performance.mjs <劇本檔> <表演稿檔> [--episode EP01] [--scene 1-3]
    ```
 
-   預設核對整集。單場表演稿在標題寫明 `EP01 第 2 場表演稿`，或以 `--scene` 指定 `1-3` 或 `EP001-SC003`。多集劇本可用 `--episode` 確定核對哪一集。腳本逐場核對節拍引用的說話者、台詞原文與順序，並檢查必要段落、★ 和補充清單。場次或台詞漏交會報錯，動作引用缺漏會列為警告。
+   預設核對整集。單場表演稿可用標題 `# EP01 第 2 場表演稿`、檔名 `EP01-scene-2-performance.md` 或 `--scene 1-2` 指定場次。多集劇本可加 `--episode EP01`。腳本逐場核對節拍引用的說話者、台詞原文與順序，並檢查必要段落、★ 和補充清單。場次或台詞漏交會報錯，動作引用缺漏會列為警告。
+
+   從外掛根目錄核對隨附的單場範例：
+
+   ```bash
+   node skills/novel-to-storyboard/scripts/check_performance.mjs skills/story-to-script/examples/EP01-script.md skills/script-to-performance/examples/EP01-scene-2-performance.md --episode EP01 --scene 1-2
+   ```
 2. 腳本看不出來的，照下面逐條自己對；沒過的就改，改完再對一次：
 
 - [ ] 台詞與劇本一字不差，沒有新台詞；情節事件與人物所知沒有增減
@@ -101,10 +107,12 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 
 ## 範本
 
+整集使用 `# EP01 表演稿`，逐場重複下方的場次段落。只交第 2 場時，第一行改用 `# EP01 第 2 場表演稿`。
+
 ```markdown
 # EP01 表演稿
 
-原文：`01_act-1-opening.md` 第 1 集（只做一場時寫「第 1 集 1-3」）。情節與台詞一字不改，只補表演、節奏、聲音與光。依據：劇本說明、`storyboard/bible.json`（沒有就寫「沒有設定檔」）。
+原文：`01_act-1-opening.md` 第 1 集。情節與台詞一字不改，只補表演、節奏、聲音與光。依據：劇本說明、`storyboard/shared/bible.json`（平面專案用 `storyboard/bible.json`，沒有就寫「沒有設定檔」）。
 
 ## 第 1-2 場　{地點}
 
