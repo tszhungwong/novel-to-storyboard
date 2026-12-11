@@ -11,7 +11,7 @@
 | 欄位 | 說明 |
 |---|---|
 | `episode` | `EP01`。會用在輸出檔名，要和分鏡檔的檔名一致（`EP02.json` 就寫 `EP02`），鏡號也用它開頭（`EP02-001`）。和檔名的集數（`EP02.json`、`第2集.json`）對不上，或檔名看不出集數、鏡號卻全是另一集的開頭時，腳本報錯、什麼都不寫，免得蓋掉別一集的分鏡表和 CSV 紀錄。複製上一集的檔案來改時最容易忘。沒填時照檔名開頭的 `EPxx` 用（警告）；檔名也看不出集數就是錯誤 |
-| `tool_profile` | 選填。本集獨立的工具設定快照，省略整個欄位時使用 `bible.json.project`。填入快照後，未列的工具項採插件預設；角色、場景、風格、畫幅與時長仍共用。可填 `image_tool`、`video_tool`、`prompt_langs`、`video_mode`、`audio_plan`、`speech_lang`、`use_last_frame`、`clip_range`、`clip_lengths`、`merge_clip_range`、`merge_clip_lengths`、`tool_limits`、`prompt_limits`、`ref_mode`、`ref_syntax`、`video_ref_mode`、`video_ref_syntax`、`video_ref_video_syntax`、`video_ref_audio_syntax`、`ref_max`、`video_ref_max`、`video_ref_video_max`、`video_ref_audio_max`、`image_suffix`、`asset_suffix`、`video_suffix`、`audio_suffix`、`negative_global`、`negative_video`、`consistency_line`。設定與資產清單產在 `EPxx-settings.md`、`EPxx-tool-assets.csv`。 |
+| `tool_profile` | 選填。本集獨立的工具設定快照，省略整個欄位時使用 `bible.json.project`。建立快照時明填本集使用的 `video_mode`（沿用全能參考就填 `t2v`）。既有快照省略影片模式時沿用 `i2v`。其他未列的工具項採插件預設，角色、場景、風格、畫幅與時長仍共用。可填 `image_tool`、`video_tool`、`prompt_langs`、`video_mode`、`audio_plan`、`speech_lang`、`use_last_frame`、`clip_range`、`clip_lengths`、`merge_clip_range`、`merge_clip_lengths`、`tool_limits`、`prompt_limits`、`ref_mode`、`ref_syntax`、`video_ref_mode`、`video_ref_syntax`、`video_ref_video_syntax`、`video_ref_audio_syntax`、`ref_max`、`video_ref_max`、`video_ref_video_max`、`video_ref_audio_max`、`image_suffix`、`asset_suffix`、`video_suffix`、`audio_suffix`、`negative_global`、`negative_video`、`consistency_line`。設定與資產清單產在 `EPxx-settings.md`、`EPxx-tool-assets.csv`。 |
 | `source_title` | 這一集對應的原文範圍 |
 | `changes[]` | 對原文的刪減、合併、新增、調動順序，每項一句話 |
 | `plan[]` | 場次設計：每場戲的目的、視點、節拍、高點。拆鏡前先寫，見下表 |
@@ -137,7 +137,7 @@
 
 ### 影片輸入
 
-先按鏡頭設計填 `video_inputs`。首尾圖定稿後，再按成品與工具能力確認。
+全能參考專案的一般動態鏡預設填 `video_inputs.mode: "reference"`，逐項寫清所用素材與用途。若指定鎖定起點或起止兩個畫格，依模型能力選 `first_frame` 或 `first_last`。首尾圖定稿後，再核對實際掛入的素材。
 
 | `mode` | 必填 |
 | --- | --- |

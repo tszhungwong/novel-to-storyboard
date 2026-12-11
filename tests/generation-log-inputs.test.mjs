@@ -80,13 +80,20 @@ test('video_mode text：影片不掛任何素材、不標圖號，首幀照常�
   assert.match(result.out('EP01-storyboard.md'), /首幀製作用參考圖/u);
 });
 
-test('video_mode 寫 r2v 或「參考生影片」當成 t2v；寫錯時列出三種', (t) => {
+test('video_mode 接受 r2v 與全能參考別名，寫錯時列出三種模式', (t) => {
   const r2v = build(t, (p) => { p.video_mode = 'r2v'; });
   assert.equal(r2v.status, 0, r2v.output);
   assert.match(r2v.output, /video_mode「r2v」當成「t2v」/u);
   const clips = r2v.plan().tasks.filter((x) => x.kind.startsWith('video_'));
   assert.ok(clips.every((x) => x.kind === 'video_t2v'));
   assert.ok(clips.some((x) => x.inputs.some((i) => i.role === 'reference')), 't2v 會自動掛參考圖');
+  for (const mode of ['全能參考', '全能参考']) {
+    const result = build(t, (p) => { p.video_mode = mode; });
+    assert.equal(result.status, 0, result.output);
+    const clip = videoTask(result.plan(), 'EP01-002');
+    assert.equal(clip.kind, 'video_t2v');
+    assert.ok(clip.inputs.some((input) => input.role === 'reference'));
+  }
   const wrong = build(t, (p) => { p.video_mode = 'v2v'; });
   assert.match(wrong.output, /i2v（圖生影片）、t2v（文字＋參考素材）或 text（純文字）/u);
 });

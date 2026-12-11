@@ -55,7 +55,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 這樣分的原因：角色外貌必須在每一鏡的提示詞裡一字不差，手抄一定會漂移。交給腳本從設定檔組合，一致性由程式保證；使用者之後改外貌、風格或換工具，重跑一次，所有鏡頭一起更新。你只需要寫「這一鏡獨有的內容」，不要在分鏡裡重複外貌或場景描述。
 
-欄位定義分三份（設定檔 `fields-bible.md`、分鏡檔 `fields-shots.md`、用詞 `vocab.md`），每一步只讀要用的那一份。完整範例見 `examples/`（`bible.json`、`EP01.json` 與產出的 `out/`），第一次使用先看。主範例已經選定工具（可靈），工具還沒定的專案不要照抄它的工具欄位與 `prompt_langs`，照 `examples/live-action/`。
+欄位定義分三份（設定檔 `fields-bible.md`、分鏡檔 `fields-shots.md`、用詞 `vocab.md`），每一步只讀要用的那一份。完整範例見 `examples/`（`bible.json`、`EP01.json` 與產出的 `out/`），第一次使用先看。主範例已經選定可靈。工具未定時可參考 `examples/live-action/` 的雙語片段，影片模式沿用新專案設定。
 
 輸入是一句話或大綱時，先由 `story-to-script` 寫成劇本：劇本說明與一幕一個檔的分幕劇本（用大綱做的舊專案是分集表 `series.json` 與單集劇本 `EPxx-script.md`）。從劇本開始做分鏡時，先用 `script-to-treatment` 寫出或找回採用的導演闡述，再把兩份資料交給 `script-to-performance` 寫表演稿。
 
@@ -90,7 +90,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 先找現有的 `storyboard/shared/bible.json`、平面專案的 `storyboard/bible.json`，或使用者貼上來的前一章設定表。有就沿用，已有的角色與場景描述一個字都不要改，只新增（新角色、新造型、新場景）。改寫舊描述會讓前後集的角色長得不一樣；真的要改，先問使用者（審查意見也一樣，見「檢查與審查」）。
 
-新設定放在 `storyboard/shared/bible.json`。寫之前讀 `references/fields-bible.md`（欄位）與 `references/prompt-writing.md` 的「六條通則」「設定檔的片段」（寫法、用詞與好壞對照）。設定檔裡的片段會進到每一鏡的提示詞。用具體的外觀、材料和光線描述，「氣質清冷」「溫馨的房間」這類形容畫不出固定的樣子。
+建立新專案時先依[多集製作目錄](references/project-layout.md)執行 `node build_storyboard.mjs --init .`，再填寫 `storyboard/shared/bible.json`。初始化會寫入 `project.video_mode` 的預設值 `t2v`（全能參考）。寫之前讀 `references/fields-bible.md`（欄位）與 `references/prompt-writing.md` 的「六條通則」「設定檔的片段」（寫法、用詞與好壞對照）。設定檔裡的片段會進到每一鏡的提示詞。用具體的外觀、材料和光線描述，「氣質清冷」「溫馨的房間」這類形容畫不出固定的樣子。
 
 | 要寫的 | 要點 | 完整寫法 |
 |---|---|---|
@@ -157,7 +157,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 **不改劇情。** 每一鏡填 `source`（原文的一小句或段落號），使用者才能核對有沒有漏。刪減、合併、新增、調動順序都寫進 `changes`，並在交付時說明。
 
-拆鏡後照[逐鏡製作決策](references/shot-decisions.md)，把要保留的時刻、可用的動作觸發、跨鏡換態、起止構圖與掛圖取捨寫回 `EPxx.json`。新的每一鏡都填 `video_inputs`，寫出影片模式、實際會掛的素材與各自用途，再組合提示詞。掛上去的每份素材都要在提示詞裡用圖號（或文字模式的 `name`）指名，不能只掛不提；腳本逐一核對，漏掉的會報錯，見 `prompt-writing.md`「參考圖模式」。
+拆鏡後照[逐鏡製作決策](references/shot-decisions.md)，把要保留的時刻、可用的動作觸發、跨鏡換態、起止構圖與掛圖取捨寫回 `EPxx.json`。新的每一鏡都填 `video_inputs`。全能參考專案的一般動態鏡用 `mode: "reference"`，在 `references` 列出實際使用的素材與各自用途。指定鎖定首幀或首尾幀、純文字生成、靜幀或回用片段時，依該鏡需要填相應模式。掛上去的每份素材都要在提示詞裡用圖號（或文字模式的 `name`）指名，不能只掛不提；腳本逐一核對，漏掉的會報錯，見 `prompt-writing.md`「參考圖模式」。
 
 **相鄰鏡頭預設合併生成**　每場拆完後，逐一檢查相鄰切點。鏡頭屬於同一場、時間連續且以硬切銜接，能用一次生成保住所需的動作、視線、聲音和切後構圖，並符合所選工具的多參考模式、掛圖張數與時長限制時，直接登記為本集的 `merges`。依[合併欄位](references/fields-shots.md#merges)排除必須以專用首幀或首尾幀鎖定、接實際末幀，或需另外製作變速或特效的鏡頭。使用者要求逐鏡生成時照做。工具尚未選定時先列合併候選，定下工具後核對限制並把合格組寫入 `merges`。
 

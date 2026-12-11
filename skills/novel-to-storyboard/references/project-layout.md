@@ -28,6 +28,14 @@ storyboard/
 - 每集的分鏡、闡述來源、表演稿及工作台設定放在 `source/`。附件設定所有相對路徑以這個資料夾為準。劇本在專案根的 `script/`，以 `documents.script.file` 指向該幕原稿。
 - `media/` 保存本集實際生成的素材。每一版試片及其送件、驗收資料放在 `takes/<鏡號>/<版本>/`。同一次送件跨多鏡的原始回執放在 `batch-evidence/`。
 
+需要建立分鏡設定時，從專案根目錄執行下列指令，將 `build_storyboard.mjs` 換成插件內的腳本路徑。
+
+```bash
+node build_storyboard.mjs --init .
+```
+
+新專案會建立 `storyboard/shared/bible.json`，並寫入 `project.video_mode: "t2v"`（全能參考）。接著填入專案參數、角色與場景。若已經有共用或平面設定檔，指令會顯示沿用的檔案路徑。
+
 第一次或共用設定變更時，建置共用表；之後按集建置。以下命令假設工作目錄在專案根，腳本可用插件內的完整路徑執行。
 
 ```text

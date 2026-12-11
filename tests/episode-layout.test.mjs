@@ -36,6 +36,66 @@ function project(t) {
     read: (name) => fs.readFileSync(absolute(name), 'utf8'), exists: (name) => fs.existsSync(absolute(name)) };
 }
 
+test('新專案初始化為全能參考，製作清單沿用預設並接受逐鏡指定首尾幀', (t) => {
+  const p = project(t);
+  const dir = '新專案';
+  const storyboard = path.join(dir, 'storyboard');
+  const shared = path.join(storyboard, bible);
+  const init = p.run(cli, ['--init', dir]);
+  assert.equal(init.status, 0, init.text);
+  const initial = JSON.parse(p.read(shared));
+  assert.equal(initial.project.video_mode, 't2v');
+
+  const settings = JSON.parse(p.read(bible));
+  delete settings.project.video_mode;
+  Object.assign(settings.project, initial.project);
+  p.write(shared, JSON.stringify(settings));
+  const episode = JSON.parse(p.read(source('EP01')));
+  const [ordinary, locked] = episode.shots;
+  locked.video_inputs = { mode: 'first_last', first: { use: '固定起點' }, last: { use: '固定收尾構圖' } };
+  const episodeFile = path.join(storyboard, source('EP01'));
+  p.write(episodeFile, JSON.stringify(episode));
+  const result = p.run(cli, [shared, episodeFile]);
+  assert.equal(result.status, 0, result.text);
+  const plan = JSON.parse(p.read(path.join(storyboard, output('EP01', 'production/EP01.json'))));
+  const clip = plan.tasks.find((task) => task.id === ordinary.id + ':video');
+  assert.equal(clip.kind, 'video_t2v');
+  assert.ok(clip.inputs.length > 0);
+  assert.ok(clip.inputs.every(({ role }) => role === 'reference'));
+  const anchored = plan.tasks.find((task) => task.id === locked.id + ':video');
+  assert.deepEqual(anchored.inputs.map(({ role }) => role), ['first_frame', 'last_frame']);
+
+  settings.project.video_mode = 'text';
+  const saved = JSON.stringify(settings);
+  p.write(shared, saved);
+  const again = p.run(cli, ['--init', dir]);
+  assert.equal(again.status, 0, again.text);
+  assert.equal(p.read(shared), saved);
+});
+
+test('初始化辨認舊平面設定，省略影片模式的原專案仍用圖生影片', (t) => {
+  const p = project(t);
+  const dir = '既有專案';
+  const shared = path.join(dir, 'storyboard', 'bible.json');
+  const episode = path.join(dir, 'storyboard', 'EP01.json');
+  const examples = path.join(skill, 'examples');
+  const old = JSON.parse(fs.readFileSync(path.join(examples, 'bible.json'), 'utf8'));
+  delete old.project.video_mode;
+  const saved = JSON.stringify(old);
+  p.write(shared, saved);
+  p.write(episode, fs.readFileSync(path.join(examples, 'EP01.json')));
+  const init = p.run(cli, ['--init', dir]);
+  assert.equal(init.status, 0, init.text);
+  assert.equal(p.read(shared), saved);
+  assert.equal(p.exists(path.join(dir, 'storyboard', bible)), false);
+
+  const result = p.run(cli, [shared, episode, '--production-plan', 'plan.json']);
+  assert.equal(result.status, 0, result.text);
+  const clip = JSON.parse(p.read('plan.json')).tasks.find((task) => task.id === 'EP01-002:video');
+  assert.equal(clip.kind, 'video_i2v');
+  assert.equal(clip.inputs[0].role, 'first_frame');
+});
+
 test('分集建置分開匯出並保留共用 CSV，工具快照和正式製作清單跟著各集', (t) => {
   const p = project(t);
   const initial = p.build(source('EP01'), '--workbench');

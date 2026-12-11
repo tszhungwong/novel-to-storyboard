@@ -14,6 +14,7 @@
  *   - series.md             分集表（輸入是大綱時，整季每一集演什麼）
  *
  * 用法：
+ *   node build_storyboard.mjs --init <專案根目錄>               建立新專案的共用設定檔
  *   node build_storyboard.mjs <bible.json>                   只做設定表與資產提示詞
  *   node build_storyboard.mjs <bible.json> <EPxx.json>       另外做該集分鏡
  *   node build_storyboard.mjs <bible.json> <series.json>     另外做分集表 series.md
@@ -48,6 +49,7 @@ import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parse
 // ---------- 參數 ----------
 function usage(code) {
   console.log(`用法：
+  node build_storyboard.mjs --init <專案根目錄>   建立預設使用全能參考的 storyboard/shared/bible.json
   node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>] [--workbench] [--defer-workbench] [--partial] [--check-only]
 
   只給 bible.json：產出 settings.md 與 assets.csv
@@ -65,6 +67,31 @@ function usage(code) {
   process.exit(code);
 }
 const argv = process.argv.slice(2);
+if (argv.includes('--init')) {
+  if (argv[0] !== '--init' || argv.length !== 2 || !argv[1].trim() || argv[1].startsWith('-')) usage(2);
+  const root = path.resolve(argv[1]);
+  const storyboard = path.join(root, 'storyboard');
+  const shared = path.join(storyboard, 'shared', 'bible.json');
+  try {
+    const existing = [shared, path.join(storyboard, 'bible.json'), path.join(root, 'bible.json')].find((file) => fs.existsSync(file));
+    if (existing) {
+      if (!fs.statSync(existing).isFile()) throw new Error(`設定檔路徑需指向檔案 ${existing}`);
+      console.log(`沿用現有設定檔 ${existing}`);
+    } else {
+      fs.mkdirSync(path.dirname(shared), { recursive: true });
+      const initial = { project: { video_mode: 't2v' }, characters: [], scenes: [], props: [] };
+      fs.writeFileSync(shared, JSON.stringify(initial, null, 2) + '\n', { flag: 'wx' });
+      console.log(`已建立全能參考專案設定 ${shared}`);
+    }
+  } catch (error) {
+    if (error.code !== 'EEXIST' || !fs.statSync(shared, { throwIfNoEntry: false })?.isFile()) {
+      console.error(`無法建立專案設定\n${error.message}`);
+      process.exit(2);
+    }
+    console.log(`沿用現有設定檔 ${shared}`);
+  }
+  process.exit(0);
+}
 let outDir = null;
 let planPath = null;
 let partial = false;
@@ -350,8 +377,9 @@ if (P.audio_plan != null && !AUDIO_PLANS.includes(String(P.audio_plan).trim())) 
 // 三種影片輸入：i2v 吃首幀圖；t2v 吃文字加參考素材（參考生影片，R2V）；text 只吃文字，不掛任何圖
 const VIDEO_MODES = {
   i2v: 'i2v', t2v: 't2v', text: 'text', 圖生影片: 'i2v', 文生影片: 't2v', 'image-to-video': 'i2v', 'text-to-video': 't2v',
-  r2v: 't2v', 參考生影片: 't2v', 'reference-to-video': 't2v', 純文字: 'text', 純文生影片: 'text', 'text-only': 'text',
+  r2v: 't2v', 參考生影片: 't2v', 全能參考: 't2v', 全能参考: 't2v', 'reference-to-video': 't2v', 純文字: 'text', 純文生影片: 'text', 'text-only': 'text',
 };
+// --init 會寫入新專案的模式。舊設定檔與工具快照省略此欄時沿用當時的圖生影片。
 let MODE = 'i2v';
 // 純文字：影片提示詞照 t2v 寫完整，但不掛參考圖、不標圖號
 let TEXT_ONLY = false;
