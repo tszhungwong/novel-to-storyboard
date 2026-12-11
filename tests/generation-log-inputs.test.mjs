@@ -80,6 +80,33 @@ test('video_mode text：影片不掛任何素材、不標圖號，首幀照常�
   assert.match(result.out('EP01-storyboard.md'), /首幀製作用參考圖/u);
 });
 
+test('整合型角色設定圖沿用資產編號，逐鏡可掛母圖或裁出的單圖', (t) => {
+  const result = build(t, (p, episode) => {
+    p.video_mode = 't2v';
+    episode.shots.find((s) => s.id === 'EP01-003').video_inputs = {
+      mode: 'reference', references: [{ file: 'refs/C01-a-profile.png', use: '側臉與髮型' }],
+    };
+  });
+  assert.equal(result.status, 0, result.output);
+  const plan = result.plan();
+  const sheet = plan.tasks.find((task) => task.id === 'asset:C01-a 設定圖');
+  const face = plan.tasks.find((task) => task.id === 'asset:C01 頭像');
+  assert.match(sheet.prompts.zh, /整合型角色設定圖/);
+  assert.deepEqual(face.inputs, [{ role: 'reference', taskId: sheet.id }]);
+  const first = plan.tasks.find((task) => task.id === 'EP01-002:first');
+  const clip = videoTask(plan, 'EP01-002');
+  for (const task of [first, clip]) {
+    const input = task.inputs.find((i) => i.taskId === sheet.id);
+    assert.equal(input.role, 'reference');
+    assert.match(input.ignore.zh, /分格、比例線、色票/);
+    assert.match(task.prompts.zh, /分格、比例線、色票/);
+  }
+  const cropped = videoTask(plan, 'EP01-003');
+  assert.deepEqual(cropped.inputs.map(({ taskId, use }) => [taskId, use.zh]), [
+    ['external:file:' + path.join('refs', 'C01-a-profile.png'), '側臉與髮型'],
+  ]);
+});
+
 test('video_mode 接受 r2v 與全能參考別名，寫錯時列出三種模式', (t) => {
   const r2v = build(t, (p) => { p.video_mode = 'r2v'; });
   assert.equal(r2v.status, 0, r2v.output);

@@ -636,9 +636,6 @@ const T = {
     noVoice: '沒有人聲對白',
     reuse: (id) => `沿用 ${id} 的最後一幀當首幀，不另外生成。`,
     sheet: (pose) => `角色設定圖，同一角色的${pose}，純淺灰背景，均勻柔光`,
-    // 四視圖同一比例、頭頂與腳底對齊、不帶透視：工具才能拿它量出每個角度的比例，不會一張大一張小
-    pose: '正面、四分之三側面、側面、背面全身四視圖，四個視角同一比例、頭頂與腳底對齊，正交視角不帶透視，自然站姿，表情平靜',
-    poseScale: '正面、四分之三側面、側面、背面全身四視圖，四個視角同一比例、頭頂與腳底對齊，正交視角不帶透視，旁邊站著一個灰色的成年人剪影作為比例參考',
     face: '同一角色的頭部特寫，正面與四分之三側面並排，表情平靜，純淺灰背景，均勻柔光',
     group: (n, pose) => `群體角色設定圖，${n} 個人一組，${pose || `${n} 人並排站立的正面全身圖，另附其中一人的側面與背面全身圖，自然站姿，表情平靜`}，純淺灰背景，均勻柔光`,
     // 道具的狀態：只改狀態寫到的部位。diff 是看得出來時改了哪一段（「沒有拆開」→「封口翻起」）
@@ -710,8 +707,6 @@ const T = {
     noVoice: 'no dialogue or voices',
     reuse: (id) => `Use the last frame of ${id} as the first frame.`,
     sheet: (pose) => `character reference sheet, the same character shown as ${pose}, plain light grey background, soft even lighting`,
-    pose: 'front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, natural standing pose, calm expression',
-    poseScale: 'front, three-quarter, side and back full-body views at the same scale, tops of the heads and soles of the feet aligned, orthographic views with no perspective, with a plain grey adult human silhouette standing beside it for scale',
     face: 'head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting',
     group: (n, pose) => `group character sheet of ${n} people, ${pose || `the ${n} of them standing side by side in a front full-body view, plus side and back full-body views of one of them, natural standing pose, calm expression`}, plain light grey background, soft even lighting`,
     propEdit: (baseId, change, diff, tok) => `Edit ${citeRef(tok, `the ${baseId} prop image`, 'en')}: ${diff ? `change only "${diff[0]}" to "${diff[1]}"` : 'change only the parts this description mentions'} and keep everything else (size, shape, materials, colours and angle) unchanged. Result: ${change}`,
@@ -749,9 +744,6 @@ const T = {
 if (PHOTO) {
   Object.assign(T.zh, {
     sheet: (pose, person = true) => `${person ? '角色定妝照，同一位演員的' : '角色參考照，同一角色的'}${pose}，純灰色攝影棚背景，柔和均勻的棚拍光`,
-    // 照片沒有「正交」：用長焦、平視、同一個距離拍，四張的比例才對得上
-    pose: '正面、四分之三側面、側面、背面全身照，四張同一比例、頭頂與腳底對齊，長焦鏡頭平視拍攝、沒有透視變形，自然站姿，表情平靜',
-    poseScale: '正面、四分之三側面、側面、背面全身照，四張同一比例、頭頂與腳底對齊，長焦鏡頭平視拍攝、沒有透視變形，旁邊站著一個灰色的成年人剪影作為比例參考',
     face: '同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光',
     group: (n, pose) => `群體定妝照，${n} 位演員一組，${pose || `${n} 人並排站立的正面全身照，另附其中一人的側面與背面全身照，自然站姿`}，純灰色攝影棚背景，柔和均勻的棚拍光`,
     propEdit: (baseId, change, diff, tok) => `以 ${citeRef(tok, `${baseId} 的道具照`, 'zh')}為底圖做圖像編輯，${diff ? `只把「${diff[0]}」改成「${diff[1]}」` : '只改下面這句寫到的部位'}，其他部分（大小、形狀、材質、顏色與角度）保持不變。改完是：${change}`,
@@ -764,8 +756,6 @@ if (PHOTO) {
   });
   Object.assign(T.en, {
     sheet: (pose, person = true) => `${person ? 'costume and makeup test photos of the same actor' : 'reference photos of the same character'}, ${pose}, plain grey studio backdrop, soft even studio lighting`,
-    pose: 'front, three-quarter, side and back full-body photos at the same scale, tops of the heads and soles of the feet aligned, shot at eye level with a long lens so there is no perspective distortion, natural standing pose, neutral expression',
-    poseScale: 'front, three-quarter, side and back full-body photos at the same scale, tops of the heads and soles of the feet aligned, shot at eye level with a long lens so there is no perspective distortion, with a plain grey adult human silhouette standing beside it for scale',
     face: 'headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting',
     group: (n, pose) => `group costume test photos of ${n} actors, ${pose || `the ${n} of them standing side by side in a front full-body shot, plus side and back full-body photos of one of them, natural standing pose`}, plain grey studio backdrop, soft even studio lighting`,
     propEdit: (baseId, change, diff, tok) => `Edit ${citeRef(tok, `the ${baseId} prop photo`, 'en')}: ${diff ? `change only "${diff[0]}" to "${diff[1]}"` : 'change only the parts this description mentions'} and keep everything else (size, shape, materials, colours and angle) unchanged. Result: ${change}`,
@@ -1426,6 +1416,7 @@ for (const c of bible.characters || []) {
     checkFrag(`${v.id}.outfit_top`, v.outfit_top);
     checkFrag(`${v.id}.state`, v.state);
     checkFrag(`${v.id}.sheet`, v.sheet);
+    checkFrag(`${v.id}.sheet_views`, v.sheet_views);
     checkFrag(`${v.id}.look`, v.look);
     checkFrag(`${v.id}.tag`, v.tag);
     checkFrag(`${v.id}.voice`, v.voice);
@@ -1512,8 +1503,16 @@ const guideFile = (guide) => path.resolve(sharedGuideFiles.has(guide.file) ? epi
 function shotRefRole(shot, name) {
   const guide = guidesByLabel.get(name);
   const override = shot.ref_roles?.[name];
-  return guide && override !== false ? { ...guideRole(guide), ...override } : override;
+  if (guide && override !== false) return { ...guideRole(guide), ...override };
+  if (override !== undefined) return override;
+  const suffix = ' 設定圖';
+  const variant = typeof name === 'string' && name.endsWith(suffix) ? chars.get(name.slice(0, -suffix.length))?.v : undefined;
+  if (variant && langs.every((lang) => !rawPick(variant.sheet, lang))) return CHARACTER_SHEET_ROLE;
 }
+const CHARACTER_SHEET_ROLE = {
+  use: { zh: '該造型的外貌、比例與衣著', en: 'the character’s appearance, proportions and outfit' },
+  ignore: { zh: '設定圖的分格、比例線、色票、背景與站姿', en: 'the panel layout, alignment guides, colour swatches, backdrop and static pose' },
+};
 const scenes = new Map();
 for (const s of bible.scenes || []) {
   if (!s.id) { err('scenes', '有場景缺少 id'); continue; }
@@ -2914,6 +2913,65 @@ function gridOf(n, l) {
       : rows === 2 ? `共${zn(n)}格，上排${zn(cols)}格、下排${zn(last)}格` : `共${zn(n)}格，排成${zn(rows)}排、每排${zn(cols)}格，最後一排${zn(last)}格`;
   return { text, order: rows > 1 ? '由左到右、由上到下' : '由左到右' };
 }
+const CHARACTER_SHEET = {
+  zh: {
+    title: '一張橫幅整合型角色設定圖，所有視圖與細節用同一形態、同一套造型。上排的視圖橫跨整張圖寬，下排才放頭像、表情或狀態與局部特寫',
+    lighting: PHOTO ? '同一棚拍環境的寫實定妝與細節照片，純灰色背景，柔和均勻的光線' : '純淺灰背景，均勻柔光',
+    views: '四格全身圖，每格只有同一角色的一個角度，由左到右依序是正面、正側面、背面、四分之三側面，每個角度各一格',
+    align: '各視圖共用比例。在各格間的留白處畫兩條細灰水平線，貼齊全身圖的最高處（頭頂）和最低處（腳底）。非人形或局部用相同可見的部位對齊',
+    projection: PHOTO ? '長焦鏡頭平視拍攝、沒有透視變形' : '正交視角不帶透視',
+    pose: (person) => person ? '同一自然站姿，表情平靜' : '同一自然姿態或日常狀態',
+    scale: '旁邊留一個灰色的成年人剪影作為比例參考，與主體分開',
+    upper: (views) => `上排呈現${views}`,
+    portrait: '下排左側放一張大幅正面中性頭像，清楚呈現五官、髮型和辨識記號',
+    expressionRow: '下排中段的表情組使用同一臉部角度與均勻光線',
+    stateRow: '下排的局部與狀態組沿用同一主體的造型與辨識特徵',
+    details: '下排右側放兩到三格獨立特寫，呈現已設定的材質、圖案與配件，局部對應上排的位置與造型。有設定隨身道具時，留其中一格呈現該道具。把取自這套造型的少量無字色票放在最外側',
+    spacing: '各格留出可單獨裁切的空白，畫面乾淨且無文字、數字、標籤與浮水印',
+  },
+  en: {
+    title: 'one landscape integrated character reference sheet, showing the same form and outfit in every view and detail. The turnaround views span the entire width of the upper row. Portraits, expressions or states, and detail crops go in the lower row',
+    lighting: PHOTO ? 'Photorealistic costume and detail photos in the same studio, with a plain grey backdrop and soft even lighting' : 'Plain light grey background and soft even lighting',
+    views: 'exactly four evenly spaced full-body panels, one figure in each panel. From left to right show front, strict side profile, rear and three-quarter front, each angle shown once',
+    align: 'all views at the same scale. Draw two thin grey horizontal guides in the gaps. The upper guide sits at the topmost point of each full-body silhouette and the lower guide sits at the soles. For a non-human subject or partial figure align matching visible points',
+    projection: PHOTO ? 'shot at eye level with a long lens to avoid perspective distortion' : 'orthographic views without perspective distortion',
+    pose: (person) => person ? 'the same relaxed standing pose and neutral expression throughout' : 'the same natural resting pose or normal state throughout',
+    scale: 'a plain grey adult human silhouette at the side for scale, separate from the subject',
+    upper: (views) => `The upper row shows ${views}`,
+    portrait: 'A large neutral front-facing portrait at the lower left, clearly showing the facial features, hairstyle and identifying marks',
+    expressionRow: 'Use the same face angle and even lighting across the expression panels in the lower centre',
+    stateRow: 'The detail and state panels in the lower row keep the same form and identifying features',
+    details: 'Use two or three separate close-ups at the lower right for established materials, patterns and accessories, matching their design and placement in the upper views. Dedicate one of these panels to a personal prop when one is specified. Put a small set of unlabelled colour swatches sampled from this outfit at the edge',
+    spacing: 'Leave clear space around each panel so it can be cropped separately. Keep the image free of text, numbers, labels and watermarks',
+  },
+};
+
+function integratedCharacterSheet(c, v, l, group) {
+  const t = T[l];
+  const board = CHARACTER_SHEET[l];
+  const form = kindOfForm(c, v);
+  const person = PERSON_KINDS.has(form) && !group;
+  const ownViews = pick(v.sheet_views, l);
+  const views = group ? t.group(group, ownViews) : joinC([
+    ownViews || board.views, board.align, board.projection, ownViews ? '' : board.pose(person),
+    form === '異獸' ? board.scale : '',
+  ], l);
+  const expressions = group ? '' : pick(form === kindOf(c) ? c.expressions : undefined, l) || (person ? t.expr : '');
+  const grid = gridOf(exprCount(expressions, l), l);
+  return joinS([
+    board.title,
+    board.lighting,
+    board.upper(views),
+    person ? board.portrait : '',
+    expressions ? joinS([
+      person ? board.expressionRow : board.stateRow,
+      person ? t.faces(expressions, grid) : t.states(expressions, grid),
+    ], l) : '',
+    board.details,
+    board.spacing,
+  ], l);
+}
+
 // 每類資產圖的建議畫幅：設定圖與組圖要橫幅才放得下並排的幾個角度，道具與特效方形，機位背景圖跟影片一樣
 const AR = { sheet: '16:9', face: '3:2', set: '16:9', master: '16:9', prop: '1:1', fx: '1:1', plate: P.aspect || '16:9' };
 for (const { c, vs } of charList) {
@@ -2921,7 +2979,13 @@ for (const { c, vs } of charList) {
   const n = groupOf(c);
   vs.forEach((v, i) => {
     for (const l of langs) {
-      if (i > 0 && !pick(v.sheet, l) && !pick(v.look, l)) {
+      const customSheet = pick(v.sheet, l);
+      const ownLook = pick(v.look, l);
+      const form = kindOfForm(c, v);
+      const sheet = customSheet
+        ? (n ? T[l].group(n, customSheet) : T[l].sheet(customSheet, PERSON_KINDS.has(form) && !ownLook))
+        : integratedCharacterSheet(c, v, l, n);
+      if (i > 0 && !customSheet && !ownLook) {
         // 第二個以後的造型：從第一個造型的設定圖改，臉才不會變
         const change = joinC([pick(v.outfit, l), pick(v.state, l), pick(v.detail, l)], l);
         // 這個造型改了頭髮（一縷濕髮、剪短、綁起來）：底圖的髮型就不能「保持不變」
@@ -2930,21 +2994,19 @@ for (const { c, vs } of charList) {
         assets.push({
           id: v.id, kind: `設定圖（由 ${vs[0].id} 改）`, lang: l, ar: AR.sheet,
           assetKind: '設定圖', editSource: `${vs[0].id} 設定圖`,
-          ...assetPrompt(() => T[l].variantEdit(vs[0].id, change, keepHair, srcTok(l)) + T[l].stop.trim()),
-          focus: `臉與體型和 ${vs[0].id} 對得上，服裝與其他部位只改這個造型指定的地方`,
+          ...assetPrompt(() => joinS([T[l].variantEdit(vs[0].id, change, keepHair, srcTok(l)), sheet], l)),
+          focus: `臉與體型和 ${vs[0].id} 對得上，各視圖、局部與色票採同一套修改後的造型`,
         });
       } else {
         // 第一個造型，或有自己 look 的形態（原形和人形長得不一樣，不能從人形改）
         const who = joinC([lookOf(c, v, l), statureOf(c, v, l), pick(v.outfit, l), pick(v.state, l), pick(c.marks, l), charDetail(c, v, l), pick(v.detail, l)], l);
-        const fk = kindOfForm(c, v);
-        const pose = pick(v.sheet, l) || (fk === '異獸' ? T[l].poseScale : T[l].pose);
-        const sheet = n ? T[l].group(n, pick(v.sheet, l)) : T[l].sheet(pose, PERSON_KINDS.has(fk) && !pick(v.look, l));
         assets.push({
           id: v.id, kind: '設定圖', lang: l, ar: AR.sheet,
           prompt: joinS([who, sheet, pick(P.style_lock, l)], l),
           focus: n
             ? `正面有指定的 ${n} 人，各自的衣著與比例清楚，補拍視角的角色和正面對得上`
-            : '各視圖的外貌、辨識記號、造型與比例一致，按指定姿勢和尺度對齊',
+            : customSheet ? '各視圖的外貌、辨識記號、造型與比例一致，按指定姿勢和尺度對齊'
+              : '各視圖的外貌、辨識記號、造型與比例一致，基準線對齊。各局部與色票對得上這套造型，各格可獨立裁切',
         });
       }
     }
@@ -5520,8 +5582,7 @@ if (!workbenchLinkDir && !usesSharedSettings && scriptText == null && (profile =
       ...(hasVoice ? [voiceCell(c, vs)] : []),
     ];
   })), '');
-  // 色票：從外貌、服裝的描述挑出寫了顏色的句子，給人比對每一鏡。不畫進設定圖：
-  // 設定圖會掛成每一鏡的參考圖，圖上的色塊和標籤可能被畫進鏡頭，工具寫的色號也常是亂碼
+  // 文字色票從設定取材，方便核對母圖角落的無字色塊與逐鏡採用的顏色。
   const COLOR_RE = {
     zh: /黑|白|灰|銀|金(?!屬)|紅|橙|橘|黃(?!昏)|綠|青(?!年|春|少)|藍|紫|粉|棕|褐|咖啡|栗|米色|米白|杏|象牙|墨|赭|琥珀|香檳|駝色|卡其|奶油|玫瑰|珊瑚|薄荷|靛|胭脂|燕麥|焦糖|奶茶|摩卡|可可|沙色|古銅|銅色|芥末|橄欖|藕色|藕荷|亞麻色|蜜色|小麥色|鐵鏽|[深淺]色/,
     en: /\b(black|white|grey|gray|silver|gold(en)?|red|orange|yellow|green|teal|blue|navy|purple|violet|pink|brown|chestnut|auburn|blonde?|beige|ivory|cream|tan|crimson|scarlet|maroon|olive|charcoal|burgundy|khaki|copper|ginger|platinum|champagne|camel|coral|mint|indigo|lavender|mustard|rust|emerald|jade|amber|oatmeal|caramel|mocha|cocoa|taupe|sand|sandy|bronze|mahogany|wine|plum|magenta|turquoise|cyan|sage|slate|ecru|ochre|peach|salmon|mauve|lilac|cobalt|russet|tawny)\b/i,
@@ -5539,7 +5600,7 @@ if (!workbenchLinkDir && !usesSharedSettings && scriptText == null && (profile =
     return [`${v.id}${v.label ? `（${v.label}）` : ''}`, ...cells.map((x) => x.join('<br>') || '—')];
   }));
   if (swatchRows.some((r) => r.slice(1).some((x) => x !== '—'))) {
-    L.push('## 色票', '', '從外貌與服裝的描述挑出寫了顏色的句子。設定圖定稿後拿它比對每一鏡：髮色、膚色和服裝的顏色最容易一鏡一個樣。只給人看，不畫進設定圖（設定圖會掛成每一鏡的參考圖，圖上的色塊和標籤可能被畫進鏡頭）。「—」表示描述裡沒寫顏色，每次生成會不一樣，要固定就補進 look、detail 或 outfit。', '');
+    L.push('## 色票', '', '從外貌與服裝的描述挑出寫了顏色的句子，供定稿時核對角色母圖的無字色塊與各鏡的髮色、膚色及服裝顏色。逐鏡裁取角色單圖時把色塊與基準線留在母圖上。「—」表示描述裡沒寫顏色，需固定時補進 look、detail 或 outfit。', '');
     L.push(table(['造型', '髮色', '膚色', '服裝的顏色'], swatchRows), '');
   }
   L.push('## 場景', '');
@@ -5579,7 +5640,7 @@ if (!workbenchLinkDir && !usesSharedSettings && scriptText == null && (profile =
   if (HAS_VIDEO_NEG) {
     L.push('## 影片負面詞', '', '貼在影片工具的負面提示詞欄位，已經包含通用負面詞；首幀與尾幀用上面的通用負面詞。', '', ...langs.map((l) => code(joinC([pick(P.negative_global, l), pick(P.negative_video, l)], l))), '');
   }
-  L.push('## 資產提示詞', '', `按各鏡的清單使用定稿參考圖，後製特效設計圖供合成對照。每張圖旁的驗收重點供定稿時核對。標題後面是建議畫幅，在生成工具裡選：設定圖與組圖要橫幅才放得下幾個角度，道具與特效用方形。近景以內的鏡頭會另外掛角色的頭像，臉才撐得起特寫。${assets.some((a) => / 改）$/.test(a.kind)) ? '標題寫「由 X 改」的圖照這裡的順序做：等 X 定稿之後，拿 X 當底圖做圖像編輯（同一個空間換時段的場景定稿圖、第二個以後的造型），格局、臉和陳設才對得上。' : ''}`, '');
+  L.push('## 資產提示詞', '', `按各鏡的清單使用定稿參考圖，後製特效設計圖供合成對照。每張圖旁的驗收重點供定稿時核對。標題後面列出生成畫幅。角色整合型設定圖與組圖採橫幅，道具與特效用方形。用整合圖核對角度、表情與細節，逐鏡可裁出所需的單一視圖。近景以內的鏡頭可另掛獨立頭像。${assets.some((a) => / 改）$/.test(a.kind)) ? '標題寫「由 X 改」的圖照這裡的順序做，等 X 定稿後以它為底圖編輯。角色的臉與比例沿用，場景依底圖維持格局與固定陳設。' : ''}`, '');
   let last = '';
   for (const a of assets) {
     const h = `### ${a.id}　${a.kind}（畫幅 ${a.ar}）`;

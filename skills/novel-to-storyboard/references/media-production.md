@@ -15,6 +15,8 @@ node run_production.mjs storyboard/episodes/EP01/out/production/EP01.json next -
 
 ## 選素材、執行與續跑
 
+角色整合型設定圖以造型編號管理。定稿時核對所有角度、臉部、表情、細節和色票。逐鏡可以從母圖裁出可獨立閱讀的全身、背面或局部，特寫優先選獨立頭像。裁出的圖片可在影片的 `video_inputs.references` 以 `file` 掛上並寫明用途。掛整張母圖時，參考用途限於角色的外貌、衣著與比例，提示詞標明應忽略分格、色票、棚拍背景和站姿。
+
 1. 核對製作清單、實際檔案和已採用版本。角色定稿、道具狀態、同朝向背景、已生成的首尾幀與影片，都可用 `bind 任務ID 本機檔案` 登記。既有實圖可以省去該節點的上游生成。用 `status` 檢查綁定結果。檔案內容和任務配方會參與重用判定；每個版本請用獨立檔名。
 2. 讀取 `next`，按 `inputs` 的順序與用途傳入檔案，在 `task.prompts` 選模型適用的語言，保留畫幅、動作與聲音要求。依生成服務的欄位區分純參考、起始幀和結束幀。若要附加可選圖，從 `next.optionalReferences` 選已有實圖、服務支援的項目，每張在下步加一次 `--use-ref "候選任務ID"`。未選的候選圖可留空。
 3. `solid_frame` 依下表本機渲染。模型任務下單前執行 `start 任務ID signature`，簽章取自剛讀到的 `next`。圖片任務按回傳的 `imageRequest.prompt` 和 `imageRequest.attachments` 送件。改寫圖片提示詞或調整附件時，先用 `--image-request` 交回實際請求校驗。影片任務依原順序附上必需素材及回傳的 `adoptedReferences`。保存回傳的 `attemptId`，把它與本次請求和服務回報一起保存。素材內容和任務配方的變化仍依既有重用規則處理。

@@ -129,12 +129,12 @@ The same space as image 1 (the S01 scene master): use it as a reference image an
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-a 設定圖；2. C02-a 設定圖；3. C02 頭像；4. S01-A 機位背景圖；5. P01 道具圖
 - 成片 3.5 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；配上成片聲軌，保留完整音節、對應表演與必要停頓
 - 驗收重點：手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景和 S01-A 機位背景圖一致；運鏡的方向、取景與主體相對位置符合「緩慢推近」；尾幀與影片收尾符合「取景推近到她的臉與肩膀，栗色大波浪長髮的年輕女子下巴抬得更高，冷笑更明顯」；預留對口型的時段內，嘴部清楚可見、嘴唇閉合、頭部穩定；對齊成片字音再驗動作先後；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面
-- 提示詞版本：28334e（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：3fc0ba（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-近景，胸部以上入鏡，過肩鏡頭，中長焦鏡頭，約 85mm。二十五歲左右的女性（參照圖2）（臉部參照圖3），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，香檳色緞面露肩禮服，一對大顆的珍珠耳環，半側面朝畫面左，一邊嘴角上揚，眼睛沒有笑意，微微瞇起，站在畫面右側中景，下巴微抬，斜眼看著前景的女子，右手端著一只盛著半杯香檳的細長高腳杯（圖5）停在胸前，左手垂在身側。黑色及肩直髮的高瘦女子（參照圖1），白色羊毛西裝外套，裡面是黑色絲質上衣，背對鏡頭，畫面左側前景，只露出肩膀與後腦，虛焦，看著對面的女子，手不在畫面內。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖4）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+近景，胸部以上入鏡，過肩鏡頭，中長焦鏡頭，約 85mm。二十五歲左右的女性（參照圖2）（臉部參照圖3），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，香檳色緞面露肩禮服，一對大顆的珍珠耳環，半側面朝畫面左，一邊嘴角上揚，眼睛沒有笑意，微微瞇起，站在畫面右側中景，下巴微抬，斜眼看著前景的女子，右手端著一只盛著半杯香檳的細長高腳杯（圖5）停在胸前，左手垂在身側。黑色及肩直髮的高瘦女子（參照圖1），白色羊毛西裝外套，裡面是黑色絲質上衣，背對鏡頭，畫面左側前景，只露出肩膀與後腦，虛焦，看著對面的女子，手不在畫面內。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖4）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。圖2只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -162,7 +162,7 @@ The same space as image 1 (the S01 scene master): use it as a reference image an
 首幀圖像提示詞（English）
 
 ```text
-Medium close-up, framed from the chest up, over-the-shoulder shot, 85mm lens. A woman of about twenty-five (as in image 2) (face as in image 3), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, three-quarter view, facing frame left, one corner of her mouth lifted, eyes cold and slightly narrowed, standing in the right midground, chin slightly raised, eyeing the woman in the foreground sideways, right hand holding a tall flute half full of champagne (image 5) at chest height, left hand at her side. The tall slim woman with straight shoulder-length black hair (as in image 1), a white wool suit jacket over a black silk top, seen from behind, in the left foreground, only a shoulder and the back of the head visible, out of focus, facing the woman opposite, hands out of frame. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 4). Guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Medium close-up, framed from the chest up, over-the-shoulder shot, 85mm lens. A woman of about twenty-five (as in image 2) (face as in image 3), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, three-quarter view, facing frame left, one corner of her mouth lifted, eyes cold and slightly narrowed, standing in the right midground, chin slightly raised, eyeing the woman in the foreground sideways, right hand holding a tall flute half full of champagne (image 5) at chest height, left hand at her side. The tall slim woman with straight shoulder-length black hair (as in image 1), a white wool suit jacket over a black silk top, seen from behind, in the left foreground, only a shoulder and the back of the head visible, out of focus, facing the woman opposite, hands out of frame. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 4). Guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Use image 2 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
@@ -201,12 +201,12 @@ The lips of the young woman with long chestnut waves stay closed and still (lip 
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-a 設定圖；2. C02-a 設定圖；3. S01-A 機位背景圖；4. P01 道具圖
 - 成片 2.5 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-001 一致；首幀構圖符合「前景女子的背影佔畫面左側，對面的女子從頭到腳入鏡，在畫面右側中段」；尾幀與影片收尾符合「附近的幾個賓客轉頭看著她們，栗色大波浪長髮的年輕女子把重心換到了一隻腳上」；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面
-- 提示詞版本：79ee38（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：00faa1（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-全景，人物全身入鏡，過肩鏡頭，廣角鏡頭，約 24mm，前景女子的背影佔畫面左側，對面的女子從頭到腳入鏡，在畫面右側中段。二十五歲左右的女性（參照圖2），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，香檳色緞面露肩長禮服，銀色細帶高跟鞋，一對大顆的珍珠耳環，半側面朝畫面左，站在畫面右側中景，從頭到腳入鏡，攔在前景女子面前一步遠，盯著前景的女子，右手端著一只盛著半杯香檳的細長高腳杯（圖4）停在胸前，左手垂在身側，一邊嘴角上揚，眼睛微微瞇起。背對鏡頭的黑色及肩直髮的高瘦女子（顏色與質感參照圖1），只露出後腦與穿白色西裝外套的肩背，畫面左側前景，略虛。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖3）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+全景，人物全身入鏡，過肩鏡頭，廣角鏡頭，約 24mm，前景女子的背影佔畫面左側，對面的女子從頭到腳入鏡，在畫面右側中段。二十五歲左右的女性（參照圖2），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，香檳色緞面露肩長禮服，銀色細帶高跟鞋，一對大顆的珍珠耳環，半側面朝畫面左，站在畫面右側中景，從頭到腳入鏡，攔在前景女子面前一步遠，盯著前景的女子，右手端著一只盛著半杯香檳的細長高腳杯（圖4）停在胸前，左手垂在身側，一邊嘴角上揚，眼睛微微瞇起。背對鏡頭的黑色及肩直髮的高瘦女子（顏色與質感參照圖1），只露出後腦與穿白色西裝外套的肩背，畫面左側前景，略虛。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖3）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。圖2只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -236,7 +236,7 @@ The lips of the young woman with long chestnut waves stay closed and still (lip 
 首幀圖像提示詞（English）
 
 ```text
-Full shot, full body in frame, over-the-shoulder shot, wide-angle 24mm lens, the foreground woman's back takes up the left side of the frame, the other woman head to toe in the right middle of the frame. A woman of about twenty-five (as in image 2), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, a champagne satin off-the-shoulder evening gown, thin-strapped silver heels, a pair of large pearl earrings, three-quarter view, facing frame left, standing in the right midground, head to toe in frame, blocking the way a step in front of the foreground woman, staring at the woman in the foreground, right hand holding a tall flute half full of champagne (image 4) at chest height, left hand at her side, one corner of her mouth lifted, eyes slightly narrowed. The tall slim woman (colours and textures as in image 1) with straight shoulder-length black hair, seen from behind, only the back of her head and the shoulders of her white suit jacket visible, in the left foreground, slightly soft. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 3). Guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Full shot, full body in frame, over-the-shoulder shot, wide-angle 24mm lens, the foreground woman's back takes up the left side of the frame, the other woman head to toe in the right middle of the frame. A woman of about twenty-five (as in image 2), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, a champagne satin off-the-shoulder evening gown, thin-strapped silver heels, a pair of large pearl earrings, three-quarter view, facing frame left, standing in the right midground, head to toe in frame, blocking the way a step in front of the foreground woman, staring at the woman in the foreground, right hand holding a tall flute half full of champagne (image 4) at chest height, left hand at her side, one corner of her mouth lifted, eyes slightly narrowed. The tall slim woman (colours and textures as in image 1) with straight shoulder-length black hair, seen from behind, only the back of her head and the shoulders of her white suit jacket visible, in the left foreground, slightly soft. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 3). Guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Use image 2 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
@@ -273,12 +273,12 @@ Apart from the changes described, faces, outfits and the background stay as in t
 - 動作：黑色及肩直髮的高瘦女子沒有說話，慢慢眨了一下眼，呼吸平穩<br>the tall slim woman with straight shoulder-length black hair says nothing and blinks slowly, her breathing even
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C02-a 設定圖；2. C01-a 設定圖；3. C01 頭像；4. S01-B 機位背景圖
 - 驗收重點：人物在畫面的左右位置和分鏡一致（軸線）；背景和 S01-B 機位背景圖一致
-- 提示詞版本：90feec（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：ef25d0（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-近景，胸部以上入鏡，過肩鏡頭，中長焦鏡頭，約 85mm。二十八歲左右的女性（參照圖2）（臉部參照圖3），鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，身形高瘦，白色羊毛西裝外套，裡面是黑色絲質上衣，右眉尾有一顆小痣，半側面朝畫面右，眼神不閃躲，嘴唇自然閉合，下顎放鬆，站在畫面左側中景，平靜地看著前景的女子，手不在畫面內。栗色大波浪長髮的年輕女子（參照圖1），香檳色緞面露肩禮服，背對鏡頭，畫面右側前景，只露出栗色長髮與裸露的肩膀，虛焦，看著對面的女子，手不在畫面內。敞開的雙開木門，門外是深紅地毯的走廊，背景虛化（背景參照圖4）。吊燈的暖黃光從上方照下，門外的走廊偏暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+近景，胸部以上入鏡，過肩鏡頭，中長焦鏡頭，約 85mm。二十八歲左右的女性（參照圖2）（臉部參照圖3），鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，身形高瘦，白色羊毛西裝外套，裡面是黑色絲質上衣，右眉尾有一顆小痣，半側面朝畫面右，眼神不閃躲，嘴唇自然閉合，下顎放鬆，站在畫面左側中景，平靜地看著前景的女子，手不在畫面內。栗色大波浪長髮的年輕女子（參照圖1），香檳色緞面露肩禮服，背對鏡頭，畫面右側前景，只露出栗色長髮與裸露的肩膀，虛焦，看著對面的女子，手不在畫面內。敞開的雙開木門，門外是深紅地毯的走廊，背景虛化（背景參照圖4）。吊燈的暖黃光從上方照下，門外的走廊偏暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。圖2只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 影片提示詞（中文）
@@ -299,7 +299,7 @@ Apart from the changes described, faces, outfits and the background stay as in t
 首幀圖像提示詞（English）
 
 ```text
-Medium close-up, framed from the chest up, over-the-shoulder shot, 85mm lens. A woman of about twenty-eight (as in image 2) (face as in image 3), oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, tall slim build, a white wool suit jacket over a black silk top, a small mole at the tail of her right eyebrow, three-quarter view, facing frame right, eyes steady, lips closed, jaw relaxed, standing in the left midground, looking calmly at the woman in the foreground, hands out of frame. The young woman with long chestnut waves (as in image 1), a champagne satin off-the-shoulder gown, seen from behind, in the right foreground, only chestnut hair and a bare shoulder visible, out of focus, facing the woman opposite, hands out of frame. The open double wooden doors and the deep red carpeted corridor beyond, softly out of focus (background as in image 4). Warm chandelier light from above, the corridor beyond the doors darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Medium close-up, framed from the chest up, over-the-shoulder shot, 85mm lens. A woman of about twenty-eight (as in image 2) (face as in image 3), oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, tall slim build, a white wool suit jacket over a black silk top, a small mole at the tail of her right eyebrow, three-quarter view, facing frame right, eyes steady, lips closed, jaw relaxed, standing in the left midground, looking calmly at the woman in the foreground, hands out of frame. The young woman with long chestnut waves (as in image 1), a champagne satin off-the-shoulder gown, seen from behind, in the right foreground, only chestnut hair and a bare shoulder visible, out of focus, facing the woman opposite, hands out of frame. The open double wooden doors and the deep red carpeted corridor beyond, softly out of focus (background as in image 4). Warm chandelier light from above, the corridor beyond the doors darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Use image 2 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 影片提示詞（English）
@@ -332,12 +332,12 @@ Apart from the changes described, faces, outfits and the background stay as in t
 - 尾幀參考圖（拿首幀圖做圖像編輯時依這個順序上傳）：1. 這一鏡的首幀圖；2. P01 道具圖・空
 - 成片 2.5 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-002 一致；尾幀與影片收尾符合「栗色大波浪長髮的年輕女子右肘貼著身側，右手的一只空了的細長高腳杯直立在胸前。左前景的白西裝肩背已穩住，肩線上仍是乾燥的白布，最後幾滴酒珠正從肩側落下」；整段都是慢動作，沒有忽快忽慢；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；風險項見備註，不行就照備案換拍法
-- 提示詞版本：0fcca7（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：49d2d7（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-中景，腰部以上入鏡，過肩鏡頭，標準鏡頭，約 50mm。二十五歲左右的女性（參照圖2），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，香檳色緞面露肩禮服，一對大顆的珍珠耳環，半側面朝畫面左，咬著下唇，眼神發狠，站在畫面右側中景，上半身微微前傾，盯著前景女子的胸前，右手握著一只盛著半杯香檳的細長高腳杯（圖4），手腕正要往前甩。黑色及肩直髮的高瘦女子（參照圖1），白色羊毛西裝外套，裡面是黑色絲質上衣，背對鏡頭，畫面左側前景，只露出肩膀與後腦，虛焦，看著對面的人，手不在畫面內。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖3）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+中景，腰部以上入鏡，過肩鏡頭，標準鏡頭，約 50mm。二十五歲左右的女性（參照圖2），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，香檳色緞面露肩禮服，一對大顆的珍珠耳環，半側面朝畫面左，咬著下唇，眼神發狠，站在畫面右側中景，上半身微微前傾，盯著前景女子的胸前，右手握著一只盛著半杯香檳的細長高腳杯（圖4），手腕正要往前甩。黑色及肩直髮的高瘦女子（參照圖1），白色羊毛西裝外套，裡面是黑色絲質上衣，背對鏡頭，畫面左側前景，只露出肩膀與後腦，虛焦，看著對面的人，手不在畫面內。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖3）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。圖2只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -369,7 +369,7 @@ Apart from the changes described, faces, outfits and the background stay as in t
 首幀圖像提示詞（English）
 
 ```text
-Medium shot, framed from the waist up, over-the-shoulder shot, standard 50mm lens. A woman of about twenty-five (as in image 2), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, three-quarter view, facing frame left, biting her lower lip, eyes hard, standing in the right midground, leaning slightly forward, staring at the chest of the woman in the foreground, right hand gripping a tall flute half full of champagne (image 4), wrist about to flick forward. The tall slim woman with straight shoulder-length black hair (as in image 1), a white wool suit jacket over a black silk top, seen from behind, in the left foreground, only her shoulder and the back of her head visible, out of focus, looking at the person opposite, hands out of frame. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 3). Guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Medium shot, framed from the waist up, over-the-shoulder shot, standard 50mm lens. A woman of about twenty-five (as in image 2), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, three-quarter view, facing frame left, biting her lower lip, eyes hard, standing in the right midground, leaning slightly forward, staring at the chest of the woman in the foreground, right hand gripping a tall flute half full of champagne (image 4), wrist about to flick forward. The tall slim woman with straight shoulder-length black hair (as in image 1), a white wool suit jacket over a black silk top, seen from behind, in the left foreground, only her shoulder and the back of her head visible, out of focus, looking at the person opposite, hands out of frame. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 3). Guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Use image 2 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
@@ -410,12 +410,12 @@ Apart from the changes described, faces, outfits and the background stay as in t
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-b 設定圖
 - 成片 1.5 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：首幀構圖符合「直幅微距，翻領尖在上三分之一，下半幅留給同側前襟的一掌寬白布」；尾幀與影片收尾符合「翻領尖的酒珠已落下，在下半幅的白布接出一小片淡金色濕痕，仍可看見濕痕的下緣」
-- 提示詞版本：6dfb85（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：4fab59（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-白色羊毛外套的右翻領尖及正下方的一小片前襟（顏色與質感參照圖1），翻領尖布色加深，布邊掛著淡金酒珠，佔滿畫面中央。焦外是同一件白羊毛外套的布面。暖黃的光從上方斜照在翻領上，濕透的布料泛著細碎的反光，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。特寫，細節鏡頭，微距鏡頭，直幅微距，翻領尖在上三分之一，下半幅留給同側前襟的一掌寬白布。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+白色羊毛外套的右翻領尖及正下方的一小片前襟（顏色與質感參照圖1），翻領尖布色加深，布邊掛著淡金酒珠，佔滿畫面中央。焦外是同一件白羊毛外套的布面。暖黃的光從上方斜照在翻領上，濕透的布料泛著細碎的反光，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。特寫，細節鏡頭，微距鏡頭，直幅微距，翻領尖在上三分之一，下半幅留給同側前襟的一掌寬白布。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -441,7 +441,7 @@ Apart from the changes described, faces, outfits and the background stay as in t
 首幀圖像提示詞（English）
 
 ```text
-The tip of the right lapel (colours and textures as in image 1) on a white wool jacket and a small patch of the jacket front directly beneath it; the wool at the tip is darker, with a pale gold drop hanging from its edge, filling the centre of the frame. Softly blurred white wool from the same jacket. Warm light falling at an angle from above onto the lapel, the soaked fabric catching small glints, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Close-up, detail shot, macro lens, vertical macro composition, the lapel tip in the upper third and a palm-width patch of the jacket front filling the lower half. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+The tip of the right lapel (colours and textures as in image 1) on a white wool jacket and a small patch of the jacket front directly beneath it; the wool at the tip is darker, with a pale gold drop hanging from its edge, filling the centre of the frame. Softly blurred white wool from the same jacket. Warm light falling at an angle from above onto the lapel, the soaked fabric catching small glints, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Close-up, detail shot, macro lens, vertical macro composition, the lapel tip in the upper third and a palm-width patch of the jacket front filling the lower half. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
@@ -475,12 +475,12 @@ Apart from the changes described, the visible body parts, clothing and everythin
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-b 設定圖；2. C01 頭像；3. S01-B 機位背景圖
 - 成片 2.5 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：背景與光線和 EP01-003 一致；尾幀與影片收尾符合「黑色及肩直髮的高瘦女子的下巴稍抬，雙眼直視畫外右側，眉頭平展」
-- 提示詞版本：ac460c（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：e22cef（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-二十八歲左右的女性（參照圖1）（臉部參照圖2），鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，身形高瘦，白色羊毛西裝外套，裡面是黑色絲質上衣，淡金色酒漬只在右翻領與正下方的前襟，白色羊毛在濕邊處顏色較深，右眉尾有一顆小痣，半側面朝畫面右，眉頭沒有動，嘴唇抿平，站在畫面中央偏左，低頭看著胸前的濕痕，手不在畫面內。敞開的雙開木門，門外是深紅地毯的走廊，背景虛化（背景參照圖3）。吊燈的暖黃光從上方照下，門外的走廊偏暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。近景，胸部以上入鏡，中長焦鏡頭，約 85mm。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+二十八歲左右的女性（參照圖1）（臉部參照圖2），鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，身形高瘦，白色羊毛西裝外套，裡面是黑色絲質上衣，淡金色酒漬只在右翻領與正下方的前襟，白色羊毛在濕邊處顏色較深，右眉尾有一顆小痣，半側面朝畫面右，眉頭沒有動，嘴唇抿平，站在畫面中央偏左，低頭看著胸前的濕痕，手不在畫面內。敞開的雙開木門，門外是深紅地毯的走廊，背景虛化（背景參照圖3）。吊燈的暖黃光從上方照下，門外的走廊偏暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。近景，胸部以上入鏡，中長焦鏡頭，約 85mm。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -506,7 +506,7 @@ Apart from the changes described, the visible body parts, clothing and everythin
 首幀圖像提示詞（English）
 
 ```text
-A woman of about twenty-eight (as in image 1) (face as in image 2), oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, tall slim build, a white wool suit jacket over a black silk top, a faint gold champagne stain confined to the right lapel and the jacket front immediately below it, the white wool darker at the wet edge, a small mole at the tail of her right eyebrow, three-quarter view, facing frame right, brows unmoved, mouth set in a flat line, standing just left of centre, looking down at the wet patch on her chest, hands out of frame. The open double wooden doors and the deep red carpeted corridor beyond, softly out of focus (background as in image 3). Warm chandelier light from above, the corridor beyond the doors darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Medium close-up, framed from the chest up, 85mm lens. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+A woman of about twenty-eight (as in image 1) (face as in image 2), oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, tall slim build, a white wool suit jacket over a black silk top, a faint gold champagne stain confined to the right lapel and the jacket front immediately below it, the white wool darker at the wet edge, a small mole at the tail of her right eyebrow, three-quarter view, facing frame right, brows unmoved, mouth set in a flat line, standing just left of centre, looking down at the wet patch on her chest, hands out of frame. The open double wooden doors and the deep red carpeted corridor beyond, softly out of focus (background as in image 3). Warm chandelier light from above, the corridor beyond the doors darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Medium close-up, framed from the chest up, 85mm lens. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
@@ -548,12 +548,12 @@ Apart from the changes described, faces, outfits and the background stay as in t
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-b 設定圖；2. C02-a 設定圖；3. C03-a 設定圖；4. S01-A 機位背景圖；5. P01 道具圖・空
 - 成片 3 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；配上成片聲軌，保留完整音節、對應表演與必要停頓
 - 驗收重點：人數正確，兩人的髮色與服裝沒有互串；手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-004 一致；尾幀與影片收尾符合「戴細框眼鏡的灰髮中年男子站在畫面中央偏右，面對左前景的女子，雙手已交疊在腰前。栗色大波浪長髮的年輕女子在他右後方，臉與胸前的空杯露在他的輪廓之外」；預留對口型的時段內，嘴部清楚可見、嘴唇閉合、頭部穩定；對齊成片字音再驗動作先後；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；後製完成後核對「用臨時配音量「經理，把她趕出去」的長度。從第一字到「去」嘴部全程可見，經理才從她身旁通過。若兩秒不足，延長前段並重算本鏡時長，保留站定交手的尾格」
-- 提示詞版本：611e44（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：5b5ce1（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-二十五歲左右的女性（參照圖2），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，身高約一百六十二公分，香檳色緞面露肩禮服，一對大顆的珍珠耳環，半側面朝畫面左，下巴揚起，嘴角帶著得意的笑，站在畫面中央偏右的中景，臉朝前景的女子，斜眼看著鏡頭這一側的女子，右手拿著一只空了的細長高腳杯（圖5）停在胸前，左肘貼腰，左手腕微抬停住。五十歲左右的男性（參照圖3），國字臉，灰白短髮梳得整齊，細框眼鏡，身形微胖，身高約一百七十五公分，深灰色西裝外套與背心，白襯衫，深藍色領帶，正面朝向鏡頭，眉頭微皺，嘴唇抿緊，在畫面右後方的宴會廳走道上，一腳在前，上身微微前傾，略虛，看向門口，一手在身側略前，另一手略後。黑色及肩直髮的高瘦女子（參照圖1），白色羊毛西裝外套，裡面是黑色絲質上衣，背對鏡頭，畫面左側前景，只露出肩膀與後腦，虛焦，看著對面的人，手不在畫面內。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖4）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。中景，腰部以上入鏡，標準鏡頭，約 50mm。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+二十五歲左右的女性（參照圖2），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，身高約一百六十二公分，香檳色緞面露肩禮服，一對大顆的珍珠耳環，半側面朝畫面左，下巴揚起，嘴角帶著得意的笑，站在畫面中央偏右的中景，臉朝前景的女子，斜眼看著鏡頭這一側的女子，右手拿著一只空了的細長高腳杯（圖5）停在胸前，左肘貼腰，左手腕微抬停住。五十歲左右的男性（參照圖3），國字臉，灰白短髮梳得整齊，細框眼鏡，身形微胖，身高約一百七十五公分，深灰色西裝外套與背心，白襯衫，深藍色領帶，正面朝向鏡頭，眉頭微皺，嘴唇抿緊，在畫面右後方的宴會廳走道上，一腳在前，上身微微前傾，略虛，看向門口，一手在身側略前，另一手略後。黑色及肩直髮的高瘦女子（參照圖1），白色羊毛西裝外套，裡面是黑色絲質上衣，背對鏡頭，畫面左側前景，只露出肩膀與後腦，虛焦，看著對面的人，手不在畫面內。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖4）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。中景，腰部以上入鏡，標準鏡頭，約 50mm。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。圖2只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。圖3只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -585,7 +585,7 @@ Apart from the changes described, faces, outfits and the background stay as in t
 首幀圖像提示詞（English）
 
 ```text
-A woman of about twenty-five (as in image 2), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, about 162 cm tall, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, three-quarter view, facing frame left, chin up, a smug smile at the corner of her mouth, standing in the midground just right of centre, facing the woman by the camera, looking sidelong at the woman on the camera side, right hand holding an empty tall champagne flute (image 5) at chest height, left elbow against her waist, left wrist slightly raised and still. A man of about fifty (as in image 3), square face, neatly combed short grey hair, thin-framed glasses, slightly heavy build, about 175 cm tall, a dark grey suit jacket and waistcoat, white shirt, navy tie, facing the camera, brows slightly drawn, lips pressed together, in the aisle deep in the right background, one foot forward and torso pitched slightly ahead, softly out of focus, looking toward the doorway, one hand a little ahead of his body and the other slightly behind. The tall slim woman with straight shoulder-length black hair (as in image 1), a white wool suit jacket over a black silk top, seen from behind, in the left foreground, only her shoulder and the back of her head visible, out of focus, looking at the person opposite, hands out of frame. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 4). Guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Medium shot, framed from the waist up, standard 50mm lens. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+A woman of about twenty-five (as in image 2), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, about 162 cm tall, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, three-quarter view, facing frame left, chin up, a smug smile at the corner of her mouth, standing in the midground just right of centre, facing the woman by the camera, looking sidelong at the woman on the camera side, right hand holding an empty tall champagne flute (image 5) at chest height, left elbow against her waist, left wrist slightly raised and still. A man of about fifty (as in image 3), square face, neatly combed short grey hair, thin-framed glasses, slightly heavy build, about 175 cm tall, a dark grey suit jacket and waistcoat, white shirt, navy tie, facing the camera, brows slightly drawn, lips pressed together, in the aisle deep in the right background, one foot forward and torso pitched slightly ahead, softly out of focus, looking toward the doorway, one hand a little ahead of his body and the other slightly behind. The tall slim woman with straight shoulder-length black hair (as in image 1), a white wool suit jacket over a black silk top, seen from behind, in the left foreground, only her shoulder and the back of her head visible, out of focus, looking at the person opposite, hands out of frame. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 4). Guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Medium shot, framed from the waist up, standard 50mm lens. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Use image 2 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Use image 3 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
@@ -635,12 +635,12 @@ The lips of the young woman with long chestnut waves stay closed and still (lip 
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-b 設定圖；2. C03-a 設定圖；3. C02-a 設定圖；4. S01-A 機位背景圖；5. P01 道具圖・空
 - 成片 3 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；配上成片聲軌，保留完整音節、對應表演與必要停頓
 - 驗收重點：手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-007 一致；首幀構圖符合「左前景白西裝的肩背止於畫框左緣。男子在中央偏右，從頭到腰都在畫內，嘴部清楚。他右後方的女子與胸前杯緣各自可辨」；尾幀與影片收尾符合「戴細框眼鏡的灰髮中年男子已彎腰，朝著左前景白西裝的肩背。他右後方的栗髮女子仍站直，右手的空杯停在胸前，杯緣露在他肩線外」；預留對口型的時段內，嘴部清楚可見、嘴唇閉合、頭部穩定；對齊成片字音再驗動作先後；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；後製完成後核對「先用臨時配音核對「沈董，您到了」能否完整放進直身的兩秒，較長就延長直身停留。正式對口型時逐格核對整段台詞都看得清嘴部，最後一個字音收完才開始鞠躬」
-- 提示詞版本：732140（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：597cd4（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-中景，腰部以上入鏡，過肩鏡頭，標準鏡頭，約 50mm，左前景白西裝的肩背止於畫框左緣。男子在中央偏右，從頭到腰都在畫內，嘴部清楚。他右後方的女子與胸前杯緣各自可辨。五十歲左右的男性（參照圖2），國字臉，灰白短髮梳得整齊，細框眼鏡，身形微胖，深灰色西裝外套與背心，白襯衫，深藍色領帶，半側面朝畫面左，眼神放低，嘴角帶著客氣的淺笑，嘴唇閉著，站在畫面中央偏右，站直，臉朝前景的女子，看著前景的女子，雙手交疊在身前。黑色及肩直髮的高瘦女子（參照圖1），白色羊毛西裝外套，裡面是黑色絲質上衣，背對鏡頭，畫面左側前景，只露出肩膀與後腦，虛焦，看著對面的人，手不在畫面內。畫面右側背景、比中年男子遠的栗色大波浪長髮的年輕女子（顏色與質感參照圖3），虛焦，右手把一只空了的細長高腳杯（圖5）舉在胸前。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖4）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+中景，腰部以上入鏡，過肩鏡頭，標準鏡頭，約 50mm，左前景白西裝的肩背止於畫框左緣。男子在中央偏右，從頭到腰都在畫內，嘴部清楚。他右後方的女子與胸前杯緣各自可辨。五十歲左右的男性（參照圖2），國字臉，灰白短髮梳得整齊，細框眼鏡，身形微胖，深灰色西裝外套與背心，白襯衫，深藍色領帶，半側面朝畫面左，眼神放低，嘴角帶著客氣的淺笑，嘴唇閉著，站在畫面中央偏右，站直，臉朝前景的女子，看著前景的女子，雙手交疊在身前。黑色及肩直髮的高瘦女子（參照圖1），白色羊毛西裝外套，裡面是黑色絲質上衣，背對鏡頭，畫面左側前景，只露出肩膀與後腦，虛焦，看著對面的人，手不在畫面內。畫面右側背景、比中年男子遠的栗色大波浪長髮的年輕女子（顏色與質感參照圖3），虛焦，右手把一只空了的細長高腳杯（圖5）舉在胸前。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖4）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。圖2只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。圖3只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -672,7 +672,7 @@ The lips of the young woman with long chestnut waves stay closed and still (lip 
 首幀圖像提示詞（English）
 
 ```text
-Medium shot, framed from the waist up, over-the-shoulder shot, standard 50mm lens, The white jacket shoulder stays at the left foreground edge. The man is framed from head to waist just right of centre, his mouth in clear view. Behind him on screen right, the woman's face and the rim of the flute at her chest are both visible. A man of about fifty (as in image 2), square face, neatly combed short grey hair, thin-framed glasses, slightly heavy build, a dark grey suit jacket and waistcoat, white shirt, navy tie, three-quarter view, facing frame left, eyes lowered politely, a slight courteous smile, lips closed, standing upright just right of centre, facing the woman in the foreground, looking at the woman in the foreground, hands clasped in front of him. The tall slim woman with straight shoulder-length black hair (as in image 1), a white wool suit jacket over a black silk top, seen from behind, in the left foreground, only her shoulder and the back of her head visible, out of focus, looking at the person opposite, hands out of frame. The young woman (colours and textures as in image 3) with long chestnut waves in the right background, further back than the man, out of focus, holding an empty tall champagne flute (image 5) at her chest in her right hand. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 4). Guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Medium shot, framed from the waist up, over-the-shoulder shot, standard 50mm lens, The white jacket shoulder stays at the left foreground edge. The man is framed from head to waist just right of centre, his mouth in clear view. Behind him on screen right, the woman's face and the rim of the flute at her chest are both visible. A man of about fifty (as in image 2), square face, neatly combed short grey hair, thin-framed glasses, slightly heavy build, a dark grey suit jacket and waistcoat, white shirt, navy tie, three-quarter view, facing frame left, eyes lowered politely, a slight courteous smile, lips closed, standing upright just right of centre, facing the woman in the foreground, looking at the woman in the foreground, hands clasped in front of him. The tall slim woman with straight shoulder-length black hair (as in image 1), a white wool suit jacket over a black silk top, seen from behind, in the left foreground, only her shoulder and the back of her head visible, out of focus, looking at the person opposite, hands out of frame. The young woman (colours and textures as in image 3) with long chestnut waves in the right background, further back than the man, out of focus, holding an empty tall champagne flute (image 5) at her chest in her right hand. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 4). Guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Use image 2 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Use image 3 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
@@ -716,12 +716,12 @@ The lips of the grey-haired middle-aged man in thin-framed glasses stay closed a
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-b 設定圖；2. C01 頭像；3. S01-B 機位背景圖
 - 成片 4 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-006 一致；首幀構圖符合「胸上取景，臉在左側偏上，右翻領及其下方的淡金濕痕在下緣內，畫面右側留出一片失焦的暗色走廊」；尾幀與影片收尾符合「黑色及肩直髮的高瘦女子下巴微抬，視線定在畫外右側拿空杯的栗髮女子身上」；後製完成後核對「最後一秒定格，右側加人物字卡「沈知意｜沈董」，配一聲重音效」
-- 提示詞版本：fda82f（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：fa4044（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-二十八歲左右的女性（參照圖1）（臉部參照圖2），鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，身形高瘦，白色羊毛西裝外套，裡面是黑色絲質上衣，淡金色酒漬只在右翻領與正下方的前襟，白色羊毛在濕邊處顏色較深，右眉尾有一顆小痣，半側面朝畫面右，嘴角微微上揚，沒有笑出來，眼神很穩，臉在畫面左側偏上，目光落在畫外右側、正彎腰的男子身上，手不在畫面內。敞開木門的深棕色門框與暗處的走廊化作柔焦色塊（背景參照圖3）。吊燈的暖黃光從上方照下，門外的走廊偏暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。近景，胸部以上入鏡，中長焦鏡頭，約 85mm，胸上取景，臉在左側偏上，右翻領及其下方的淡金濕痕在下緣內，畫面右側留出一片失焦的暗色走廊。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+二十八歲左右的女性（參照圖1）（臉部參照圖2），鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，身形高瘦，白色羊毛西裝外套，裡面是黑色絲質上衣，淡金色酒漬只在右翻領與正下方的前襟，白色羊毛在濕邊處顏色較深，右眉尾有一顆小痣，半側面朝畫面右，嘴角微微上揚，沒有笑出來，眼神很穩，臉在畫面左側偏上，目光落在畫外右側、正彎腰的男子身上，手不在畫面內。敞開木門的深棕色門框與暗處的走廊化作柔焦色塊（背景參照圖3）。吊燈的暖黃光從上方照下，門外的走廊偏暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。近景，胸部以上入鏡，中長焦鏡頭，約 85mm，胸上取景，臉在左側偏上，右翻領及其下方的淡金濕痕在下緣內，畫面右側留出一片失焦的暗色走廊。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -749,7 +749,7 @@ The lips of the grey-haired middle-aged man in thin-framed glasses stay closed a
 首幀圖像提示詞（English）
 
 ```text
-A woman of about twenty-eight (as in image 1) (face as in image 2), oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, tall slim build, a white wool suit jacket over a black silk top, a faint gold champagne stain confined to the right lapel and the jacket front immediately below it, the white wool darker at the wet edge, a small mole at the tail of her right eyebrow, three-quarter view, facing frame right, the corner of her mouth lifting slightly without a smile, gaze steady, her face high on the left, looking just offscreen right toward the man who is bowing, hands out of frame. The dark brown frame of the open door and the dim corridor beyond it dissolve into soft shapes (background as in image 3). Warm chandelier light from above, the corridor beyond the doors darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Medium close-up, framed from the chest up, 85mm lens, framed from the chest up, her face high on the left and the right lapel and pale gold patch just below it inside the lower edge, with soft dark corridor space on the right. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+A woman of about twenty-eight (as in image 1) (face as in image 2), oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, tall slim build, a white wool suit jacket over a black silk top, a faint gold champagne stain confined to the right lapel and the jacket front immediately below it, the white wool darker at the wet edge, a small mole at the tail of her right eyebrow, three-quarter view, facing frame right, the corner of her mouth lifting slightly without a smile, gaze steady, her face high on the left, looking just offscreen right toward the man who is bowing, hands out of frame. The dark brown frame of the open door and the dim corridor beyond it dissolve into soft shapes (background as in image 3). Warm chandelier light from above, the corridor beyond the doors darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Medium close-up, framed from the chest up, 85mm lens, framed from the chest up, her face high on the left and the right lapel and pale gold patch just below it inside the lower edge, with soft dark corridor space on the right. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）
@@ -791,12 +791,12 @@ Apart from the changes described, faces, outfits and the background stay as in t
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C02-a 設定圖；2. C02 頭像；3. S01-A 機位背景圖；4. P01 道具圖・空
 - 成片 3 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；按成片秒數回看關鍵動作與聲音節拍
 - 驗收重點：手指數量，手上拿的東西沒有變形；背景與光線和 EP01-008 一致；首幀構圖符合「臉在上半幅，下緣到胸下，嘴角、透明的空杯腹與右手扣住杯柄的指節都在畫內」；尾幀與影片收尾符合「栗色大波浪長髮的年輕女子嘴角向下，嘴唇微張。她的右手指節停在胸前的杯柄上，透明的空杯腹與嘴角仍同框，身後的賓客望著她」；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面
-- 提示詞版本：6b08a7（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
+- 提示詞版本：f405b4（生成時記進 CSV 的「生成用提示詞版本」；提示詞改過，這個號碼就會變）
 
 首幀圖像提示詞（中文）
 
 ```text
-二十五歲左右的女性（參照圖1）（臉部參照圖2），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，香檳色緞面露肩禮服，一對大顆的珍珠耳環，半側面朝畫面左，臉上的笑僵住，嘴唇微張，站在畫面中央偏右，越過經理，對上畫外左側沈知意的眼睛，右手舉著一只空了的細長高腳杯（圖4）停在半空。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖3）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。近景，胸部以上入鏡，中長焦鏡頭，約 85mm，臉在上半幅，下緣到胸下，嘴角、透明的空杯腹與右手扣住杯柄的指節都在畫內。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+二十五歲左右的女性（參照圖1）（臉部參照圖2），尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，身形纖細，香檳色緞面露肩禮服，一對大顆的珍珠耳環，半側面朝畫面左，臉上的笑僵住，嘴唇微張，站在畫面中央偏右，越過經理，對上畫外左側沈知意的眼睛，右手舉著一只空了的細長高腳杯（圖4）停在半空。挑高的宴會廳，水晶吊燈與鋪白色桌布的圓桌，背景虛化（背景參照圖3）。背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化。水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗，晚上，室內，吊燈照亮的白布帶一點奶油色，暗部偏深棕。近景，胸部以上入鏡，中長焦鏡頭，約 85mm，臉在上半幅，下緣到胸下，嘴角、透明的空杯腹與右手扣住杯柄的指節都在畫內。圖1只用於該造型的外貌、比例與衣著，不沿用設定圖的分格、比例線、色票、背景與站姿。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（中文）
@@ -824,7 +824,7 @@ Apart from the changes described, faces, outfits and the background stay as in t
 首幀圖像提示詞（English）
 
 ```text
-A woman of about twenty-five (as in image 1) (face as in image 2), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, three-quarter view, facing frame left, her smile frozen, lips parted, standing just right of centre, looking past the manager to meet Shen Zhiyi’s eyes offscreen left, right hand holding an empty tall champagne flute (image 4) frozen in mid-air. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 3). Guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Medium close-up, framed from the chest up, 85mm lens, her face in the upper half, the frame ending below her chest so that her mouth, the clear empty bowl and her right fingers around the stem are all visible. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+A woman of about twenty-five (as in image 1) (face as in image 2), pointed chin, long chestnut waves falling down her back, thick brows, upswept eyes, slender build, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, three-quarter view, facing frame left, her smile frozen, lips parted, standing just right of centre, looking past the manager to meet Shen Zhiyi’s eyes offscreen left, right hand holding an empty tall champagne flute (image 4) frozen in mid-air. The high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus (background as in image 3). Guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus. Soft warm light from the crystal chandeliers above, the far end of the hall a little darker, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Medium close-up, framed from the chest up, 85mm lens, her face in the upper half, the frame ending below her chest so that her mouth, the clear empty bowl and her right fingers around the stem are all visible. Use image 1 for the character’s appearance, proportions and outfit only; do not inherit the panel layout, alignment guides, colour swatches, backdrop and static pose. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 尾幀提示詞（拿首幀圖做圖像編輯）（English）

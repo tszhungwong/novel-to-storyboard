@@ -312,20 +312,46 @@ test('表情組圖寫明幾格、怎麼排：四格兩排、三格一排、五�
   assert.match(assetOf(run(t, { example: 'creature-fx' }).file('settings.md'), 'C03　表情組圖'), /同一角色的狀態組圖，共四格，排成兩排、每排兩格/);
 });
 
-// ---------- 舊清單 #52：四視圖的比例與對齊、色票 ----------
+// ---------- 整合型角色設定圖 ----------
 
-test('#52：四視圖同一比例、頭頂與腳底對齊、不帶透視；色票只列在設定表', (t) => {
+test('整合型設定圖在同一張圖保留四個同比例視角、頭像、表情、局部與無字色票', (t) => {
   const main = run(t);
   const s = main.file('settings.md');
-  assert.match(assetOf(s, 'C01-a　設定圖'), /全身四視圖，四個視角同一比例、頭頂與腳底對齊，正交視角不帶透視，自然站姿/);
+  const sheet = assetOf(s, 'C01-a　設定圖');
+  assert.match(sheet, /一張橫幅整合型角色設定圖，所有視圖與細節用同一形態、同一套造型/);
+  assert.match(sheet, /四格全身圖.*正面、正側面、背面、四分之三側面.*共用比例.*頭頂.*腳底.*正交視角不帶透視/);
+  assert.match(sheet, /下排左側放一張大幅正面中性頭像/);
+  assert.match(sheet, /下排中段的表情組.*共四格/);
+  assert.match(sheet, /材質、圖案與配件.*隨身道具.*無字色票.*單獨裁切/);
   assert.match(s, /## 色票[\s\S]*\| C01-a（居家） \| 黑色及肩直髮帶齊瀏海 \| — \| 米白色高領毛衣、深灰色長裙 \|/);
-  assert.doesNotMatch(main.file('assets.csv'), /色票/);
+  assert.match(main.file('assets.csv'), /C01-a.*整合型角色設定圖.*無字色票/);
   const live = run(t, { example: 'live-action' }).file('settings.md');
-  assert.match(assetOf(live, 'C01-a　設定圖'), /全身照，四張同一比例、頭頂與腳底對齊，長焦鏡頭平視拍攝、沒有透視變形/);
+  assert.match(assetOf(live, 'C01-a　設定圖'), /寫實定妝與細節照片.*共用比例.*長焦鏡頭平視拍攝、沒有透視變形/);
   assert.match(live, /\| C02-a（晚禮服） \| 栗色大波浪長髮披在背後<br>long chestnut waves falling down her back \|/);
-  // 異獸的預設四視圖也加，另外照樣有比例尺
-  const beast = run(t, { example: 'creature-fx', editBible: (b) => { delete char(b, 'C02').variants[1].sheet; } }).file('settings.md');
-  assert.match(assetOf(beast, 'C02-b　設定圖'), /四個視角同一比例、頭頂與腳底對齊，正交視角不帶透視，旁邊站著一個灰色的成年人剪影/);
+  const en = run(t, { example: 'en-action' }).file('settings.md');
+  const enSheet = assetOf(en, 'C01-a　設定圖');
+  assert.match(enSheet, /separate personal-prop close-up showing a battered square pale-blue biscuit tin/);
+  assert.match(enSheet, /integrated character reference sheet.*exactly four.*front, strict side profile, rear and three-quarter front.*neutral front-facing portrait.*calm, frightened, out of breath, relieved.*unlabelled colour swatches/);
+  const derived = assetOf(en, 'C01-b　設定圖');
+  assert.match(derived, /Edit.*C01-a.*right sleeve torn.*integrated character reference sheet.*expression panels.*colour swatches/);
+  assert.match(assetOf(en, 'C02-a　設定圖'), /expression panels/);
+  assert.doesNotMatch(en, /### C02　表情組圖/);
+});
+
+test('指定的上排姿勢沿用完整整合版面，非人形用狀態或局部，完整 sheet 可覆寫版面', (t) => {
+  const creature = run(t, { example: 'creature-fx' }).file('settings.md');
+  const fox = assetOf(creature, 'C02-b　設定圖');
+  assert.match(fox, /整合型角色設定圖.*四格均為蹲坐姿.*灰色的成年人剪影.*局部對應上排的位置與造型/);
+  assert.doesNotMatch(fox, /中性頭像|似笑非笑/);
+  const pot = assetOf(creature, 'C03-a　設定圖');
+  assert.match(pot, /壺蓋均貼合壺口.*同一角色的狀態組圖.*壺蓋輕輕跳動/);
+  assert.doesNotMatch(pot, /中性頭像|自然站姿/);
+  const manual = run(t, { editBible: (b) => Object.assign(char(b, 'C01').variants[0], {
+    sheet: '靠坐在床上的正面與側面半身圖', sheet_views: '以蹲坐姿呈現',
+  }) }).file('settings.md');
+  const manualSheet = assetOf(manual, 'C01-a　設定圖');
+  assert.match(manualSheet, /靠坐在床上的正面與側面半身圖/);
+  assert.doesNotMatch(manualSheet, /整合型角色設定圖|蹲坐姿/);
 });
 
 // ---------- 舊清單 #54：驗收重點的手 ----------

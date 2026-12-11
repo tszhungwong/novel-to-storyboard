@@ -70,7 +70,7 @@ test('H7：t2v 不出尾幀，end 寫進影片提示詞，不寫「只裁開頭�
 test('H7：t2v 的「接續」照樣寫首幀提示詞、列參考圖、查 ref_max；動態分鏡用自己的首幀圖', (t) => {
   const r = run(t, { editBible: (b) => { b.project.video_mode = 't2v'; b.project.ref_max = 5; } });
   const first = promptOf(r.md, 'EP01-006', '首幀圖像提示詞');
-  assert.doesNotMatch(first, /沿用|最後一幀當首幀/);
+  assert.doesNotMatch(first, /最後一幀當首幀/);
   const refs = refList(r.md, 'EP01-006');
   assert.deepEqual(refs.slice(0, 4), ['C02-a 設定圖', 'C01-a 設定圖', 'C01 頭像', 'S01-C 機位背景圖']);
   // refs 的「EP01-005 的最後一幀」：同機位、同景別同人數，寫成構圖參照，也進影片提示詞
