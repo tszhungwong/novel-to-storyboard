@@ -48,7 +48,7 @@ import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parse
 // ---------- 參數 ----------
 function usage(code) {
   console.log(`用法：
-  node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>] [--workbench] [--partial] [--check-only]
+  node build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>] [--production-plan <JSON 路徑>] [--workbench] [--defer-workbench] [--partial] [--check-only]
 
   只給 bible.json：產出 settings.md 與 assets.csv
   再給分鏡檔　　：另外產出 <集數>-storyboard.md、<集數>-shots.csv、<集數>-animatic.csv、<集數>.srt 與檢查結果
@@ -58,6 +58,7 @@ function usage(code) {
   --check-only　 ：只印內容診斷，不建立資料夾或寫檔
   --workbench　　：分集目錄更新 shared/out/workbench.html；平面目錄及指定 --out 時匯出單集工作台
   --workbench-only：只給 shared/bible.json，只重建全劇工作台
+  --defer-workbench：批次建置時延後刷新全劇工作台，最後一集用 --workbench 一次刷新
   --partial　　 ：草稿寫入 out/drafts/<集數>/
   分集目錄使用 shared/bible.json 與 episodes/<集數>/source/<集數>.json。單集匯出和製作清單預設寫入該集 out/。
   檢查有「錯誤」時什麼檔案都不寫（上一版的產出和 CSV 手填紀錄不動），修好再跑`);
@@ -70,6 +71,7 @@ let partial = false;
 let checkOnly = false;
 let workbench = false;
 let workbenchOnly = false;
+let deferWorkbench = false;
 let workbenchLinkDir = null;
 let estimateEpisode = null;
 const files = [];
@@ -90,6 +92,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (argv[i] === '--check-only') checkOnly = true;
   else if (argv[i] === '--workbench') workbench = true;
   else if (argv[i] === '--workbench-only') workbenchOnly = true;
+  else if (argv[i] === '--defer-workbench') deferWorkbench = true;
   else if (argv[i] === '-h' || argv[i] === '--help') usage(0);
   else files.push(argv[i]);
 }
@@ -100,7 +103,7 @@ if (checkOnly && planPath) {
 }
 const entryPoint = fileURLToPath(import.meta.url);
 if (workbenchOnly) {
-  if (files.length !== 1 || workbench || outDir || planPath || partial || checkOnly) usage(2);
+  if (files.length !== 1 || workbench || deferWorkbench || outDir || planPath || partial || checkOnly) usage(2);
   try {
     const result = renderProjectWorkbench({ bibleFile: files[0], cli: entryPoint,
       warn: (episode, message) => console.warn(`[${episode}] ${message}`) });
@@ -6056,7 +6059,7 @@ if (ep && !epBlocked) {
       if (failedGuides.size) throw new Error('空間參考圖寫入失敗：' + [...failedGuides].join('、'));
       const plan = preparedMergedPlan || productionPlan(epId, focusOf, postNote);
       if (planPath) writeProductionPlan(plan);
-      if (workbench) {
+      if (workbench && !(projectWorkbench && deferWorkbench)) {
         const options = workbenchOptions(plan);
         written.push(projectWorkbench ? renderProjectWorkbench({
           bibleFile: files[0], cli: entryPoint, current: workbenchData(options),

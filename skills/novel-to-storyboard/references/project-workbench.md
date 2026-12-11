@@ -7,7 +7,9 @@ node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/
 node build_storyboard.mjs storyboard/shared/bible.json --workbench-only
 ```
 
-啟用全劇工作台後，一般單集建置也會刷新同一個入口。`--workbench-only` 只讀取各集正式來源並重建工作台 HTML，可在共用資料變動或移除集數後使用。找不到已設定的文件或試片時列出警告，將缺少的附件標為待補。有錯誤的集數會在總覽列為未載入。加 `--out` 時可獨立匯出單集預覽。`--check-only --workbench` 核對指定集數的附件，草稿不匯出工作台。
+啟用全劇工作台後，一般單集建置也會刷新同一個入口。`--workbench-only` 只讀取各集正式來源並重建工作台 HTML，可在共用資料變動或移除集數後使用。已指定的劇本須可讀取以核對正式台詞。其他附件缺檔時會列出警告並標為待補。有錯誤的集數會在總覽列為未載入。加 `--out` 時可獨立匯出單集預覽。`--check-only --workbench` 核對指定集數的附件，草稿不匯出工作台。
+
+批次建置時，前幾集加 `--defer-workbench`。每集仍照常驗證並匯出分鏡、CSV 和製作清單。最後一集用 `--workbench` 一次更新全劇頁面。如果所有集數都已延後刷新，完成後執行 `node build_storyboard.mjs storyboard/shared/bible.json --workbench-only`。
 
 每集沿用插件的工作台版面。專案總覽列出本集規格、匯出連結和分鏡檢查結果。劇本依場次編排，導演闡述與表演稿依原文標題建目錄，並呈現原稿的段落、表格與清單。分鏡與驗收頁在寬螢幕並排鏡頭清單、預覽與詳情，窄螢幕則依閱讀順序排列。附件仍由各集設定，生成新集數時可直接重建。
 

@@ -85,6 +85,31 @@ test('分集建置分開匯出並保留共用 CSV，工具快照和正式製作�
   assert.equal(p.exists(output('EP01', 'drafts/EP01/production')), false);
 });
 
+test('批次建置核對當集附件，延後到最後一集才刷新全劇工作台', t => {
+  const p = project(t);
+  p.write(source('EP03'), p.read(source('EP01')).replaceAll('EP01', 'EP03'));
+  assert.equal(p.build('--workbench-only').status, 0);
+  const before = p.read(workbench);
+  const manifest = id => source(id).replace('.json', '-workbench.json');
+  p.write(manifest('EP01'), JSON.stringify({ openShot: 'absent' }));
+  const blocked = p.build(source('EP01'), '--defer-workbench');
+  assert.equal(blocked.status, 1, blocked.text);
+  assert.match(blocked.text, /工作台找不到鏡號 absent/);
+  assert.equal(p.read(workbench), before);
+  for (const id of ['EP01', 'EP02', 'EP03']) {
+    p.write(manifest(id), JSON.stringify({ shots: { [id + '-001']: { title: id + ' 修訂' } } }));
+    const isLast = id === 'EP03';
+    const built = p.build(source(id), isLast ? '--workbench' : '--defer-workbench');
+    assert.equal(built.status, 0, built.text);
+    for (const file of [id + '-storyboard.md', id + '-shots.csv', 'production/' + id + '.json']) {
+      assert.ok(p.exists(output(id, file)), file);
+    }
+    if (!isLast) assert.equal(p.read(workbench), before);
+  }
+  const page = readWorkbench(p.read(workbench));
+  assert.deepEqual(page.episodes.map(e => e.shots[0].title), ['EP01 修訂', 'EP02 修訂', 'EP03 修訂']);
+});
+
 test('全劇工作台可獨立重建、共用資產只列一次，並移除失效集數', (t) => {
   const p = project(t);
   const built = p.build('--workbench-only');
