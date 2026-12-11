@@ -7,9 +7,10 @@ function route() { return new URLSearchParams(location.hash.slice(1)); }
 function episodeData(id) {
   const entry = episodes.get(id) || episodes.values().next().value;
   if (!workbook.sharedAssets) return entry;
-  const common = workbook.sharedAssets.map((variants) => {
-    const variant = variants.find(({ episodes }) => episodes.includes(entry.episode)) || variants[0];
-    return variants.length === 1 ? variant.item : { ...variant.item, edition: variant.episodes.join('、') };
+  const common = workbook.sharedAssets.flatMap((variants) => {
+    const variant = variants.find(({ episodes }) => episodes.includes(entry.episode));
+    if (!variant) return [];
+    return [variants.length === 1 ? variant.item : { ...variant.item, edition: variant.episodes.join('、') }];
   });
   const local = entry.library.map((item) => item.stage === 'asset' ? { ...item, stage: 'episode_asset' } : item);
   return { ...entry, library: [...common, ...local] };
@@ -23,7 +24,7 @@ const shotList = get('shot-list');
 const takeSelect = get('take');
 const state = { shot: data.shots.find((item) => item.id === data.openShot), take: 0, detail: 'prompt',
   promptSource: 'storyboard', prompt: 0, lang: data.languages[0], time: 0, view: 'shots' };
-const bibliography = { first_frame: '首幀', last_frame: '尾幀', reference: '參考素材', source: '來源素材' };
+const bibliography = { first_frame: '首幀', last_frame: '尾幀', reference: '參考素材', source: '來源素材', grid: '場景九宮格' };
 const languageName = { zh: '繁體中文', en: 'English' };
 const value = (value) => typeof value === 'string' ? value : value?.[state.lang] || Object.values(value || {})[0] || '';
 
@@ -326,6 +327,10 @@ function showSubmission(toolbar, take) {
 function showPrompt() {
   const take = activeTake();
   const toolbar = el('div', null, 'tools');
+  if (!state.shot.prompts.length && take?.submission) {
+    showSubmission(toolbar, take);
+    return;
+  }
   if (take) {
     const source = el('select');
     source.setAttribute('aria-label', '提示詞版本');
@@ -368,9 +373,9 @@ function showPrompt() {
     toolbar.append(language);
   }
   const missing = take && !take.submission ? el('p', '這版試片的送件紀錄待補', 'pending') : null;
-  appendPrompt(toolbar, value(task.prompts), task.instructions || '此項沿用既有素材。', missing);
+  appendPrompt(toolbar, task.prompts[state.lang], '', missing);
   if (libraryById.has(task.id)) detail.append(assetLink(task.id, '查看對應素材'));
-  if (value(task.negatives)) detail.append(el('h3', '負面提示詞'), el('pre', value(task.negatives), 'prompt-text'));
+  if (task.negatives?.[state.lang]) detail.append(el('h3', '負面提示詞'), el('pre', task.negatives[state.lang], 'prompt-text'));
   references(detail, task.inputs);
   if (state.shot.line) detail.append(el('h3', '原台詞'), el('p', state.shot.line));
 }
@@ -403,8 +408,10 @@ function showAssets() {
   for (const [label, text] of [['首幀設計', state.shot.startFrame], ['尾幀狀態', state.shot.endFrame], ['後製', state.shot.post]]) {
     if (text) detail.append(el('h3', label), el('p', text));
   }
-  const task = state.shot.prompts.find((entry) => entry.label === '影片')?.task;
-  references(detail, task?.inputs);
+  if (state.shot.videoInstructions && state.shot.videoInstructions !== state.shot.post) {
+    detail.append(el('h3', '製作說明'), el('p', state.shot.videoInstructions));
+  }
+  references(detail, state.shot.videoInputs);
 }
 
 function frameAssetLinks(shot) {
@@ -542,6 +549,13 @@ function showDetail() {
   detail.replaceChildren();
   detail.scrollTop = 0;
   if (!state.shot) return;
+  const promptTab = document.querySelector('[data-detail="prompt"]');
+  promptTab.hidden = !state.shot.prompts.length && !activeTake()?.submission;
+  if (promptTab.hidden && state.detail === 'prompt') state.detail = 'assets';
+  for (const control of document.querySelectorAll('[data-detail]')) {
+    if (control.dataset.detail === state.detail) control.setAttribute('aria-current', 'true');
+    else control.removeAttribute('aria-current');
+  }
   if (state.detail === 'prompt') showPrompt();
   if (state.detail === 'assets') showAssets();
   if (state.detail === 'review') showReview();
@@ -622,6 +636,9 @@ function updateEpisodeHeader() {
   get('project').textContent = workbook.title;
   get('episode').textContent = data.episode;
   get('episode-select').value = data.episode;
+  const planTab = document.querySelector('[data-view="director_plan"]');
+  planTab.hidden = !data.docs.some(doc => doc.id === 'director_plan');
+  if (planTab.hidden && state.view === 'director_plan') state.view = 'overview';
   const exported = data.exports.find((item) => item.label === '分鏡表');
   const anchor = get('storyboard-link');
   anchor.hidden = !exported;
@@ -668,10 +685,6 @@ for (const control of document.querySelectorAll('[data-view]')) {
 for (const control of document.querySelectorAll('[data-detail]')) {
   control.addEventListener('click', () => {
     state.detail = control.dataset.detail;
-    for (const item of document.querySelectorAll('[data-detail]')) {
-      if (item === control) item.setAttribute('aria-current', 'true');
-      else item.removeAttribute('aria-current');
-    }
     showDetail();
   });
 }

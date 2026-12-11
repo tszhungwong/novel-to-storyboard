@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
@@ -19,6 +20,7 @@ function run(t, { example = '', editBible, editEp } = {}) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bible = readJson(path.join(EXAMPLES, example, 'bible.json'));
   const ep = readJson(path.join(EXAMPLES, example, 'EP01.json'));
+  copyExampleProductionDocuments(path.join(EXAMPLES, example), dir, bible.project);
   if (editBible) editBible(bible);
   if (editEp) editEp(ep);
   fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));

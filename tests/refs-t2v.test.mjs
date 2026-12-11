@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
@@ -19,6 +20,7 @@ function run(t, { example = '', editBible, editEp } = {}) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bible = readJson(path.join(EXAMPLES, example, 'bible.json'));
   const ep = readJson(path.join(EXAMPLES, example, 'EP01.json'));
+  copyExampleProductionDocuments(path.join(EXAMPLES, example), dir, bible.project);
   if (editBible) editBible(bible);
   if (editEp) editEp(ep);
   fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
@@ -61,27 +63,29 @@ test('H7：t2v 不出尾幀，end 寫進影片提示詞，不寫「只裁開頭�
   assert.doesNotMatch(sectionOf(r.md, 'EP01-005'), /交給下一鏡的實際末幀/);
   assert.doesNotMatch(sectionOf(r.md, 'EP01-006'), /保留上一鏡實際末幀/);
   assert.doesNotMatch(r.file('EP01-shots.csv').split('\n')[0], /尾幀提示詞/);
-  assert.match(r.file('settings.md'), /\| 首尾幀 \| 不使用（文字生影片沒有首幀圖可以接/);
+  assert.doesNotMatch(r.file('settings.md'), /^\| 首尾幀 \|/m);
   // use_last_frame 是 true，t2v 時也不要求 end（缺 end 的警告是給尾幀用的）
   const noEnd = run(t, { editBible: (b) => { b.project.video_mode = 't2v'; }, editEp: (e) => { delete shot(e, 'EP01-007').end; } });
   assert.doesNotMatch(noEnd.checks, /EP01-007：缺少 end/);
 });
 
-test('H7：t2v 的「接續」照樣寫首幀提示詞、列參考圖、查 ref_max；動態分鏡用自己的首幀圖', (t) => {
+test('H7：參考模式的接續鏡只列影片素材與其上限，粗剪採用既有參考', (t) => {
   const r = run(t, { editBible: (b) => { b.project.video_mode = 't2v'; b.project.ref_max = 5; } });
   const first = promptOf(r.md, 'EP01-006', '首幀圖像提示詞');
-  assert.doesNotMatch(first, /最後一幀當首幀/);
-  const refs = refList(r.md, 'EP01-006');
+  assert.equal(first, null);
+  const refs = refList(r.md, 'EP01-006', '- 影片製作用參考圖：');
   assert.deepEqual(refs.slice(0, 4), ['C02-a 設定圖', 'C01-a 設定圖', 'C01 頭像', 'S01-C 機位背景圖']);
   // refs 的「EP01-005 的最後一幀」：同機位、同景別同人數，寫成構圖參照，也進影片提示詞
   const video = promptOf(r.md, 'EP01-006', '影片提示詞');
   assert.match(video, /構圖與光線參照圖6/);
   allMentioned(video, refs.length);
-  assert.match(r.checks, /\[警告\] EP01-006：參考圖模式下這一鏡要掛 6 張參考圖，超過工具上限 5 張/);
-  assert.match(r.file('EP01-animatic.csv'), /"EP01-006"[^\n]*"EP01-006 的首幀圖"/);
+  assert.match(r.checks, /\[警告\] EP01-006：自動影片參考圖 6 張超過影片 ref_max 5/);
+  assert.doesNotMatch(r.checks, /EP01-006：參考圖模式下這一鏡要掛/);
+  assert.match(r.file('EP01-animatic.csv'), /"EP01-006"[^\n]*"C02-a 設定圖（暫代）"/);
   // 圖生影片的接續鏡照舊：沿用上一鏡，不列參考圖，也不查張數
   const i2v = run(t, { editBible: (b) => { b.project.ref_max = 5; } });
-  assert.match(promptOf(i2v.md, 'EP01-006', '首幀圖像提示詞'), /沿用 EP01-005 的最後一幀當首幀/);
+  assert.equal(promptOf(i2v.md, 'EP01-006', '首幀圖像提示詞'), null);
+  assert.match(sectionOf(i2v.md, 'EP01-006'), /沿用 EP01-005 的最後一幀當首幀/);
   assert.equal(refList(i2v.md, 'EP01-006').length, 0);
   assert.doesNotMatch(i2v.checks, /EP01-006：參考圖模式下/);
 });
@@ -100,7 +104,8 @@ test('refs 指向不出尾幀的那一鏡的尾幀圖，會提示', (t) => {
   const r = run(t, { editEp: (e) => { shot(e, 'EP01-007').refs = ['EP01-003 的尾幀圖']; } });
   assert.match(r.checks, /EP01-007：refs 的「EP01-003 的尾幀圖」不存在：EP01-003 不出尾幀圖（這一鏡沒有尾幀）/);
   const t2v = run(t, { editBible: (b) => { b.project.video_mode = 't2v'; }, editEp: (e) => { shot(e, 'EP01-007').refs = ['EP01-004 的尾幀圖']; } });
-  assert.match(t2v.checks, /EP01-007：refs 的「EP01-004 的尾幀圖」不存在：EP01-004 不出尾幀圖（文字生影片沒有尾幀）/);
+  assert.ok(promptOf(t2v.md, 'EP01-004', '尾幀提示詞'));
+  assert.match(promptOf(t2v.md, 'EP01-007', '影片提示詞'), /EP01-004 的尾幀圖/);
   // 有尾幀的那一鏡不提示
   const ok = run(t, { editEp: (e) => { shot(e, 'EP01-007').refs = ['EP01-004 的尾幀圖']; } });
   assert.doesNotMatch(ok.checks, /refs 的「EP01-004 的尾幀圖」/);
@@ -160,9 +165,9 @@ test('M11：end 的狀態圖列在尾幀底下、尾幀提示詞標編號，不�
 
 test('M11：沒有尾幀圖時，狀態圖寫進影片提示詞的「結束時」（t2v 標編號，圖生影片只列出來）', (t) => {
   const t2v = run(t, { example: 'creature-fx', editBible: (b) => { b.project.video_mode = 't2v'; } });
-  assert.deepEqual(refList(t2v.md, 'EP01-008'), ['C01-a 設定圖', 'S01 場景定稿圖', 'F02 特效參考圖・花苞', 'F02 特效參考圖・半開（結束時的樣子，只有影片用）']);
+  assert.deepEqual(refList(t2v.md, 'EP01-008', '- 影片製作用參考圖：'), ['C01-a 設定圖', 'S01 場景定稿圖', 'F02 特效參考圖・花苞', 'F02 特效參考圖・半開（結束時的樣子）']);
   assert.match(promptOf(t2v.md, 'EP01-008', '影片提示詞'), /結束時：掌心的印記變成一枚淡金色的半開蓮花形印記，三片花瓣張開，線條細，比花苞時亮（圖4）/);
-  assert.doesNotMatch(promptOf(t2v.md, 'EP01-008', '首幀圖像提示詞'), /半開/);
+  assert.equal(promptOf(t2v.md, 'EP01-008', '首幀圖像提示詞'), null);
   const off = run(t, { example: 'creature-fx', editBible: (b) => { b.project.use_last_frame = false; } });
   assert.match(sectionOf(off.md, 'EP01-008'), /- 結束時的樣子另外參考：F02 特效參考圖・半開（這一鏡沒有尾幀圖/);
   // 結束狀態的發光也接上（合併後審查第 7 項：沒有尾幀圖時和尾幀一樣）

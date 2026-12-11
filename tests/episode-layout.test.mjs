@@ -51,10 +51,22 @@ test('新專案初始化為全能參考，製作清單沿用預設並接受逐�
   Object.assign(settings.project, initial.project);
   p.write(shared, JSON.stringify(settings));
   const episode = JSON.parse(p.read(source('EP01')));
+  const cells = { 'S01-A': 5, 'S01-B': 2, 'S02-A': 1, 'S02-B': 3, 'S02-C': 7, 'S03-A': 1 };
+  for (const setup of episode.setups) setup.grid_cell = cells[setup.id];
   const [ordinary, locked] = episode.shots;
   locked.video_inputs = { mode: 'first_last', first: { use: '固定起點' }, last: { use: '固定收尾構圖' } };
   const episodeFile = path.join(storyboard, source('EP01'));
   p.write(episodeFile, JSON.stringify(episode));
+  const missing = p.run(cli, [shared, episodeFile]);
+  assert.equal(missing.status, 1, missing.text);
+  assert.match(missing.text, /影片導演方案/u);
+  assert.equal(p.exists(path.join(storyboard, output('EP01', 'EP01-storyboard.md'))), false);
+  p.write(path.join(path.dirname(shared), initial.project.director_plan),
+    '# 四點十分｜影片導演方案\n跟著林以安進鐘錶行，以櫃台銅鈴和滴答聲銜接回憶。');
+  p.write(path.join(path.dirname(episodeFile), 'EP01-director-treatment.md'),
+    '# EP01 導演闡述\n先跟著以安聽錶，直到外公替她戴上放大鏡才看見錶冠。');
+  p.write(path.join(path.dirname(episodeFile), 'EP01-performance.md'),
+    '# EP01 表演稿\n銅鈴一響，以安停在門邊。手掌收住舊錶，才抬眼看外公。');
   const result = p.run(cli, [shared, episodeFile]);
   assert.equal(result.status, 0, result.text);
   const plan = JSON.parse(p.read(path.join(storyboard, output('EP01', 'production/EP01.json'))));
@@ -180,9 +192,16 @@ test('全劇工作台可獨立重建、共用資產只列一次，並移除失�
   const initial = readWorkbench(p.read(workbench));
   assert.deepEqual(initial.episodes.map(({ episode }) => episode), ['EP01', 'EP02']);
   assert.ok(initial.sharedAssets.length > 0);
-  assert.ok(initial.sharedAssets.every((variants) => variants.length === 1
-    && variants[0].episodes.join(',') === 'EP01,EP02'));
-  assert.ok(initial.episodes.every((entry) => !entry.library.some(({ id }) => id.startsWith('asset:') && !id.includes('機位背景圖'))));
+  assert.ok(initial.sharedAssets.every(variants => variants.length === 1));
+  for (const entry of initial.episodes) {
+    const standalone = p.build(source(entry.episode), '--workbench-data', p.absolute('shared/out'));
+    assert.equal(standalone.status, 0, standalone.text.slice(-500));
+    const library = JSON.parse(standalone.text).library;
+    const common = library.filter(item => item.stage === 'asset' && item.id.startsWith('asset:'));
+    const sharedHere = initial.sharedAssets.flat().filter(variant => variant.episodes.includes(entry.episode));
+    assert.deepEqual(sharedHere.map(variant => variant.item.id).sort(), common.map(item => item.id).sort());
+    assert.deepEqual(entry.library.map(item => item.id), library.filter(item => !common.includes(item)).map(item => item.id));
+  }
 
   const asset = initial.sharedAssets[0][0].item.id;
   p.write('shared/assets/sheet.png', Buffer.from(

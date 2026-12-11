@@ -6,6 +6,7 @@ import { parseScript } from './script_parse.mjs';
 import names from './episode_names.cjs';
 import layout from './project_layout.cjs';
 import { readTakeSubmission } from './take_submission.mjs';
+import { shotFrames } from './keyframe_review.mjs';
 
 const media = {
   video: /\.(mp4|webm|mov|m4v)$/i,
@@ -160,7 +161,7 @@ export function episodeDocuments(episodeFile, episode, outDir, documents, bibleF
   });
 }
 
-const assetStages = new Set(['asset', 'setup', 'first_frame', 'last_frame']);
+const assetStages = new Set(['asset', 'setup', 'first_frame', 'last_frame', 'keyframe']);
 const isImageAsset = (task) => assetStages.has(task.stage) && (!task.media || task.media === 'image');
 
 export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks = [], options = {}) {
@@ -197,7 +198,14 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
     }
   }
   for (const [id, value] of Object.entries(assets)) {
-    if (!imageIds.has(id)) throw new Error('工作台找不到圖片素材 ' + id);
+    if (!imageIds.has(id)) {
+      const oldFrame = /^(.*):(?:first|tail|last|keyframe:[\p{L}\p{N}][\p{L}\p{N}_-]*)$/u.exec(id);
+      if ((oldFrame && ids.has(oldFrame[1])) || /^external:.+ (?:場景|走位)平面圖$/u.test(id)) {
+        warn(id, '本版製作清單未採用這份工作台附件：' + value);
+        continue;
+      }
+      throw new Error('工作台找不到圖片素材 ' + id);
+    }
     const file = resolveFile(value, 'image', id);
     assetFiles.set(id, file ? localUrl(linkDir, file) : null);
   }
@@ -299,16 +307,18 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
   const source = new Map(shots.map((shot) => [shot.id, shot]));
   const sceneNames = new Map(scenes.map((scene) => [scene.id, scene.name]));
   const value = (entry) => typeof entry === 'string' ? entry : entry?.zh || entry?.[plan.languages[0]] || '';
+  const localized = entries => Object.fromEntries(plan.languages.filter(lang => entries?.[lang]).map(lang => [lang, entries[lang]]));
   const describeTask = (id) => {
     const task = tasks.get(id);
     if (!task) return null;
     return {
-      id: task.id, label: task.label, duration: task.duration, prompts: task.prompts, negatives: task.negativePrompts,
+      id: task.id, label: task.label, duration: task.duration, prompts: localized(task.prompts), negatives: localized(task.negativePrompts),
       instructions: task.instructions, inputs: [...task.inputs, ...(task.optionalReferences || [])].map((item) => ({
         id: item.taskId, role: item.role, label: tasks.get(item.taskId)?.label ?? item.taskId, use: item.use, ignore: item.ignore,
       })),
     };
   };
+  const frameUses = new Map(plan.shots.flatMap(shot => (shot.keyframes || []).map(frame => [frame.taskId, frame.use])));
   const library = plan.tasks.filter(isImageAsset).map((task) => {
     const raw = source.get(task.shotId);
     const file = task.sourceFile && media.image.test(task.sourceFile) ? path.resolve(projectDir, task.sourceFile) : null;
@@ -317,8 +327,9 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     return {
       ...describeTask(task.id), stage: task.stage, kind: task.kind, aspect: task.aspect, shot: task.shotId, image,
       name: value(assetNames.get(task.label.split(' ')[0])),
-      design: value(task.stage === 'first_frame' ? raw?.frame : raw?.end),
+      design: value(task.stage === 'first_frame' ? raw?.frame : task.stage === 'last_frame' ? raw?.end : frameUses.get(task.id)),
       ...(task.color ? { color: task.color } : {}),
+      ...(task.kind === 'crop_grid_cell' ? { cell: task.cell } : {}),
     };
   });
   const lastFrames = new Map(library.filter((asset) => asset.kind === 'extract_last_frame').map((asset) => [asset.shot, asset.id]));
@@ -329,23 +340,24 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     const start = time;
     time = Math.round((time + shot.duration) * 1000) / 1000;
     const merges = (plan.merges || []).filter((merge) => merge.shots.some((segment) => segment.id === shot.id));
+    const video = describeTask(shot.video);
+    const frames = shotFrames(shot).map(({ label, taskId }) => ({ label, id: taskId }));
     return {
       id: shot.id, title: attachment?.title || value(raw.action) || shot.id, start, end: time,
       duration: shot.duration, scene: shot.scene, sceneName: value(sceneNames.get(shot.scene)) || shot.scene,
       angle: value(raw.angle), size: value(raw.size), camera: value(raw.camera), action: value(raw.action),
-      line: value(raw.line?.text), startFrame: value(raw.frame), endFrame: value(raw.end),
+      line: value(raw.line?.text), startFrame: shot.firstFrame ? value(raw.frame) : '', endFrame: shot.tailFrame ? value(raw.end) : '',
+      videoInputs: video?.inputs, videoInstructions: video?.instructions,
       post: shot.post, acceptance: shot.acceptance, review: shot.takeReview ?? null,
       frameAssets: [
-        { label: '首幀', id: shot.firstFrame },
-        { label: '尾幀', id: shot.tailFrame },
+        ...frames,
         { label: '影片末幀', id: lastFrames.get(shot.id) },
       ].filter(({ id }) => tasks.has(id)),
       takes: attachment?.takes ?? [], prompts: [
-        { label: '影片', task: describeTask(shot.video) },
-        { label: '首幀', task: describeTask(shot.firstFrame) },
-        { label: '尾幀', task: describeTask(shot.tailFrame) },
+        { label: '影片', task: video },
+        ...frames.map(({ label, id }) => ({ label, task: describeTask(id) })),
         ...merges.map((merge) => ({ label: merge.id + ' 合併', task: describeTask(merge.video) })),
-      ].filter((entry) => entry.task),
+      ].filter(({ task }) => task && Object.keys(task.prompts).length),
     };
   });
   const exports = [['分鏡表', '-storyboard.md'], ['逐鏡表', '-shots.csv'], ['粗剪時間線', '-animatic.csv'], ['臨時字幕', '.srt']]

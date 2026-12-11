@@ -8,9 +8,9 @@
 
 把故事或素材交給 `novel-to-storyboard`，說明想收到什麼，以及要處理哪些集或鏡頭。插件會依輸入接到分集、分鏡或製作階段。
 
-各集的寫作與製作依全片共用規則，觀眾視點、節奏與收尾寫在各集自己的八項導演闡述。[AI 影片導演規則](skills/novel-to-storyboard/references/director-rules.md)
+每次製作先讀回已確認的生圖和生影片模型，缺項先問並記錄。拆鏡前逐集核對劇本自己的影片導演方案、當集導演闡述及表演稿。[製作前確認](skills/novel-to-storyboard/references/intake.md)
 
-新專案的影片預設採全能參考，逐鏡選用角色圖、場景圖或所需的影像與聲音素材。需要固定開場或收尾構圖的鏡頭可以單獨指定首幀或首尾幀。見[影片輸入](skills/novel-to-storyboard/references/fields-shots.md#影片輸入)。
+提示詞預設只出中文，可明選英文或雙語。新專案的影片預設採全能參考，逐鏡選用角色圖、場景圖或所需的影像與聲音素材。需要固定開場或收尾構圖的鏡頭可以單獨指定首幀或首尾幀。見[影片輸入](skills/novel-to-storyboard/references/fields-shots.md#影片輸入)。
 
 每套角色造型預設產出一張整合型設定圖的提示詞，含多角度全身、頭像及表情或狀態、服裝與隨身道具細節和無字色票。搭配各鏡景別使用定稿單圖或獨立頭像。見[角色設定圖範例](skills/novel-to-storyboard/examples/README.md)。
 
@@ -32,7 +32,7 @@
 
 ## 裡面有什麼
 
-**四個技能**，照你在哪個階段進來分：
+**五個技能**，照你在哪個階段進來分：
 
 | 技能 | 什麼時候用 |
 |---|---|
@@ -165,4 +165,4 @@ node tests/coverage-gate.mjs
 
 ## 空間與關鍵幀連戲
 
-可在場景設定[俯視底圖與逐鏡疊圖](skills/novel-to-storyboard/references/spatial-layout.md)，在鏡頭記錄[左右、承重、持物與比例](skills/novel-to-storyboard/references/physical-continuity.md)。需要修手勢或固定背景時，依[選圖、預覽、裁切與透明層合成](skills/novel-to-storyboard/references/continuity-references.md)處理，再用[相鄰實圖審核](skills/novel-to-storyboard/references/keyframe-review.md)採用可供下游引用的版本。
+先定稿一張無人場景圖，以它生成九宮格。機位引用格號，本機裁圖可在不同鏡頭沿用。[場景定稿與九宮格](skills/novel-to-storyboard/references/scene-grid.md)。逐鏡保留[左右、承重、持物與比例](skills/novel-to-storyboard/references/physical-continuity.md)，需要修手勢或背景時按[選圖與局部返修](skills/novel-to-storyboard/references/continuity-references.md)處理。

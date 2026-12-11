@@ -22,6 +22,7 @@ const EXAMPLES = [
   ['novel-to-storyboard/examples', path.join(N, 'bible.json'), [path.join(N, 'EP01.json')], path.join(N, 'out')],
   ...['creature-fx', 'en-action', 'live-action'].map((x) => [`novel-to-storyboard/examples/${x}`, path.join(N, x, 'bible.json'), [path.join(N, x, 'EP01.json')], path.join(N, x, 'out')]),
   ['novel-to-storyboard/examples/multi-scene', path.join(N, 'multi-scene', 'bible.json'), ['series.json', 'EP01.json', 'EP02.json'].map((f) => path.join(N, 'multi-scene', f)), path.join(N, 'multi-scene', 'out')],
+  ['novel-to-storyboard/examples/stamp-counter', path.join(N, 'stamp-counter', 'bible.json'), ['EP01.json', 'EP02.json', 'EP03.json'].map(f => path.join(N, 'stamp-counter', f)), path.join(N, 'stamp-counter/out')],
   ['story-to-script/examples', path.join(O, 'bible.json'), [path.join(O, 'series.json')], path.join(O, 'out')],
   ['creature-fx/reference-video', path.join(TEA_HOUSE, 'bible.json'), [path.join(REFERENCE_VIDEO, 'EP01.json')],
     path.join(REFERENCE_VIDEO, 'out'), path.join(REFERENCE_VIDEO, 'EP01-director-treatment.json')],
@@ -33,19 +34,27 @@ for (const [name, bible, seconds, committed, treatment] of EXAMPLES) {
   test(`範例 ${name} 的 out/ 和腳本現在的產出一致`, (t) => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-example-'));
     t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-    for (const second of seconds) {
-      const r = spawnSync(process.execPath, [SCRIPT, bible, second, '--out', tmp], { encoding: 'utf8' });
-      assert.equal(r.status, 0, `${path.basename(second)}：${r.stdout}${r.stderr}`);
+    const source = path.dirname(bible);
+    const copy = file => path.join(tmp, 'source', path.relative(source, file));
+    fs.cpSync(source, copy(source), { recursive: true, filter: file => path.basename(file) !== 'out' });
+    const out = copy(committed);
+    function run(script, ...args) {
+      const r = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
     }
     if (treatment) {
-      const r = spawnSync(process.execPath, [TREATMENT, treatment, '--out', tmp], { encoding: 'utf8' });
-      assert.equal(r.status, 0, r.stderr);
+      run(TREATMENT, copy(treatment), '--out', out);
     }
-    const made = fs.readdirSync(tmp).filter((f) => fs.statSync(path.join(tmp, f)).isFile()).sort();
+    for (const second of seconds) {
+      const episode = /^EP/.test(path.basename(second));
+      run(path.join(path.dirname(SCRIPT), 'production_preflight.mjs'), copy(bible), ...(episode ? [copy(second)] : []));
+      run(SCRIPT, copy(bible), copy(second), '--out', out);
+    }
+    const made = fs.readdirSync(out).filter((f) => fs.statSync(path.join(out, f)).isFile()).sort();
     const kept = fs.readdirSync(committed).filter((f) => fs.statSync(path.join(committed, f)).isFile()).sort();
     assert.deepEqual(kept, made, `out/ 裡的檔案和腳本產出的不一樣：${committed}`);
     for (const f of made) {
-      assert.equal(norm(fs.readFileSync(path.join(committed, f))), norm(fs.readFileSync(path.join(tmp, f))), `${name}/out/${f} 和腳本現在的產出不一樣；重跑這個範例，再把 out/ 一起提交`);
+      assert.equal(norm(fs.readFileSync(path.join(committed, f))), norm(fs.readFileSync(path.join(out, f))), `${name}/out/${f} 和腳本現在的產出不一樣；重跑這個範例，再把 out/ 一起提交`);
     }
   });
 }

@@ -15,6 +15,12 @@ function fixture(t) {
   const bible = JSON.parse(fs.readFileSync(path.join(skill, 'examples', 'live-action', 'bible.json'), 'utf8'));
   Object.assign(bible.project, { video_tool: 'fixture', ref_max: 8, clip_range: [2, 10],
     tool_limits: { multi_shot_reference: true }, ref_mode: '混合' });
+  fs.writeFileSync(path.join(dir, bible.project.director_plan), '# 《宴會》影片導演方案\n\n' +
+    '跟著許曼穿過酒店宴會廳的門檻。用門框和簽到台建立空間，讓觀眾先看到右手中的香檳杯，再從落腳方向認出反打裡的同一個動作。');
+  fs.writeFileSync(path.join(dir, 'EP98-director-treatment.md'), '# EP98 門檻｜導演闡述\n\n' +
+    '從廳內朝木門看許曼移向畫面右側。她的左腳落地時切到門檻旁反打，人物改朝畫面左側。插入門框空景後，回到她的杯子和左腳踝外側的銅扣。');
+  fs.writeFileSync(path.join(dir, 'EP98-performance.md'), '# EP98 門檻｜表演稿\n\n' +
+    '許曼用右手握杯，左手放鬆。起步時重量在右腳，跨過門檻才交到左腳，肩背隨之停住。反打接同一次落地，握杯手保持原位。');
   const cast = [{ char: 'C02-a', pos: '門前', facing: '正面', gaze: '朝門口', hands: '手靠在身側' }];
   function shot(number, subject, camera, visible) {
     return { id: 'EP98-00' + number, scene: 'S01', setup: camera, duration: 2, size: '全景', camera: '固定',
@@ -42,7 +48,10 @@ function fixture(t) {
     { subject: 'P01', inherit_from: reverse.id, visible: [] },
   ]);
   const ep = { episode: 'EP98', setups: [
-    { id: 'S01-A', scene: 'S01', bg: '大門與廊道' }, { id: 'S01-B', scene: 'S01', bg: '窗與牆面' },
+    { id: 'S01-A', scene: 'S01', grid_cell: 2, desc: '從廳內靠簽到台的一側朝門口拍',
+      bg: bilingual('敞開的雙木門和通往較暗走廊的深紅地毯', 'open double doors and a deep red carpet leading into the dim corridor') },
+    { id: 'S01-B', scene: 'S01', grid_cell: 1, desc: '從門檻靠簽到台的位置反打廳內',
+      bg: bilingual('中央走道兩旁的白布圓桌與暖色吊燈', 'white-clothed tables on either side of the centre aisle under warm chandeliers') },
   ], shots: [origin, reverse, insert, returnShot],
     merges: [{ id: 'G98', from: origin.id, to: reverse.id, why: '落地接反打',
       references: [{ asset: 'S01-A 機位背景圖', use: bilingual('門框位置', 'location of the door') }] }] };
@@ -66,18 +75,18 @@ test('builder preserves physical left/right across first, tail, both video modes
     const data = JSON.parse(fs.readFileSync(plan));
     const [a, b, insert, back] = data.shots;
     const prompts = task => data.tasks.find(x => x.id === task).prompts;
-    assert.match(prompts(a.firstFrame).en, /weight-bearing foot: right foot/i);
-    assert.doesNotMatch(prompts(a.firstFrame).en, /brass buckle|weight-bearing foot: left foot/i);
     if (mode === 'i2v') {
+      assert.match(prompts(a.firstFrame).en, /weight-bearing foot: right foot/i);
+      assert.doesNotMatch(prompts(a.firstFrame).en, /brass buckle|weight-bearing foot: left foot/i);
       assert.match(prompts(a.tailFrame).en, /left ankle: brass buckle.*weight-bearing foot: left foot/i);
       assert.doesNotMatch(prompts(a.tailFrame).en, /weight-bearing foot: right foot/i);
-    }
+    } else assert.ok(data.shots.every(s => s.firstFrame === null && s.tailFrame === null));
     assert.match(prompts(a.video).en, /at the start.*weight-bearing foot: right foot.*weight-bearing foot: left foot/is);
-    assert.match(prompts(b.firstFrame).en, /weight-bearing foot: left foot.*right hand:.*door.*screen left/is);
+    assert.match(prompts(b.firstFrame || b.video).en, /weight-bearing foot: left foot.*right hand:.*door.*screen left/is);
     assert.match(prompts(b.video).zh, /承重腳：左腳.*右手：握住.*向門走.*畫面向左/s);
     assert.doesNotMatch(prompts(b.video).en, /screen right|weight-bearing foot: right foot/i);
-    assert.match(prompts(back.firstFrame).en, /left ankle: brass buckle.*right hand:/i);
-    assert.doesNotMatch(prompts(insert.firstFrame).en, /brass buckle|weight-bearing foot/i);
+    assert.match(prompts(back.firstFrame || back.video).en, /left ankle: brass buckle.*right hand:/i);
+    assert.doesNotMatch(prompts(insert.firstFrame || insert.video).en, /brass buckle|weight-bearing foot/i);
     const history = back.physicalContinuity.find(e => e.subject === 'C02');
     assert.equal(history.inherit_from, b.id);
     assert.equal(history.start.support_foot.en, 'left foot');

@@ -1,6 +1,6 @@
 # 專案工作台
 
-`build_storyboard.mjs` 可把各集的分鏡與附加資料寫到 `storyboard/shared/out/workbench.html`。在頁首切換集數，劇本、分鏡、試片、機位背景和首尾幀會跟著切換。頁面離線可用，影片及附圖沿用專案裡的檔案。移動專案時請保留相對路徑，或重新匯出。平面專案沿用 `out/EP01-workbench.html`。
+`build_storyboard.mjs` 可把各集的分鏡與附加資料寫到 `storyboard/shared/out/workbench.html`。在頁首切換集數，劇本、分鏡、試片、九宮格機位裁圖和實際規劃的關鍵幀會跟著切換。頁面離線可用，影片及附圖沿用專案裡的檔案。移動專案時請保留相對路徑，或重新匯出。平面專案沿用 `out/EP01-workbench.html`。
 
 ```sh
 node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --workbench
@@ -50,7 +50,7 @@ node build_storyboard.mjs storyboard/shared/bible.json --workbench-only
 
 - `title` 可指定專案顯示名稱。每鏡可指定短標題及多個試片，影片必填。其餘可加入 `poster`、`first`、`tail`、`duration`、`notes`。試片狀態為「試片」、「待返修」或「已採用」。只有已決定採用的素材才填「已採用」。
 - `assets` 可用製作清單的圖片任務 ID 對應圖檔相對路徑，例如 `"assets": { "EP01-001:first": "../media/frames/001-first.png" }`。條目也會預覽製作清單中已指定且存在的圖片檔。
-- 文件可用路徑，或用 `file` 和完整 Markdown `heading` 只顯示其中一段。另可使用 `documents.treatment`、`documents.performance`。省略時會查找同集的 `EPxx-script.md`、`EPxx-director-treatment.md`（可位於 `out/`），以及 `performance/EPxx-performance.md`、同層的 `EPxx-performance.md` 或舊專案的 `表演稿/EPxx-表演稿.md`。
+- 文件可用路徑，或用 `file` 和完整 Markdown `heading` 只顯示其中一段。另可使用 `documents.director_plan`（本劇採用的影片方案）、`documents.treatment`、`documents.performance`。省略時會查找同集的 `EPxx-script.md`、`EPxx-director-treatment.md`（可位於 `out/`），以及 `performance/EPxx-performance.md`、同層的 `EPxx-performance.md` 或舊專案的 `表演稿/EPxx-表演稿.md`。
 - `audit` 沿用 `take_review.mjs audit`，可一起掛載該試片抽取的 16-bit PCM `audio`。建置會核對驗收單的鏡號、影片與音軌摘要。畫面上的可點時間點使用實測紀錄，並分別顯示待驗、通過與未通過。驗收只涵蓋該單所列檢查，試片採用狀態由附件設定另行記錄。
 - `submission` 指向該版試片的送件紀錄。建置核對鏡號和影片 SHA-256。切換試片時，可在「當時送件」看實送提示詞、模型、附件提交順序與返修內容，另可切回「目前分鏡」查看最新提示詞。缺檔或摘要不符時，該版的送件紀錄會顯示待補。
 - 頁面備註按鏡頭、試片和播放位置存於瀏覽器，可下載 JSON 留存。正式驗收仍走原有流程。工作台不會把瀏覽器備註寫回分鏡、製作清單或驗收單。

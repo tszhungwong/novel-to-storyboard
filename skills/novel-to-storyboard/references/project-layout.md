@@ -7,6 +7,7 @@ script/
 storyboard/
   shared/
     bible.json
+    director-plan.md
     series.json
     assets/
     out/
@@ -39,8 +40,10 @@ node build_storyboard.mjs --init .
 第一次或共用設定變更時，建置共用表；之後按集建置。以下命令假設工作目錄在專案根，腳本可用插件內的完整路徑執行。
 
 ```text
+node production_preflight.mjs storyboard/shared/bible.json
 node build_storyboard.mjs storyboard/shared/bible.json
 node write_director_treatment.mjs storyboard/episodes/EP01/source/EP01-director-treatment.json
+node production_preflight.mjs storyboard/shared/bible.json EP01
 node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --workbench
 ```
 

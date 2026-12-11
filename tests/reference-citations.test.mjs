@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, 'skills', 'novel-to-storyboard');
@@ -20,6 +21,7 @@ function project(t, example = '') {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bible = readJson(path.join(SKILL, 'examples', example, 'bible.json'));
   const ep = readJson(path.join(SKILL, 'examples', example, 'EP01.json'));
+  copyExampleProductionDocuments(path.join(SKILL, 'examples', example), dir, bible.project);
   const shot = (n) => ep.shots.find((s) => s.id.endsWith('-' + n));
   function build() {
     fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
@@ -103,8 +105,8 @@ test('製作清單為每個掛圖任務列出圖號對照與 {{ref:N}} 模板，
   // 尾幀即使沒有狀態圖，底圖也標成圖1；資產改圖與機位背景圖標出來源圖
   const tail = Object.keys(templates).find((id) => id.endsWith(':tail'));
   assert.match(taskOf(plan, tail).prompts.en, /^Edit image 1 \(the first-frame image of this shot\)/);
-  const plate = Object.keys(templates).find((id) => id.includes('機位背景圖'));
-  assert.match(taskOf(plan, plate).prompts.en, /^The same space as image 1 \(the S\d+ scene master\)/);
+  const plate = Object.keys(templates).find((id) => id.includes('場景九宮格'));
+  assert.match(taskOf(plan, plate).prompts.en, /^Use the approved image 1 \(S\d+ scene master\)/);
 });
 
 test('文字模式的資產改圖不標圖號', (t) => {

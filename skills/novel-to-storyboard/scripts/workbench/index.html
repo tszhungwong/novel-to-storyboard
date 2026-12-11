@@ -23,6 +23,7 @@
   <button type="button" data-view="asset-library">資產素材</button>
   <button type="button" data-view="overview">專案總覽</button>
   <button type="button" data-view="script">劇本</button>
+  <button type="button" data-view="director_plan" hidden>影片導演方案</button>
   <button type="button" data-view="treatment">導演闡述</button>
   <button type="button" data-view="performance">表演稿</button>
 </nav>
@@ -42,7 +43,7 @@
         </div>
         <div class="screen" id="screen">
           <video id="clip" controls playsinline preload="metadata" aria-label="試片" hidden></video>
-          <div id="no-clip" class="screen-empty"><b>這鏡目前沒有影片</b><p>可在鏡頭詳情查看提示詞、首尾幀設計及驗收要求。</p></div>
+          <div id="no-clip" class="screen-empty"><b>這鏡目前沒有影片</b><p>可在鏡頭詳情查看素材及驗收要求。</p></div>
         </div>
         <div class="transport">
           <div id="shot-meta" class="muted"></div>

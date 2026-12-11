@@ -4,8 +4,9 @@
     "format": "短劇",
     "medium": "真人寫實",
     "aspect": "9:16",
-    "image_tool": "",
-    "video_tool": "",
+    "image_tool": "Seedream 5.5",
+    "video_tool": "wan3.0",
+    "director_plan": "director-plan.md",
     "prompt_langs": [
       "zh",
       "en"
@@ -188,6 +189,44 @@
     {
       "id": "S01",
       "name": "酒店宴會廳入口",
+      "grid_views": [
+        {
+          "zh": "簽到台側靠門檻的位置，平視廳內中央走道；白布圓桌分列走道兩旁，暖色吊燈在上。",
+          "en": "At the threshold on the sign-in-table side, face into the hall at eye level. White-clothed tables flank the centre aisle beneath warm chandeliers."
+        },
+        {
+          "zh": "簽到台側靠廳內的位置，平視敞開的雙木門，門外較暗，深紅地毯通向走廊。",
+          "en": "From inside the hall on the sign-in-table side, face the open double doors at eye level. A deep red carpet recedes into the darker corridor."
+        },
+        {
+          "zh": "從門外走廊沿深紅地毯正望廳內，門框收住中央走道，簽到台在進門右側。",
+          "en": "From the corridor, look straight along the deep red carpet through the doors. The frame centres the aisle, with the sign-in table on the right on entering."
+        },
+        {
+          "zh": "從廳內中央走道往外正望門檻，簽到台貼著門邊牆壁，遠處走廊壁燈較暗。",
+          "en": "Look out from the centre aisle toward the threshold. The sign-in table sits against the wall beside the door, with dimmer corridor sconces beyond."
+        },
+        {
+          "zh": "從簽到台這側略微升高，斜俯門檻、台面和第一排圓桌，保留台前走位空間。",
+          "en": "From slightly above the sign-in table, look diagonally down across the threshold, tabletop and first round tables. Keep the floor in front of the desk in view."
+        },
+        {
+          "zh": "靠近簽到台的白布台沿，以台面高度沿廳內走道望去，遠處可見吊燈下的圓桌。",
+          "en": "At the edge of the white-draped sign-in desk, look down the aisle from tabletop height toward the round tables under the chandeliers."
+        },
+        {
+          "zh": "從門檻內側朝走廊近看，深木門框與磨亮的黃銅把手在前，門外露出地毯。",
+          "en": "Look out in close from just inside the threshold. Dark inlaid wood and a polished brass handle fill the foreground, with carpet visible beyond."
+        },
+        {
+          "zh": "從簽到台側的第一排圓桌回看入口，白餐巾與高腳杯在前，雙開木門在後。",
+          "en": "From the first round table on the sign-in side, look back toward the entrance. White napkins and stemware sit in the foreground, with the double doors behind."
+        },
+        {
+          "zh": "從門邊仰望廳內，水晶吊燈在中央走道上方，兩側淺金壁布逐漸落入深棕陰影。",
+          "en": "Look up into the hall from the doorway. Crystal chandeliers hang over the centre aisle, with pale gold walls falling into deep brown shadow."
+        }
+      ],
       "space": {
         "zh": "兩扇高大的木門連接酒店走廊與挑高宴會廳。從走廊進門，右手牆邊是鋪白布的簽到台；再往廳內，白布圓桌分列在中央走道兩旁，桌上擺著高腳杯與白餐巾，走道上方懸著水晶吊燈。門外的深紅地毯沿走廊延伸，壁燈沿走廊牆面排開。",
         "en": "Tall wooden double doors open from the hotel corridor into a high-ceilinged banquet hall. Entering from the corridor, the white-draped sign-in table stands against the wall on the right. Farther inside, round tables with white cloths, stemware and white napkins flank the centre aisle beneath crystal chandeliers. Beyond the threshold, a deep red carpet runs along the corridor beneath a row of wall sconces."
@@ -236,7 +275,6 @@
   ],
   "pending": [
     "形式與媒材：依「宴會」「打臉」的題材暫定真人寫實的豎屏短劇",
-    "工具未定：提示詞是不限工具的完整版，通用負面詞先寫好；選定工具後照工具的長度、秒數與弱點改一次",
     "C02 許曼與 C03 周經理的外貌、服裝：原文沒寫，暫定栗色大波浪長髮配香檳色禮服、灰髮細框眼鏡配深灰西裝",
     "三個角色的聲線：原文沒寫，暫定如設定表"
   ]

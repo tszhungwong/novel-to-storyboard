@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
@@ -41,6 +42,7 @@ function run(t, { example = '', bible, ep, series, script, extra = {} }) {
     fs.writeFileSync(second, JSON.stringify(s));
   } else {
     const e = readJson(path.join(EXAMPLES, example, 'EP01.json'));
+    copyExampleProductionDocuments(path.join(EXAMPLES, example), dir, b.project);
     if (ep) ep(e);
     second = path.join(dir, 'EP01.json');
     fs.writeFileSync(second, JSON.stringify(e));
@@ -91,7 +93,15 @@ const CASES = [
   },
   { name: 'project：tool_limits 寫成清單', bible: (b) => { b.project.tool_limits = ['text']; }, expect: [/tool_limits 要寫成物件/] },
   { name: 'project：工具定了卻沒有 tool_limits', bible: (b) => { delete b.project.tool_limits; }, expect: [/工具定了，還沒填 tool_limits/] },
-  { name: 'project：工具還沒定卻填了 tool_limits', example: 'live-action', bible: (b) => { b.project.tool_limits = { text: false }; }, expect: [/還沒填 image_tool 或 video_tool，卻填了 tool_limits/] },
+  {
+    name: 'project：工具還沒定卻填了 tool_limits', example: 'live-action',
+    bible: (b) => {
+      delete b.project.image_tool;
+      delete b.project.video_tool;
+      b.project.tool_limits = { text: false };
+    },
+    expect: [/請確認圖片模型名稱並寫入 project\.image_tool/, /請確認影片模型名稱並寫入 project\.video_tool/, /還沒填 image_tool 或 video_tool，卻填了 tool_limits/],
+  },
   { name: '設定檔：清單寫成讀不懂的值', bible: (b) => { b.props = 'abc'; }, expect: [/\[錯誤\] 設定檔：props 要寫成清單 \[ \{ … \} \]；目前的寫法讀不懂/] },
   { name: '設定檔旁邊的 series.json 不是合法的 JSON', extra: { 'series.json': '{ "episodes": [' }, expect: [/series\.json 不是合法的 JSON/] },
   {

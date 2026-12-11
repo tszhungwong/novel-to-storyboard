@@ -11,15 +11,16 @@ import { checkMedia, getFfmpeg } from './check_media.mjs';
 import { checkDeliveryClip, reviewCuts, writeTimeline } from './merged_media.mjs';
 import { solidFrameSize } from './aspect_ratio.mjs';
 import { evaluateTake, takeReviewError } from './take_review.mjs';
-import { keyframeGates, keyframeView, keyframeBoard, frameDecision } from './keyframe_review.mjs';
+import { shotFrames, keyframeGates, keyframeView, keyframeBoard, frameDecision } from './keyframe_review.mjs';
 import { prepareImageRequest } from './image_request.mjs';
+import { concreteModel, productionModels } from './production_preflight.mjs';
 import { readVideoSubmission, writeTakeSubmission } from './take_submission.mjs';
 
 const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const json = (value) => JSON.stringify(value, null, 2);
 const fail = (message) => { throw new Error(message); };
 const exists = fs.existsSync;
-const kinds = new Set(['image', 'image_edit', 'video_i2v', 'video_t2v', 'extract_last_frame', 'solid_frame', 'still_post', 'external']);
+const kinds = new Set(['image', 'image_edit', 'video_i2v', 'video_t2v', 'extract_last_frame', 'solid_frame', 'crop_grid_cell', 'still_post', 'external']);
 const isVideo = (kind) => ['video_i2v', 'video_t2v', 'still_post'].includes(kind);
 // 驗收時照什麼解碼：已有的參考素材檔標了 media（video、audio），其餘照任務種類
 const mediaKind = (t) => t.media || (isVideo(t.kind) ? 'video' : 'image');
@@ -46,6 +47,14 @@ function loadGraph(plan, goal, selected, records, single) {
   for (const t of plan.tasks) {
     if (typeof t.id !== 'string' || !t.id || tasks.has(t.id) || !kinds.has(t.kind) || !Array.isArray(t.inputs)) fail('無效或重複的任務：' + t.id);
     tasks.set(t.id, t);
+  }
+  for (const t of tasks.values()) {
+    if (t.kind !== 'crop_grid_cell') continue;
+    const grid = tasks.get(t.inputs[0]?.taskId);
+    if (!Number.isInteger(t.cell) || t.cell < 1 || t.cell > 9 || t.inputs.length !== 1 ||
+        t.inputs[0]?.role !== 'grid' || !grid || mediaKind(grid) !== 'image') {
+      fail(t.id + ' 需要一張九宮格原圖與 1 至 9 的格號（從左上逐行編號）');
+    }
   }
   const keyframes = keyframeGates(plan, tasks, records);
   const shots = plan.shots.filter(s => !selected.length || selected.includes(s.id));
@@ -120,14 +129,13 @@ function loadGraph(plan, goal, selected, records, single) {
   if (!shots.length) fail('清單沒有可製作的鏡頭');
   const targets = new Set();
   for (const s of shots) {
-    const ids = goal === 'frames' ? [s.firstFrame, s.tailFrame].filter(Boolean) : [s.video];
+    const ids = goal === 'frames' ? shotFrames(s).map(frame => frame.taskId) : [s.video];
     for (const id of ids) { visit(id); targets.add(id); }
-    if (goal === 'frames' && s.keyframeReview) {
-      const gate = s.id + ':keyframe-review';
+    const gate = s.id + ':keyframe-review';
+    if (goal === 'frames' && keyframes.gates.has(gate)) {
       visit(gate); targets.add(gate);
     }
   }
-  if (!targets.size) fail('此範圍沒有對應產物');
   return { order, targets, alternatives, groups, shots, keyframes, blockedMergeJobs, clipReviews, clipChecks };
 }
 
@@ -479,12 +487,23 @@ function main() {
         if (args.shift() !== signature) fail('清單或依賴已更新，請重新讀取 next');
         if (current.kind === 'extract_last_frame') fail('抽幀請用 extract');
         if (current.kind === 'solid_frame') fail('剪輯色底請用 render-solid 本機產生，或用 bind 登記剪輯器輸出的色底');
+        if (current.kind === 'crop_grid_cell') fail('九宮格取景請用 crop-grid-cell 從原圖裁切');
         const adoptedReferences = (current.optionalReferences || []).filter(ref => useReferences.has(ref.taskId));
         if (adoptedReferences.length !== useReferences.size) fail('選用的參考圖不在本任務的候選清單');
         for (const ref of adoptedReferences) if (!ref.file || !ref.digest) fail('選用的參考圖尚未驗收：' + ref.taskId);
         const imageTask = current.kind === 'image' || current.kind === 'image_edit';
         if (command === 'preview-inputs' && !imageTask) fail('preview-inputs 適用於圖片送件');
         if (imageRequestFile && !imageTask) fail('--image-request 只用於圖片任務的 start');
+        let attemptModel = model;
+        if (command === 'start' && (imageTask || ['video_i2v', 'video_t2v'].includes(current.kind))) {
+          const pair = productionModels(plan.models);
+          if (pair.errors.length) fail(pair.errors.join('\n') + '\n請從已確認的設定重建製作清單，或補齊本清單的 models。');
+          const shotModel = current.task.model;
+          if (shotModel != null && !concreteModel(shotModel)) fail(id + ' 需指定可辨識的模型名稱');
+          if (model != null && !concreteModel(model)) fail('--model 需指定實際生成模型');
+          if (model && shotModel && model.trim() !== shotModel.trim()) fail('--model 與本鏡指定模型 ' + shotModel + ' 不符');
+          attemptModel = (shotModel ?? model ?? pair.models[imageTask ? 'image_tool' : 'video_tool']).trim();
+        }
         const imageRequest = imageTask ? prepareImageRequest(current.task,
           [...current.inputs, ...adoptedReferences].map(input => ({ ...input, digest: view.get(input.taskId).digest })),
           imageRequestFile ? JSON.parse(fs.readFileSync(imageRequestFile, 'utf8').replace(/^\uFEFF/, '')) : undefined,
@@ -494,7 +513,7 @@ function main() {
           return previewImageInputs(runDir, current.task, imageRequest);
         }
         records.set(id, { signature: generationSignature(current.inputSignature, adoptedReferences),
-          status: 'started', attemptId: crypto.randomUUID(), provider, model, adoptedReferences, startedAt: now(),
+          status: 'started', attemptId: crypto.randomUUID(), provider, model: attemptModel, adoptedReferences, startedAt: now(),
           ...(imageRequest ? { imageRequest } : {}) });
         break;
       }
@@ -530,6 +549,7 @@ function main() {
       }
       case 'bind': {
         expect('ready', 'needs_file', 'needs_validation', 'needs_review', 'needs_clip_review', 'rejected_clip', 'done', 'waiting');
+        if (current.kind === 'crop_grid_cell') fail('請先 bind 九宮格原圖，再用 crop-grid-cell 裁出指定格');
         const file = args.shift() || fail('缺少已定稿的本機檔案');
         if (graph.groups.has(id) && !graph.groups.get(id).covered) fail('登記合併段須選取完整段落');
         if (current.gateIds?.some(g => view.get(g).status !== 'done')) fail('下游檔案須在相依關鍵幀通過審核後綁定');
@@ -613,6 +633,37 @@ function main() {
         saveFile(output, 'rendered');
         break;
       }
+      case 'crop-grid-cell': {
+        if (current.kind !== 'crop_grid_cell' || args.shift() !== signature || args.length) {
+          fail('請指定九宮格裁切任務與本次的 signature');
+        }
+        if (current.status === 'done' && old.origin === 'cropped') break;
+        expect('ready', 'needs_validation');
+        if (!needed.has(id)) fail('目前選取的交付範圍不需要此任務');
+        const grid = view.get(current.inputs[0].taskId);
+        if (!grid.file || !grid.digest) fail('請先登記九宮格原圖');
+        const index = current.task.cell - 1;
+        const col = index % 3, row = Math.floor(index / 3);
+        // Partition at integer pixel boundaries, including uneven widths and heights.
+        const x = 'floor(iw*' + col + '/3)', y = 'floor(ih*' + row + '/3)';
+        const w = 'floor(iw*' + (col + 1) + '/3)-' + x, h = 'floor(ih*' + (row + 1) + '/3)-' + y;
+        const pngFormats = 'rgb24|rgba|rgb48be|rgba64be|gray|gray16be|ya8|ya16be|pal8';
+        const filter = 'format=' + pngFormats + ",crop=w='gte(iw,3)*(" + w + ")':h='gte(ih,3)*(" + h + ")':x=" + x + ':y=' + y + ':exact=1';
+        const output = path.join(runDir, hash(id + signature) + '.png');
+        const temporary = path.join(runDir, crypto.randomUUID() + '.png');
+        try {
+          const result = spawnSync(getFfmpeg(), ['-nostdin', '-v', 'error', '-xerror', '-i', grid.file,
+            '-map', '0:V:0', '-an', '-vf', filter, '-frames:v', '1', '-threads', '1', '-update', '1', temporary],
+          { encoding: 'utf8', windowsHide: true });
+          if (result.status !== 0) fail(result.error?.message || result.stderr || '無法從九宮格原圖裁切');
+          if (fingerprint(grid.file) !== grid.digest) fail('裁切期間九宮格原圖已改動，請重新核對素材');
+          fs.renameSync(temporary, output);
+          saveFile(output, 'cropped');
+        } finally {
+          if (exists(temporary)) fs.unlinkSync(temporary);
+        }
+        break;
+      }
       default: fail('未知命令：' + command);
     }
     if (args.length) fail('多餘參數：' + args.join(' '));
@@ -625,13 +676,13 @@ function main() {
       return { id, status, ...evaluation, ...submission, technical: saved.technical, attemptId: saved.attemptId,
         ...(status === 'done' ? { file: saved.file } : { registeredFile: saved.file }) };
     }
-    const candidate = graph.keyframes.owners.has(id) && ['bind', 'finish', 'extract', 'render-solid'].includes(command);
+    const candidate = graph.keyframes.owners.has(id) && ['bind', 'finish', 'extract', 'render-solid', 'crop-grid-cell'].includes(command);
     const previousVerdicts = (graph.keyframes.owners.get(id) || []).flatMap(g =>
       (view.get(g.id)?.keyframeReview.frames || []).filter(f => f.taskId === id && f.digest === saved?.digest).map(f => f.disposition));
     const disposition = previousVerdicts.length && previousVerdicts.every(v => v === 'accept') ? 'accepted' :
       previousVerdicts.includes('reject') ? 'rejected' : 'candidate';
     return { id, status: candidate ? disposition : saved?.status === 'retry_requested' ? 'reset' : saved?.status || 'reset', file: saved?.file, attemptId: saved?.attemptId, ...submission,
-      ...(command === 'start' ? { adoptedReferences: saved.adoptedReferences,
+      ...(command === 'start' ? { adoptedReferences: saved.adoptedReferences, ...(saved.model ? { model: saved.model } : {}),
         ...(saved.imageRequest ? { imageRequest: saved.imageRequest } : {}) } : {}) };
   } finally { fs.closeSync(lockFd); fs.unlinkSync(lock); }
 }

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
@@ -35,6 +36,7 @@ function run(t, { example = '', bible, ep, series, raw = {}, second } = {}) {
     fs.writeFileSync(file, JSON.stringify(s));
   } else {
     const e = readJson(path.join(EXAMPLES, example, 'EP01.json'));
+    copyExampleProductionDocuments(path.join(EXAMPLES, example), dir, b.project);
     if (ep) ep(e);
     file = path.join(dir, 'EP01.json');
     fs.writeFileSync(file, JSON.stringify(e));
@@ -144,7 +146,7 @@ test('M2：audio_suffix、video_suffix、negative_video、image_suffix、asset_s
   const r = run(t, {
     example: 'live-action',
     bible: (b) => {
-      Object.assign(b.project, { video_tool: '可靈', audio_plan: '原生音效', audio_suffix: false, video_suffix: false, negative_video: false, image_suffix: false, asset_suffix: false });
+      Object.assign(b.project, { video_tool: '可靈 4.0', audio_plan: '原生音效', audio_suffix: false, video_suffix: false, negative_video: false, image_suffix: false, asset_suffix: false });
     },
   });
   // 檢查結果的說明文字裡可能有「填 "last_frame": false」這類寫法，只看提示詞與表格

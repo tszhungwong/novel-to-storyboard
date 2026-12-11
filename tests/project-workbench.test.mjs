@@ -7,11 +7,85 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
-import { loadWorkbench } from '../skills/novel-to-storyboard/scripts/project_workbench.mjs';
+import { loadWorkbench, workbenchData } from '../skills/novel-to-storyboard/scripts/project_workbench.mjs';
 
 const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
 const cli = path.join(skill, 'scripts/build_storyboard.mjs');
 const examples = path.join(skill, 'examples');
+
+test('工作台只列實際的圖與提示詞，保留具名關鍵幀、九宮格來源及靜幀後製說明', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-frame-types-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const portrait = 'reaction', keyframe = 'B:keyframe:' + portrait;
+  const ref = (taskId, role = 'reference') => ({ taskId, role });
+  const task = (id, stage, kind, inputs = [], prompt = '') => ({
+    id, label: id, stage, kind, inputs, prompts: prompt ? { en: prompt, zh: '另一版提示' } : {},
+  });
+  const plan = { episode: 'EP01', languages: ['en'], shots: [
+    { id: 'A', duration: 1, video: 'A:video' },
+    { id: 'B', duration: 1, video: 'B:video', keyframes: [{ id: portrait, taskId: keyframe, use: { en: 'Glance at the door.' } }] },
+    { id: 'C', duration: 1, video: 'C:video', firstFrame: 'C:first' },
+  ], tasks: [
+    task('grid', 'asset', 'external'),
+    { ...task('cell', 'asset', 'crop_grid_cell', [ref('grid', 'grid')]), cell: 5 },
+    task('A:video', 'video', 'video_t2v', [ref('cell')], 'Move closer to the door.'),
+    { ...task(keyframe, 'keyframe', 'image', [], 'A quick glance.'), shotId: 'B' },
+    task('B:video', 'video', 'video_t2v', [ref(keyframe)], 'She glances at the door.'),
+    { ...task('C:first', 'first_frame', 'external'), shotId: 'C' },
+    { ...task('C:video', 'video', 'still_post', [ref('C:first', 'first_frame')]), instructions: 'Hold still for one second.' },
+  ] };
+  const raw = plan.shots.map(({ id }) => ({ id, frame: 'Earlier opening design', end: 'Earlier closing design' }));
+  const manifest = { assets: { 'A:first': 'previous.png', 'external:S01 場景平面圖': 'prior-guide.png' } };
+  const file = path.join(dir, 'EP01-workbench.json');
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  const issues = [];
+  const input = loadWorkbench(path.join(dir, 'EP01.json'), 'EP01', raw, dir,
+    (where, msg) => issues.push({ where, msg }), plan.tasks);
+  assert.deepEqual(issues.map(i => i.where), Object.keys(manifest.assets));
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)), manifest);
+  const data = workbenchData({ outDir: dir, projectDir: dir, project: {}, episode: 'EP01',
+    shots: raw, scenes: [], plan, input, issues: [], assetNames: new Map() });
+  const [plain, named, still] = data.shots;
+  assert.deepEqual(plain.frameAssets, []);
+  assert.equal(plain.startFrame + plain.endFrame, '');
+  assert.deepEqual(plain.prompts.map(p => p.label), ['影片']);
+  assert.deepEqual(named.prompts.map(p => p.label), ['影片', '關鍵幀 reaction']);
+  assert.deepEqual(named.frameAssets, [{ label: '關鍵幀 reaction', id: keyframe }]);
+  const image = data.library.find(a => a.id === keyframe);
+  assert.deepEqual(image.prompts, { en: 'A quick glance.' });
+  assert.equal(image.design, 'Glance at the door.');
+  assert.deepEqual(data.library.find(a => a.id === 'cell').inputs.map(i => [i.id, i.role]), [['grid', 'grid']]);
+  assert.equal(data.library.find(a => a.id === 'cell').cell, 5);
+  assert.deepEqual(still.prompts, []);
+  assert.equal(still.videoInstructions, 'Hold still for one second.');
+  assert.deepEqual(still.videoInputs.map(i => i.role), ['first_frame']);
+});
+
+test('保留同鏡已移除的具名關鍵幀綁定並警告，錯誤鏡號及無效的素材鍵仍須修正', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-retired-frame-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const episode = path.join(dir, 'EP01.json'), manifest = path.join(dir, 'EP01-workbench.json');
+  const shot = { id: 'EP01-001' };
+  const id = shot.id + ':keyframe:回望-2_近';
+  const name = 'approved.png', media = path.join(dir, name);
+  const bytes = fs.readFileSync(new URL('./fixtures/one-frame.png', import.meta.url));
+  fs.writeFileSync(media, bytes);
+  const binding = JSON.stringify({ assets: { [id]: name } });
+  fs.writeFileSync(manifest, binding);
+  const warnings = [];
+  const read = tasks => loadWorkbench(episode, 'EP01', [shot], dir, (where, message) => warnings.push({ where, message }), tasks);
+  assert.equal(read([{ id, stage: 'keyframe', kind: 'image' }]).assetFiles.get(id), name);
+  assert.deepEqual(warnings, []);
+  assert.equal(read([]).assetFiles.has(id), false);
+  assert.deepEqual(warnings.map(w => w.where), [id]);
+  assert.match(warnings[0].message, /未採用.*approved\.png/u);
+  assert.equal(fs.readFileSync(manifest, 'utf8'), binding);
+  assert.deepEqual(fs.readFileSync(media), bytes);
+  for (const invalid of ['EP01-999:keyframe:回望', shot.id + ':keyframe:', shot.id + ':keyframe:_bad', shot.id + ':keyframe:bad/name', shot.id + ':video']) {
+    fs.writeFileSync(manifest, JSON.stringify({ assets: { [invalid]: name } }));
+    assert.throws(() => read([]), /工作台找不到圖片素材/u, invalid);
+  }
+});
 
 test('工作台閱讀器的分幕劇本場次行號以截取後的原文計算', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-reader-'));
@@ -96,9 +170,10 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.match(data.docs[0].text, /<\/script>/);
   assert.doesNotMatch(data.docs[0].text, /其他內容/);
   assert.deepEqual(data.shots.map((shot) => shot.id), plan.shots.map((shot) => shot.id));
-  assert.deepEqual(data.shots[0].prompts[0].task.prompts, plan.tasks.find((task) => task.id === plan.shots[0].video).prompts);
+  const videoShot = data.shots.find(shot => shot.prompts.some(p => p.label === '影片'));
+  assert.deepEqual(videoShot.prompts[0].task.prompts, plan.tasks.find(task => task.id === videoShot.prompts[0].task.id).prompts);
   const imageTasks = plan.tasks.filter(({ stage, media }) =>
-    ['asset', 'setup', 'first_frame', 'last_frame'].includes(stage) && (!media || media === 'image'));
+    ['asset', 'setup', 'first_frame', 'last_frame', 'keyframe'].includes(stage) && (!media || media === 'image'));
   assert.deepEqual(data.library.map(({ id, prompts }) => [id, prompts]), imageTasks.map(({ id, prompts }) => [id, prompts]));
   assert.deepEqual(data.shots[0].frameAssets[0], { label: '首幀', id: firstFrame });
   assert.equal(data.library.find(({ id }) => id === firstFrame).image, '../review%20take/first.png');

@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKILL = path.join(ROOT, 'skills', 'novel-to-storyboard');
@@ -24,6 +25,7 @@ function run(t, { example = '', editBible, editEp } = {}) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bible = readJson(path.join(EXAMPLES, example, 'bible.json'));
   const ep = readJson(path.join(EXAMPLES, example, 'EP01.json'));
+  copyExampleProductionDocuments(path.join(EXAMPLES, example), dir, bible.project);
   if (editBible) editBible(bible);
   if (editEp) editEp(ep);
   fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
@@ -43,8 +45,8 @@ function promptOf(md, id, head) {
 const sectionOf = (md, id) => md.split(`### ${id}\n`)[1].split('\n### ')[0];
 /** settings.md 裡某一張資產圖的提示詞（標題開頭是「### 編號　種類」）。 */
 const assetOf = (settings, head) => settings.split(`### ${head}`)[1].split('```text\n')[1].split('\n```')[0];
-/** 分鏡表裡某個機位的背景圖提示詞（第一種語言）。 */
-const plateOf = (md, id) => md.split(`${id}　機位背景圖`)[1].split('```text\n')[1].split('\n```')[0];
+// Legacy cameras retain their background descriptions in the corresponding grid cell.
+const firstGridCell = md => md.match(/^1\. (.+)$/m)[1];
 const shot = (ep, id) => ep.shots.find((s) => s.id === id);
 const char = (b, id) => b.characters.find((c) => c.id === id);
 
@@ -54,7 +56,10 @@ test('1：t2v 的影片提示詞拿掉和嘴唇那一句打架的子句，首幀
   const quiet = (s) => { s.motion = '黑髮及肩的年輕女子看著前景的人，頭部保持穩定'; s.end = '黑髮及肩的年輕女子視線垂下'; };
   const dub = run(t, {
     editBible: (b) => { Object.assign(b.project, { video_mode: 't2v', audio_plan: '後配口型' }); },
-    editEp: (e) => { const s = shot(e, 'EP01-006'); quiet(s); s.cast[1].face = '眼眶微紅，嘴唇微張'; },
+    editEp: (e) => {
+      const s = shot(e, 'EP01-006'); quiet(s); s.cast[1].face = '眼眶微紅，嘴唇微張';
+      shot(e, 'EP01-008').refs.push(s.id + ' 的首幀圖');
+    },
   });
   const v = promptOf(dub.md, 'EP01-006', '影片提示詞');
   assert.match(v, /半側面朝畫面右，眼眶微紅，坐在/);
@@ -111,13 +116,11 @@ test('2：「身後的門慢慢關閉」不算閉眼；寫明這個人閉上眼�
 
 test('3：機位背景圖留著「朦朧」「hazy」；「模糊」拿掉後不留殘缺的詞', (t) => {
   const zh = run(t, { editEp: (e) => { e.setups[0].bg = '窗外是霧氣朦朧的河岸，遠處的山影模糊，輪廓模糊的老樹，山的輪廓有點模糊，略為模糊的窗框'; } });
-  const p = plateOf(zh.md, e0());
+  const p = firstGridCell(zh.md);
   assert.match(p, /窗外是霧氣朦朧的河岸，遠處的山影，輪廓模糊的老樹，山，窗框/);
   const en = run(t, { example: 'en-action', editEp: (e) => { e.setups[0].bg = 'a hazy riverbank, distant hills slightly out of focus, softly blurred bulbs'; } });
-  assert.match(plateOf(en.md, 'S01-A'), /a hazy riverbank, distant hills, bulbs/i);
+  assert.match(firstGridCell(en.md), /a hazy riverbank, distant hills, bulbs/i);
 });
-/** 主範例第一個機位的編號。 */
-function e0() { return readJson(path.join(EXAMPLES, 'EP01.json')).setups[0].id; }
 
 // ---------- 4：原生音訊、背景有臨時演員時點名入鏡的人 ----------
 
@@ -359,14 +362,14 @@ test('19：video_ref_syntax、video_ref_mode 用於影片參考圖，首幀製�
   const v = promptOf(r.md, 'EP01-004', '影片提示詞');
   assert.match(v, /@图片1中的短髮戴眼鏡的高個男子/);
   assert.doesNotMatch(v, /(^|[^@图片])圖1/);
-  assert.match(sectionOf(r.md, 'EP01-004'), /提示詞裡的「圖N」「@图片N」就是第 N 張/);
+  assert.match(sectionOf(r.md, 'EP01-004'), /首幀製作用參考圖：1\.[^\n]+\n- 影片製作用參考圖：1\./);
   assert.match(r.settings, /影片提示詞的參考圖模式[^\n]*@图片1/);
 
   // 首幀用文字模式（Midjourney），影片用參考圖模式：首幀沒有編號，影片有，清單照編號列
   const mix = run(t, { editBible: (b) => { Object.assign(b.project, { video_mode: 't2v', ref_mode: '文字', video_ref_mode: '參考圖', video_ref_syntax: '@图片{n}' }); } });
   assert.doesNotMatch(promptOf(mix.md, 'EP01-004', '首幀圖像提示詞'), /图片|參照圖/);
   assert.match(promptOf(mix.md, 'EP01-004', '影片提示詞'), /@图片1中的/);
-  assert.match(sectionOf(mix.md, 'EP01-004'), /- 參考圖（依這個順序上傳，提示詞裡的「@图片N」就是第 N 張）：1\. /);
+  assert.match(sectionOf(mix.md, 'EP01-004'), /- 首幀製作用參考圖：C02-a 設定圖[^\n]+\n- 影片製作用參考圖：1\. /);
 
   const i2v = run(t, { editBible: (b) => { Object.assign(b.project, { video_ref_mode: '參考圖' }); } });
   assert.match(i2v.checks, /video_ref_mode、video_ref_syntax 只給會指稱參考圖的影片提示詞用/);

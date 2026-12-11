@@ -34,6 +34,7 @@ function assetStatus(asset) {
   if (asset.image) return '已綁定圖片';
   if (asset.kind === 'solid_frame') return '剪輯色底';
   if (asset.kind === 'extract_last_frame') return '待從影片抽幀';
+  if (asset.kind === 'crop_grid_cell') return '待裁切九宮格第 ' + asset.cell + ' 格';
   return '未綁定圖片';
 }
 
@@ -75,7 +76,8 @@ function assetRow(asset) {
   if (asset.instructions) body.append(el('p', asset.instructions));
   references(body, asset.inputs);
 
-  for (const [lang, prompt] of Object.entries(asset.prompts || {})) {
+  for (const lang of data.languages) {
+    const prompt = asset.prompts?.[lang];
     if (!prompt) continue;
     const text = el('pre', prompt, 'prompt-text');
     text.tabIndex = 0;
@@ -108,9 +110,9 @@ function showAssetLibrary(article) {
   const sections = [
     ['共用資產', ['asset']],
     ['機位背景', ['setup']],
-    ...(data.library.some((asset) => asset.stage === 'episode_asset') ? [['本集參考素材', ['episode_asset']]] : []),
-    ['鏡頭首尾幀', ['first_frame', 'last_frame']],
-  ].map(([label, stages]) => {
+    ['本集參考素材', ['episode_asset']],
+    ['鏡頭關鍵幀', ['first_frame', 'last_frame', 'keyframe']],
+  ].filter(([, stages]) => data.library.some(asset => stages.includes(asset.stage))).map(([label, stages]) => {
     const assets = data.library.filter((asset) => stages.includes(asset.stage));
     const section = el('section', null, 'asset-section');
     section.append(el('h2', label));

@@ -64,7 +64,7 @@ function parseCsv(text) {
 const toCsv = (rows) => '﻿' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n') + '\r\n';
 
 // ---------- 純文字與參考生影片 ----------
-test('video_mode text：影片不掛任何素材、不標圖號，首幀照常有參考圖', (t) => {
+test('video_mode text：影片只收文字，靜幀後製保留它需要的首幀', (t) => {
   const result = build(t, (p) => { p.video_mode = 'text'; });
   assert.equal(result.status, 0, result.output);
   const plan = result.plan();
@@ -73,9 +73,11 @@ test('video_mode text：影片不掛任何素材、不標圖號，首幀照常�
     if (!clip || !clip.kind.startsWith('video_')) continue;
     assert.equal(clip.kind, 'video_t2v');
     assert.deepEqual(clip.inputs, [], s.id + ' 的影片不該掛素材');
+    assert.deepEqual([s.firstFrame, s.tailFrame], [null, null]);
     assert.doesNotMatch(clip.prompts.zh, /圖\d|參照圖|\{\{ref:/u, s.id);
   }
-  assert.ok(plan.tasks.some((x) => x.kind === 'image' && x.inputs.some((i) => i.role === 'reference')), '首幀仍掛參考圖');
+  const still = plan.shots.find(s => s.render === '靜幀運鏡');
+  assert.ok(plan.tasks.find(x => x.id === still.firstFrame).inputs.some(i => i.role === 'reference'));
   assert.match(result.out('settings.md'), /純文字生影片/u);
   assert.match(result.out('EP01-storyboard.md'), /首幀製作用參考圖/u);
 });
@@ -86,6 +88,7 @@ test('整合型角色設定圖沿用資產編號，逐鏡可掛母圖或裁出�
     episode.shots.find((s) => s.id === 'EP01-003').video_inputs = {
       mode: 'reference', references: [{ file: 'refs/C01-a-profile.png', use: '側臉與髮型' }],
     };
+    episode.shots.find(s => s.id === 'EP01-007').refs.push('EP01-002 的首幀圖');
   });
   assert.equal(result.status, 0, result.output);
   const plan = result.plan();
@@ -93,8 +96,8 @@ test('整合型角色設定圖沿用資產編號，逐鏡可掛母圖或裁出�
   const face = plan.tasks.find((task) => task.id === 'asset:C01 頭像');
   assert.match(sheet.prompts.zh, /整合型角色設定圖/);
   assert.deepEqual(face.inputs, [{ role: 'reference', taskId: sheet.id }]);
-  const first = plan.tasks.find((task) => task.id === 'EP01-002:first');
   const clip = videoTask(plan, 'EP01-002');
+  const first = plan.tasks.find(task => task.id === 'EP01-002:first');
   for (const task of [first, clip]) {
     const input = task.inputs.find((i) => i.taskId === sheet.id);
     assert.equal(input.role, 'reference');
@@ -230,7 +233,7 @@ test('影片與聲音的張數上限分開算；副檔名或來源寫錯會報�
   const both = build(t, (_p, e) => {
     moving(e)[0].video_inputs = { mode: 'reference', references: [{ asset: '外部圖', file: 'a.png', use: '臉' }] };
   });
-  assert.match(both.output, /references 每項需填用途 use，並在資產名稱 asset 與素材檔 file 之中只選一個/u);
+  assert.match(both.output, /references 每項需填用途 use，並在資產 asset、素材檔 file 與本鏡 keyframe 之中只選一個/u);
 });
 
 test('合併段加掛參考影片：各自編號、清單標出影片編號、上限分開算', (t) => {
@@ -266,7 +269,7 @@ test('CSV 有生成紀錄的欄位與提示詞版本；版本跟著提示詞變�
   for (const r of rows) assert.match(r[ver], /^[0-9a-f]{6}$/);
   assert.match(a.out('EP01-storyboard.md'), new RegExp(`提示詞版本：${rows[0][ver]}`));
   const assets = parseCsv(a.out('EP01-assets.csv'));
-  assert.deepEqual(assets[0].slice(4), ['提示詞', '提示詞版本', '生成日期', '平台', '模型', 'seed', '生成用提示詞版本', '定稿檔名', '備註']);
+  assert.deepEqual(assets[0].slice(4), ['提示詞', '底圖', '格號', '提示詞版本', '生成日期', '平台', '模型', 'seed', '生成用提示詞版本', '定稿檔名', '備註']);
   // 同樣的輸入算出同樣的版本；只改第二鏡的動作，只有第二鏡的版本變
   const same = parseCsv(build(t).out('EP01-shots.csv')).slice(1).map((r) => r[ver]);
   assert.deepEqual(same, rows.map((r) => r[ver]));
@@ -306,7 +309,7 @@ test('重跑時找出照舊提示詞生成的鏡頭；測試變體的列不算',
 function runnerSetup(t, tasks, shots) {
   const dir = scratch(t, 'storyboard-runner-log-');
   const planPath = path.join(dir, 'plan.json');
-  fs.writeFileSync(planPath, JSON.stringify({ schemaVersion: 1, episode: 'EP01', shots, tasks }));
+  fs.writeFileSync(planPath, JSON.stringify({ schemaVersion: 1, episode: 'EP01', models: { image_tool: 'Seedream 5.5', video_tool: 'Veo 3.1' }, shots, tasks }));
   const call = (...args) => spawnSync(process.execPath, [runner, planPath, ...args], { encoding: 'utf8' });
   const ok = (...args) => {
     const r = call(...args);

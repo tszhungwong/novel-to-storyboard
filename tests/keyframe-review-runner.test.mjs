@@ -18,7 +18,7 @@ function setup(t, withTail = true) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keyframe-review-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const plan = {
-    schemaVersion: 1, episode: 'fixture',
+    schemaVersion: 1, episode: 'fixture', models: { image_tool: 'FLUX.1 dev', video_tool: 'Veo 3.1' },
     shots: [
       { id: 'A', firstFrame: 'A:first', video: 'A:video' },
       { id: 'B', firstFrame: 'B:first', tailFrame: withTail ? 'B:tail' : null, video: 'B:video', keyframeReview: { checks: ['道具保持在左手'] } },
@@ -32,7 +32,8 @@ function setup(t, withTail = true) {
       { ...task('D:video', 'video_t2v'), optionalReferences: [input('B:first', 'reference')] }],
   };
   const file = path.join(dir, 'plan.json');
-  fs.writeFileSync(file, JSON.stringify(plan));
+  const save = () => fs.writeFileSync(file, JSON.stringify(plan));
+  save();
   function run(scope, args, pass = true) {
     const proc = spawnSync(process.execPath, [runner, file, ...args, ...scope], { encoding: 'utf8' });
     if (proc.error) throw proc.error;
@@ -50,7 +51,7 @@ function setup(t, withTail = true) {
     fs.writeFileSync(report, JSON.stringify({ frames: framesReport, ...extra }));
     return run(frames, ['review-keyframes', gateId, report, signature], pass);
   };
-  return { dir, ok, run, decision };
+  return { dir, ok, run, decision, plan, save };
 }
 
 function ffmpeg(program, args, data) {
@@ -159,7 +160,7 @@ test('frame-only review records a missing previous endpoint and reopens when rea
   ok('bind', 'B:first', still);
   const board = ok('keyframe-board', gateId);
   assert.equal(board.keyframeReview.missingPrevious, true);
-  assert.match(fs.readFileSync(board.board, 'utf8'), /本鏡未規劃尾幀/);
+  assert.doesNotMatch(fs.readFileSync(board.board, 'utf8'), /本鏡尾幀/);
   assert.match(decision(board.signature, [firstOK], {}, false), /previousUnavailable/);
   assert.equal(decision(board.signature, [firstOK], { previousUnavailable: '試件 A 尚未登記末幀。' }).status, 'done');
   assert.equal(ok('next').complete, true);
@@ -168,4 +169,32 @@ test('frame-only review records a missing previous endpoint and reopens when rea
   assert.equal(reopened.status, 'needs_keyframe_review');
   assert.equal(reopened.keyframeReview.previousTail.source, 'supplied-actual');
   assert.notEqual(reopened.signature, board.signature);
+});
+
+test('named reference keyframes can be reviewed without inventing opening or closing frames', t => {
+  const { plan, save, ok, run, decision } = setup(t);
+  const shot = plan.shots.find(shot => shot.id === 'B');
+  const named = 'B:keyframe:handoff';
+  delete shot.firstFrame;
+  delete shot.tailFrame;
+  shot.keyframes = [{ id: 'handoff', taskId: named, use: { en: 'Keep the letter in the left hand.' } }];
+  shot.keyframeReview.previousShot = null;
+  plan.tasks.push(task(named, 'external'));
+  const video = plan.tasks.find(task => task.id === shot.video);
+  video.kind = 'video_t2v';
+  video.inputs = [input(named, 'reference')];
+  save();
+  assert.equal(ok('next').next.id, named);
+  assert.equal(ok('bind', named, still).status, 'candidate');
+  const board = ok('keyframe-board', gateId);
+  assert.deepEqual(board.keyframeReview.frames.map(f => f.role), ['keyframe:handoff']);
+  const html = fs.readFileSync(board.board, 'utf8');
+  assert.match(html, /本鏡關鍵幀 handoff/);
+  assert.match(html, /Keep the letter in the left hand/);
+  assert.doesNotMatch(html, /本鏡首幀|本鏡尾幀|上一鏡尾幀/);
+  assert.equal(run(['--shots', 'B'], ['next']).next.id, gateId);
+  assert.equal(decision(board.signature, [verdict('keyframe:handoff', 'accept', '左手握信。')]).status, 'done');
+  const job = run(['--shots', 'B'], ['next']).next;
+  assert.deepEqual(job.inputs.map(({ taskId, role, file }) => ({ taskId, role, file })),
+    [{ taskId: named, role: 'reference', file: still }]);
 });

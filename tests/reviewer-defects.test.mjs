@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFECTS, loadBase, applyDefects, build } from './reviewer-defects/build.mjs';
+import { DEFECTS, ROOT, loadBase, applyDefects, build } from './reviewer-defects/build.mjs';
 
 const tmp = (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reviewer-defects-'));
@@ -31,10 +31,15 @@ test('defects.json：每一條都有編號、審查角色、位置與判定標�
 
 test('埋錯：每一條單獨套上都套得上、腳本抓不到，而且審查代理讀的檔案真的變了', (t) => {
   const dir = tmp(t);
-  const clean = build(path.join(dir, 'clean'), loadBase());
+  const cleanDir = path.join(dir, 'clean');
+  const clean = build(cleanDir, loadBase());
+  assert.equal(clean.status, 0, clean.output);
   assert.equal(clean.errors, 0);
   assert.equal(clean.warnings, 0);
-  const cleanText = outText(path.join(dir, 'clean'));
+  for (const name of ['story.md', 'director-plan.md', 'EP01-director-treatment.md', 'EP01-performance.md']) {
+    assert.deepEqual(fs.readFileSync(path.join(cleanDir, name)), fs.readFileSync(path.join(ROOT, DEFECTS.base, name)), name);
+  }
+  const cleanText = outText(cleanDir);
   for (const d of DEFECTS.defects) {
     const sub = path.join(dir, d.id);
     const r = build(sub, applyDefects(loadBase(), [d.id]));

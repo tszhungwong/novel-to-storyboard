@@ -220,8 +220,11 @@ export function visiblePhysicalFacts(entries, stage, lang, { subjectName, render
   const out = [];
   for (const entry of entries || []) {
     const fields = entry.kind === 'character' ? characterFields : propFields;
-    const parts = physicalPromptKeys(entry, stage, coverage).map(key => fields[key][lang === 'en' ? 1 : 0] +
-      (lang === 'en' ? ': ' : '：') + render(entry[stage][key], key));
+    const parts = [];
+    for (const key of physicalPromptKeys(entry, stage, coverage)) {
+      const value = render(entry[stage][key], key);
+      if (value) parts.push(fields[key][lang === 'en' ? 1 : 0] + (lang === 'en' ? ': ' : '：') + value);
+    }
     if (parts.length) out.push(subjectName(entry) + (lang === 'en' ? ' — ' : '，') + parts.join(lang === 'en' ? ', ' : '，'));
   }
   return out.join(lang === 'en' ? '. ' : '。');

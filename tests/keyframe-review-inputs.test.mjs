@@ -15,6 +15,9 @@ test('keyframe_review diagnostics name the bad opt-in setting, prior shot and vi
   const episode = readJson(path.join(examples, 'EP01.json'));
   const file = path.join(dir, 'EP01.json');
   const bible = path.join(examples, 'bible.json');
+  for (const source of ['EP01-director-treatment.md', 'EP01-performance.md']) {
+    fs.copyFileSync(path.join(examples, source), path.join(dir, source));
+  }
   function build(...args) {
     fs.writeFileSync(file, JSON.stringify(episode));
     const result = spawnSync(process.execPath, [builder, bible, file, ...args], { cwd: dir, encoding: 'utf8' });

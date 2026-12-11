@@ -69,10 +69,13 @@ jobs:
           for x in creature-fx en-action live-action; do
             node "$S" "$E/$x/bible.json" "$E/$x/EP01.json" --out "$RUNNER_TEMP/$x"
           done
-          node "$S" "$E/creature-fx/bible.json" "$E/creature-fx/reference-video/EP01.json" --out "$RUNNER_TEMP/tea-house"
           node "${S%/*}/write_director_treatment.mjs" "$E/creature-fx/reference-video/EP01-director-treatment.json" --out "$RUNNER_TEMP/tea-house"
+          node "$S" "$E/creature-fx/bible.json" "$E/creature-fx/reference-video/EP01.json" --out "$RUNNER_TEMP/tea-house"
           for ep in EP01 EP02; do
             node "$S" "$E/multi-scene/bible.json" "$E/multi-scene/$ep.json" --out "$RUNNER_TEMP/multi-scene"
+          done
+          for ep in EP01 EP02 EP03; do
+            node "$S" "$E/stamp-counter/bible.json" "$E/stamp-counter/$ep.json" --out "$RUNNER_TEMP/stamp-counter"
           done
           node "$S" "$O/bible.json" "$O/series.json" --out "$RUNNER_TEMP/outline"
           node "$S" "$O/bible.json" "$O/EP01-script.md"

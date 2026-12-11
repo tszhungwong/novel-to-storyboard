@@ -22,7 +22,7 @@ function setup(t) {
   assert.equal(encode.status, 0, encode.stderr);
   const make = (id, kind, inputs = []) => ({id, kind, inputs});
   const ref = taskId => ({role:'reference', taskId});
-  const plan = { schemaVersion:1, episode:'EP01', shots:['A','B','C'].map(id => ({
+  const plan = { schemaVersion:1, episode:'EP01', models: { image_tool: 'FLUX.1 dev', video_tool: 'Veo 3.1' }, shots:['A','B','C'].map(id => ({
     id, firstFrame: id === 'C' ? 'lastB' : 'first'+id, video:id+'video', duration:1.5,
     subtitles:[{start:0.3,end:1.2,text:'line '+id}]
   })), merges:[{ id:'G01', video:group, from:'A', to:'B', duration:3,

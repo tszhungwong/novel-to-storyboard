@@ -7,11 +7,11 @@
 | 形式 | 短劇 |
 | 媒材 | 真人寫實 |
 | 畫幅 | 9:16（在生成工具裡選，提示詞不含畫幅） |
-| 圖像工具 | 未定 |
-| 影片工具 | 未定 |
-| 工具限制 | 未套用（工具未定，提示詞照故事需要寫完整；定了工具再填 tool_limits 與秒數、長度上限） |
+| 圖像工具 | Seedream 5.5 |
+| 影片工具 | wan3.0 |
+| 工具限制 | 還沒填：畫面文字、快速動作、複雜運鏡、負面詞欄位（見檢查結果） |
 | 影片生成方式 | 圖生影片（先出首幀圖） |
-| 首尾幀 | 使用 |
+| 首尾幀 | 預設使用，逐鏡設定優先 |
 | 聲音方案 | 後配口型 |
 | 提示詞語言 | 中文＋English |
 | 參考圖模式 | 混合（外貌照文字完整寫，再標上「（參照圖1）」「(as in image 1)」這類編號；有掛圖就照分鏡表列的順序上傳，沒掛圖文字也完整） |
@@ -24,7 +24,6 @@
 以下是原文沒寫、先補上的暫定值。要改請直接說，改一處所有鏡頭會一起更新。
 
 - 形式與媒材：依「宴會」「打臉」的題材暫定真人寫實的豎屏短劇
-- 工具未定：提示詞是不限工具的完整版，通用負面詞先寫好；選定工具後照工具的長度、秒數與弱點改一次
 - C02 許曼與 C03 周經理的外貌、服裝：原文沒寫，暫定栗色大波浪長髮配香檳色禮服、灰髮細框眼鏡配深灰西裝
 - 三個角色的聲線：原文沒寫，暫定如設定表
 
@@ -91,8 +90,6 @@ extra fingers, deformed hands, watermark, airbrushed skin, flicker, camera shake
 ```
 
 ## 資產提示詞
-
-按各鏡的清單使用定稿參考圖，後製特效設計圖供合成對照。每張圖旁的驗收重點供定稿時核對。標題後面列出生成畫幅。角色整合型設定圖與組圖採橫幅，道具與特效用方形。用整合圖核對角度、表情與細節，逐鏡可裁出所需的單一視圖。近景以內的鏡頭可另掛獨立頭像。標題寫「由 X 改」的圖照這裡的順序做，等 X 定稿後以它為底圖編輯。角色的臉與比例沿用，場景依底圖維持格局與固定陳設。
 
 ### C01-a　設定圖（畫幅 16:9）
 
@@ -212,6 +209,36 @@ A man of about fifty, square face, neatly combed short grey hair, thin-framed gl
 
 ```text
 Tall wooden double doors open from the hotel corridor into a high-ceilinged banquet hall. Entering from the corridor, the white-draped sign-in table stands against the wall on the right. Farther inside, round tables with white cloths, stemware and white napkins flank the centre aisle beneath crystal chandeliers. Beyond the threshold, a deep red carpet runs along the corridor beneath a row of wall sconces, dark inlaid wood and brass handles on the doors, pale gold silk on the hall walls, flattened pile on the deep red carpet just outside the threshold. Warm yellow light falling softly from the crystal chandeliers above, the corridor outside the doors dimmer, night, interior, chandelier light gives the whites a cream tint; the shadows lean deep brown. Location scouting photo, scenery only, unoccupied, wide shot, eye level. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+```
+
+### S01　場景九宮格（畫幅 9:16）
+
+- 驗收重點：逐格核對門窗、固定陳設、主光與遮擋；九格等大且邊緣可直接裁取
+
+```text
+以已定稿的圖1（S01 場景定稿圖）作為同一實景的唯一母圖。製作三列三欄、九格等大、邊緣相接的無人空景圖。依下列順序從左到右、從上到下取景。門窗、固定陳設、材質及主光在場地中的位置一致，反打時依新視角呈現遮擋與透視。每格都是可獨立裁取的滿版清晰畫面，畫內無文字、格號、框線或留白。
+1. 簽到台側靠門檻的位置，平視廳內中央走道；白布圓桌分列走道兩旁，暖色吊燈在上。
+2. 簽到台側靠廳內的位置，平視敞開的雙木門，門外較暗，深紅地毯通向走廊。
+3. 從門外走廊沿深紅地毯正望廳內，門框收住中央走道，簽到台在進門右側。
+4. 從廳內中央走道往外正望門檻，簽到台貼著門邊牆壁，遠處走廊壁燈較暗。
+5. 從簽到台這側略微升高，斜俯門檻、台面和第一排圓桌，保留台前走位空間。
+6. 靠近簽到台的白布台沿，以台面高度沿廳內走道望去，遠處可見吊燈下的圓桌。
+7. 從門檻內側朝走廊近看，深木門框與磨亮的黃銅把手在前，門外露出地毯。
+8. 從簽到台側的第一排圓桌回看入口，白餐巾與高腳杯在前，雙開木門在後。
+9. 從門邊仰望廳內，水晶吊燈在中央走道上方，兩側淺金壁布逐漸落入深棕陰影。
+```
+
+```text
+Use the approved image 1 (S01 scene master) as the reference for one physical set. Make a 3-by-3 contact sheet of nine equal edge-to-edge, unoccupied camera views, in row-major order. Keep the doors, windows, fixed furnishings, materials and light sources in their physical locations. Show the appropriate occlusion and perspective in reverse views. Each panel is a sharp, full-bleed camera plate without captions, numerals, borders or gutters.
+1. At the threshold on the sign-in-table side, face into the hall at eye level. White-clothed tables flank the centre aisle beneath warm chandeliers.
+2. From inside the hall on the sign-in-table side, face the open double doors at eye level. A deep red carpet recedes into the darker corridor.
+3. From the corridor, look straight along the deep red carpet through the doors. The frame centres the aisle, with the sign-in table on the right on entering.
+4. Look out from the centre aisle toward the threshold. The sign-in table sits against the wall beside the door, with dimmer corridor sconces beyond.
+5. From slightly above the sign-in table, look diagonally down across the threshold, tabletop and first round tables. Keep the floor in front of the desk in view.
+6. At the edge of the white-draped sign-in desk, look down the aisle from tabletop height toward the round tables under the chandeliers.
+7. Look out in close from just inside the threshold. Dark inlaid wood and a polished brass handle fill the foreground, with carpet visible beyond.
+8. From the first round table on the sign-in side, look back toward the entrance. White napkins and stemware sit in the foreground, with the double doors behind.
+9. Look up into the hall from the doorway. Crystal chandeliers hang over the centre aisle, with pale gold walls falling into deep brown shadow.
 ```
 
 ### P01　道具圖（畫幅 1:1）

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
@@ -19,6 +20,7 @@ function run(t, { example = '', editBible, editEp, plan = false } = {}) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bible = readJson(path.join(EXAMPLES, example, 'bible.json'));
   const ep = readJson(path.join(EXAMPLES, example, 'EP01.json'));
+  copyExampleProductionDocuments(path.join(EXAMPLES, example), dir, bible.project);
   if (editBible) editBible(bible);
   if (editEp) editEp(ep);
   fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
@@ -50,11 +52,11 @@ test('#45：填了機位高度，就不再寫「平視」', (t) => {
 
 test('#46：機位背景圖拿掉 bg 裡的景深字眼與「背景是」', (t) => {
   const r = run(t);
-  const plateSection = sectionOf(r.file('EP01-storyboard.md'), 'S01-C');
-  assert.match(plateSection, /- 驗收重點：固定陳設與場景定稿圖對得上，門窗、取景方向和主光符合此機位/);
-  const plate = plateSection.split('```text\n')[1].split('\n```')[0];
-  assert.doesNotMatch(plate, /虛化|背景是|驗收重點/);
-  assert.match(plate, /前後景都清楚/);
+  const grid = sectionOf(r.file('EP01-storyboard.md'), 'S01　EP01 場景九宮格');
+  assert.match(grid, /同一實景的唯一母圖/);
+  const cell = grid.match(/^3\. (.+)$/m)[1];
+  assert.doesNotMatch(cell, /虛化|背景是|驗收重點/);
+  assert.match(grid, /獨立裁取的滿版清晰畫面/);
   // 鏡頭本身的背景照樣可以虛化
   assert.match(promptOf(r.file('EP01-storyboard.md'), 'EP01-005', '首幀圖像提示詞'), /略為虛化/);
 });
@@ -435,7 +437,9 @@ test('製作清單保留圖像來源、機位、靜幀、尾幀編輯和接續�
     for (const i of task.inputs) assert.ok(seen.has(i.taskId), task.id + ' → ' + i.taskId);
     seen.add(task.id);
   }
-  assert.equal(tasks.get('asset:S01-A 機位背景圖').inputs[0].taskId, 'asset:S01 場景定稿圖');
+  const crop = tasks.get('asset:S01-A 機位背景圖');
+  assert.equal(crop.kind, 'crop_grid_cell');
+  assert.equal(tasks.get(crop.inputs[0].taskId).inputs[0].taskId, 'asset:S01 場景定稿圖');
   assert.equal(tasks.get('asset:C01 頭像').inputs[0].taskId, 'asset:C01-a 設定圖');
   assert.equal(tasks.get('EP01-001:video').kind, 'still_post');
   assert.equal(tasks.get('external:定稿的窗框照片').kind, 'external');
@@ -450,15 +454,15 @@ test('製作清單保留圖像來源、機位、靜幀、尾幀編輯和接續�
   assert.equal(tasks.get('EP01-002:video').prompts.zh, promptOf(r.file('EP01-storyboard.md'), 'EP01-002', '影片提示詞'));
 });
 
-test('文生影片清單使結束狀態只進影片參考；接續鏡仍各有首幀，影片不吃首幀', (t) => {
+test('文生影片清單使結束狀態只進影片參考，沒有額外首尾幀任務', (t) => {
   const r = run(t, { plan: true, example: 'creature-fx', editBible: (b) => { b.project.video_mode = 't2v'; } });
   const plan = JSON.parse(r.file('plan.json'));
   const task = (id) => plan.tasks.find((x) => x.id === id);
   assert.equal(task('EP01-008:video').kind, 'video_t2v');
   assert.ok(task('EP01-008:video').inputs.every((i) => i.role === 'reference'));
   assert.ok(task('EP01-008:video').inputs.some((i) => i.taskId === 'asset:F02 特效參考圖・半開'));
-  assert.ok(!task('EP01-008:first').inputs.some((i) => i.taskId === 'asset:F02 特效參考圖・半開'));
-  assert.ok(plan.shots.every((s) => s.tailFrame === null && s.firstFrame === s.id + ':first'));
+  assert.equal(task('EP01-008:first'), undefined);
+  assert.ok(plan.shots.every((s) => s.tailFrame === null && s.firstFrame === null));
 });
 
 test('單首幀模式把終點的狀態圖留作可選參考，不當輸入首幀或尾幀', (t) => {
@@ -528,8 +532,8 @@ test('原生音效：環境聲與音效進影片提示詞，加「沒有人聲�
   assert.doesNotMatch(p, /說：/);
   // 這一鏡的環境聲填 false：雨聲遠去
   assert.match(promptOf(md, 'EP01-008', '影片提示詞'), /聲音：一聲很輕的鈴響，雨聲遠去。/);
-  // 導演表的聲音欄也接上環境聲
-  assert.match(md, /\| 細雨打在木格窗上，壺蓋輕碰壺身的喀一聲 \|/);
+  // 逐鏡表的聲音欄也接上環境聲
+  assert.match(r.file('EP01-shots.csv'), /"細雨打在木格窗上，壺蓋輕碰壺身的喀一聲"/);
 });
 
 test('音訊與影片的短指令：預設擋配樂與自動切鏡，填空字串關掉，自己寫的沒擋到會提示', (t) => {
@@ -575,7 +579,7 @@ test('運鏡的終點：會改變取景的運鏡 end 沒寫取景會提示；鏡
     },
   });
   assert.match(r.checks, /EP01-007：運鏡「緩慢推近」會改變取景，end 卻沒寫運鏡之後的取景/);
-  assert.match(r.checks, /EP01-003：鏡頭在動（左移），這一鏡卻沒有尾幀，也沒寫 end/);
+  assert.match(r.checks, /EP01-003：鏡頭在動（左移），請在 end 寫運鏡之後看到的樣子/);
   // 範例裡寫了取景的不提示
   assert.doesNotMatch(r.checks, /EP01-008：運鏡/);
 });

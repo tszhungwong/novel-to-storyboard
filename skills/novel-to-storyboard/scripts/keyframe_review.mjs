@@ -6,10 +6,15 @@ import { getFfmpeg } from './check_media.mjs';
 
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 const reviewId = shot => shot.id + ':keyframe-review';
-const endpoints = shot => [
-  { role: 'currentFirst', taskId: shot.firstFrame },
-  { role: 'currentTail', taskId: shot.tailFrame },
-].filter(x => x.taskId);
+export function shotFrames(shot) {
+  return [
+    { role: 'currentFirst', taskId: shot.firstFrame, label: '首幀' },
+    { role: 'currentTail', taskId: shot.tailFrame, label: '尾幀' },
+    ...(shot.keyframes || []).map(frame => ({
+      role: 'keyframe:' + frame.id, taskId: frame.taskId, label: '關鍵幀 ' + frame.id, use: frame.use,
+    })),
+  ].filter(frame => frame.taskId);
+}
 
 export function keyframeGates(plan, tasks, records) {
   const gates = new Map(), owners = new Map(), required = new Map(), individual = new Set();
@@ -23,12 +28,12 @@ export function keyframeGates(plan, tasks, records) {
   };
   for (const [index, shot] of plan.shots.entries()) {
     if (!shot.keyframeReview) continue;
+    const frames = shotFrames(shot);
+    if (!frames.length) continue;
     const setting = shot.keyframeReview;
     const prior = setting.previousShot === undefined ? plan.shots[index - 1] :
       setting.previousShot === null ? null : plan.shots.slice(0, index).find(s => s.id === setting.previousShot);
     if (setting.previousShot && !prior) throw new Error(shot.id + ' 的對照鏡必須是清單中的較早鏡頭');
-    const frames = endpoints(shot);
-    if (!frames.some(f => f.role === 'currentFirst')) throw new Error(shot.id + ' 的關鍵幀審核缺首幀任務');
     const context = [];
     if (prior) {
       // An independently supplied end image is also available to frame-only commissions.
@@ -99,7 +104,7 @@ const frameIdentity = (role, source, item) => ({
 export function keyframeView(gate, view, record, candidateLog) {
   const candidateFrames = gate.inputs.map(f => {
     const item = view.get(f.taskId);
-    return frameIdentity(f.role, 'candidate', item);
+    return { ...frameIdentity(f.role, 'candidate', item), label: f.label, use: f.use };
   });
   // Prefer a decoded end from the current clip when it exists. Supplied stills remain a fallback.
   const rank = ['actual-video', 'actual-frame', 'supplied-actual', 'planned-tail'];
@@ -146,7 +151,6 @@ function summarizeFrames(candidates, history, current, registrations) {
 }
 
 const html = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const roleNames = { previousTail: '上一鏡尾幀', currentFirst: '本鏡首幀', currentTail: '本鏡尾幀' };
 const evidenceNames = { 'actual-video': '已採用影片的實際末幀', 'actual-frame': '已登記的影片末幀',
   'supplied-actual': '另行提供的實際末幀', 'planned-tail': '分鏡規劃尾幀', candidate: '本鏡候選' };
 
@@ -154,12 +158,10 @@ export function keyframeBoard(dir, item, fingerprint) {
   const info = item.keyframeReview;
   const program = getFfmpeg();
   const figures = [];
-  const slots = [info.previousTail, ...info.frames];
-  if (!info.frames.some(f => f.role === 'currentTail')) slots.push(null);
-  for (const [index, frame] of slots.entries()) {
+  const slots = info.previousShot ? [info.previousTail, ...info.frames] : info.frames;
+  for (const frame of slots) {
     if (!frame) {
-      figures.push(index ? '<figure><figcaption>本鏡尾幀</figcaption><p>本鏡未規劃尾幀</p></figure>' :
-        '<figure><figcaption>上一鏡尾幀</figcaption><p>' + (info.missingPrevious ? '尚無可對照的實圖' : '本鏡無指定對照') + '</p></figure>');
+      figures.push('<figure><figcaption>上一鏡尾幀</figcaption><p>尚無可對照的實圖</p></figure>');
       continue;
     }
     if (fingerprint(frame.file) !== frame.digest) throw new Error('對照檔案已改動，請重讀 next');
@@ -173,9 +175,13 @@ export function keyframeBoard(dir, item, fingerprint) {
       if (result.status !== 0 || !fs.existsSync(temp)) throw new Error(result.error?.message || result.stderr || '無法解碼對照圖');
       if (fingerprint(frame.file) !== frame.digest) throw new Error('產生對照圖期間來源已更新');
       const picture = fs.readFileSync(temp).toString('base64');
-      figures.push('<figure><figcaption>' + roleNames[frame.role] + ' · ' + html(index ? info.shotId : info.previousShot) +
-        '</figcaption><img alt="' + roleNames[frame.role] + '" src="data:image/png;base64,' + picture +
-        '"><p>' + evidenceNames[frame.source] + ' · ' + html(frame.taskId) + '</p><small>SHA-256 ' + frame.digest + '</small></figure>');
+      const previous = frame.role === 'previousTail';
+      const label = previous ? '上一鏡尾幀' : '本鏡' + frame.label;
+      const use = typeof frame.use === 'string' ? frame.use : Object.values(frame.use || {}).filter(Boolean).join('／');
+      figures.push('<figure><figcaption>' + html(label) + ' · ' + html(previous ? info.previousShot : info.shotId) +
+        '</figcaption><img alt="' + html(label) + '" src="data:image/png;base64,' + picture +
+        '"><p>' + evidenceNames[frame.source] + ' · ' + html(frame.taskId) + '</p>' + (use ? '<p>' + html(use) + '</p>' : '') +
+        '<small>SHA-256 ' + frame.digest + '</small></figure>');
     } finally { if (fs.existsSync(temp)) fs.unlinkSync(temp); }
   }
   const document = '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>' + html(info.shotId) +

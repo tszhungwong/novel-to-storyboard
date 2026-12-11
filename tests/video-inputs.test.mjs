@@ -29,7 +29,7 @@ function build(t, edit) {
   };
 }
 
-test('單首幀可保留另製的尾圖，影片只用列出的素材', (t) => {
+test('單首幀覆寫專案首尾幀，影片只用列出的素材', (t) => {
   let shotId;
   const result = build(t, (bible, shots) => {
     bible.project.use_last_frame = true;
@@ -43,7 +43,8 @@ test('單首幀可保留另製的尾圖，影片只用列出的素材', (t) => {
   assert.equal(result.status, 0, result.output);
   const plan = result.plan();
   const shot = plan.shots.find((s) => s.id === shotId);
-  assert.ok(shot.tailFrame);
+  assert.equal(shot.tailFrame, null);
+  assert.ok(!plan.tasks.some(t => t.id === shotId + ':tail'));
   const clip = plan.tasks.find((task) => task.id === shot.video);
   assert.deepEqual(clip.inputs.map((i) => i.role), ['first_frame', 'reference']);
   assert.deepEqual(clip.inputs[1].use, { zh: '鎖杯口形狀' });

@@ -27,7 +27,8 @@ function project(t) {
   const write = (filename, value) => fs.writeFileSync(filename, JSON.stringify(value));
   const task = { id: 'A:video', kind: 'video_i2v', inputs: [], aspect: '1:1', duration: 1, nativeAudio: true };
   const shot = { id: 'A', video: task.id, duration: 1, acceptance: ['說完才抬手'] };
-  const plan = { schemaVersion: 1, clipAcceptance: 1, episode: 'EP01', shots: [shot], tasks: [task] };
+  const plan = { schemaVersion: 1, clipAcceptance: 1, episode: 'EP01', models: { image_tool: 'FLUX.1 dev', video_tool: 'Veo 3.1' },
+    shots: [shot], tasks: [task] };
   const save = () => write(planPath, plan);
   const invoke = (...args) => spawnSync(process.execPath, [runner, planPath, ...args], { encoding: 'utf8' });
   const ok = (...args) => {

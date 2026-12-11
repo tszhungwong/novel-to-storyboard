@@ -105,7 +105,7 @@ test('共享掛圖、雙語分段、實際任務與原逐鏡素材對得上，3.
   assert.equal(data.shots.find((s) => s.id === a.id).subtitles[0].text, '有人嗎？');
   assert.deepEqual(data.shots.find((s) => s.id === b.id).subtitles, []);
   assert.match(read('EP01-storyboard.md'), /## 合併生成[\s\S]*G01[\s\S]*0–2\.6s/);
-  assert.match(read('EP01-storyboard.md'), /下一鏡反打追兵/);
+  assert.match(read('EP01-shots.csv'), /下一鏡反打追兵/);
   assert.match(read('EP01-merges.csv'), /"來源影片","實際切點（秒）","採用鏡號","重生鏡號"/);
 });
 

@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
@@ -20,6 +21,7 @@ function run(t, { example = '', editBible, editEp } = {}) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bible = readJson(path.join(EXAMPLES, example, 'bible.json'));
   const ep = readJson(path.join(EXAMPLES, example, 'EP01.json'));
+  copyExampleProductionDocuments(path.join(EXAMPLES, example), dir, bible.project);
   if (editBible) editBible(bible);
   if (editEp) editEp(ep);
   fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
@@ -52,7 +54,7 @@ test('H5：space 一字不差的後一個場景，場景定稿圖改成拿前一
   assert.match(p, /^以 圖1（S01 的場景定稿圖）為底圖做圖像編輯，空間格局、門窗、家具、陳設與取景都保持不變，只把光線與時間改成：桌上一盞檯燈的暖黃光/);
   assert.doesNotMatch(p, /老舊公寓的小客廳/); // 不從文字重新生成
   assert.doesNotMatch(p, /陳設的變化/); // 沒有自己的 detail：沿用 S01 的
-  assert.match(md, /標題寫「由 X 改」的圖照這裡的順序做/);
+  assert.match(p, /S01 的場景定稿圖/);
   // S01 排在 S02 前面，先做
   assert.ok(md.indexOf('### S01　場景定稿圖') < md.indexOf('### S02　場景定稿圖'));
   // 第一個場景照舊從文字生成
@@ -76,16 +78,18 @@ test('H5：space 開頭一樣、後面不一樣時提示（同一個地方要一
 test('H5：機位背景圖寫明和場景定稿圖是同一個空間，並列出那張定稿圖當參考', (t) => {
   const r = run(t);
   const md = r.file('EP01-storyboard.md');
-  for (const id of ['S01-A', 'S01-B', 'S01-C']) {
-    assert.match(block(md, `${id}　機位背景圖`), /^與 圖1（S01 場景定稿圖）是同一個空間：拿它當參考圖/);
-    assert.match(md.split(`### ${id}　機位背景圖`)[1].split('```')[0], /參考圖：S01 場景定稿圖/);
+  const grid = block(md, 'S01　EP01 場景九宮格');
+  assert.match(grid, /^以已定稿的圖1（S01 場景定稿圖）/);
+  assert.equal((grid.match(/^\d\. /gm) || []).length, 9);
+  for (const [i, id] of ['S01-A', 'S01-B', 'S01-C'].entries()) {
+    const row = md.split('\n').find(line => line.startsWith('| ' + id + ' |'));
+    assert.ok(row.includes('S01 EP01 場景九宮格 第 ' + (i + 1) + ' 格'));
   }
-  assert.match(md, /先定稿本集設定表裡這個場景的場景定稿圖，再拿它當參考圖生成機位背景圖/);
-  assert.match(r.file('EP01-assets.csv'), /與 圖1（S01 場景定稿圖）是同一個空間/);
+  assert.match(r.file('EP01-assets.csv'), /以已定稿的圖1（S01 場景定稿圖）/);
   // 鏡頭的參考圖清單不變：有機位就只掛機位背景圖
   assert.match(md, /參考圖（依這個順序上傳[^\n]*：1\. C01-a 設定圖；2\. S01-A 機位背景圖；3\. P01 道具圖\n/);
   const en = run(t, { example: 'en-action' });
-  assert.match(block(en.file('EP01-storyboard.md'), 'S01-A　機位背景圖'), /^The same space as image 1 \(the S01 scene master\): use it as a reference image/);
+  assert.match(block(en.file('EP01-storyboard.md'), 'S01　EP01 場景九宮格'), /^Use the approved image 1 \(S01 scene master\)/);
 });
 
 // ---------- H6：背景的臨時演員 ----------
@@ -113,8 +117,9 @@ test('H6：機位的 extras 進這個機位每一鏡的首幀，不進機位背�
   assert.match(md.split('### EP01-001')[1].split('首幀圖像提示詞')[0], /背景的臨時演員和同一場的前後鏡一致/);
   assert.doesNotMatch(block(md, 'EP01-001', '影片提示詞（中文）'), /三三兩兩/);
   assert.doesNotMatch(block(md, 'EP01-004', '首幀圖像提示詞（中文）'), /三三兩兩/);
-  assert.doesNotMatch(md.split('## 機位背景圖')[1].split('## 精簡表')[0], /賓客|guests/);
-  assert.doesNotMatch(r.file('settings.md'), /三三兩兩/);
+  const settings = r.file('settings.md');
+  assert.doesNotMatch(block(settings, 'S01　場景九宮格'), /賓客|guests/);
+  assert.doesNotMatch(settings, /三三兩兩/);
   assert.doesNotMatch(r.file('EP01-assets.csv'), /三三兩兩/);
 });
 
@@ -264,8 +269,8 @@ test('M21：9:16 的全景、中全景並排兩個人也提示；有縱深、三
 
 test('機位背景圖：中文的「；、」也切開，「略為虛化」「模糊成一片光斑」「虛焦」都拿掉，其他標點不變', (t) => {
   const r = run(t, { editEp: (e) => { setup(e, 'S01-A').bg = '背景是窗邊的木桌與窗戶；窗外略為虛化、遠處的路燈模糊成一片光斑、木地板，背景虛焦的走廊，淺景深'; } });
-  const p = block(r.file('EP01-storyboard.md'), 'S01-A　機位背景圖');
-  assert.match(p, /。窗邊的木桌與窗戶；遠處的路燈、木地板，走廊，窗台上/);
+  const p = block(r.file('EP01-storyboard.md'), 'S01　EP01 場景九宮格').match(/^1\. (.+)$/m)[1];
+  assert.match(p, /^窗邊的木桌與窗戶；遠處的路燈、木地板，走廊，窗台上/);
   assert.doesNotMatch(p, /虛化|虛焦|模糊|光斑|淺景深|背景是/);
 });
 
@@ -274,8 +279,8 @@ test('機位背景圖：英文連同副詞拿掉（softly blurred），也認得
     example: 'en-action',
     editEp: (e) => { setup(e, 'S01-A').bg = 'a narrow lane, softly blurred warm bulbs overhead, background out of focus, blurred background, the far end slightly out of focus, softly out of focus, warm bokeh lights, bokeh, shallow depth of field'; },
   });
-  const p = block(r.file('EP01-storyboard.md'), 'S01-A　機位背景圖').split('. ')[1]; // bg 與 detail 那一句
-  assert.match(p, /^A narrow lane, warm bulbs overhead, the far end, warm lights, /);
+  const p = block(r.file('EP01-storyboard.md'), 'S01　EP01 場景九宮格').match(/^1\. (.+)$/m)[1]; // bg 與 detail 那一句
+  assert.match(p, /^a narrow lane, warm bulbs overhead, the far end, warm lights, /i);
   assert.doesNotMatch(p, /blur|focus|bokeh|softly|depth of field/i);
 });
 

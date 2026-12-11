@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getFfmpeg } from '../skills/novel-to-storyboard/scripts/check_media.mjs';
 
 const runner = fileURLToPath(new URL('../skills/novel-to-storyboard/scripts/run_production.mjs', import.meta.url));
 const png = fs.readFileSync(new URL('./fixtures/one-frame.png', import.meta.url));
@@ -33,6 +34,7 @@ function setup(t) {
   const plan = {
     schemaVersion: 1,
     episode: 'EP01',
+    models: { image_tool: 'FLUX.1 dev', video_tool: 'Veo 3.1' },
     shots: [
       { id: first, firstFrame: 'frame-1', video: 'video-1' },
       { id: second, firstFrame: 'end-1', video: 'video-2' },
@@ -71,6 +73,107 @@ function setup(t) {
   }
   return { dir, plan, savePlan, ok, rejects, write };
 }
+
+test('全能參考只送明列附件，純文字鏡頭的獨立關鍵幀只在交付幀圖時排隊', t => {
+  const { plan, savePlan, ok, write } = setup(t);
+  const frames = ['--goal', 'frames', '--shots'];
+  const named = 'keyframe:reaction';
+  plan.shots = [
+    { id: first, video: 'video-1', duration: 1, keyframeReview: {} },
+    { id: second, video: 'video-2', duration: 1, keyframes: [{ id: 'reaction', taskId: named, use: { en: 'Reaction' } }] },
+  ];
+  plan.tasks = [task('scene', 'external'), task(named, 'image'), task('video-1', 'video_t2v', [input('scene', 'reference')]),
+    task('video-2', 'video_t2v')];
+  plan.aspect = '1:1';
+  plan.clipAcceptance = 1;
+  savePlan();
+  assert.deepEqual(ok('next', ...frames, first), { complete: true, next: null, outputs: [] });
+  assert.equal(ok('next', ...frames, second).next.id, named);
+  assert.deepEqual(ok('next', '--shots', second).next.inputs, []);
+  const scope = ['--shots', first];
+  const scene = write('scene.png', png);
+  ok('bind', 'scene', scene, ...scope);
+  const video = ok('next', ...scope).next;
+  assert.deepEqual(video.inputs, [{ taskId: 'scene', role: 'reference', file: scene }]);
+  const { attemptId } = ok('start', video.id, video.signature, ...scope);
+  const request = { provider: 'fixture', model: 'reference-model', prompt: 'Hold on the empty room.',
+    attachments: [{ role: 'reference', label: 'Room', referenceId: 'scene' }] };
+  const receipt = write('request.json', JSON.stringify({ request }));
+  ok('submitted', video.id, 'job', '--video-request', receipt, '--attempt', attemptId, ...scope);
+  const clip = write('clip.mp4', mp4Bytes);
+  const result = ok('finish', video.id, clip, '--attempt', attemptId, ...scope);
+  assert.equal(result.status, 'needs_clip_review');
+  assert.deepEqual(JSON.parse(fs.readFileSync(result.submissionFile)).request, request);
+  ok('review-clip', video.id, result.clipReviewSignature, 'accept', ...scope);
+  assert.deepEqual(ok('next', ...scope).outputs, [clip]);
+});
+
+test('九宮格裁切保留九個位置的實際像素，原圖重綁後重算並拒絕舊版簽章', t => {
+  const { dir, plan, savePlan, ok, rejects } = setup(t);
+  const program = getFfmpeg();
+  const width = 11, height = 10;
+  const pixels = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < pixels.length; i++) pixels[i] = i % 251;
+  const media = (args, input) => {
+    const result = spawnSync(program, ['-nostdin', '-v', 'error', ...args], { input, windowsHide: true });
+    assert.equal(result.status, 0, result.stderr?.toString());
+    return result.stdout;
+  };
+  const makeGrid = (name, samples = pixels, format = 'rgba') => {
+    const file = path.join(dir, name);
+    media(['-f', 'rawvideo', '-pix_fmt', format, '-s', width + 'x' + height, '-i', 'pipe:0',
+      '-frames:v', '1', '-threads', '1', file], samples);
+    return file;
+  };
+  const cells = Array.from({ length: 9 }, (_, i) => ({
+    ...task('cell-' + (i + 1), 'crop_grid_cell', [input('grid', 'grid')]), cell: i + 1,
+  }));
+  plan.shots = [{ id: first, video: 'video-1' }];
+  plan.tasks = [task('grid', 'external'), ...cells, task('video-1', 'video_t2v', cells.map(t => input(t.id, 'reference')))];
+  savePlan();
+  assert.equal(ok('next').next.id, 'grid');
+  const grid = makeGrid('grid.png');
+  ok('bind', 'grid', grid);
+  const crops = [];
+  for (const cell of cells) {
+    const job = ok('next').next;
+    assert.equal(job.id, cell.id);
+    if (cell.cell === 1) {
+      assert.match(rejects('start', job.id, job.signature), /crop-grid-cell/);
+      assert.match(rejects('bind', job.id, grid), /crop-grid-cell/);
+    }
+    const cropped = ok('crop-grid-cell', job.id, job.signature);
+    const col = (cell.cell - 1) % 3, row = Math.floor((cell.cell - 1) / 3);
+    const x0 = Math.floor(col * width / 3), x1 = Math.floor((col + 1) * width / 3);
+    const y0 = Math.floor(row * height / 3), y1 = Math.floor((row + 1) * height / 3);
+    const expected = [];
+    for (let y = y0; y < y1; y++) expected.push(pixels.subarray((y * width + x0) * 4, (y * width + x1) * 4));
+    const bytes = media(['-i', cropped.file, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']);
+    assert.deepEqual(bytes, Buffer.concat(expected), '第 ' + cell.cell + ' 格');
+    crops.push({ ...cropped, signature: job.signature });
+  }
+  const video = ok('next').next;
+  assert.deepEqual(video.inputs.map(i => i.file), crops.map(c => c.file));
+  const last = crops.at(-1);
+  assert.equal(ok('crop-grid-cell', last.id, last.signature).file, last.file);
+  const highDepth = Buffer.alloc(width * height * 8);
+  for (let i = 0; i < highDepth.length; i++) highDepth[i] = (i * 7 + 13) % 211;
+  ok('bind', 'grid', makeGrid('revised.png', highDepth, 'rgba64be'));
+  const revised = ok('next').next;
+  assert.equal(revised.id, crops[0].id);
+  assert.notEqual(revised.signature, crops[0].signature);
+  assert.match(rejects('crop-grid-cell', revised.id, crops[0].signature), /signature/);
+  const revisedFile = ok('crop-grid-cell', revised.id, revised.signature).file;
+  assert.notEqual(revisedFile, crops[0].file);
+  assert.equal(fs.readFileSync(revisedFile)[24], 16, 'PNG bit depth');
+  const revisedPixels = media(['-i', revisedFile, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba64be', '-']);
+  const rows = Array.from({ length: Math.floor(height / 3) }, (_, y) =>
+    highDepth.subarray(y * width * 8, (y * width + Math.floor(width / 3)) * 8));
+  assert.deepEqual(revisedPixels, Buffer.concat(rows));
+  cells[0].cell = 10;
+  savePlan();
+  assert.match(rejects('next'), /1 至 9/);
+});
 
 test('圖片返修送件攔住殘留圖號、角色附件調換與未驗收的檔案', (t) => {
   const { dir, plan, savePlan, ok, rejects, write } = setup(t);

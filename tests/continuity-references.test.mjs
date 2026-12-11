@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { selectReferences } from '../skills/novel-to-storyboard/scripts/reference_selection.mjs';
-import { sceneGuide, shotGuide } from '../skills/novel-to-storyboard/scripts/spatial_layout.mjs';
+import { gridPrompt } from '../skills/novel-to-storyboard/scripts/scene_grid.mjs';
 
 test('the builder numbers the adopted tail first and trims optional guides from both prompt and plan', t => {
   const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
@@ -73,16 +73,9 @@ test('limited handoff shot keeps the wrist and same-depth scale reference in sub
 });
 
 test('a camera change preserves the same door and wall geometry', () => {
-  const scene = sceneGuide({id: 'alley', floorplan: {
-    landmarks: [{id: 'door', label: 'red door', at: [0.5,0.1], outline: [[0.45,0.1],[0.55,0.1]]}],
-    cameras: [{id: 'street', at:[0.5,0.9], toward:[0.5,0.1]}, {id:'side', at:[0.1,0.3], toward:[0.5,0.1]}],
-  }});
-  const shot = camera => ({id: camera, cast:[{char:'C01-a'}], blocking_plan: {
-    camera, actors:[{char:'C01-a', at:[0.5,0.15], facing:[0.5,0.1]}],
-  }});
-  const street = shotGuide(shot('street'), scene);
-  const side = shotGuide(shot('side'), scene);
-  assert.deepEqual(street.data.fixed, side.data.fixed);
-  assert.deepEqual(street.data.actors, side.data.actors);
-  assert.notDeepEqual(street.data.cameras, side.data.cameras);
+  const prompt = gridPrompt('en', 'image 1 (approved alley)', ['red door from the street', 'side view of the same wall']);
+  assert.match(prompt, /image 1 \(approved alley\)/);
+  assert.match(prompt, /doors, windows, fixed furnishings, materials and light sources in their physical locations/);
+  assert.match(prompt, /1\. red door from the street\n2\. side view of the same wall/);
+  assert.equal(prompt.split('\n').length, 10);
 });

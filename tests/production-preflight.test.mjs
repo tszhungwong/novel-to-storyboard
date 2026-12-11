@@ -9,6 +9,8 @@ import { productionPreflight } from '../skills/novel-to-storyboard/scripts/produ
 
 const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
 const cli = path.join(skill, 'scripts/production_preflight.mjs');
+const builder = path.join(skill, 'scripts/build_storyboard.mjs');
+const runner = path.join(skill, 'scripts/run_production.mjs');
 const base = { title: '夜班巴士', image_tool: 'FLUX.1 dev', video_tool: 'Veo 3.1' };
 const busPlan = '# 夜班巴士｜影片導演方案\n整集從司機的後視鏡看末班乘客，車門聲標出她決定留下的瞬間。';
 
@@ -170,4 +172,88 @@ test('同一份手冊可分別引用各集的獨立稿件段落，同一段不�
   const shared = p.preflight('EP01', 'EP02');
   assert.equal(shared.status, 1);
   assert.match(shared.text, /EP02.*表演稿與 EP01 使用同一段/u);
+});
+
+test('普通與分批建置重查已登記的平面製作專案，無須額外開關，錯誤保留前版匯出', t => {
+  const p = workspace(t);
+  const at = name => path.join(p.dir, name);
+  const fixture = path.join(skill, 'examples');
+  const bible = JSON.parse(fs.readFileSync(path.join(fixture, 'bible.json'), 'utf8'));
+  bible.project.director_plan = '導演手記.md';
+  p.write(p.bibleFile, bible);
+  const episode = JSON.parse(fs.readFileSync(path.join(fixture, 'EP01.json'), 'utf8'));
+  const cells = { 'S01-A': 2, 'S01-B': 5, 'S01-C': 1 };
+  for (const setup of episode.setups) setup.grid_cell = cells[setup.id];
+  p.write(p.epFile('EP01'), episode);
+  p.write(at('導演手記.md'), '# 黃昏的信｜影片導演方案\n以拆信的手帶出收信人的選擇，黃昏的斜光留到最後。');
+  const prior = at('out/EP01-storyboard.md');
+  p.write(prior, '保留前版');
+  for (const args of [[], ['--partial'], ['--check-only']]) {
+    const invalid = p.run(builder, p.bibleFile, p.epFile('EP01'), ...args);
+    assert.equal(invalid.status, 1, invalid.text);
+    assert.match(invalid.text, /製作前置 EP01.*導演闡述/u);
+    assert.match(invalid.text, /製作前置 EP01.*表演稿/u);
+    assert.equal(fs.readFileSync(prior, 'utf8'), '保留前版');
+  }
+  p.write(at('out/EP01-director-treatment.md'), '# EP01 導演闡述\n信封保持在陰影裡，讀信時讓紙面反光帶出反應。');
+  p.write(at('performance/EP01-performance.md'), '# EP01 表演稿\n主角碰到信封折角便停手，抬眼看窗外。');
+  const passed = p.run(builder, p.bibleFile, p.epFile('EP01'), '--workbench');
+  assert.equal(passed.status, 0, passed.text);
+  const html = fs.readFileSync(at('out/EP01-workbench.html'), 'utf8');
+  const data = JSON.parse(/<script type="application\/json" id="data">([^<]+)<\/script>/u.exec(html)[1]);
+  assert.match(data.docs.find(doc => doc.id === 'director_plan').text, /拆信的手/u);
+  const planFile = at('handoff.json');
+  const exported = p.run(builder, p.bibleFile, p.epFile('EP01'), '--production-plan', planFile);
+  assert.equal(exported.status, 0, exported.text);
+  assert.deepEqual(JSON.parse(fs.readFileSync(planFile, 'utf8')).models,
+    { image_tool: bible.project.image_tool, video_tool: bible.project.video_tool });
+  p.write(p.epFile('EP01'), { ...JSON.parse(fs.readFileSync(p.epFile('EP01'), 'utf8')), tool_profile: { image_tool: 'FLUX.1 dev' } });
+  const invalidProfile = p.run(builder, p.bibleFile, p.epFile('EP01'), '--check-only');
+  assert.equal(invalidProfile.status, 1, invalidProfile.text);
+  assert.match(invalidProfile.text, /tool_profile\.video_tool/u);
+});
+
+test('獨立製作清單只在新的模型送件前要求兩個模型，沿用分鏡指定與既有送件回報', t => {
+  const p = workspace(t);
+  const file = path.join(p.dir, 'detached.json');
+  const plan = { schemaVersion: 1, episode: 'EP01', shots: [{ id: 'A', firstFrame: 'image', video: 'clip' }],
+    tasks: [{ id: 'image', kind: 'image', inputs: [] }, { id: 'clip', kind: 'video_t2v', model: 'Veo 3.1 Fast', inputs: [] }] };
+  p.write(file, plan);
+  const run = (...args) => p.run(runner, file, ...args);
+  const next = (goal) => JSON.parse(run('next', '--goal', goal).text).next;
+  let image = next('frames');
+  assert.equal(image.id, 'image');
+  const missing = run('start', image.id, image.signature, '--goal', 'frames', '--model', 'FLUX.1 dev');
+  assert.equal(missing.status, 1, missing.text);
+  assert.match(missing.text, /models\.image_tool/u);
+  assert.match(missing.text, /models\.video_tool/u);
+  assert.equal(next('frames').status, 'ready');
+  plan.models = { image_tool: base.image_tool, video_tool: 'Flow' };
+  p.write(file, plan);
+  const platform = run('start', image.id, image.signature, '--goal', 'frames');
+  assert.equal(platform.status, 1, platform.text);
+  assert.match(platform.text, /models\.video_tool/u);
+  assert.doesNotMatch(platform.text, /models\.image_tool/u);
+  plan.models.video_tool = base.video_tool;
+  p.write(file, plan);
+  image = next('frames');
+  const imageStart = run('start', image.id, image.signature, '--goal', 'frames');
+  assert.equal(imageStart.status, 0, imageStart.text);
+  assert.equal(JSON.parse(imageStart.text).model, base.image_tool);
+  const clip = next('clips');
+  const conflict = run('start', clip.id, clip.signature, '--model', 'Another Video');
+  assert.equal(conflict.status, 1, conflict.text);
+  assert.match(conflict.text, /與本鏡指定模型/u);
+  assert.equal(next('clips').status, 'ready');
+  const started = run('start', clip.id, clip.signature);
+  assert.equal(started.status, 0, started.text);
+  const { model, attemptId } = JSON.parse(started.text);
+  assert.equal(model, plan.tasks[1].model);
+  // In-flight external work remains reconcilable even when only its historical plan is retained.
+  delete plan.models;
+  p.write(file, plan);
+  assert.equal(run('submitted', clip.id, 'accepted-job', '--attempt', attemptId).status, 0);
+  const status = run('status');
+  assert.equal(status.status, 0, status.text);
+  assert.equal(JSON.parse(status.text).tasks.find(task => task.id === clip.id).model, model);
 });

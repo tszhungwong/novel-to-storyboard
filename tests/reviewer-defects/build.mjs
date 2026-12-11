@@ -3,24 +3,25 @@
 //   node tests/reviewer-defects/build.mjs <輸出資料夾>            套上全部埋的錯
 //   node tests/reviewer-defects/build.mjs <輸出資料夾> --clean    不套，當對照組
 //   node tests/reviewer-defects/build.mjs <輸出資料夾> --only C1,A2
-// 輸出資料夾裡會有 bible.json、EP01.json 與 out/；把路徑交給三個審查代理（見 README 的「審查代理的埋錯測試」）。
+// 輸出資料夾包括 bible.json、EP01.json、原文與製作稿，以及 out/。把路徑交給三個審查代理（見 README 的「審查代理的埋錯測試」）。
 // 不要把 defects.json 的路徑給審查代理，也不要用看得出有沒有埋錯的資料夾名稱。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { copyExampleProductionDocuments } from '../helpers/example-production-documents.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..', '..');
 export const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 export const DEFECTS = JSON.parse(fs.readFileSync(path.join(HERE, 'defects.json'), 'utf8'));
+const BASE = path.join(ROOT, DEFECTS.base);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 export function loadBase() {
-  const dir = path.join(ROOT, DEFECTS.base);
-  return { 'bible.json': readJson(path.join(dir, 'bible.json')), 'EP01.json': readJson(path.join(dir, 'EP01.json')) };
+  return { 'bible.json': readJson(path.join(BASE, 'bible.json')), 'EP01.json': readJson(path.join(BASE, 'EP01.json')) };
 }
 
 // path 的每一段：字串是物件的鍵，數字是陣列索引，{ 鍵: 值 } 是在陣列裡找那個鍵等於值的元素
@@ -59,6 +60,8 @@ export function applyDefects(files, ids = DEFECTS.defects.map((d) => d.id)) {
 /** 把 files 寫進 dir，跑腳本到 dir/out，回傳檢查結果 */
 export function build(dir, files) {
   fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(path.join(BASE, 'story.md'), path.join(dir, 'story.md'));
+  copyExampleProductionDocuments(BASE, dir, files['bible.json'].project, files['EP01.json'].episode);
   for (const [name, data] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), JSON.stringify(data, null, 2) + '\n');
   const r = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'bible.json'), path.join(dir, 'EP01.json'), '--out', path.join(dir, 'out')], { encoding: 'utf8' });
   const tail = r.stdout.split('\n檢查：')[1] || '';
