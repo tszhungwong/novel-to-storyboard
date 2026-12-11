@@ -59,6 +59,8 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 輸入是一句話或大綱時，先由 `story-to-script` 寫成劇本：劇本說明與一幕一個檔的分幕劇本（用大綱做的舊專案是分集表 `series.json` 與單集劇本 `EPxx-script.md`）。從劇本開始做分鏡時，先用 `script-to-treatment` 寫出或找回採用的導演闡述，再把兩份資料交給 `script-to-performance` 寫表演稿。
 
+闡述、表演稿、分鏡與驗收共用同一套導演規則。拆鏡時把各集闡述的視點、高點與收尾落到場次和節拍。[AI 影片導演規則](references/director-rules.md)
+
 **同一個 plugin 的其他技能與角色。** 技能各有一個同名的相鄰資料夾。沒有被自動載入時，直接讀那個資料夾裡的 `SKILL.md`。
 
 - `story-to-script`：一句話或大綱 → 劇本說明 → 分集表 → 分幕劇本。
@@ -140,12 +142,12 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 | 規則 | 完整寫法 |
 |---|---|
 | **先寫場次設計（`plan`）再拆鏡**：目的、視點、節拍、高點；兩人以上同場寫走位（`blocking`），不用畫面左右。每一鏡用 `beat` 指回節拍（`"1.3"`） | `shot-craft.md`「先設計場次，再拆鏡頭」；`fields-shots.md`「plan[]」 |
-| **每鏡一個主動作**。首幀定格起點，`motion` 交代改變，`end` 定格最後的取景。道具交接、換位、過門、揭示與接續鏡即使用單首幀也要寫 `end`。推拉後確認關鍵手勢與物件仍在畫內 | `shot-craft.md`「從節拍到鏡頭」與 `vocab.md` |
+| **每鏡抓一個主動作、反應或資訊**。寫清開始時已成立的狀態，`motion` 交代改變。道具交接、換位、過門、揭示與接續鏡都要用 `end` 交代生成畫面的可見收尾。推拉後確認關鍵手勢與物件仍在畫內 | `shot-craft.md`「從節拍到鏡頭」與 `vocab.md` |
 | **有接觸的鏡頭先判斷有沒有回饋。** 有回饋時，寫清角色和物件各自的變化 | [接觸姿勢與受力](references/prompt-writing.md#接觸姿勢與受力) |
 | 對白不是誰說話就拍誰；來回切的戲先定兩到四個機位（`setups`）；守軸線，相鄰同主體鏡頭要換景別或角度 | `shot-craft.md`「對話戲怎麼拍」「機位與連戲」；`fields-shots.md`「setups[]」 |
 | 運鏡跟著觀眾要看見的變化走。選一個主要運鏡，交代觸發、方向與收勢。固定鏡可直接填固定 | `shot-craft.md`「運鏡的理由」；`vocab.md`「運鏡（`camera`）」 |
 | 運鏡若要露出原取景外的空間、改變遮擋或呈現前後景視差，優先交給影片生成，寫進 `camera` | `shot-craft.md`「運鏡交給生成或後製」 |
-| 量出台詞和主動作需要的時間。確認實際接入的首幀、要交接或揭示的末幀以及完整音節，再選生成檔位與剪接餘量 | `shot-craft.md`「節奏」、`tool-capabilities.md`「秒數與裁頭尾」 |
+| 量出台詞和主動作需要的成片時間，確認要保留的入剪、出剪狀態及完整音節。按實際送件的單鏡或合併段選生成檔位與剪接餘量 | `shot-craft.md`「節奏」、`tool-capabilities.md`「秒數與裁頭尾」 |
 | `link` 是怎麼生成（多數是「切」），`transition` 是怎麼剪；要兩鏡配合的轉場在拆鏡時定；時間跳躍與回憶要標出來 | `fields-shots.md`「shots[]」；`vocab.md`「轉場（`transition`）」；`shot-craft.md`「在哪裡切，怎麼接」 |
 | 同一場戲裡光線改變，用那一鏡的 `light`（和 `palette`）覆寫 | `fields-shots.md`「shots[]」 |
 | 動作戲、揭示與卡點 | `shot-craft.md`「動作戲怎麼拍」「資訊控制與揭示」 |
@@ -157,7 +159,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 **不改劇情。** 每一鏡填 `source`（原文的一小句或段落號），使用者才能核對有沒有漏。刪減、合併、新增、調動順序都寫進 `changes`，並在交付時說明。
 
-拆鏡後照[逐鏡製作決策](references/shot-decisions.md)，把要保留的時刻、可用的動作觸發、跨鏡換態、起止構圖與掛圖取捨寫回 `EPxx.json`。新的每一鏡都填 `video_inputs`。全能參考專案的一般動態鏡用 `mode: "reference"`，在 `references` 列出實際使用的素材與各自用途。指定鎖定首幀或首尾幀、純文字生成、靜幀或回用片段時，依該鏡需要填相應模式。掛上去的每份素材都要在提示詞裡用圖號（或文字模式的 `name`）指名，不能只掛不提；腳本逐一核對，漏掉的會報錯，見 `prompt-writing.md`「參考圖模式」。
+拆鏡後把要保留的時刻、動作觸發、跨鏡換態與起訖構圖寫回 `EPxx.json`。新的每一鏡都填 `video_inputs`。全能參考專案的一般動態鏡預設以文字定起訖。所選模式能接收鏡頭所需的素材時，填 `mode: "reference"`，依實際掛載順序寫各份素材的用途，並在提示詞用圖號或名稱指名。採純文字、指定畫格、靜幀或回用片段時，各填對應模式。[逐鏡製作決策](references/shot-decisions.md) · [影片輸入](references/fields-shots.md#影片輸入)
 
 **相鄰鏡頭預設合併生成**　每場拆完後，逐一檢查相鄰切點。鏡頭屬於同一場、時間連續且以硬切銜接，能用一次生成保住所需的動作、視線、聲音和切後構圖，並符合所選工具的多參考模式、掛圖張數與時長限制時，直接登記為本集的 `merges`。依[合併欄位](references/fields-shots.md#merges)排除必須以專用首幀或首尾幀鎖定、接實際末幀，或需另外製作變速或特效的鏡頭。使用者要求逐鏡生成時照做。工具尚未選定時先列合併候選，定下工具後核對限制並把合格組寫入 `merges`。
 
@@ -239,6 +241,7 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/shared/
 
 | 檔案 | 內容 | 什麼時候讀 |
 |---|---|---|
+| `director-rules.md` | 全片共用的導演規則，涵蓋闡述、表演、分鏡、生成與驗收 | 從劇本接手或開始拆鏡時 |
 | `intake.md` | 問參數的題目、建議值、範例訊息、形式表、不問的情況 | 「問參數」 |
 | `fields-bible.md` | 片段的通用寫法；`bible.json`、`series.json`、分集劇本的欄位 | 寫設定檔前 |
 | `fields-shots.md` | `EPxx.json` 的欄位 | 寫分鏡檔前 |
@@ -252,4 +255,4 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/shared/
 | `media-production.md` | 媒體製作計畫、生成、登記、續跑與輸出 | 要做關鍵幀、逐鏡影片或整集時 |
 | `creatures-and-effects.md` | 非人角色與特效 | 有妖怪、會說話的非人角色或特效時 |
 
-範例：`examples/README.md` 列出五個範例各示範什麼、什麼時候看。主範例（`examples/`）是漫劇對話戲；`creature-fx/` 是非人角色與特效；`live-action/` 是真人寫實短劇、工具未定；`en-action/` 是英文提示詞、參考圖模式與動作戲；`multi-scene/` 是一集好幾場與接續下一集。
+依作品形式與製作方式選範例。茶館的參考生影片版附單集闡述、普通參考素材的用途與可重建的分鏡。[範例說明](examples/README.md)

@@ -8,6 +8,8 @@
 
 把故事或素材交給 `novel-to-storyboard`，說明想收到什麼，以及要處理哪些集或鏡頭。插件會依輸入接到分集、分鏡或製作階段。
 
+各集的寫作與製作依全片共用規則，觀眾視點、節奏與收尾寫在各集自己的八項導演闡述。[AI 影片導演規則](skills/novel-to-storyboard/references/director-rules.md)
+
 新專案的影片預設採全能參考，逐鏡選用角色圖、場景圖或所需的影像與聲音素材。需要固定開場或收尾構圖的鏡頭可以單獨指定首幀或首尾幀。見[影片輸入](skills/novel-to-storyboard/references/fields-shots.md#影片輸入)。
 
 每套角色造型預設產出一張整合型設定圖的提示詞，含多角度全身、頭像及表情或狀態、服裝與隨身道具細節和無字色票。搭配各鏡景別使用定稿單圖或獨立頭像。見[角色設定圖範例](skills/novel-to-storyboard/examples/README.md)。

@@ -8,6 +8,7 @@
 |---|---|---|---|
 | `examples/`（主範例：`bible.json`、`EP01.json`） | 一場雙人對話戲；中文提示詞、漫劇 9:16、後配口型；已選定工具（可靈圖像 4.0、可靈 4.0） | 場次設計、走位、機位、過肩正反打、畫外音與接續、靜幀運鏡、聲線與配樂提示，以及動態分鏡用的 animatic 與 srt | 第一次使用。工具還沒定的專案不要照抄它的工具欄位與 `prompt_langs` |
 | `creature-fx/` | 一場茶館夜戲；中文提示詞、漫劇 9:16、原生音效 | 半人狐妖的兩個形態、用影子拍變身、沒有嘴的茶壺怎麼說話、分階段的掌心印記，以及後製才加的特效 | 有非人角色或特效時 |
+| [茶館參考生影片](#雨夜茶館參考生影片) | 12.5 秒簽約片段，沿用茶館原稿與設定 | 八項導演闡述、角色形態和兩個特效狀態的普通參考，四鏡皆以文字交代起訖 | 要用參考素材生成影片時 |
 | `live-action/` | 一場宴會打臉戲；真人寫實的豎屏短劇、中英提示詞、工具未定 | 不套工具限制的完整提示詞、定妝照與實景照片的資產圖、焦段、潑酒這種快動作照實寫並附備案、定格加人物字卡 | 做短劇、真人寫實，或工具還沒定時 |
 | `en-action/` | 一段追逐戲，英文提示詞、動畫 16:9、原生音訊，002 與 003 可共用一次影片生成 | 圖像提示詞的圖序、影片的多圖參考與時間碼、造型變體，以及高風險動作的備案 | 要用多張參考圖讓一個動作跨鏡延續，或要拆動作戲時 |
 | `multi-scene/` | 一篇短篇小說的兩章做成兩集（EP01 四場、EP02 一場）；中文提示詞、動畫 16:9、文字生影片、原生音訊加旁白 | 一場一場寫、跨場接戲（換裝、受傷、道具移位）、時間跳躍與回憶的轉場、同一個地點的午後、深夜、回憶與清晨（後面的場景定稿圖由第一張改）、場景裡熄燈的光線覆寫、背景路人（`extras`），以及從 `log` 接續的 EP02 | 一集有好幾場、做下一集或用文字生影片前 |
@@ -25,6 +26,22 @@
 - **驗收**　在插件根目錄跑 `node --test tests/examples.test.mjs tests/stamp-counter.test.mjs tests/workflow-checks.test.mjs tests/reviewer-defects.test.mjs`，核對產出、生成依賴、單集設定隔離、正反例與埋錯資料。真實生成的片段另做媒體與內容驗收。
 
 分集表與分集劇本的範例在 `story-to-script` 技能的 `examples/`。
+
+### 雨夜茶館參考生影片
+
+這四鏡示範如何從闡述的高點落到逐鏡生成。001 參考白霜的人形與狐火。002 從狐形設定圖只借三尾輪廓，拍牆上的剪影。003 的兩張特效參考分別用於花苞和半開，004 沿用半開狀態。粗剪可使用分鏡另列的代表圖，影片任務的輸入全是普通參考。[獨立導演闡述](creature-fx/reference-video/out/EP01-director-treatment.md) · [分鏡與提示詞](creature-fx/reference-video/out/EP01-storyboard.md) · [參考素材與設定](creature-fx/reference-video/out/EP01-settings.md)
+
+在插件根目錄重建範例與製作清單。
+
+```sh
+S=skills/novel-to-storyboard/scripts
+E=skills/novel-to-storyboard/examples/creature-fx
+R="$E/reference-video"
+node "$S/build_storyboard.mjs" "$E/bible.json" "$R/EP01.json" --out "$R/out" --production-plan review/tea-house/plan.json
+node "$S/write_director_treatment.mjs" "$R/EP01-director-treatment.json" --out "$R/out"
+```
+
+在 `plan.json` 核對四個影片任務的 `inputs` 都是 `reference`，順序與提示詞對應。003 的 `@Image1` 是花苞，`@Image2` 是半開。兩個階段的用途各自寫明，生成後按動作進度與實際切點驗收。用 `node --test tests/examples.test.mjs` 可重跑參考素材與匯出結果的檢查。
 
 ### 只用文件驗證合併生成
 
