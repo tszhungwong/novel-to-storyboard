@@ -1,6 +1,6 @@
 {
   "name": "novel-to-storyboard",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "description": "將小說與劇本製成 AI 影片分鏡。先確認生成模型、劇本的影片導演方案及分集闡述與表演稿，再按鏡頭輸入與所選語言產出提示詞。場景從定稿圖派生九宮格，各機位沿用對應裁圖。",
   "author": {
     "name": "tszhungwong"
