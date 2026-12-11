@@ -157,6 +157,47 @@ test('共用設定 hook 跨集檢查，工作台及分集來源從新路徑找�
   assert.equal(p.exists('episodes/EP02/out'), false);
 });
 
+test('季集與拆集名稱在建置、工作台及自動檢查一致', (t) => {
+  const p = project(t);
+  const ids = ['S1E01', 'EP01-2'];
+  for (const id of ids) {
+    const episode = JSON.parse(p.read(source('EP01')).replaceAll('EP01', id));
+    delete episode.episode;
+    p.write(source(id), JSON.stringify(episode));
+    const run = p.build(source(id), '--check-only');
+    assert.equal(run.status, 0, run.text);
+    assert.ok(run.text.includes('照檔名用 ' + id));
+  }
+  const built = p.build('--workbench-only');
+  assert.equal(built.status, 0, built.text);
+  const data = readWorkbench(p.read(workbench));
+  for (const id of ids) assert.ok(data.episodes.some(e => e.episode === id), id);
+  function edit(file) {
+    return p.run(hook, [], JSON.stringify({ cwd: p.cwd, tool_input: { file_path: file } })).text;
+  }
+  for (const id of ids) {
+    const episode = JSON.parse(p.read(source(id)));
+    episode.shots[0].duration = -1;
+    p.write(source(id), JSON.stringify(episode));
+    assert.match(edit(source(id)), new RegExp(id + '-001.*duration'));
+    const sidecar = source(id).replace('.json', '-production.json');
+    p.write(sidecar, '{');
+    assert.equal(edit(sidecar), '');
+  }
+  const all = edit(bible);
+  for (const id of ids) assert.match(all, new RegExp(id + '-001.*duration'));
+  assert.equal(p.build('--workbench-only').status, 0);
+  assert.deepEqual(readWorkbench(p.read(workbench)).unavailable.map(e => e.episode).sort(), ids.sort());
+  const wrongSeason = JSON.parse(p.read(source('EP01')).replaceAll('EP01', 'S2E01'));
+  p.write(source('S1E01'), JSON.stringify(wrongSeason));
+  assert.match(p.build(source('S1E01'), '--check-only').text, /S2E01，檔名卻是 S1E01/);
+  const chineseShots = p.read(source('EP01')).replaceAll('EP01-', '第2集-');
+  p.write('draft.json', chineseShots);
+  const mismatch = p.build('draft.json', '--check-only');
+  assert.equal(mismatch.status, 1, mismatch.text);
+  assert.match(mismatch.text, /鏡號卻全是 第2集- 開頭/);
+});
+
 test('分鏡複製到不同集資料夾時停止匯出', (t) => {
   const p = project(t);
   const wrong = 'episodes/EP02/source/EP01.json';

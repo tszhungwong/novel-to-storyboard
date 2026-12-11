@@ -41,6 +41,7 @@ import {
   renderWorkbench, workbenchData, workbenchManifest,
 } from './project_workbench.mjs';
 import layout from './project_layout.cjs';
+import names from './episode_names.cjs';
 import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 
 // ---------- 參數 ----------
@@ -231,7 +232,8 @@ if (ep) {
   }
 }
 // 這一集的集數：沒填 episode 時先用檔名開頭的 EPxx（缺 episode 的錯誤在檢查分鏡時報）
-const epFileId = ep && second ? ((/^EP\d+/i.exec(path.basename(second)) || [])[0] || '').toUpperCase() || null : null;
+const fileEpisode = ep && second ? names.parseEpisodeName(path.parse(second).name) : null;
+const epFileId = fileEpisode?.id;
 const epKey = ep ? String(ep.episode ?? '').trim() || epFileId : null;
 const epPlan = ep && seriesForEp && Array.isArray(seriesForEp.episodes)
   ? seriesForEp.episodes.find((e) => e && e.episode === epKey) || null
@@ -3193,9 +3195,7 @@ if (ep) {
     err('keyframe_review', '集級實圖審核開關請填布林值；逐鏡項目寫在 shots[].keyframe_review');
   const raw = ep.episode == null ? '' : String(ep.episode).trim();
   const base = path.basename(second);
-  const stem = base.replace(/\.json$/i, '');
-  // 兩邊都取開頭 EP 後面的數字來比：EP01-2.json 寫 EP01-2、EP101.json 寫 S1E01，都不算對不上。檔名也認「第2集」
-  const leadNum = (s) => { const m = /^EP(\d+)/i.exec(s || '') || /^第\s*(\d+)\s*集/.exec(s || ''); return m ? Number(m[1]) : null; };
+  const declaredEpisode = names.parseEpisodeName(raw);
   if (!raw) {
     EP_ID = epFileId || 'EP';
     if (epFileId) warn('分鏡檔', `缺少 episode（集數，例如 EP01）；這次照檔名用 ${EP_ID}，補上 "episode": "${EP_ID}"`);
@@ -3205,9 +3205,7 @@ if (ep) {
     err('分鏡檔', `${epBlocked}；改成 EP01 這種寫法`);
   } else {
     EP_ID = raw;
-    const a = leadNum(stem);
-    const b = leadNum(raw);
-    if (stem.toUpperCase() !== raw.toUpperCase() && a != null && b != null && a !== b) {
+    if (names.episodesConflict(fileEpisode, declaredEpisode)) {
       epBlocked = `episode 寫的是 ${raw}，檔名卻是 ${base}`;
       err('分鏡檔', `${epBlocked}；照這樣寫會蓋掉 ${raw} 的分鏡表與 CSV。把 episode 改成 ${epFileId || '檔名的那一集'}，或把檔名改成 ${raw}.json`);
     }
@@ -3216,10 +3214,9 @@ if (ep) {
     const ids = shots.filter((s) => s && s.id).map((s) => String(s.id));
     const off = ids.filter((id) => !id.startsWith(`${EP_ID}-`));
     // 檔名看不出集數（「分鏡.json」「draft.json」）時靠鏡號：鏡號全是另一集的 EPxx- 開頭，多半是 episode 忘了改
-    const nums = [...new Set(ids.map(leadNum))];
-    const theirs = ids.length && nums.length === 1 && nums[0] != null ? nums[0] : null;
-    if (leadNum(stem) == null && theirs != null && leadNum(raw) != null && theirs !== leadNum(raw)) {
-      const prefix = /^EP\d+/i.exec(ids[0])[0];
+    const prefixes = new Set(ids.map(id => names.parseEpisodeName(id.replace(/-[^-]+$/, ''))?.id));
+    const [prefix] = prefixes;
+    if (!fileEpisode && prefixes.size === 1 && names.episodesConflict(names.parseEpisodeName(prefix), declaredEpisode)) {
       epBlocked = `episode 寫的是 ${raw}，鏡號卻全是 ${prefix}- 開頭`;
       err('分鏡檔', `${epBlocked}；照這樣寫會蓋掉 ${raw} 的分鏡表與 CSV。把 episode 改成 ${prefix}，或把鏡號改成 ${raw}-001 這種寫法`);
     } else if (off.length) {
@@ -3255,8 +3252,8 @@ const omitted = (p) => typeof p.omit_reason === 'string' && !!p.omit_reason.trim
 const scriptSpeakers = charList.map(({ c }) => c.name).filter(Boolean);
 function sourceScript() {
   if (!ep || partial || !EP_ID) return null;
-  const seasonEpisode = /^S\d+E(\d+)$/i.exec(EP_ID);
-  const number = episodeNumber(/^(?:EP|第\s*)(\d+)/i.exec(EP_ID)?.[1] ?? seasonEpisode?.[1]);
+  const declared = names.parseEpisodeName(EP_ID);
+  const number = episodeNumber(declared?.number);
   let file = workbenchManifest(second, EP_ID);
   let optional = false;
   try {
@@ -3272,8 +3269,8 @@ function sourceScript() {
     const heading = typeof entry?.heading === 'string' ? entry.heading.trim() : '';
     const fromHeading = heading && selected.episodes.find(e => rows[e.lineNo - 1]?.trim() === heading);
     let sourceNumber = number;
-    if (seasonEpisode || number == null) {
-      const fromFilename = episodeNumber(/^EP(\d+)/i.exec(path.basename(second))?.[1]);
+    if (declared?.season != null || number == null) {
+      const fromFilename = fileEpisode?.number;
       sourceNumber = fromHeading?.num ?? (selected.episodes.some(e => e.num === number) ? number : fromFilename ?? number);
     }
     const episodes = selected.episodes.filter(e => e.num === sourceNumber);
@@ -3465,8 +3462,8 @@ if (ep) {
         err(id, `physical_continuity.start_includes.${source} 需要每種提示詞語言都有對應的${source === 'first_use' ? ' video_inputs.first.use' : ' motion'} 正文`);
       }
     }
-    for (const match of zhOf(s.post).matchAll(/(?:沿用|共用|複用|重用|用)\s*((?:EP\d{2,}-)?\d{3}[a-z]?)\s*的[^，。；;\n]{0,14}?(?:遮罩|底片)/gi)) {
-      const sourceId = /^EP/i.test(match[1]) ? match[1] : `${id.split('-')[0]}-${match[1]}`;
+    for (const match of zhOf(s.post).matchAll(/(?:沿用|共用|複用|重用|用)\s*((?:[\w-]+-)?\d{3}[a-z]?)\s*的[^，。；;\n]{0,14}?(?:遮罩|底片)/gi)) {
+      const sourceId = match[1].includes('-') ? match[1] : `${EP_ID}-${match[1]}`;
       const sourceShot = shots.find(shot => shot.id === sourceId);
       if (!sourceShot || sourceShot === s) continue;
       const sameFile = ['first', 'last'].some(stage => {

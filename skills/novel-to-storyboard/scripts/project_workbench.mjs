@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { parseScript } from './script_parse.mjs';
+import names from './episode_names.cjs';
 import { readTakeSubmission } from './take_submission.mjs';
 
 const media = {
@@ -146,7 +147,7 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
     const text = documentText(file, entry.heading);
     const doc = { id, label, url: localUrl(linkDir, file), text };
     if (id === 'script') {
-      const { episodes } = parseScript(text, { defaultEpisode: Number(episode.slice(2)) });
+      const { episodes } = parseScript(text, { defaultEpisode: names.parseEpisodeName(episode)?.number });
       doc.sceneLines = episodes.flatMap((episode) => episode.scenes.map((scene) => scene.lineNo));
     }
     return doc;
@@ -327,9 +328,9 @@ export function renderProjectWorkbench({ bibleFile, cli, current, warn }) {
   if (!destination) throw new Error('全劇工作台需要 shared/bible.json 與同層的 episodes/ 資料夾。');
   const episodesDir = path.resolve(path.dirname(bibleFile), '../episodes');
   const sources = fs.readdirSync(episodesDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && /^(?:EP\d+|S\d+E\d+)$/u.test(entry.name))
+    .filter((entry) => entry.isDirectory())
     .map(({ name }) => ({ name, file: path.join(episodesDir, name, 'source', name + '.json') }))
-    .filter(({ file }) => fs.statSync(file, { throwIfNoEntry: false })?.isFile())
+    .filter(({ file }) => names.classifyProjectFile(file) === 'episode' && fs.statSync(file, { throwIfNoEntry: false })?.isFile())
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const episodes = [];
   const unavailable = [];

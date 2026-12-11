@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const { Worker } = require('worker_threads');
 const { episodeLayout } = require('../skills/novel-to-storyboard/scripts/project_layout.cjs');
+const { classifyProjectFile } = require('../skills/novel-to-storyboard/scripts/episode_names.cjs');
 
 const SCRIPT = path.join(__dirname, '..', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const MAX_LINES = 40; // 回給模型的錯誤與警告最多幾行
@@ -42,7 +43,7 @@ async function main() {
   let notChecked = 0; // 集數超過上限、沒有連帶檢查的
   for (const raw of changedFiles(input.tool_input)) {
     const file = path.resolve(cwd, raw);
-    const kind = classify(file);
+    const kind = classifyProjectFile(file);
     if (!kind) continue;
     const dir = path.dirname(file);
     const groupedBible = episodeLayout(file)?.bible;
@@ -102,17 +103,6 @@ function changedFiles(toolInput) {
   return [...out];
 }
 
-function classify(file) {
-  const base = path.basename(file);
-  if (base === 'bible.json') return 'bible';
-  if (base === 'series.json') return 'series';
-  if (/^EP\d+.*-script\.md$/i.test(base)) return 'script';
-  if (/^(?:EP\d+.*|S\d+E\d+)-workbench\.json$/i.test(base)) return 'workbench';
-  if (/^EP\d+.*-(?:director-treatment|production)\.json$/i.test(base)) return null;
-  if (/^EP\d+[^\\/]*\.json$/i.test(base)) return 'episode';
-  return null;
-}
-
 function workbenchEpisode(manifest, deadline) {
   const dir = path.dirname(manifest);
   const id = path.basename(manifest).replace(/-workbench\.json$/i, '');
@@ -163,7 +153,7 @@ function episodesIn(dir) {
       }
     }
     const all = sources.flatMap((source) => fs.readdirSync(source, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && classify(entry.name) === 'episode')
+      .filter((entry) => entry.isFile() && classifyProjectFile(path.join(source, entry.name)) === 'episode')
       .map(({ name: n }) => {
         const p = path.join(source, n);
         let t = 0;
