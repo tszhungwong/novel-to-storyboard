@@ -19,6 +19,32 @@ function prompt(entries, stage) {
   });
 }
 
+test('continuity diagnostics distinguish malformed records, visibility and unsupported handoffs', () => {
+  const actor = { subject: 'C01', start: { left_hand: 'empty' }, visible: ['left_hand'] };
+  const cases = [
+    [{}, /要填角色與道具的狀態清單/],
+    [[null], /要填含 subject、狀態和可見欄位的物件/],
+    [[{ ...actor, typo: true }], /不認得欄位 typo/],
+    [[{ ...actor, subject: 'C99' }], /subject 要指向設定檔/],
+    [[actor, actor], /在本鏡已登記/],
+    [[{ ...actor, start: 'empty' }], /請用以身體或道具欄位為鍵的物件/],
+    [[{ ...actor, start: { foot: 'right' } }], /不認得欄位 foot/],
+    [[{ ...actor, start: { left_hand: 1 } }], /left_hand 要填可見狀態的文字/],
+    [[{ ...actor, start: {} }], /初次登記須提供至少一項狀態/],
+    [[{ ...actor, visible: { start: true, end: [] } }], /用欄位清單列出入畫部位/],
+    [[{ ...actor, visible: { start: [], end: [], other: [] } }], /不認得階段 other/],
+    [[{ ...actor, start_includes: 'motion' }], /要用 first_use 或 motion/],
+    [[{ ...actor, start_includes: { typo: [] } }], /不認得起態文字來源 typo/],
+    [[{ ...actor, inherit_from: 'earlier' }], /inherit_from 要指向同場同一對象最近一次/],
+    [[{ ...actor, changes_at_cut: { left_hand: 'handoff' } }], /需要來源尾態及本鏡明填的起態/],
+    [[{ ...actor, start: { left_hand: 'right hand holds {P01}' } }], /與欄位側別相反/],
+    [[actor], /可見的角色 C01 須列入 cast/, { cast: [] }],
+  ];
+  for (const [rows, expected, extra] of cases) {
+    assert.match(resolve([shot('A', rows, extra)]).issues.join('\n'), expected);
+  }
+});
+
 test('landing changes the support foot at the end; cutaway and re-entry keep ankle and weight', () => {
   const landing = shot('A', [{ subject: 'C01', start: {
     support_foot: 'right', left_ankle: 'blue ribbon', right_hand: 'cup',

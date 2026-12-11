@@ -59,6 +59,35 @@ test('範例劇本專案通過劇本檢查', () => {
   assert.match(r.out, /已寫第 1–1 集/);
 });
 
+test('單檔劇本回報缺少或重複的集場與無法辨認的標記', t => {
+  const file = path.join(tmp(t), 'script.md');
+  fs.writeFileSync(file, [
+    '# EP01 開門', '## EP002-SC001 內 · 客廳 · 夜', '## EP001-SC001 外 · 路口 · 夜',
+    '[unknown] 聲音', '# EP01 重複集數',
+  ].join('\n'));
+  const invalid = runNode('check_script.mjs', [file]);
+  assert.equal(invalid.code, 1, invalid.out);
+  for (const issue of ['集數重複', '沒有讀到場次', '場標的集數和集標對不上', '場號重複', '無法確定格式']) {
+    assert.ok(invalid.out.includes(issue), issue);
+  }
+  fs.writeFileSync(file, '只有故事大綱');
+  assert.match(runNode('check_script.mjs', [file]).out, /沒有讀到集標與場標/);
+});
+
+test('草擬中的劇本說明逐項報出缺漏；分幕檔標出舊格式與空集', t => {
+  const draft = checkProject(t, (edit, dir) => {
+    edit(GUIDE, () => '# 劇本說明\n## 規格\n## 故事核心\n## 分幕\n## 劇本格式\n## 角色速查\n');
+    fs.unlinkSync(path.join(dir, ACT));
+  });
+  assert.equal(draft.code, 1, draft.out);
+  for (const issue of ['沒有寫一句話劇情', '沒有寫主題問題', '沒有寫結局', '分幕沒有表格', '沒有「## 待確認」',
+    '角色速查沒有表格', '還沒有分幕檔']) assert.ok(draft.out.includes(issue), issue);
+  const old = checkProject(t, edit => edit(ACT, () => '# EP01 開門'));
+  assert.equal(old.code, 1, old.out);
+  assert.match(old.out, /用的是單集劇本檔的格式/);
+  assert.match(old.out, /沒有場：每一場用/);
+});
+
 for (const [name, edit, re] of [
   ['沒有劇本說明', (e, dir) => fs.unlinkSync(path.join(dir, GUIDE)), /找不到 00_script-guide\.md/],
   ['劇本說明缺故事核心', (e) => e(GUIDE, (s) => s.replace('## 故事核心', '## 故事')), /缺「## 故事核心」/],
@@ -133,6 +162,33 @@ test('範例表演稿通過表演稿檢查', () => {
   assert.equal(r.code, 0, r.out);
   assert.equal(r.errors, 0, r.out);
   assert.equal(r.warnings, 0, r.out);
+});
+
+test('表演交接回報重複、倒序場次與各場漏交的內容', t => {
+  const content = ['# EP01 表演稿', '## 第 2 場', '### 這場戲在演什麼', '## 第 1 場',
+    '## 第 2 場', '## 對劇本的補充'].join('\n');
+  const invalid = checkPerf(t, null, LEGACY_SCRIPT, content);
+  assert.equal(invalid.code, 1, invalid.out);
+  for (const issue of ['表演稿重複列出這一場', '場次順序與劇本不符', '缺「### 這場戲在演什麼」',
+    '沒有人物表', '沒有寫潛台詞', '缺「### 節拍」', '沒有節拍', '「對劇本的補充」是空的']) {
+    assert.ok(invalid.out.includes(issue), issue);
+  }
+  const empty = checkPerf(t, null, LEGACY_SCRIPT, '# EP01 表演稿');
+  assert.match(empty.out, /找不到「## 第 X 場」/);
+});
+
+test('指定未知集場或來源場內有未識別標記時停止表演交接', t => {
+  for (const [flags, issue] of [[['--episode', 'EP99'], /讀不出可核對的集與場/],
+    [['--scene', '1-99'], /劇本裡找不到這一場（場號 1-99）/]]) {
+    const result = checkPerf(t, null, LEGACY_SCRIPT, null, flags);
+    assert.equal(result.code, 1, result.out);
+    assert.match(result.out, issue);
+  }
+  const source = path.join(tmp(t), 'script.md');
+  fs.writeFileSync(source, '# EP01 開門\n## EP001-SC002 內 · 店面 · 夜\n[unknown] 聲音');
+  const ambiguous = checkPerf(t, null, source);
+  assert.equal(ambiguous.code, 1, ambiguous.out);
+  assert.match(ambiguous.out, /無法確認台詞或製作標記的格式/);
 });
 
 for (const [name, edit, re] of [

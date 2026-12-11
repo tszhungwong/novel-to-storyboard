@@ -1,69 +1,102 @@
 #!/usr/bin/env node
-// 把關：腳本裡每一個檢查（err、warn、hint）都要有測試觸發過至少一次。
-// 用 NODE_V8_COVERAGE 跑完整的 `node --test`（測試裡另外開的腳本行程也會記下來），
-// 再看每一個呼叫點本身有沒有執行過。有沒觸發過的檢查就列出來並失敗。
-// 執行：node tests/coverage-gate.mjs（需要 Node 18 以上；CI 在跑完 node --test 之後跑它）
+// 跑完整測試，連子行程一起收集 V8 覆蓋。每個診斷呼叫及共用解析函式都須實際執行。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as aspectRatio from '../skills/novel-to-storyboard/scripts/aspect_ratio.mjs';
+import episodeNames from '../skills/novel-to-storyboard/scripts/episode_names.cjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TARGET = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
-// 真的測不到的檢查：寫訊息開頭的一段字，並說明為什麼。
-const ALLOW = [
-  // 提示詞組合本來就替每張掛上的圖寫圖號；這一關防的是之後改壞組合程式碼，分鏡資料觸發不了。
-  // reference-citations.test.mjs 改用綁定腳本驗證同一套「每張都要被指到」的規則。
-  { text: 'err(g.id, g.msg)', why: '引用缺漏的防呆，資料無法觸發' },
-];
+const root = fileURLToPath(new URL('../', import.meta.url));
+const scripts = path.join(root, 'skills', 'novel-to-storyboard', 'scripts');
+const parsers = new Map([['episode_names.cjs', episodeNames], ['aspect_ratio.mjs', aspectRatio]]);
+// 引用缺漏是組合程式的內部防呆，無法從分鏡資料觸發。reference-citations.test.mjs 另驗證這條規則。
+const allowed = { file: 'build_storyboard.mjs', call: 'err(g.id, g.msg)' };
 
-const covDir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-cov-'));
-try {
-  const r = spawnSync(process.execPath, ['--test'], { cwd: ROOT, env: { ...process.env, NODE_V8_COVERAGE: covDir }, encoding: 'utf8' });
-  if (r.status !== 0) {
-    process.stdout.write(r.stdout.split('\n').filter((l) => /^(not ok|# (tests|pass|fail))/.test(l)).join('\n') + '\n');
-    console.error('node --test 沒有全部通過，先修好測試再看覆蓋');
-    process.exit(1);
+function* scriptFiles(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) yield* scriptFiles(full);
+    else if (/\.(?:cjs|mjs)$/.test(entry.name)) yield full;
   }
+}
 
-  const src = fs.readFileSync(TARGET, 'utf8');
-  const url = decodeURIComponent(pathToFileURL(TARGET).href).toLowerCase();
-  const hit = new Uint8Array(src.length);
-  let runs = 0;
-  for (const f of fs.readdirSync(covDir)) {
-    const data = JSON.parse(fs.readFileSync(path.join(covDir, f), 'utf8'));
-    for (const sc of data.result || []) {
-      if (decodeURIComponent(sc.url).toLowerCase() !== url) continue;
-      runs++;
-      // 範圍是巢狀的：外層先填、內層蓋上去，最後每個字元是最內層那一段的執行次數
-      const ranges = sc.functions.flatMap((fn) => fn.ranges)
-        .sort((a, b) => a.startOffset - b.startOffset || (b.endOffset - b.startOffset) - (a.endOffset - a.startOffset));
-      const cnt = new Int32Array(src.length);
-      for (const g of ranges) cnt.fill(g.count, g.startOffset, Math.min(g.endOffset, src.length));
-      for (let i = 0; i < src.length; i++) if (cnt[i] > 0) hit[i] = 1;
+function targets() {
+  const result = new Map();
+  for (const full of scriptFiles(scripts)) {
+    const file = path.relative(scripts, full);
+    const source = fs.readFileSync(full, 'utf8');
+    const sites = [];
+    const pattern = file === 'physical_continuity.mjs'
+      ? /(?<![\w.])(?:report|err|warn|hint)\(/g : /(?<![\w.])(?:err|warn|hint)\(/g;
+    for (const match of source.matchAll(pattern)) {
+      const offset = match.index;
+      const start = source.lastIndexOf('\n', offset - 1) + 1;
+      if (/^\s*(?:\/\/|\*)|\bfunction\s+$/.test(source.slice(start, offset))) continue;
+      const call = source.slice(offset).split('\n', 1)[0];
+      const exempt = file === allowed.file && call.startsWith(allowed.call);
+      sites.push({ offset, line: source.slice(0, offset).split('\n').length, call, exempt, hit: false });
+    }
+    const functions = new Map(Object.values(parsers.get(file) ?? {})
+      .filter(value => typeof value === 'function').map(fn => [fn.name, false]));
+    if (sites.length || functions.size) {
+      result.set(pathToFileURL(full).href, { file, size: source.length, sites, functions, runs: 0 });
     }
   }
-  if (!runs) {
-    console.error(`沒有收到 ${path.relative(ROOT, TARGET)} 的覆蓋資料；測試有沒有跑到腳本？`);
-    process.exit(1);
-  }
+  return result;
+}
 
-  const lines = src.split('\n');
-  const sites = [];
-  for (const m of src.matchAll(/(?<![\w.])(err|warn|hint)\(/g)) {
-    const lineNo = src.slice(0, m.index).split('\n').length;
-    if (/^\s*(function|const)\s+(err|warn|hint)\b/.test(lines[lineNo - 1])) continue; // 定義本身
-    const text = src.slice(m.index, m.index + 200).split('\n')[0];
-    sites.push({ lineNo, text, hit: !!hit[m.index] });
+function record(target, script) {
+  target.runs++;
+  for (const fn of script.functions) {
+    if (target.functions.has(fn.functionName) && fn.ranges[0].count > 0) target.functions.set(fn.functionName, true);
   }
-  const missed = sites.filter((s) => !s.hit && !ALLOW.some((a) => s.text.includes(a.text)));
-  console.log(`${path.relative(ROOT, TARGET)}：${sites.length} 個檢查，測試觸發過 ${sites.length - missed.length} 個（腳本跑了 ${runs} 次）`);
-  if (missed.length) {
-    console.log('\n這些檢查沒有任何測試觸發過；在 tests/check-messages.test.mjs 加一筆會觸發它的案例：');
-    for (const s of missed) console.log(`  ${s.lineNo}: ${s.text.slice(0, 120)}`);
-    process.exit(1);
+  const pending = target.sites.filter(site => !site.hit && !site.exempt);
+  if (!pending.length) return;
+  // V8 範圍是巢狀的，每個呼叫點要用最內層的範圍，才能分辨同一行的條件式。
+  const ranges = script.functions.flatMap(fn => fn.ranges)
+    .sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset);
+  const executed = new Uint8Array(target.size);
+  for (const range of ranges) executed.fill(range.count > 0, range.startOffset, range.endOffset);
+  for (const site of pending) if (executed[site.offset]) site.hit = true;
+}
+
+function verify(dir) {
+  const tracked = targets();
+  for (const file of fs.readdirSync(dir)) {
+    const data = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+    for (const script of data.result) {
+      const target = tracked.get(script.url);
+      if (target) record(target, script);
+    }
+  }
+  let passed = true;
+  for (const { file, sites, functions, runs } of tracked.values()) {
+    const missed = sites.filter(site => !site.hit && !site.exempt);
+    const uncalled = [...functions].filter(([, hit]) => !hit);
+    const required = sites.filter(site => !site.exempt).length;
+    console.log(`${file}：診斷 ${required - missed.length}/${required}，共用函式 ${functions.size - uncalled.length}/${functions.size}，執行 ${runs} 次`);
+    for (const site of missed) console.error(`  ${file}:${site.line} ${site.call.slice(0, 120)}`);
+    for (const [name] of uncalled) console.error(`  ${file}：測試沒有呼叫 ${name}`);
+    if (!runs || missed.length || uncalled.length) passed = false;
+  }
+  return passed;
+}
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-cov-'));
+try {
+  const result = spawnSync(process.execPath, ['--test'], {
+    cwd: root, env: { ...process.env, NODE_V8_COVERAGE: dir }, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    process.stderr.write(result.stdout + result.stderr);
+    process.exitCode = 1;
+  } else {
+    console.log(result.stdout.split('\n').filter(line => /^# (tests|pass|fail|skipped) /.test(line)).join('\n'));
+    if (!verify(dir)) process.exitCode = 1;
   }
 } finally {
-  fs.rmSync(covDir, { recursive: true, force: true });
+  fs.rmSync(dir, { recursive: true, force: true });
 }
