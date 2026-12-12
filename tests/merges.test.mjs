@@ -55,7 +55,7 @@ test('共享掛圖、雙語分段、實際任務與原逐鏡素材對得上，3.
   b.sound = { zh: '門軸聲', en: 'hinge creak' };
   b.props = { zh: '信封封口向右', en: 'the envelope flap faces right' };
   b.continuity = '下一鏡反打追兵，牆的位置由 009 的背抵確認';
-  b.transition = '視線剪輯';
+  b.transition = { zh: '視線剪輯', en: 'eyeline match' };
   const references = [
     { asset: a.id + ' 的首幀圖', use: { zh: '構圖', en: 'opening composition' }, ignore: { zh: '文字', en: 'lettering' } },
     external(), { asset: 'S01-A 機位背景圖', use: { zh: '空間', en: 'room layout' } },
@@ -80,8 +80,8 @@ test('共享掛圖、雙語分段、實際任務與原逐鏡素材對得上，3.
   assert.equal(v.inputs[0].ignore.en, 'lettering');
   for (const dep of v.inputs) assert.ok(data.tasks.findIndex((x) => x.id === dep.taskId) < data.tasks.indexOf(v));
   for (const [lang, expected] of Object.entries({
-    zh: [`1. @圖片1（${a.id} 的首幀圖）只用於構圖`, '2. @圖片2（confirmed.png）只用於信的位置', '靠左站', '右手移向桌緣', '她抬眼', '有人嗎？', '門軸聲', '停在信封上方', '信封封口向右', '硬切'],
-    en: [`1. Use @image1 (${a.id} first frame) for opening composition`, 'ignoring lettering', 'stand to the left', 'right hand reaches toward the table', 'she lifts her eyes', '有人嗎？', 'hinge creak', 'stop just above the envelope', 'the envelope flap faces right', 'Hard cut'],
+    zh: [`1. @圖片1（${a.id} 的首幀圖）只用於構圖`, '2. @圖片2（confirmed.png）只用於信的位置', '靠左站', '右手移向桌緣', '她抬眼', '有人嗎？', '門軸聲', '停在信封上方', '信封封口向右', '轉場：視線剪輯'],
+    en: [`1. Use @image1 (${a.id} first frame) for opening composition`, 'ignoring lettering', 'stand to the left', 'right hand reaches toward the table', 'she lifts her eyes', '有人嗎？', 'hinge creak', 'stop just above the envelope', 'the envelope flap faces right', 'Transition: eyeline match'],
   })) {
     for (const str of expected) assert.ok(v.prompts[lang].toLowerCase().includes(str.toLowerCase()), str);
     for (const t of ['0–2.6s', '2.6–3.9s', '3.9–4s']) assert.ok(v.prompts[lang].includes(t));
@@ -222,7 +222,7 @@ test('拒絕無法使用的範圍、時序、後製或掛圖；完整涵蓋合�
   invalid((_e, _p, g) => { g.id = 'bad/id'; g.why = ''; g.from = g.to; }, [/合併組 id/, /why 需說明/, /既有鏡號/]);
   invalid((_e, _p, g) => { g.to = 'EP99-099'; }, [/既有鏡號/]);
   invalid((_e, _p, g) => { [g.from, g.to] = [g.to, g.from]; }, [/既有鏡號/]);
-  invalid((e) => { e.merges.push({ ...group(), to: 'EP01-004' }); }, [/唯一的/, /範圍重疊/, /段內邊界需為硬切/]);
+  invalid((e) => { e.merges.push({ ...group(), to: 'EP01-004' }); }, [/唯一的/, /範圍重疊/]);
   invalid((_e, p) => { p.video_tool = ''; }, [/請指定 video_tool/]);
   invalid((_e, p) => { delete p.tool_limits.multi_shot_reference; }, [/一般首尾幀模式/]);
   invalid((_e, p) => { p.video_mode = 't2v'; p.tool_limits.multi_shot_reference = false; }, [/請指定 video_tool/]);
@@ -232,8 +232,7 @@ test('拒絕無法使用的範圍、時序、後製或掛圖；完整涵蓋合�
   invalid((_e, p) => { p.clip_range = [1, 4]; }, [/沒有可容納的 clip_range/]);
   invalid((_e, p) => { delete p.clip_range; }, [/沒有可容納的 clip_range/]);
   invalid((e) => { e.shots[2].scene = 'S02'; e.shots[2].action = '次日，人物下樓'; }, [/不能跨場景/, /時間跳躍或回憶/]);
-  invalid((e) => { e.shots[2].transition = '動作剪輯，疊化兩秒'; }, [/段內邊界需為硬切/]);
-  invalid((e) => { e.shots[2].link = '接續'; }, [/段內邊界需為硬切/]);
+  invalid((e) => { e.shots[2].link = '接續'; }, [/前鏡的實際末幀接續/]);
   invalid((e) => { e.shots[1].link = '接續'; }, [/前鏡的實際末幀接續/]);
   invalid((e) => {
     e.merges[0].to = e.shots[3].id;
@@ -242,6 +241,7 @@ test('拒絕無法使用的範圍、時序、後製或掛圖；完整涵蓋合�
     e.shots[2].beat = '1.1';
     e.shots[3].link = '切';
     e.shots[3].beat = '2.1';
+    e.shots[3].transition = '时间跳跃，两天后';
   }, [/時間跳躍或回憶/]);
   invalid((e) => { e.shots[2].render = '靜幀'; }, [/請保留逐鏡製作/]);
   invalid((e) => { e.shots[2].video_inputs = { mode: 'reuse', from: 'EP01-002', use: '回用素材' }; }, [/請保留逐鏡製作/]);
@@ -257,7 +257,7 @@ test('拒絕無法使用的範圍、時序、後製或掛圖；完整涵蓋合�
   invalid((_e, _p, g) => { g.references = [{ asset: 'C01-a 設定圖' }]; }, [/必填 use/]);
 });
 
-test('超過四鏡提示、只約束內部轉場；首鏡淡入、硬切及逐鏡 reference 模式有效', (t) => {
+test('超過四鏡提示；首鏡淡入、組內動作剪輯及逐鏡 reference 模式有效', (t) => {
   const { ep, p, build, plan } = project(t);
   const [a, b] = ep.shots.slice(1, 3);
   const members = ep.shots.slice(1, 6);
@@ -273,4 +273,30 @@ test('超過四鏡提示、只約束內部轉場；首鏡淡入、硬切及逐�
   assert.equal(ok.status, 0, ok.text);
   assert.match(ok.text, /合併超過 4 鏡/);
   assert.equal(plan().merges[0].shots.length, 5);
+});
+
+test('同場景且時間連續時，疊化和畫面接續可合併並沿用各自的提示', (t) => {
+  const { ep, p, build, plan } = project(t);
+  p.video_mode = 't2v';
+  p.prompt_langs = ['zh', 'en'];
+  const [a, b, c] = ep.shots.slice(1, 4);
+  a.beat = '1.1'; b.beat = '1.1'; c.beat = '2.1';
+  ep.plan.push({ ...ep.plan[0], id: '2', beats: ['接續同一段動作'], peak: '接續同一段動作' });
+  b.transition = { zh: '疊化兩秒', en: 'dissolve over two seconds' };
+  c.link = '接續'; delete c.transition;
+  for (const s of [a, b, c]) {
+    s.video_inputs = { mode: 'reference', references: [external()] };
+  }
+  ep.merges[0].to = c.id;
+  ep.merges[0].references = [external()];
+  const result = build();
+  assert.equal(result.status, 0, result.text);
+  const data = plan();
+  assert.deepEqual(data.merges[0].shots.map(s => s.id), [a.id, b.id, c.id]);
+  const video = data.tasks.find(task => task.id === data.merges[0].video);
+  assert.match(video.prompts.zh, /EP01-003｜轉場：疊化兩秒/);
+  assert.match(video.prompts.zh, /EP01-004｜延續前鏡畫面與動勢/);
+  assert.match(video.prompts.en, /EP01-003 \| Transition: dissolve over two seconds/);
+  assert.match(video.prompts.en, /EP01-004 \| Continue the previous framing and movement/);
+  assert.doesNotMatch(video.prompts.en, /hard cuts only/i);
 });

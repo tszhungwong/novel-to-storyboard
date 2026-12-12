@@ -4336,9 +4336,8 @@ const mergeRound = (n) => Math.round(n * 1e6) / 1e6;
 const mergeText = (v) => typeof v === 'string' ? !!v.trim() : isObj(v) &&
   ['zh', 'en'].some((l) => typeof v[l] === 'string' && v[l].trim()) &&
   Object.values(v).every((x) => typeof x === 'string');
-const HARD_CUT = /^(?:硬切|切|動作剪輯|視線剪輯|匹配剪輯|hard cut|match cut|eyeline match|cut on action)(?:$|[，,。.:：\s])/iu;
-const NON_HARD_CUT = /疊化|溶接|淡入|淡出|黑場|閃白|聲音先入|聲音延後|甩鏡|跳接|\b(?:dissolve|fade|wipe|whip pan|jump cut|[jl][- ]cut)\b/iu;
-const TIME_BREAK = /時間跳[躍轉]|時空跳[轉接]|時間省略|跳時|切[入回到]+回憶|回憶畫面|閃回|闪回|倒敘|隔[天地日]|翌日|次日|數[天年]後|多年[前後]|(?:^|[，。；：\s])回憶(?:$|[，。；：\s])|\b(?:flashback|flash[- ]forward|time (?:jump|skip)|(?:hours|days|years) later|next (?:morning|day))\b/iu;
+const DEFAULT_CUT = /^(?:硬切|切|hard cut)$/iu;
+const TIME_BREAK = /(?:時間|时间)跳[躍跃轉转]|(?:時空|时空)跳[轉转接]|(?:時間|时间)省略|跳[時时]|切[入回到]+回[憶忆]|回憶畫面|回忆画面|[閃闪]回|倒[敘叙]|隔[天地日]|翌日|次日|[數数][天年][後后]|多年[前後后]|(?:^|[，。；：\s])回[憶忆](?:$|[，。；：\s])|\b(?:flashback|flash[- ]forward|time (?:jump|skip)|(?:hours|days|years) later|next (?:morning|day))\b/iu;
 const READABLE = /讀得清|讀清|可讀(?:的)?(?:字|文字)|讀出.*(?:字|號碼)|辨讀|看清.*(?:字|號碼)|字幕|花字|畫面文字|字樣|寫著|寫有|\b(?:legible|readable|text reading|with the words|that reads|subtitles?|captions?)\b/iu;
 const POST_VISUAL = /合成|遮罩|摳像|去背|轉描|跟蹤特效|後製特效|疊加(?:光|特效)|\b(?:composit(?:e|ing)|rotoscop\w*|vfx|chroma key|visual effects?|motion tracking)\b/iu;
 const inEitherLanguage = (v, pattern) => ['zh', 'en'].some((l) => pattern.test(rawPick(v, l)));
@@ -4443,10 +4442,20 @@ function mergedPrompt(group, l, template = false) {
     })) castLocks.set(e.char, description);
   }
   const suffix = mergeSuffix(group, l);
+  const hardCut = cn ? '硬切' : 'Hard cut';
+  const boundaries = members.slice(1).map((s) => {
+    const transition = pick(s.transition, l).trim();
+    if (transition && !DEFAULT_CUT.test(transition)) {
+      return cn ? '轉場：' + transition : 'Transition: ' + transition;
+    }
+    if (!transition && s.link === '接續') return cn ? '延續前鏡畫面與動勢' : 'Continue the previous framing and movement';
+    return hardCut;
+  });
+  const allHardCuts = boundaries.every((boundary) => boundary === hardCut);
   const shared = joinS([cn ? '生成 ' + group.generatedDuration + ' 秒影片，按下列順序拍攝同一場戲的 ' + members.length +
-    ' 鏡，成片動作共 ' + group.duration + ' 秒，僅在標示的切點硬切' :
+    ' 鏡，成片動作共 ' + group.duration + (allHardCuts ? ' 秒，僅在標示的切點硬切' : ' 秒，沿用各段標明的轉場或接續方式') :
     'Film ' + members.length + ' shots of the same scene in ' + group.generatedDuration + ' seconds, with ' + group.duration +
-    ' seconds of action and hard cuts only where marked',
+    ' seconds of action' + (allHardCuts ? ' and hard cuts only where marked' : '. Follow the transition or continuation marked at each boundary'),
   ...castLocks.values(), pick(sc.time, l), ...common.map((k) => envText(k, environment[0][k])),
   pick(P.style_lock, l), cn ? '各鏡按其構圖入鏡，保持造型、視線軸、持物和運動方向連戲' :
     'Show only the cast specified in each framing. Maintain costume, eyelines, held props and screen direction across cuts',
@@ -4466,7 +4475,11 @@ function mergedPrompt(group, l, template = false) {
     ...dialogueParts(s, l).flat(),
     T[l].cam(camTerm(s, l)), speedTerm(s, l), mouthNote(s, l), ...audioParts(s, l, { sound: audibleEffects(s, l), globals: false }),
     videoEnding(s, l, pick(s.end, l))], l);
-    return segments[i].start + '–' + segments[i].end + 's | ' + s.id + (i ? (cn ? '｜硬切 ' : ' | Hard cut. ') : ' | ') + body;
+    const boundary = boundaries[i - 1];
+    const cue = !boundary ? ' | ' : cn
+      ? '｜' + boundary + (boundary === hardCut ? ' ' : '。')
+      : ' | ' + boundary + '. ';
+    return segments[i].start + '–' + segments[i].end + 's | ' + s.id + cue + body;
   });
   if (group.generatedDuration > group.duration) lines.push(group.duration + '–' + group.generatedDuration + 's | ' +
     (cn ? '收尾時若已停下便保留姿勢，若仍在動便延續原動勢；不另切鏡或開始新事件' +
@@ -4499,22 +4512,18 @@ function buildMergeGroups() {
       continue;
     }
     const members = shots.slice(first, last + 1);
-    if (reusesLast(members[0])) err(where, members[0].id + ' 須從前鏡的實際末幀接續，普通參考圖無法鎖定首格。請保留此鏡獨立生成，從下一個切點開始合併。');
     if (members.some((s) => occupied.has(s.id))) err(where, '合併組範圍重疊；同一鏡只能屬於一組');
     for (const s of members) occupied.add(s.id);
     if (typeof P.video_tool !== 'string' || !P.video_tool.trim() || TL.multi_shot_reference !== true) {
       err(where, '請指定 video_tool 並確認能以文字＋參考圖生成多鏡頭，再設定 tool_limits.multi_shot_reference=true；一般首尾幀模式不支援此組');
     }
     if (members.some((s) => s.scene !== members[0].scene)) err(where, '合併生成不能跨場景；請在換場處拆組');
-    const firstBeat = members.map(s => beatOf(s)?.pid).find(Boolean);
     for (const [j, s] of members.entries()) {
-      if (j && ((firstBeat && beatOf(s)?.pid && firstBeat !== beatOf(s).pid) ||
-        [s.action, s.continuity, s.transition, s.source, s.post].some((v) => inEitherLanguage(v, TIME_BREAK)))) {
-        err(where, s.id + ' 有場次切換、時間跳躍或回憶；請在此處拆組');
+      if (j && [s.action, s.continuity, s.transition, s.source, s.post].some((v) => inEitherLanguage(v, TIME_BREAK))) {
+        err(where, s.id + ' 有時間跳躍或回憶；請在此處拆組');
       }
-      const tr = String(s.transition || '').trim();
-      if (j && (s.link !== '切' || (tr && (!HARD_CUT.test(tr) || NON_HARD_CUT.test(tr))))) {
-        err(where, s.id + ' 的段內邊界需為硬切；接續、時間跳接及後製轉場請移到組外');
+      if (reusesLast(s)) {
+        err(where, s.id + ' 須從前鏡的實際末幀接續，普通參考圖無法鎖定首格。請保留此鏡獨立生成。');
       }
       const visual = [s.post, s.frame, s.motion, s.action, s.props, s.end, s.bg];
       if (isStill(s) || reuseClip(s) || speedOf(s)?.post || fxIn(s).some(({ d }) => isPost(d) || d.make === '生成加後製') ||
@@ -4558,7 +4567,7 @@ function buildMergeGroups() {
       err(where, o.kind === 'image' ? '整組參考圖 ' + o.n + ' 張超過 ' + o.field + ' ' + o.max + '，請挑選必要參考或拆組'
         : `整組參考${MEDIA_NAME[o.kind]} ${o.n} 段超過 ${o.field} ${o.max}，請挑選必要參考或拆組`);
     }
-    if (members.length > 4) warn(where, '合併超過 4 鏡，驗收時逐段核對切點、台詞與連戲；可先拆成兩組');
+    if (members.length > 4) warn(where, '合併超過 4 鏡，驗收時逐段核對切點、台詞與連戲');
     if (issues.slice(startIssues).some((issue) => issue.level === '錯誤')) continue;
     const group = { id: g.id, from: g.from, to: g.to, why: g.why, members, segments, references, duration, generatedDuration };
     group.prompts = Object.fromEntries(langs.map((l) => [l, mergedPrompt(group, l)]));
