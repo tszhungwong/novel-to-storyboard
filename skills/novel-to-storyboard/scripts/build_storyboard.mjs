@@ -2186,12 +2186,30 @@ const keyframePrompt = (frame, l) => withSuffix(pick(frame.prompt, l), IMAGE_SUF
 const generatesVideo = (s) => !isStill(s) && !reuseClip(s);
 const wantsTail = (s) => generatesVideo(s) && (s.video_inputs ? s.video_inputs.mode === 'first_last' : USE_LAST && s.last_frame !== false);
 const generatesFirst = (s) => neededFirst.has(s) && !reusesLast(s) && !s.video_inputs?.first?.file && !solidColor(s);
+
+function cameraCropReference(s) {
+  const cell = setupOf(s).grid_cell;
+  const asset = `${s.setup} 機位背景圖`;
+  if (textOnly(s) || !Number.isInteger(cell) || cell < 1 || cell > 9 || !shotReferenceEnabled(s, asset)) return null;
+  const role = shotRefRole(s, asset);
+  return {
+    asset,
+    name: { zh: `${s.setup} 取景裁圖`, en: `${s.setup} camera crop` },
+    use: role?.use || { zh: '本鏡的背景透視、地標位置與光向', en: 'the shot’s background perspective, landmark placement and light direction' },
+    ...(role?.ignore ? { ignore: role.ignore } : {}),
+  };
+}
+
 function videoReferences(s) {
   const refs = Array.isArray(s.video_inputs?.references) ? s.video_inputs.references.filter(isObj) : [];
   const frames = namedKeyframes(s);
   const entries = refs.map(r => r.keyframe ? { use: frames.find(f => f.id === r.keyframe)?.use, ...r } : r);
   if (s.video_inputs?.references === undefined && generatesVideo(s) && !textOnly(s)) {
     for (const f of frames) entries.push({ keyframe: f.id, use: f.use });
+  }
+  if (s.video_inputs?.mode === 'reference') {
+    const crop = cameraCropReference(s);
+    if (crop && !entries.some(r => typeof r.asset === 'string' && r.asset.trim() === crop.asset)) entries.push(crop);
   }
   return entries;
 }
@@ -4491,7 +4509,8 @@ function collectMergeReferences(members, groupReferences) {
       subjects: s ? referenceSubjects(r) : [] });
   }
   const referenceMembers = members.filter(s => videoKind(s) === 't2v' && generatesVideo(s) && !textOnly(s));
-  if (groupReferences && !referenceMembers.length) return groupReferences;
+  const cameraCrops = members.map(s => [s, cameraCropReference(s)]).filter(([, crop]) => crop);
+  if (groupReferences && !referenceMembers.length && !cameraCrops.length) return groupReferences;
   for (const r of groupReferences || []) addReference(r);
   for (const s of groupReferences ? referenceMembers : members) {
     const v = s.video_inputs;
@@ -4501,6 +4520,10 @@ function collectMergeReferences(members, groupReferences) {
       ...videoReferences(s),
     ] : [...videoRefsFor(s).map((r) => ({ asset: r.label, refKey: r.key, ...shotRefRole(s, r.label) })), ...videoReferences(s)];
     for (const r of source) addReference(r, s);
+  }
+  for (const [shot, crop] of cameraCrops) {
+    const entry = refs.get('asset:' + crop.asset);
+    if (!entry?.roles.some(role => role.id === shot.id)) addReference(crop, shot);
   }
   return [...refs.values()].map(({ source, roles }) => {
     const roleText = (field, l) => {
@@ -4689,6 +4712,11 @@ function mergedPrompt(group, l, template = false) {
     'Show only the cast specified in each framing. Maintain costume, eyelines, held props and screen direction across cuts',
   NATIVE_SFX && T[l].noVoice, NATIVE_SOUND && pick(AUDIO_SUFFIX, l), suffix.text], l);
   const lines = members.map((s, i) => {
+    const crop = cameraCropReference(s);
+    const index = crop ? references.findIndex(r => r.asset === crop.asset) : -1;
+    const cameraToken = index < 0 ? '' : template ? `{{ref:${index + 1}}}` : VRM === '文字'
+      ? pick(references[index].name, l) || videoAssetName(crop.asset, l) : mediaToken(references, index, l);
+    const cameraCue = cameraToken && (cn ? '本鏡背景與透視參照 ' + cameraToken : 'Use ' + cameraToken + ' for this shot’s background and perspective');
     const fit = { mp: mouthPlan(s), eyes: eyeChangers(s), gazes: eyeChangers(s, gazeChange) };
     const blocking = castInOrder(s).map((e) => {
       const h = chars.get(e.char);
@@ -4703,7 +4731,7 @@ function mergedPrompt(group, l, template = false) {
       if (common.get(key) === value) return '';
       return mergeEnvironmentLine(key, value, l, common.has(key));
     });
-    const opening = [openingFraming(s, l), ...blocking, ...surroundings,
+    const opening = [openingFraming(s, l), cameraCue, ...blocking, ...surroundings,
       physicalMoment(s, 'start', l, null, { startSources: ['motion'] }), ...fxLooks(s, l), ...fxLights(s, l)];
     const structured = videoBeats(s).length > 0;
     const camera = [(!structured || isStatic(s)) && T[l].cam(camTerm(s, l)), speedTerm(s, l)];

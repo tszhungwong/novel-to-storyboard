@@ -69,3 +69,62 @@ test('bad cell or incomplete grid stops export and preserves the last accepted b
   assert.notEqual(check.status, 0); assert.match(check.text, /grid_views/);
   assert.deepEqual(fs.readFileSync(board), saved);
 });
+
+test('registered crops bind the correct camera in each shot and merge segment', t => {
+  const p = project(t);
+  p.bible.project.tool_limits.multi_shot_reference = true;
+  p.bible.project.video_ref_max = 6;
+  p.bible.project.video_ref_syntax = '@圖{n}';
+  const [wide, close, returnWide] = p.episode.shots.slice(1, 4);
+  const plateA = 'S01-A 機位背景圖', plateB = 'S01-B 機位背景圖';
+  const firstFrame = () => ({ mode: 'first_frame', first: { use: '同機位起幅' } });
+  wide.setup = 'S01-A';
+  close.setup = 'S01-B';
+  returnWide.setup = 'S01-A';
+  wide.video_inputs = { mode: 'reference' };
+  close.video_inputs = firstFrame();
+  close.video_beats = [{ at: 0, text: '窗光掠過信封的折角' }];
+  returnWide.video_inputs = { mode: 'reference', references: [{ asset: plateA, use: '入口與牆面位置' }] };
+  p.episode.merges = [{
+    id: 'G01', from: wide.id, to: returnWide.id, why: '三鏡連續，跟著同一段動作切換取景',
+    references: [{ file: 'room-tone.wav', use: '共用聲場' }, { asset: plateA, use: '入口方向', name: '入口側裁圖' }],
+  }];
+
+  function buildTasks() {
+    const result = p.build();
+    assert.equal(result.status, 0, result.text);
+    const plan = read(path.join(p.dir, 'plan.json'));
+    return { plan, tasks: new Map(plan.tasks.map(task => [task.id, task])) };
+  }
+  const idsOf = task => task.inputs.map(input => input.taskId);
+  const a = 'asset:' + plateA, b = 'asset:' + plateB;
+  const { plan, tasks } = buildTasks();
+  assert.deepEqual(idsOf(tasks.get(wide.id + ':video')), [a]);
+  assert.deepEqual(idsOf(tasks.get(returnWide.id + ':video')), [a]);
+  assert.equal(tasks.get(returnWide.id + ':video').inputs[0].use.zh, '入口與牆面位置');
+  assert.ok(idsOf(tasks.get(close.id + ':first')).includes(b));
+  assert.deepEqual(idsOf(tasks.get(close.id + ':video')), [close.id + ':first']);
+  assert.equal(tasks.get(a).cell, 6);
+  assert.equal(tasks.get(b).cell, 9);
+  const merge = tasks.get('G01:merged-video');
+  assert.deepEqual(idsOf(merge), ['external:file:room-tone.wav', a, b]);
+  const segments = merge.prompts.zh.split('\n').filter(line => /^\d+.*s \| EP01-/u.test(line));
+  assert.deepEqual(segments.map(line => line.match(/本鏡背景與透視參照 (@圖\d+)/u)?.[1]), ['@圖1', '@圖2', '@圖1']);
+  const template = plan.referenceTemplates[merge.id];
+  assert.deepEqual(template.inputs, idsOf(merge));
+  const templateSegments = template.prompts.zh.split('\n').filter(line => /^\d+.*s \| EP01-/u.test(line));
+  assert.deepEqual(templateSegments.map(line => line.match(/本鏡背景與透視參照 (\{\{ref:\d+\}\})/u)?.[1]),
+    ['{{ref:2}}', '{{ref:3}}', '{{ref:2}}']);
+
+  wide.video_inputs = firstFrame();
+  returnWide.video_inputs = firstFrame();
+  p.bible.project.video_ref_mode = '文字';
+  const allFrameMerge = buildTasks().tasks.get(merge.id);
+  assert.deepEqual(idsOf(allFrameMerge), idsOf(merge));
+  assert.match(allFrameMerge.prompts.zh, /EP01-002[^\n]*本鏡背景與透視參照 入口側裁圖/u);
+
+  close.ref_roles = { [plateB]: false };
+  const skipped = buildTasks().tasks.get(merge.id);
+  assert.deepEqual(idsOf(skipped), idsOf(merge).slice(0, -1));
+  assert.doesNotMatch(skipped.prompts.zh, /EP01-003[^\n]*本鏡背景與透視參照/u);
+});
