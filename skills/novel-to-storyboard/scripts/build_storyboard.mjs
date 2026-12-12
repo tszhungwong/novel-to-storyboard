@@ -46,6 +46,7 @@ import names from './episode_names.cjs';
 import { parseAspect } from './aspect_ratio.mjs';
 import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 import { concreteModel, productionModels, productionPreflight } from './production_preflight.mjs';
+import { renderStoryboardFinal } from './export_storyboard_final.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -1180,13 +1181,21 @@ const SEQ_RE = /先[^。；;]{1,16}再|然後|接著|隨後|動了一下|\b(then
 const LIGHT_SOURCES = ['窗', '門', '吊燈', '檯燈', '壁燈', '路燈', '燈籠', '燭', '爐', '螢幕', '電視', '招牌', '霓虹', '天窗', 'window', 'door', 'lamp', 'chandelier', 'candle', 'fireplace', 'screen', 'neon', 'streetlight', 'lantern'];
 const sourcesIn = (text) => LIGHT_SOURCES.filter((w) => (/^[a-z]/.test(w) ? new RegExp(`\\b${w}`, 'i').test(text) : text.includes(w)));
 // ambient 裡要看得見才動得起來的東西（窗外的雨絲、晃動的燈罩）。只寫燈的光（「吊燈的光在杯子上閃動」）不算：光可以從畫面外來
+const VISIBLE_WINDOW = /窗|[簾帘]|\b(windows?|curtains?)\b/i;
+const WINDOW_EAVES = /窗外(?:的)?屋[簷檐]|\beaves\s+(?:just\s+)?(?:outside|beyond)\s+(?:(?:the|a)\s+)?window\b|\b(?:outside|beyond)\s+(?:(?:the|a)\s+)?window,?\s+(?:the\s+)?eaves\b/gi;
 const AMBIENT_THINGS = [
-  { name: '窗', re: /窗|簾|屋簷|\b(windows?|curtains?|eaves)\b/i, bg: /窗|簾|\b(windows?|curtains?)\b/i },
+  { name: '窗', re: VISIBLE_WINDOW, bg: VISIBLE_WINDOW },
+  { name: '屋簷', re: /屋[簷檐]|\beaves\b/i, bg: /屋[簷檐]|\beaves\b/i, windowView: WINDOW_EAVES },
   { name: '燈', re: /燈(?!的?光)|燭(?!的?光)|\b(lamps?|lanterns?|candles?|chandeliers?)\b(?!'s (?:light|glow)| (?:light|glow))/i, bg: /燈|燭|\b(lamps?|lanterns?|candles?|chandeliers?)\b/i },
   { name: '霓虹招牌', re: /霓虹(?!的?(?:倒影|光|燈光))|招牌|\bneon\b(?! (?:reflections?|light|glow))/i, bg: /霓虹|招牌|\b(neon|signs?)\b/i },
   { name: '樹', re: /樹|\b(trees?|branches)\b/i, bg: /樹|\b(trees?|branches|foliage)\b/i },
 ];
-const ambientThings = (text) => AMBIENT_THINGS.filter((g) => g.re.test(text || ''));
+// 「窗外屋簷」可以從入畫的窗看到。另一處獨立屋簷仍需出現在可見背景描述裡。
+const unseenAmbientThings = (text, visible) => AMBIENT_THINGS.filter(({ re, bg, windowView }) => {
+  if (bg.test(visible)) return false;
+  const cues = windowView && VISIBLE_WINDOW.test(visible) ? text.replace(windowView, '') : text;
+  return re.test(cues);
+});
 // 光從畫面哪一邊來：寫在機位的 desc（給人看）卻沒寫進 light，提示詞裡就沒有方向，近景臉上的主光左右隨機
 const LIGHT_WORD_RE = /光|照[亮進過在射下來]|\b(light\w*|lit|sun\w*|glow\w*)\b/i;
 const SIDE_RE = /[左右]|\b(left|right)\b/i;
@@ -1269,7 +1278,7 @@ function mentionsCharacter(vals) {
 const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason'];
 const SETUP_KEYS = ['id', 'scene', 'grid_cell', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
-const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
+const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'video_beats', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
 const CAST_KEYS = ['char', 'facing', 'pos', 'gaze', 'hands', 'face', 'partial', 'reveal_in_end'];
 /** 不認得的欄位。名稱以 _ 開頭的當成給人看的備註，不檢查。 */
 function checkKeys(where, obj, known, level = 'shot') {
@@ -1663,7 +1672,7 @@ const isShadow = (entry) => langs.some((l) => {
  * 一個入鏡角色：外貌與造型 ＋ 走位。
  * 參考圖模式（tok 有這個造型的設定圖）：外貌改成「圖1中的＋短稱」，長相交給參考圖，文字不再重複，免得兩邊互相拉扯。
  */
-function subject(entry, shot, l, withBlocking = true, tok = null, fit = null) {
+function subject(entry, shot, l, withBlocking = true, tok = null, fit = null, identity = '') {
   const hit = chars.get(entry.char);
   if (!hit) return '';
   const { c, v } = hit;
@@ -1677,6 +1686,7 @@ function subject(entry, shot, l, withBlocking = true, tok = null, fit = null) {
   // 編號標在第一個子句後面，不黏在片段最後的道具上
   const ft = tok && !entry.partial ? tok.get(`face:${c.id}`) : null;
   if (isPartialText(entry)) base = [refAfterSubject(strip(pick(entry.partial, l, tok)), l, t ? (isShadow(entry) ? T[l].refShape(t) : T[l].refPart(t)) : ''), tall];
+  else if (identity && !entry.partial) base = [identity, pick(v.state, l), marksFor(c, entry, l)];
   else if (t && REF_MODE) base = [T[l].refWho(t, tagOf(c, v, l) || lookOf(c, v, l)) + (ft ? T[l].refFace(ft) : ''), tall];
   else if (entry.partial === true) base = [tagOf(c, v, l) + (t ? T[l].refSee(t) : ''), tall, outfit]; // 背影、前景虛焦：不寫臉部細節與狀態
   else {
@@ -1709,6 +1719,7 @@ const sceneLight = (shot, sc, l) => (isTight(shot) ? strip(keyLight(pick(sc.ligh
 const lightOf = (shot, sc, l) => joinC([pick(shot.light, l) || pick(setupOf(shot).light, l) || sceneLight(shot, sc, l), pick(sc.time, l)], l);
 /** 色彩：這一鏡的 palette → 場景的 palette。冷暖與主色放這裡，不放風格鎖定句。 */
 const paletteOf = (shot, sc, l) => pick(shot.palette, l) || pick(sc.palette, l);
+const videoPaletteOf = (shot, sc, l) => compactVideoView(shot) ? pick(shot.palette, l) : paletteOf(shot, sc, l);
 /** 背景：這一鏡的 bg → 機位的 bg → 整段場景描述（只適合全景以上）。參考圖模式下註明參照哪一張背景圖。 */
 function bgOf(shot, sc, l, tok = null) {
   const own = pick(shot.bg, l, tok);
@@ -1770,11 +1781,12 @@ function layered(shot, key, l, withScene = true) {
 }
 /** 插入鏡頭、特寫與大特寫：通常看不到環境。 */
 const isTight = (shot) => spec(shot).type === '插入' || ['特寫', '大特寫'].includes(spec(shot).size);
+const compactVideoView = shot => videoBeats(shot).length > 0 && (isTight(shot) || spec(shot).size === '近景');
 /**
  * 環境的動態（雨絲、燭火、霓虹、人群）：接在影片提示詞裡，背景才不會凍住。
  * 插入鏡頭與特寫不套用場景這一層，免得工具為了畫出雨絲多加一扇窗；機位或這一鏡寫了才用。
  */
-const ambientOf = (shot, l) => layered(shot, 'ambient', l, !isTight(shot));
+const ambientOf = (shot, l) => layered(shot, 'ambient', l, !isTight(shot) && !compactVideoView(shot));
 /** 這一鏡聽得到的聲音：一直都在的環境聲＋這一鏡自己的音效。 */
 const soundOf = (shot, l) => joinC([layered(shot, 'ambient_sound', l), pick(shot.sound, l)], l);
 /** 人或半人的身體：看這一鏡入鏡的形態（半人的原形是動物時不算）。編號不在設定檔裡的不算。 */
@@ -1799,7 +1811,13 @@ const gazeChange = (s) => /(?:眼神|視線|目光|瞳孔)[^，。；;]{0,10}(?:
 const STATIC_GAZE_RE = /兩眼看同一點|(?:目光|視線|眼神)[^，。；;]{0,8}(?:不動|不變|定住|固定)|\b(?:steady|fixed|unchanging) (?:gaze|eyeline)\b|\b(?:gaze|eyeline) (?:stays|remains) fixed\b/i;
 const lineCues = shot => Array.isArray(shot.line?.cues) ? shot.line.cues : [];
 const cueAction = cue => NATIVE_AUDIO ? cue?.action : cue?.dub_action ?? cue?.action;
-const motionTextParts = shot => [shot.motion, ...lineCues(shot).map(cueAction), shot.end];
+const videoBeats = shot => Array.isArray(shot.video_beats) ? shot.video_beats : [];
+const motionTextValues = shot => videoBeats(shot).length ? videoBeats(shot).map(beat => beat?.text) : [shot.motion];
+const motionTextParts = shot => [...motionTextValues(shot), ...lineCues(shot).map(cueAction), shot.end];
+function openingMotion(shot) {
+  const [first] = videoBeats(shot);
+  return first ? (first.at == null || first.at === 0 ? first.text : undefined) : shot.motion;
+}
 function eyeChangers(shot, changes = eyeChange) {
   const out = new Set();
   for (const l of langs) {
@@ -1841,7 +1859,7 @@ function faceFit(e, text, l, mp, eyes, gazes) {
 function videoPersonLabel(shot, cast, l) {
   const { c, v } = chars.get(cast.char);
   const tag = tagOf(c, v, l);
-  const opening = pick(shot.motion, l);
+  const opening = pick(openingMotion(shot), l);
   // 圖生影片由首幀定外貌，motion 已點名就沿用名字。純文字仍先交代是哪個人。
   if (c.name && opening.includes(c.name) && (videoKind(shot) === 'i2v' || (tag && opening.includes(tag)))) return c.name;
   return tag || c.name;
@@ -2177,6 +2195,14 @@ function videoReferences(s) {
   }
   return entries;
 }
+const referenceSubjects = reference => mediaOf(reference) === 'image' && Array.isArray(reference.subjects) ? reference.subjects : [];
+function referenceSubjectNote(reference, l) {
+  const names = [...new Set(referenceSubjects(reference).map(id => {
+    const hit = chars.get(id);
+    return hit && (tagOf(hit.c, hit.v, l) || hit.c.name);
+  }).filter(Boolean))];
+  return names.length ? (l === 'zh' ? '可見的角色參照 ' : 'visible character reference for ') + names.join(l === 'zh' ? '、' : ' and ') : '';
+}
 /**
  * 逐鏡加掛的第 k 張影片參考在提示詞裡怎麼稱呼。專用首尾幀走自己的欄位、不編號，加掛的圖依序從 1 起，
  * 照 video_ref_syntax（例如 @图片1）；文字模式不編號，用 name，沒填才用資產名稱。
@@ -2251,7 +2277,7 @@ function shotVideoAssetBlock(shot, l) {
     const name = joinC([...new Set([videoAssetName(asset, l), pick(entry.name, l)])], l);
     const use = pick(entry.use, l) || (entry.ref?.end ? (cn ? '收尾時的樣子' : 'the appearance at the end') : defaultVideoReferenceUse(asset, l));
     const token = VRM === '文字' ? '' : mediaToken(references, i, l);
-    lines.push(videoAssetLine(name, use, pick(entry.ignore, l), l, token));
+    lines.push(videoAssetLine(name, joinC([use, referenceSubjectNote(entry, l)], l), pick(entry.ignore, l), l, token));
   }
   return videoAssetBlock(lines, l);
 }
@@ -2324,6 +2350,11 @@ function checkVideoInputs(s, earlier) {
   } else if (refs.some((r) => !mediaOf(r))) {
     err(id, `video_inputs.references 的 file 請用 ${MEDIA_FILES}：${refs.filter((r) => !mediaOf(r)).map((r) => r.file.trim()).join('、')}`);
   } else {
+    const castVariants = new Set((s.cast || []).map(entry => chars.get(entry.char)?.v.id).filter(Boolean));
+    if (refs.some(r => r.subjects !== undefined && (mediaOf(r) !== 'image' || !Array.isArray(r.subjects) ||
+        !r.subjects.length || new Set(r.subjects).size !== r.subjects.length || r.subjects.some(subject => !castVariants.has(subject))))) {
+      err(id, 'video_inputs.references 的 subjects 請填圖像可辨識且在本鏡 cast 的造型 ID（不得重複）');
+    }
     // 文字模式不編號，提示詞用 name 指這份素材；沒填就只剩資產編號或檔名，影片工具對不上是哪個附件
     if (VRM === '文字') {
       const unnamed = refs.filter((r) => !r.keyframe && !hasText(r.name)).map(refSource);
@@ -2417,6 +2448,12 @@ function physicalMoment(shot, stage, l, tok = null, coverage = {}) {
 function videoEnding(shot, l, prose, tok = null, endCovered = !!prose) {
   const description = joinC([prose, physicalText(shot, 'end', l, tok, { endProse: endCovered })], l);
   return description ? T[l].endsWith(description) : '';
+}
+function videoEndProse(shot, l, tok = null) {
+  const end = pick(shot.end, l, tok);
+  if (!end) return '';
+  const revealed = revealedChars(shot).map(({ v, hit }) => ({ key: v.id, hit }));
+  return joinC([markRevealed(strip(end), revealed, tok, l), ...endGlows(shot, l)], l);
 }
 function imagePrompt(shot, l) {
   if (solidColor(shot)) return '';
@@ -2695,6 +2732,27 @@ function asTextRefs(fn) {
 const videoTimeLabel = /^(\d+(?:\.\d+)?)\s*(?:[-–—]\s*(\d+(?:\.\d+)?)\s*)?(?:秒|s)\s*[｜|]/iu;
 const videoSentences = new Map(langs.map(l => [l, new Intl.Segmenter(l, { granularity: 'sentence' })]));
 const openingQuotes = /[「『“‘（(【《]+$/u;
+const roundVideoSeconds = n => Math.round(n * 1e6) / 1e6;
+
+function videoBeatParagraphs(shot, l, tok = null, offset = 0) {
+  const paragraphs = [];
+  let previous;
+  for (const beat of videoBeats(shot)) {
+    const prose = pick(beat?.text, l, tok);
+    if (!prose) continue;
+    const at = beat.at;
+    if (at !== undefined && at === previous) paragraphs.at(-1).push(prose);
+    else paragraphs.push([at === undefined ? prose : roundVideoSeconds(offset + at) + 's | ' + prose]);
+    previous = at;
+  }
+  return paragraphs;
+}
+
+function openingFraming(shot, l) {
+  const framingText = framing(shot, l);
+  if (!framingText || !videoBeats(shot).length) return framingText;
+  return (l === 'zh' ? '起幅：' : 'Opening frame: ') + framingText;
+}
 
 function videoMotionParts(shot, l, tok) {
   const motion = pick(shot.motion, l, tok);
@@ -2713,24 +2771,28 @@ function videoMotionParts(shot, l, tok) {
 const videoParagraphs = (paragraphs, l) => paragraphs.map(parts => joinS(parts, l, true)).filter(Boolean).join('\n\n');
 
 function videoPromptOf(shot, l) {
-  const { camera, text: suffix, param } = standaloneCamera(shot, l);
+  const structured = videoBeats(shot).length > 0;
+  const standalone = standaloneCamera(shot, l);
+  const { text: suffix, param } = standalone;
+  // A planned move starts at its authored beat, even when the opening frame is held.
+  const camera = structured && !isStatic(shot) ? speedTerm(shot, l) : standalone.camera;
   // 文字生影片：影片工具自己掛參考圖，參考圖模式的指稱寫在這裡（end 用到的狀態圖也在清單裡）；純文字不掛圖、不標號
   const v = shot.video_inputs;
   const refs = !v && videoKind(shot) === 't2v' && !textOnly(shot) ? videoRefsFor(shot) : [];
   const tok = videoKind(shot) === 't2v' && !textOnly(shot) ? (v ? videoInputTokens(shot, l) : refTokens(refs, l)) : null;
   // 沒有尾幀圖（運鏡改變透視、工具只吃首幀、這一鏡關掉尾幀、文字生影片）時，結束的樣子寫進影片提示詞，工具才知道動作與運鏡停在哪裡
-  const ends = !videoUsesTail(shot) && pick(shot.end, l) ? joinC([markRevealed(strip(pick(shot.end, l, tok)), revealedChars(shot).map(({ v, hit }) => ({ key: v.id, hit })), tok, l), ...endGlows(shot, l)], l) : '';
+  const ends = videoUsesTail(shot) ? '' : videoEndProse(shot, l, tok);
   const endCovered = !!ends || (videoUsesTail(shot) && endMode(shot) !== 'existing' && !!pick(shot.end, l));
   const startSources = ['motion'];
-  const motion = videoMotionParts(shot, l, tok);
+  const motion = structured ? [] : videoMotionParts(shot, l, tok);
   const dialogue = dialogueParts(shot, l, tok);
-  const action = motion.map(part => [part]);
+  const action = structured ? videoBeatParagraphs(shot, l, tok) : motion.map(part => [part]);
   if (videoKind(shot) === 'i2v') {
     if (pick(v?.first?.use, l)) startSources.push('first_use');
     // 有卡字對白時，第一個未標秒數的 motion 段交代說話前的畫面。
     const opening = lineCues(shot).length && motion[0] && !videoTimeLabel.test(motion[0]) ? action[0] : [];
     return withSuffix(videoParagraphs([
-      [camera, physicalMoment(shot, 'start', l, null, { startSources })],
+      [structured && openingFraming(shot, l), camera, physicalMoment(shot, 'start', l, null, { startSources })],
       [...opening, ...faceHolds(shot, l), ambientOf(shot, l)],
       ...action.slice(opening.length),
       fxMotions(shot, l),
@@ -2742,17 +2804,31 @@ function videoPromptOf(shot, l) {
   }
   const sc = scenes.get(shot.scene) || {};
   const fit = { mp: mouthPlan(shot), eyes: eyeChangers(shot), gazes: eyeChangers(shot, gazeChange) };
-  const subs = castInOrder(shot).map((e) => subject(e, shot, l, true, tok, fit));
+  const bound = structured && v?.mode === 'reference' && hasTextInAllLanguages(shot.frame)
+    ? new Set(videoReferences(shot).flatMap(referenceSubjects)) : new Set();
+  const cast = castInOrder(shot);
+  const tags = cast.map(entry => {
+    const hit = chars.get(entry.char);
+    return hit ? tagOf(hit.c, hit.v, l) : '';
+  });
+  const subs = cast.map((entry, index) => {
+    const hit = chars.get(entry.char);
+    const name = tags[index];
+    const short = hit && bound.has(hit.v.id) && name &&
+      tags.filter(tag => tag.toLowerCase() === name.toLowerCase()).length === 1 ? name : '';
+    return subject(entry, shot, l, true, tok, fit, short);
+  });
   return withSuffix(videoParagraphs([
+    [structured && openingFraming(shot, l)],
     [...subs, physicalMoment(shot, 'start', l, tok, { startSources }), pick(shot.props, l, tok), ...fxLooks(shot, l, tok),
       bgOf(shot, sc, l, tok), extrasOf(shot, l, tok), ambientOf(shot, l),
-      joinC([lightOf(shot, sc, l), ...fxLights(shot, l), paletteOf(shot, sc, l)], l), frameRefText(shot, l, tok, refs),
-      joinC([framing(shot, l), camera], l), extraRefText(l, tok), pick(P.style_lock, l)],
+      joinC([lightOf(shot, sc, l), ...fxLights(shot, l), videoPaletteOf(shot, sc, l)], l), frameRefText(shot, l, tok, refs),
+      joinC([!structured && framing(shot, l), camera], l), extraRefText(l, tok), !structured && pick(P.style_lock, l)],
     ...action,
     fxMotions(shot, l),
     ...dialogue,
     [videoEnding(shot, l, ends, tok)],
-    [mouthNote(shot, l), suffix],
+    [mouthNote(shot, l), structured && pick(P.style_lock, l), suffix],
     audioParts(shot, l),
   ], l), param);
 }
@@ -2790,11 +2866,47 @@ function pauseSeconds(value) {
   }).reduce((a, b) => a + b, 0);
 }
 
+function checkVideoBeats(shot, duration) {
+  if (shot.video_beats === undefined) return;
+  if (!generatesVideo(shot)) err(shot.id, 'video_beats 僅用於生成影片的鏡頭');
+  const beats = videoBeats(shot);
+  if (!beats.length) {
+    err(shot.id, 'video_beats 必須是非空的節拍清單 [{at?, text}]');
+    return;
+  }
+  let previous = 0;
+  for (const [index, beat] of beats.entries()) {
+    const where = `${shot.id}.video_beats[${index}]`;
+    if (!isObj(beat) || Object.keys(beat).some(key => !['at', 'text'].includes(key))) {
+      err(where, '每個節拍要填 {at?, text}');
+      continue;
+    }
+    if (!hasTextInAllLanguages(beat.text) || (isObj(beat.text) &&
+        Object.keys(beat.text).some(key => !['zh', 'en'].includes(key) || typeof beat.text[key] !== 'string'))) {
+      err(where, `text 必填，須為文字或包含所選語言 ${langs.join('、')} 的片段`);
+    } else {
+      checkFrag(`${where}.text`, beat.text, true);
+      if (langs.some(l => pick(beat.text, l).split(/\r?\n/u).some(part => videoTimeLabel.test(part.trim())))) {
+        err(where, '節拍的時間只填在 at，text 不另寫時間標籤');
+      }
+    }
+    if (beat.at === undefined) continue;
+    if (!Number.isFinite(beat.at) || beat.at < 0 || beat.at >= duration || beat.at !== roundVideoSeconds(beat.at)) {
+      err(where, `at 須為 0 到成片 ${duration} 秒之間的數字（不含終點，小數最多六位）`);
+    } else if (beat.at < previous) {
+      err(where, 'at 須按鏡內時間排列');
+    } else {
+      previous = beat.at;
+    }
+  }
+}
+
 function checkVideoPromptStates(s, d) {
+  checkVideoBeats(s, d);
   if (isStill(s) || reuseClip(s)) return;
   const generated = genLength(s) ?? d;
   const cues = lineCues(s);
-  const motion = [s.motion, ...cues.map(cueAction)];
+  const motion = [...motionTextValues(s), ...cues.map(cueAction)];
   const problem = [];
   const notes = [];
   let budget = 0;
@@ -2836,7 +2948,7 @@ function checkVideoPromptStates(s, d) {
       notes.push(`${actor.char} 在 face 和 gaze 都指定視線，請合成一個首幀視線目標`);
     }
     const hands = pick(actor.hands, 'zh');
-    const action = pick(s.motion, 'zh');
+    const action = motionTextValues(s).map(value => pick(value, 'zh')).join('。');
     if (/右(?:手|掌)[^。；，]{0,8}(?:張開|伸開|打開)/u.test(hands) &&
         /^((?!握住|握緊|握拳|收攏|合攏).)*?右(?:手|掌)[^。；，]{0,8}打開/u.test(action)) {
       notes.push(`${actor.char} 的右手在首幀已張開，請核對 motion 是否重做同一動作`);
@@ -3646,7 +3758,7 @@ if (ep) {
         langs.some(l => !pick(s.end, l))) {
       err(id, 'physical_continuity.end_includes 需要每種提示詞語言都有對應的鏡頭 end 正文');
     }
-    const startProse = { first_use: s.video_inputs?.first?.use, motion: s.motion };
+    const startProse = { first_use: s.video_inputs?.first?.use, motion: openingMotion(s) };
     for (const source of startProseSources) {
       if (physicalByShot.get(s)?.some(row => row.startIncludes?.[source]) && !hasTextInAllLanguages(startProse[source])) {
         err(id, `physical_continuity.start_includes.${source} 需要每種提示詞語言都有對應的${source === 'first_use' ? ' video_inputs.first.use' : ' motion'} 正文`);
@@ -3703,7 +3815,8 @@ if (ep) {
     if (s.bg && s.ambient == null && !isStill(s)) {
       const l0 = langs.includes('zh') ? 'zh' : langs[0];
       const amb = ambientOf(s, l0);
-      const unseen = langs.map((l) => ambientThings(ambientOf(s, l)).filter((g) => !g.bg.test(`${pick(s.bg, l)} ${pick(s.frame, l)} ${pick(s.props, l)}`)).map((g) => g.name)).find((x) => x.length) || [];
+      const unseen = langs.map((l) => unseenAmbientThings(ambientOf(s, l),
+        `${pick(s.bg, l)} ${pick(s.frame, l)} ${pick(s.props, l)}`).map((g) => g.name)).find((x) => x.length) || [];
       if (amb && unseen.length) hint(id, `這一鏡的 bg 看不到「${unseen.join('、')}」，沿用的卻是${setupOf(s).ambient ? `機位 ${s.setup}` : '場景'}的 ambient（「${amb}」）；它會進這一鏡的影片提示詞，工具可能在背景補出${unseen.join('、')}。在這一鏡寫自己的 ambient（只寫這個背景看得到的動態），或填 false`);
     }
 
@@ -3715,7 +3828,7 @@ if (ep) {
     // 12：cast 是必填；空鏡寫 []。cast 是空的，動作卻寫到某個角色，提示詞就不會寫出那個人
     if (!('cast' in s)) warn(id, '缺少 cast；沒有人入鏡的空鏡寫 "cast": []，有人入鏡就把角色放進來，提示詞才會寫出外貌與走位');
     else if (!cast.length) {
-      const who = mentionsCharacter([s.action, s.motion]);
+      const who = mentionsCharacter([s.action, ...motionTextValues(s)]);
       if (who) warn(id, `cast 是空的，但 action 或 motion 寫到了「${who}」；入鏡的角色要放進 cast，提示詞才會寫出這個角色的外貌與走位`);
     }
     const baseIds = cast.map((e) => chars.get(e.char)?.c.id).filter(Boolean);
@@ -3751,7 +3864,7 @@ if (ep) {
     });
     for (const k of ['props', 'frame', 'bg', 'light', 'palette', 'negative', 'end']) checkFrag(`${id}.${k}`, s[k]);
     // 看得清楚臉的鏡頭，motion 卻完全沒寫臉：影片裡的表演只剩身體，表情不會變
-    const hasFaceAction = faceCue(s.motion) || lineCues(s).some(cue => faceCue(cueAction(cue)));
+    const hasFaceAction = motionTextValues(s).some(value => faceCue(value)) || lineCues(s).some(cue => faceCue(cueAction(cue)));
     if (generatesVideo(s) && videoKind(s) === 'i2v' && (SIZE_RANK[sp.size] ?? -1) >= SIZE_RANK['中景'] && cast.some((e) => !e.partial && isPerson(e)) && !hasFaceAction) {
       hint(id, 'motion 沒寫臉上的變化；腳本會在影片提示詞帶上首幀的表情，臉不會變回沒有表情，但表演只剩身體。寫一個看得見的表情變化（「說完嘴角微微上揚」「眼神暗下來」），或一個臉上的微動作（眨眼、吞嚥）');
     }
@@ -3797,7 +3910,7 @@ if (ep) {
         const h = chars.get(e.char);
         if (!h || !e.partial) return;
         const back = zhOf(e.facing) === '背面' || langs.some((l) => BACK_RE.test(`${isPartialText(e) ? pick(e.partial, l) : ''} ${pick(e.pos, l)}`));
-        const w = back ? unseenCue(h, [s.motion, s.end]) : '';
+        const w = back ? unseenCue(h, [...motionTextValues(s), s.end]) : '';
         if (w) hint(id, `${e.char} 背對鏡頭（只露背影或後腦），motion 或 end 卻寫到「${w}」；看不到的地方寫進影片提示詞，工具可能把人轉過來面對鏡頭。這個反應留到這個人正面入鏡的鏡頭（反打，或下一鏡的插入），這一鏡只寫看得到的肩膀、後腦與身體的動作`);
       });
     }
@@ -3818,7 +3931,8 @@ if (ep) {
     if (NO_NEGATIVE && langs.some((l) => pick(s.negative, l))) warn(`${id}.negative`, '選定的工具沒有負面詞欄位，這一鏡的負面詞用不到；改寫成正面描述放進對應的片段');
     // 負面詞裡寫「文字」是對的；其他片段提到後製（工具寫不好字時連數字、文字也算），會把它們叫進畫面
     const postRe = (str) => POST_WORD_RE.exec(str) || (NO_TEXT ? TEXT_WORD_RE.exec(str) : null);
-    const postHits = [...['props', 'frame', 'bg', 'end', 'motion'].map((k) => [k, s[k]]), ...cast.flatMap((e) => ['pos', 'gaze', 'hands', 'face', 'partial'].map((k) => [`${e.char}.${k}`, e.partial === true && k === 'partial' ? null : e[k]]))]
+    const actionFragments = videoBeats(s).length ? videoBeats(s).map((b, index) => [`video_beats[${index}]`, b?.text]) : [['motion', s.motion]];
+    const postHits = [...['props', 'frame', 'bg', 'end'].map((k) => [k, s[k]]), ...actionFragments, ...cast.flatMap((e) => ['pos', 'gaze', 'hands', 'face', 'partial'].map((k) => [`${e.char}.${k}`, e.partial === true && k === 'partial' ? null : e[k]]))]
       .filter(([, v]) => langs.some((l) => postRe(pick(v, l))));
     for (const [k, v] of postHits) {
       const w = langs.map((l) => postRe(pick(v, l))?.[0]).find(Boolean);
@@ -3845,7 +3959,7 @@ if (ep) {
       const prev = shots[i - 1];
       const again = prev && prev.scene === s.scene && cast.some((e) => (prev.cast || []).some((p) => chars.get(p.char)?.c.id === chars.get(e.char)?.c.id && chars.has(e.char)));
       const here = new Set(fxIn(s).map((x) => x.d.id));
-      const said = again ? [s.action, s.continuity, s.motion, s.end, ...cast.flatMap((e) => [e.pos, e.gaze, e.hands, e.partial === true ? null : e.partial])]
+      const said = again ? [s.action, s.continuity, ...motionTextValues(s), s.end, ...cast.flatMap((e) => [e.pos, e.gaze, e.hands, e.partial === true ? null : e.partial])]
         .flatMap((v) => langs.map((l) => rawPick(v, l))).join(' ') : '';
       for (const m of again ? rawPick(prev.end, langs[0]).matchAll(PROP_RE) : []) {
         const d = m[1][0] === 'F' ? fxDefs.get(m[1]) : null;
@@ -3855,7 +3969,7 @@ if (ep) {
         if (w) hint(id, `上一鏡 ${prev.id} 的 end 把 ${d.id}（${zhOf(d.name) || '特效'}）換成「${st}」，這一鏡也寫到了「${w}」，fx 卻沒有 ${d.id}；特效不會進提示詞，畫面上它會消失。看得到的話在 fx 加上 {"id": "${d.id}", "state": "${st}", "pos": "…"}；這一鏡看不到它就不用理會`);
       }
     }
-    checkFrag(`${id}.motion`, s.motion, !still);
+    if (!videoBeats(s).length) checkFrag(`${id}.motion`, s.motion, !still);
     if (NATIVE_SOUND) checkFrag(`${id}.sound`, s.sound);
     if (s.ambient !== false) checkFrag(`${id}.ambient`, s.ambient);
     if (s.extras !== false) checkFrag(`${id}.extras`, s.extras);
@@ -3907,7 +4021,7 @@ if (ep) {
         const idRe = new RegExp(`(^|[^A-Za-z0-9])${p.id}(?![A-Za-z0-9])`);
         const hit = moved.some((x) => idRe.test(x) || (name && x.includes(name)));
         if (!hit) continue;
-        const told = propEvidence(p, [s.motion, s.end, prev.motion, prev.end], true)
+        const told = propEvidence(p, [...motionTextValues(s), s.end, ...motionTextValues(prev), prev.end], true)
           || (ELLIPSIS_RE.test(s.continuity) && propEvidence(p, [s.props, s.frame, ...cast.map((e) => e.hands)]));
         if (!told) hint(id, `continuity 寫到 ${p.id}${name ? `（${name}）` : ''}被收走或拿出來；確認動手的鏡頭拍到換態，或標明省略，讓切入畫面交代去向`);
       }
@@ -3920,7 +4034,7 @@ if (ep) {
     if (s.video_inputs != null) checkVideoInputs(s, shots.slice(0, i));
 
     // 動作描述（靜幀不跑影片，motion 不會用到）
-    const motions = still ? [] : langs.map((l) => pick(s.motion, l));
+    const motions = still ? [] : langs.map(l => motionTextValues(s).map(value => pick(value, l)).filter(Boolean).join(T[l].stop));
     if (motions.some((m) => SPEECH_CUE_RE.test(m)) && !(NATIVE_AUDIO && onScreenSpeaker(s))) {
       hint(id, 'motion 用台詞的末音節定動作，本鏡的生成提示詞沒有這句人聲。改用可見動作或停頓秒數，字音的對齊寫在 post');
     }
@@ -3928,8 +4042,8 @@ if (ep) {
     if (motions.some((m) => SLOW_RE.test(m))) slow++;
     const fullCast = cast.filter((e) => !isPartialText(e));
     if (fullCast.length && !still) {
-      for (const l of langs) {
-        const m = pick(s.motion, l).toLowerCase();
+      for (const [index, l] of langs.entries()) {
+        const m = motions[index].toLowerCase();
         const tags = fullCast.map((e) => { const h = chars.get(e.char); return h ? tagOf(h.c, h.v, l).toLowerCase() : ''; }).filter(Boolean);
         const names = videoKind(s) === 'i2v' ? fullCast.map(e => chars.get(e.char)?.c.name?.toLowerCase()).filter(Boolean) : [];
         if (m && tags.length && ![...tags, ...names].some(reference => m.includes(reference))) {
@@ -4212,7 +4326,7 @@ if (ep) {
         hint(s.id, `${label(pid)}在 ${c.from} 是${look(c.st)}，這一鏡的畫面寫的是 ${tokenOf(pid, st)}（${look(st)}），中間沒有一鏡交代它變了，前後會接不上。沒有變就寫成 ${tokenOf(pid, c.st)}；在畫面裡變的，在變的那一鏡的 motion 或 end 寫 ${tokenOf(pid, st)}；在畫面外變的（隔了一段時間），在這一鏡的 continuity 寫上 ${tokenOf(pid, st)}`);
       }
       // 這一鏡做完之後的狀態：motion 寫到的狀態（「摔成{P01:缺角}」），end 寫的為準
-      for (const [pid, st] of stateRefs([s.motion])) if (st) set(pid, st, `${s.id} 的 motion`);
+      for (const [pid, st] of stateRefs(motionTextValues(s))) if (st) set(pid, st, `${s.id} 的 ${videoBeats(s).length ? 'video_beats' : 'motion'}`);
       for (const [pid, st] of stateRefs([s.end])) set(pid, st, `${s.id} 的 end`);
     });
     if (epPlan) {
@@ -4332,7 +4446,6 @@ if (ep) {
   }
 }
 // ---------- 多鏡頭合併生成（原逐鏡分鏡仍是驗收與重生依據） ----------
-const mergeRound = (n) => Math.round(n * 1e6) / 1e6;
 const mergeText = (v) => typeof v === 'string' ? !!v.trim() : isObj(v) &&
   ['zh', 'en'].some((l) => typeof v[l] === 'string' && v[l].trim()) &&
   Object.values(v).every((x) => typeof x === 'string');
@@ -4374,7 +4487,8 @@ function collectMergeReferences(members, groupReferences) {
     }
     if (!entry.source.name && r.name) entry.source.name = r.name;
     entry.roles.push({ id: s?.id, use: mergeText(r.use) ? r.use :
-      Object.fromEntries(langs.map((l) => [l, defaultVideoReferenceUse(asset || file, l)])), ignore: r.ignore });
+      Object.fromEntries(langs.map((l) => [l, defaultVideoReferenceUse(asset || file, l)])), ignore: r.ignore,
+      subjects: s ? referenceSubjects(r) : [] });
   }
   const referenceMembers = members.filter(s => videoKind(s) === 't2v' && generatesVideo(s) && !textOnly(s));
   if (groupReferences && !referenceMembers.length) return groupReferences;
@@ -4390,19 +4504,21 @@ function collectMergeReferences(members, groupReferences) {
   }
   return [...refs.values()].map(({ source, roles }) => {
     const roleText = (field, l) => {
-      const entries = roles.filter((r) => pick(r[field], l));
-      const shared = new Set(entries.filter(r => !r.id).map(r => pick(r[field], l)));
-      const values = new Set(entries.map(r => pick(r[field], l)));
+      const text = r => strip(pick(r[field], l));
+      const entries = roles.filter(text);
+      const shared = new Set(entries.filter(r => !r.id).map(text));
+      const values = new Set(entries.map(text));
       const sameForAll = values.size === 1 && entries.length === roles.length &&
         (!referenceMembers.length || new Set(entries.map(r => r.id)).size === members.length);
       if (sameForAll) return [...values][0];
       return [...new Set([...shared, ...entries
-        .filter(r => r.id && !shared.has(pick(r[field], l)))
-        .map(r => r.id + ' ' + pick(r[field], l))])].join(T[l].sep);
+        .filter(r => r.id && !shared.has(text(r)))
+        .map(r => r.id + ' ' + text(r))])].join(T[l].sep);
     };
     const use = Object.fromEntries(langs.map((l) => [l, roleText('use', l)]));
     const ignore = Object.fromEntries(langs.map((l) => [l, roleText('ignore', l)]));
-    return { ...source, use, ...(Object.values(ignore).some(Boolean) ? { ignore } : {}) };
+    const subjects = [...new Set(roles.flatMap(role => role.subjects))];
+    return { ...source, use, ...(Object.values(ignore).some(Boolean) ? { ignore } : {}), roles, subjects };
   });
 }
 
@@ -4430,34 +4546,129 @@ function mergeSuffix(group, l) {
     .replace(/(?:^|\s)--(?:no-cuts?|single-shot|continuous-shot|multi-shot\s+(?:false|off))(?=\s|$)/gi, '').trim() };
 }
 
+function mergeEnvironmentDefaults(environment, scene, l, allowOverrides) {
+  const defaults = new Map();
+  const sceneKeys = { light: 'light', palette: 'palette', room: 'ambient_sound' };
+  for (const key of Object.keys(environment[0])) {
+    const values = environment.map(entry => entry[key]);
+    if (values.every(value => value === values[0])) {
+      if (values[0]) defaults.set(key, values[0]);
+      continue;
+    }
+    if (!allowOverrides || !Object.hasOwn(sceneKeys, key)) continue;
+    // Only share a base for properties that can be overridden with an explicit local instruction.
+    const sceneDefault = pick(scene[sceneKeys[key]], l);
+    if (sceneDefault && values.includes(sceneDefault)) {
+      defaults.set(key, sceneDefault);
+      continue;
+    }
+    const counts = new Map();
+    for (const value of values) if (value) counts.set(value, (counts.get(value) || 0) + 1);
+    const repeated = [...counts].sort((a, b) => b[1] - a[1])[0];
+    if (repeated?.[1] > 1) defaults.set(key, repeated[0]);
+  }
+  return defaults;
+}
+
+function mergeEnvironmentLine(key, value, l, overrides = false) {
+  if (key === 'room') {
+    if (!value) return overrides ? T[l].sound(l === 'zh' ? '本鏡無環境底聲' : 'no room tone in this shot') : '';
+    const instruction = l === 'zh' ? '本鏡環境底聲改為' : 'room tone for this shot changes to ';
+    return T[l].sound(overrides ? instruction + value : value);
+  }
+  if (key === 'palette' && overrides && !value) {
+    return l === 'zh' ? '本鏡色彩依入畫局部的材質與光線' : 'take this shot’s colours from the visible materials and light';
+  }
+  if (!value || !overrides) return value;
+  const label = l === 'zh' ? { light: '本鏡光線改為', palette: '本鏡色彩改為' } :
+    { light: 'lighting for this shot changes to ', palette: 'palette for this shot changes to ' };
+  return (label[key] || '') + value;
+}
+
+function mergedCastIdentities(members, references, l) {
+  const byId = new Map();
+  const byTag = new Map();
+  for (const shot of members) {
+    for (const entry of shot.cast || []) {
+      const hit = chars.get(entry.char);
+      if (!hit) continue;
+      const { c, v } = hit;
+      const tag = tagOf(c, v, l);
+      if (!tag) continue;
+      const key = tag.toLowerCase();
+      if (!byTag.has(key)) byTag.set(key, new Set());
+      byTag.get(key).add(v.id);
+      if (entry.partial || textOnly(shot)) continue;
+      if (!byId.has(v.id)) byId.set(v.id, { c, v, tag, views: [] });
+      byId.get(v.id).views.push({ shot, entry });
+    }
+  }
+  const boundSheets = new Set(references.map(ref => ref.asset).filter(Boolean));
+  const boundSubjects = new Set(references.flatMap(referenceSubjects));
+  const identities = new Map();
+  for (const { c, v, tag, views } of byId.values()) {
+    if (views.length < 2 || byTag.get(tag.toLowerCase()).size > 1) continue;
+    const [first] = views;
+    const firstDescription = subject(first.entry, first.shot, l, false);
+    const repeatsIdentically = views.length === members.length &&
+      views.every(({ shot, entry }) => subject(entry, shot, l, false) === firstDescription);
+    // A supplied image can have any role. A short name points to a declared subject,
+    // a character sheet in the task, or an identity already identical in every shot.
+    if (!boundSubjects.has(v.id) && !repeatsIdentically && !boundSheets.has(v.id + ' 設定圖')) continue;
+    const scale = views.some(({ shot, entry }) => showStature(shot) && bodyShown(entry, shot)) && statureOf(c, v, l);
+    const description = joinC([lookOf(c, v, l), scale, pick(v.outfit, l)], l);
+    if (description) identities.set(v.id, { tag, description });
+  }
+  return identities;
+}
+
+function mergedReferenceLine(reference, name, token, l, members, structured) {
+  const subjects = referenceSubjectNote(reference, l);
+  const full = () => videoAssetLine(name, joinC([pick(reference.use, l), subjects], l), pick(reference.ignore, l), l, token);
+  if (!structured || !reference.roles?.some(role => role.id)) return full();
+  const general = reference.roles.filter(role => !role.id);
+  const local = reference.roles.filter(role => role.id);
+  const buildScope = field => {
+    const text = role => strip(pick(role[field], l));
+    const shared = new Set(general.map(text).filter(Boolean));
+    const value = text(local[0]);
+    if (value && new Set(local.map(role => role.id)).size === members.length && local.every(role => text(role) === value)) shared.add(value);
+    return { shared, local: role => shared.has(text(role)) ? '' : text(role) };
+  };
+  const use = buildScope('use');
+  const ignore = buildScope('ignore');
+  const scope = [...new Set(local.map(role => {
+    const useHere = use.local(role);
+    const ignoreHere = ignore.local(role);
+    const details = joinC([useHere, ignoreHere && (l === 'zh' ? '忽略' : 'ignore ') + ignoreHere], l);
+    return details ? '   ' + role.id + ' · ' + details : '';
+  }).filter(Boolean))];
+  if (!scope.length) return full();
+  const sharedUse = joinC([...use.shared], l) || (l === 'zh' ? '下列各鏡用途' : 'the shot-specific uses below');
+  return [videoAssetLine(name, joinC([sharedUse, subjects], l), joinC([...ignore.shared], l), l, token), ...scope].join('\n');
+}
+
 function mergedPrompt(group, l, template = false) {
   const { members, references, segments } = group;
   const cn = l === 'zh';
   const sc = scenes.get(members[0].scene) || {};
+  const structuredGroup = members.some(shot => videoBeats(shot).length);
   const roles = references.map((r, i) => {
     const token = template ? `{{ref:${i + 1}}}` : VRM === '文字' ? '' : mediaToken(references, i, l);
     const source = videoAssetName((r.asset || path.win32.basename(r.file)).trim(), l);
     const name = joinC([...new Set([source, pick(r.name, l)])], l);
-    return videoAssetLine(name, pick(r.use, l), pick(r.ignore, l), l, token);
+    return mergedReferenceLine(r, name, token, l, members, structuredGroup);
   });
   // 一致的環境寫在共用段。機位切換時只在各自的時間段寫實際看到的環境。
   const environment = members.map((s) => ({
-    bg: bgOf(s, sc, l), light: pick(s.light, l) || pick(setupOf(s).light, l) || sceneLight(s, sc, l), palette: paletteOf(s, sc, l),
+    bg: bgOf(s, sc, l), light: pick(s.light, l) || pick(setupOf(s).light, l) || sceneLight(s, sc, l), palette: videoPaletteOf(s, sc, l),
     props: pick(s.props, l),
     extras: extrasOf(s, l), ambient: ambientOf(s, l),
     room: NATIVE_SOUND ? layered(s, 'ambient_sound', l) : '',
   }));
-  const common = Object.keys(environment[0]).filter((k) => environment.every((e) => e[k] === environment[0][k]));
-  const envText = (k, value) => k === 'room' && value ? T[l].sound(value) : value;
-  const castLocks = new Map();
-  for (const e of members[0].cast || []) {
-    if (e.partial) continue;
-    const description = subject(e, members[0], l, false);
-    if (description && members.every(s => {
-      const entry = s.cast?.find(person => person.char === e.char);
-      return entry && !entry.partial && subject(entry, s, l, false) === description;
-    })) castLocks.set(e.char, description);
-  }
+  const common = mergeEnvironmentDefaults(environment, sc, l, structuredGroup);
+  const identities = mergedCastIdentities(members, references, l);
+  const castGuide = [...identities.values()].map(({ tag, description }) => tag + (cn ? '為' : ' is ') + description);
   const suffix = mergeSuffix(group, l);
   const hardCut = cn ? '硬切' : 'Hard cut';
   const boundaries = members.slice(1).map((s) => {
@@ -4473,7 +4684,7 @@ function mergedPrompt(group, l, template = false) {
     ' 鏡，成片動作共 ' + group.duration + (allHardCuts ? ' 秒，僅在標示的切點硬切' : ' 秒，沿用各段標明的轉場或接續方式') :
     'Film ' + members.length + ' shots of the same scene in ' + group.generatedDuration + ' seconds, with ' + group.duration +
     ' seconds of action' + (allHardCuts ? ' and hard cuts only where marked' : '. Follow the transition or continuation marked at each boundary'),
-  ...castLocks.values(), pick(sc.time, l), ...common.map((k) => envText(k, environment[0][k])),
+  ...castGuide, pick(sc.time, l), ...[...common].map(([key, value]) => mergeEnvironmentLine(key, value, l)),
   pick(P.style_lock, l), cn ? '各鏡按其構圖入鏡，保持造型、視線軸、持物和運動方向連戲' :
     'Show only the cast specified in each framing. Maintain costume, eyelines, held props and screen direction across cuts',
   NATIVE_SFX && T[l].noVoice, NATIVE_SOUND && pick(AUDIO_SUFFIX, l), suffix.text], l);
@@ -4482,27 +4693,40 @@ function mergedPrompt(group, l, template = false) {
     const blocking = castInOrder(s).map((e) => {
       const h = chars.get(e.char);
       if (!h) return '';
-      if (!castLocks.has(e.char)) return subject(e, s, l, true, null, fit);
-      return joinC([isPartialText(e) ? pick(e.partial, l) : tagOf(h.c, h.v, l), FACINGS[zhOf(e.facing)]?.[l] || pick(e.facing, l),
-        pick(e.pos, l), pick(e.gaze, l), pick(e.hands, l), faceFit(e, pick(e.face, l), l, fit.mp, fit.eyes, fit.gazes)], l);
+      const identity = !textOnly(s) && identities.get(h.v.id)?.tag;
+      return subject(e, s, l, true, null, fit, identity);
     });
-    const body = joinS([framing(s, l), ...blocking, ...Object.entries(environment[i])
-      .filter(([k]) => !common.includes(k)).map(([k, v]) => envText(k, v)),
-    physicalMoment(s, 'start', l, null, { startSources: ['motion'] }), ...fxLooks(s, l), ...fxLights(s, l), pick(s.motion, l), ...fxMotions(s, l),
-    ...dialogueParts(s, l).flat(),
-    T[l].cam(camTerm(s, l)), speedTerm(s, l), mouthNote(s, l), ...audioParts(s, l, { sound: audibleEffects(s, l), globals: false }),
-    videoEnding(s, l, pick(s.end, l))], l);
+    const surroundings = Object.entries(environment[i]).map(([key, value]) => {
+      const muted = structuredGroup && key === 'room' && NATIVE_SOUND && !value &&
+        (s.ambient_sound === false || setupOf(s).ambient_sound === false);
+      if (muted) return mergeEnvironmentLine(key, '', l, true);
+      if (common.get(key) === value) return '';
+      return mergeEnvironmentLine(key, value, l, common.has(key));
+    });
+    const opening = [openingFraming(s, l), ...blocking, ...surroundings,
+      physicalMoment(s, 'start', l, null, { startSources: ['motion'] }), ...fxLooks(s, l), ...fxLights(s, l)];
+    const structured = videoBeats(s).length > 0;
+    const camera = [(!structured || isStatic(s)) && T[l].cam(camTerm(s, l)), speedTerm(s, l)];
+    const fx = fxMotions(s, l);
+    const dialogue = dialogueParts(s, l);
+    const sound = [mouthNote(s, l), ...audioParts(s, l, { sound: audibleEffects(s, l), globals: false })];
+    const ending = videoEnding(s, l, videoEndProse(s, l));
+    const body = structured ? videoParagraphs([[...opening, ...camera],
+      ...videoBeatParagraphs(s, l, null, segments[i].start), fx, ...dialogue, [ending], sound], l).replaceAll('\n\n', '\n  ') :
+      joinS([...opening, pick(s.motion, l), ...fx, ...dialogue.flat(), ...camera, ...sound, ending], l);
     const boundary = boundaries[i - 1];
     const cue = !boundary ? ' | ' : cn
       ? '｜' + boundary + (boundary === hardCut ? ' ' : '。')
       : ' | ' + boundary + '. ';
     return segments[i].start + '–' + segments[i].end + 's | ' + s.id + cue + body;
   });
+  const tailSound = cn ? (structuredGroup ? '，延續最後一鏡的聲場，不再加台詞。' : '，延續環境聲，不再加台詞。') :
+    (structuredGroup ? '. Continue the audio ambience of the last shot without further dialogue.' : '. Continue room tone without further dialogue.');
   if (group.generatedDuration > group.duration) lines.push(group.duration + '–' + group.generatedDuration + 's | ' +
     (cn ? '收尾時若已停下便保留姿勢，若仍在動便延續原動勢；不另切鏡或開始新事件' +
-      (NATIVE_SOUND ? '，延續環境聲，不再加台詞。' : '。') :
+      (NATIVE_SOUND ? tailSound : '。') :
       'Keep a settled pose or carry the existing movement through the edit handle, without starting another event or shot' +
-      (NATIVE_SOUND ? '. Continue room tone without further dialogue.' : '.')));
+      (NATIVE_SOUND ? tailSound : '.')));
   return [videoAssetBlock(roles, l), withSuffix(mergeWording([shared, ...lines].join('\n')), suffix.param)].join('\n\n');
 }
 
@@ -4536,13 +4760,13 @@ function buildMergeGroups() {
     }
     if (members.some((s) => s.scene !== members[0].scene)) err(where, '合併生成不能跨場景；請在換場處拆組');
     for (const [j, s] of members.entries()) {
-      if (j && [s.action, s.continuity, s.transition, s.source, s.post].some((v) => inEitherLanguage(v, TIME_BREAK))) {
+      if (j && [s.action, s.continuity, s.transition, s.source, s.post, ...videoBeats(s).map(beat => beat?.text)].some((v) => inEitherLanguage(v, TIME_BREAK))) {
         err(where, s.id + ' 有時間跳躍或回憶；請在此處拆組');
       }
       if (reusesLast(s)) {
         err(where, s.id + ' 須從前鏡的實際末幀接續，普通參考圖無法鎖定首格。請保留此鏡獨立生成。');
       }
-      const visual = [s.post, s.frame, s.motion, s.action, s.props, s.end, s.bg];
+      const visual = [s.post, s.frame, ...motionTextValues(s), s.action, s.props, s.end, s.bg];
       if (isStill(s) || reuseClip(s) || speedOf(s)?.post || fxIn(s).some(({ d }) => isPost(d) || d.make === '生成加後製') ||
         inEitherLanguage(s.post, POST_VISUAL) || visual.some(readableVisual)) {
         err(where, s.id + ' 含靜幀、回用、後製特效／變速或需讀清的畫面文字，請保留逐鏡製作');
@@ -4551,7 +4775,7 @@ function buildMergeGroups() {
     let duration = 0;
     const segments = members.map((s) => {
       const start = duration;
-      duration = mergeRound(start + Number(s.duration));
+      duration = roundVideoSeconds(start + Number(s.duration));
       return { id: s.id, start, end: duration };
     });
     const generatedDuration = validMergeClips && fittingClip(duration, mergeRange, orderedMergeLengths);
@@ -4865,23 +5089,27 @@ const write = (name, text) => {
 };
 const written = [];
 
-// 清單可能放在 out 以外。先完成序列化和暫存寫入，才取代同一集的舊清單。
-function writeProductionPlan(plan) {
-  const temporary = `${planPath}.${randomUUID()}.tmp`;
+// 清單和正式稿先寫到同目錄的暫存檔，再取代舊檔。
+function writeAtomicText(destination, contents) {
+  testFail(destination);
+  const temporary = `${destination}.${randomUUID()}.tmp`;
   try {
-    if (fs.existsSync(planPath)) {
-      const old = JSON.parse(fs.readFileSync(planPath, 'utf8'));
-      if (old.schemaVersion !== 1 || old.episode !== plan.episode || !Array.isArray(old.tasks)) {
-        throw new Error('目標已存在且不是同一集的製作清單，請另選路徑');
-      }
-    }
-    fs.mkdirSync(path.dirname(planPath), { recursive: true });
-    fs.writeFileSync(temporary, JSON.stringify(plan, null, 2) + '\n', { flag: 'wx' });
-    fs.renameSync(temporary, planPath);
-    written.push(planPath);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(temporary, contents, { flag: 'wx' });
+    fs.renameSync(temporary, destination);
   } finally {
     if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
   }
+}
+function writeProductionPlan(plan) {
+  if (fs.existsSync(planPath)) {
+    const old = JSON.parse(fs.readFileSync(planPath, 'utf8'));
+    if (old.schemaVersion !== 1 || old.episode !== plan.episode || !Array.isArray(old.tasks)) {
+      throw new Error('目標已存在且不是同一集的製作清單，請另選路徑');
+    }
+  }
+  writeAtomicText(planPath, JSON.stringify(plan, null, 2) + '\n');
+  written.push(planPath);
 }
 
 // 任務 ID 與語言無關，供執行端綁定已定稿的圖與已完成的片段。
@@ -5034,7 +5262,8 @@ function productionPlan(episode, focusOf, postNote) {
         const taskId = ref.keyframe ? keyframeTask(s, ref.keyframe) : ref.file ? fileTask(ref.file) : referenceTask(source, null);
         inputs.push({ ...input('reference', taskId), ...mediaField(ref),
           ...(ref.use ? { use: languageMap((l) => pick(ref.use, l)) } : {}),
-          ...(ref.ignore ? { ignore: languageMap((l) => pick(ref.ignore, l)) } : {}) });
+          ...(ref.ignore ? { ignore: languageMap((l) => pick(ref.ignore, l)) } : {}),
+          ...(referenceSubjects(ref).length ? { subjects: referenceSubjects(ref) } : {}) });
       }
       add({ ...fields, id: video, kind: `video_${kind}`, stage: 'video', label: `${shotId} 影片`, inputs,
         ...(v?.model ? { model: v.model } : {}),
@@ -5069,7 +5298,8 @@ function productionPlan(episode, focusOf, postNote) {
         taskId = referenceTask(ref || { label, key: 'extra:' + label }, null, true);
       }
       return { ...input('reference', taskId), ...mediaField(r), use: languageMap((l) => pick(r.use, l)),
-        ...(langs.some((l) => pick(r.ignore, l)) ? { ignore: languageMap((l) => pick(r.ignore, l)) } : {}) };
+        ...(langs.some((l) => pick(r.ignore, l)) ? { ignore: languageMap((l) => pick(r.ignore, l)) } : {}),
+        ...(referenceSubjects(r).length ? { subjects: referenceSubjects(r) } : {}) };
     });
     if (new Set(inputs.map((r) => r.taskId)).size !== inputs.length) throw new Error(g.id + ' 的不同參考名稱指向同一份幀圖或檔案，請合併其用途');
     const seen = new Set();
@@ -6095,7 +6325,7 @@ if (ep && !epBlocked) {
       if (!start.length && scenes.has(s.scene)) start.push(`場景：${zhOf(scenes.get(s.scene).name) || s.scene}`);
       if (start.length) L.push('- 起點', ...start.map((item) => `  - ${item.replace(/\r?\n/g, '<br>')}`));
       const still = isStill(s);
-      const motion = (still ? '' : show(s.motion)) || zhOf(s.action);
+      const motion = (still ? '' : videoBeats(s).length ? videoParagraphs(videoBeatParagraphs(s, HL), HL) : show(s.motion)) || zhOf(s.action);
       if (motion) L.push(`- 動作：${motion.replace(/\r?\n/g, '<br>')}`);
       if (!isStatic(s) && (!still || renderOf(s) === '靜幀運鏡')) L.push(`- 運鏡：${show(s.camera).replace(/\r?\n/g, '<br>')}`);
       const end = still ? '' : show(s.end);
@@ -6295,6 +6525,10 @@ if (ep && !epBlocked) {
   const subs = subCues.map((c, k) => `${k + 1}\r\n${srtTime(c.a)} --> ${srtTime(c.b)}\r\n${c.text}\r\n`);
   written.push(write(`${epId}.srt`, subs.join('\r\n')));
   if (planPath || workbench) {
+    const ownEpisodeOut = episodeLayout && path.relative(episodeLayout.out, outDir) === '';
+    const finalPath = planPath && !partial && !workbenchLinkDir && !writeFailed.length ?
+      path.join(outDir, ownEpisodeOut ? 'storyboard_final.md' : `${epId}-storyboard_final.md`) : null;
+    let writing = planPath || epId + ' 工作台';
     try {
       if (issues.some((x) => x.level === '錯誤')) throw new Error('請先修正分鏡檢查中的錯誤');
       if (preparedMergedPlan) {
@@ -6303,20 +6537,33 @@ if (ep && !epBlocked) {
           s.post = postNote(shots[i]);
           s.acceptance = focusOf(shots[i], i);
           const c = cues.get(s.id);
-          s.subtitles = c ? [{ start: mergeRound(c.a - startOf(i)), end: mergeRound(c.b - startOf(i)), text: c.text }] : [];
+          s.subtitles = c ? [{ start: roundVideoSeconds(c.a - startOf(i)), end: roundVideoSeconds(c.b - startOf(i)), text: c.text }] : [];
         });
       }
       const plan = preparedMergedPlan || productionPlan(epId, focusOf, postNote);
+      let finalText;
+      if (finalPath) {
+        writing = finalPath;
+        if (path.relative(planPath, finalPath) === '') throw new Error('正式分鏡與製作清單需使用不同路徑');
+        finalText = renderStoryboardFinal(plan);
+        writing = planPath;
+      }
       if (planPath) writeProductionPlan(plan);
       if (workbench && !(projectWorkbench && deferWorkbench)) {
+        writing = epId + ' 工作台';
         const options = workbenchOptions(plan);
         written.push(projectWorkbench ? renderProjectWorkbench({
           bibleFile: files[0], cli: entryPoint, current: workbenchData(options),
           warn: (episode, message) => warn(episode + ' 工作台', message),
         }) : renderWorkbench(options));
       }
+      if (finalText !== undefined) {
+        writing = finalPath;
+        writeAtomicText(finalPath, finalText);
+        written.push(finalPath);
+      }
     } catch (e) {
-      writeFailed.push({ name: planPath && !workbench ? planPath : epId + ' 製作清單／工作台', msg: e.message });
+      writeFailed.push({ name: writing, msg: e.message });
     }
   }
 
