@@ -4344,48 +4344,65 @@ const inEitherLanguage = (v, pattern) => ['zh', 'en'].some((l) => pattern.test(r
 const readableVisual = (v) => ['zh', 'en'].some((l) => READABLE.test(rawPick(v, l)
   .replace(/(?:不要|不用|不需|不加|沒有|無|不顯示)(?:任何|額外|的)?(?:字幕|花字|可讀文字|畫面文字)|\b(?:no|without) (?:any )?(?:subtitles?|captions?|readable (?:text|letters?))\b/giu, '')));
 
-function inferredMergeReferences(members) {
+function collectMergeReferences(members, groupReferences) {
   const refs = new Map();
-  for (const s of members) {
+  function addReference(r, s) {
+    let asset = r.keyframe ? keyframeLabel(s, r.keyframe) : typeof r.asset === 'string' ? r.asset.trim() : '';
+    let file = r.keyframe ? namedKeyframes(s).find(f => f.id === r.keyframe)?.file : r.file;
+    if (!asset && (typeof file !== 'string' || !file.trim())) return;
+    // 同一幀的中英文名稱與同一個定稿檔只上傳一次。保留實際幀圖任務，讓執行器檢查其相依。
+    const src = r.keyframe ? null : shotNamed(asset, null);
+    const frame = src && namedKeyframes(src).find(f => keyframeLabel(src, f.id) === asset);
+    if (frame) file = frame.file;
+    else if (src && /最後一幀|last frame/i.test(asset)) asset = src.id + ' 的最後一幀';
+    else if (src && /首幀|first frame/i.test(asset)) {
+      asset = src.id + ' 的首幀圖';
+      file = src.video_inputs?.first?.file;
+    } else if (src && /尾幀|tail frame/i.test(asset)) {
+      asset = src.id + ' 的尾幀圖';
+      file = src.video_inputs?.last?.file;
+    } else if (/^(face|expr):/.test(r.refKey || '')) {
+      asset = r.refKey.split(':')[1] + (r.refKey.startsWith('face:') ? ' 頭像' : ' 表情組圖');
+    }
+    const identity = typeof file === 'string' && file.trim() ? 'file:' + path.normalize(file.trim()) : 'asset:' + asset;
+    const source = asset ? { asset } : { file: file.trim() };
+    if (!refs.has(identity)) refs.set(identity, { source, roles: [] });
+    const entry = refs.get(identity);
+    if ((src || r.keyframe) && !entry.source.asset) {
+      const { name } = entry.source;
+      entry.source = { ...source, ...(name ? { name } : {}) };
+    }
+    if (!entry.source.name && r.name) entry.source.name = r.name;
+    entry.roles.push({ id: s?.id, use: mergeText(r.use) ? r.use :
+      Object.fromEntries(langs.map((l) => [l, defaultVideoReferenceUse(asset || file, l)])), ignore: r.ignore });
+  }
+  const referenceMembers = members.filter(s => videoKind(s) === 't2v' && generatesVideo(s) && !textOnly(s));
+  if (groupReferences && !referenceMembers.length) return groupReferences;
+  for (const r of groupReferences || []) addReference(r);
+  for (const s of groupReferences ? referenceMembers : members) {
     const v = s.video_inputs;
     const source = v ? [
       ...[['first', '首幀圖'], ['last', '尾幀圖']].filter(([key]) => isObj(v[key]))
         .map(([key, label]) => ({ ...v[key], asset: s.id + ' 的' + label })),
       ...videoReferences(s),
     ] : [...videoRefsFor(s).map((r) => ({ asset: r.label, refKey: r.key, ...shotRefRole(s, r.label) })), ...videoReferences(s)];
-    for (const r of source) {
-      let asset = r.keyframe ? keyframeLabel(s, r.keyframe) : typeof r.asset === 'string' ? r.asset.trim() : '';
-      let file = r.keyframe ? namedKeyframes(s).find(f => f.id === r.keyframe)?.file : r.file;
-      if (!asset && (typeof file !== 'string' || !file.trim())) continue;
-      // 同一幀的中英文名稱與同一個定稿檔只上傳一次。保留實際幀圖任務，讓執行器檢查其相依。
-      const src = r.keyframe ? null : shotNamed(asset, null);
-      if (src && /最後一幀|last frame/i.test(asset)) asset = src.id + ' 的最後一幀';
-      else if (src && /首幀|first frame/i.test(asset)) {
-        asset = src.id + ' 的首幀圖';
-        file = src.video_inputs?.first?.file;
-      } else if (src && /尾幀|tail frame/i.test(asset)) {
-        asset = src.id + ' 的尾幀圖';
-        file = src.video_inputs?.last?.file;
-      } else if (/^(face|expr):/.test(r.refKey || '')) {
-        asset = r.refKey.split(':')[1] + (r.refKey.startsWith('face:') ? ' 頭像' : ' 表情組圖');
-      }
-      const identity = typeof file === 'string' && file.trim() ? 'file:' + path.normalize(file.trim()) : 'asset:' + asset;
-      if (!refs.has(identity)) refs.set(identity, { source: asset ? { asset } : { file: file.trim() }, roles: [] });
-      refs.get(identity).roles.push({ id: s.id, use: mergeText(r.use) ? r.use :
-        Object.fromEntries(langs.map((l) => [l, defaultVideoReferenceUse(asset || file, l)])), ignore: r.ignore });
-    }
+    for (const r of source) addReference(r, s);
   }
   return [...refs.values()].map(({ source, roles }) => {
     const roleText = (field, l) => {
       const entries = roles.filter((r) => pick(r[field], l));
-      const values = [...new Set(entries.map((r) => pick(r[field], l)))];
-      if (!values.length) return '';
-      if (values.length === 1 && entries.length === roles.length) return values[0];
-      return [...new Set(entries.map((r) => r.id + ' ' + pick(r[field], l)))].join(T[l].sep);
+      const shared = new Set(entries.filter(r => !r.id).map(r => pick(r[field], l)));
+      const values = new Set(entries.map(r => pick(r[field], l)));
+      const sameForAll = values.size === 1 && entries.length === roles.length &&
+        (!referenceMembers.length || new Set(entries.map(r => r.id)).size === members.length);
+      if (sameForAll) return [...values][0];
+      return [...new Set([...shared, ...entries
+        .filter(r => r.id && !shared.has(pick(r[field], l)))
+        .map(r => r.id + ' ' + pick(r[field], l))])].join(T[l].sep);
     };
     const use = Object.fromEntries(langs.map((l) => [l, roleText('use', l)]));
     const ignore = Object.fromEntries(langs.map((l) => [l, roleText('ignore', l)]));
-    return { ...source, use, ignore };
+    return { ...source, use, ...(Object.values(ignore).some(Boolean) ? { ignore } : {}) };
   });
 }
 
@@ -4542,15 +4559,15 @@ function buildMergeGroups() {
       err(where, '合併成片 ' + duration + ' 秒，沒有可容納的 ' + (customMergeClips ? 'merge_clip_range／merge_clip_lengths' : 'clip_range／clip_lengths') + '；確認選定模式的秒數或縮短此組');
     }
     if (!Number.isInteger(VIDEO_REF_MAX) || VIDEO_REF_MAX < 1) err(where, '請填選定影片工具的正整數 ' + VIDEO_REF_FIELD + '，才能核對整組掛圖上限');
-    const references = g.references === undefined ? inferredMergeReferences(members) : g.references;
-    if (!Array.isArray(references) || !references.length || references.some((r) => !isObj(r) ||
+    if (g.references !== undefined && (!Array.isArray(g.references) || !g.references.length || g.references.some((r) => !isObj(r) ||
       [r.asset, r.file].filter((x) => typeof x === 'string' && x.trim()).length !== 1 || (r.asset != null && r.file != null) ||
       (r.file != null && !mediaOf(r)) ||
-      !mergeText(r.use) || (r.ignore !== undefined && !mergeText(r.ignore) && g.references !== undefined) ||
-      (r.name !== undefined && !mergeText(r.name)))) {
+      !mergeText(r.use) || (r.ignore !== undefined && !mergeText(r.ignore)) ||
+      (r.name !== undefined && !mergeText(r.name))))) {
       err(where, `references 至少一張圖，每項只選 asset 或素材檔 file（${MEDIA_FILES}），必填 use，可填 name 和 ignore 說明用途`);
       continue;
     }
+    const references = collectMergeReferences(members, g.references);
     if (!references.some((r) => mediaOf(r) === 'image')) {
       err(where, 'references 至少一張圖（資產或定稿圖檔）；只掛影片或聲音時，工具看不到每一鏡的構圖');
       continue;

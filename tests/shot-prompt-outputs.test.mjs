@@ -205,7 +205,18 @@ test('frame source dependencies survive merges and later shots, without attachin
   assert.ok(inferred.plan.shots.every(s => s.firstFrame === null && s.tailFrame === null));
   const merged = inferred.tasks.get(inferred.plan.merges[0].video);
   assert.deepEqual(merged.inputs.map(i => i.taskId), [p.shot.id + ':keyframe:release', 'external:file:' + path.normalize('approved/edge.png')]);
-  assert.deepEqual(merged.inputs[0].use, { zh: use.zh });
+  assert.deepEqual(merged.inputs[0].use, { zh: p.shot.id + ' ' + use.zh });
+
+  const approved = 'approved/release.png';
+  p.shot.keyframes[0] = { id: 'release', use, file: approved };
+  p.episode.merges[0].references = [
+    { file: 'approved/./release.png', use: '交接位置' },
+    { asset: p.shot.id + ' 關鍵幀 release', use: '手部輪廓' },
+  ];
+  const combined = p.build();
+  const mergedWithFile = combined.tasks.get(combined.plan.merges[0].video);
+  assert.deepEqual(mergedWithFile.inputs.map(i => i.taskId), merged.inputs.map(i => i.taskId));
+  assert.match(mergedWithFile.inputs[0].use.zh, /交接位置.*手部輪廓.*EP01-002 控制放手前的指尖姿勢/);
 });
 
 test('keyframe definitions reject unknown ids, malformed sources and missing selected-language descriptions', t => {

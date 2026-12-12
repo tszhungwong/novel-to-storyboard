@@ -150,6 +150,36 @@ test('參考模式可推導全段不重複的資產和各鏡用途；離散秒�
   assert.deepEqual(v.negativePrompts, {});
 });
 
+test('全能參考合併保留逐鏡素材，組級清單只補充，同檔合併用途後才核對上限', (t) => {
+  const { ep, p, build, plan } = project(t);
+  const [a, b] = ep.shots.slice(1, 3);
+  a.video_inputs = { mode: 'reference', references: [
+    { file: 'frames/./confirmed.png', use: '門前走位' },
+    { file: 'scene/detail.png', use: '低機位地面透視' },
+  ] };
+  b.video_inputs = { mode: 'reference', references: [
+    { file: 'frames/confirmed.png', use: '角色身份', ignore: '站姿' },
+    { file: 'face/detail.png', use: '眉眼表情' },
+  ] };
+  ep.merges[0].references = [external(), { file: 'frames/./confirmed.png', use: '共用色調' }];
+  p.video_ref_max = 3;
+  const result = build();
+  assert.equal(result.status, 0, result.text);
+  const data = plan();
+  const video = data.tasks.find(task => task.id === data.merges[0].video);
+  assert.deepEqual(video.inputs.map(r => path.normalize(data.tasks.find(t => t.id === r.taskId).sourceFile)),
+    ['frames/confirmed.png', 'scene/detail.png', 'face/detail.png'].map(file => path.normalize(file)));
+  assert.match(video.inputs[0].use.zh, /信的位置.*共用色調.*EP01-002 門前走位.*EP01-003 角色身份/);
+  assert.match(video.inputs[0].ignore.zh, /EP01-003 站姿/);
+  assert.equal(video.inputs[1].use.zh, 'EP01-002 低機位地面透視');
+  assert.equal(video.inputs[2].use.zh, 'EP01-003 眉眼表情');
+  assert.deepEqual(video.referenceTemplates.zh.match(/\{\{ref:\d+\}\}/g), ['{{ref:1}}', '{{ref:2}}', '{{ref:3}}']);
+  p.video_ref_max = 2;
+  const overLimit = build(true);
+  assert.notEqual(overLimit.status, 0);
+  assert.match(overLimit.text, /整組參考圖 3 張超過 video_ref_max 2/);
+});
+
 test('限制與角色綁定核對發生在寫檔前，--check-only 同樣拒絕失效 DAG', (t) => {
   const { ep, p, build, out, read } = project(t);
   ep.merges[0].references = [external()];

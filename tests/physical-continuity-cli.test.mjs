@@ -92,7 +92,8 @@ test('builder preserves physical left/right across first, tail, both video modes
     assert.equal(history.start.support_foot.en, 'left foot');
     assert.equal(history.start.right_hand.en, 'holding {P01}');
     const merged = prompts(data.merges[0].video).en;
-    const second = merged.slice(merged.indexOf(b.id));
+    const second = merged.split('\n').find(line => line.includes(' | ' + b.id + ' | '));
+    assert.ok(second, 'merged prompt includes the second shot time segment');
     assert.match(second, /weight-bearing foot: left foot.*screen left/is);
     assert.doesNotMatch(second, /screen right|weight-bearing foot: right foot/i);
     for (const artifact of ['EP98-storyboard.md', 'EP98-shots.csv'])
