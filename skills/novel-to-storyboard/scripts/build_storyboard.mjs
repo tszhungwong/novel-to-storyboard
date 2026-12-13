@@ -36,7 +36,7 @@ import { verifyBlockout } from './scene_blockout.mjs';
 import { gridPrompt, sceneViewPrompt } from './scene_grid.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
-import { selectReferences } from './reference_selection.mjs';
+import { assetUsageIndex, selectReferences } from './reference_selection.mjs';
 import { takeReviewError } from './take_review.mjs';
 import {
   loadWorkbench, projectWorkbenchPath, readWorkbenchConfiguration, renderProjectWorkbench,
@@ -236,6 +236,7 @@ if (second && scriptText == null) {
 // episodes 寫成物件（以集數當鍵）也算分集表，下面的 normList 會報錯並照順序讀成清單
 const series = isObj(secondJson) && secondJson.episodes != null && secondJson.shots == null ? secondJson : null;
 const ep = secondJson && !series ? secondJson : null;
+const assetUsage = isObj(ep?.asset_usage) ? ep.asset_usage : {};
 const structured = ep ? layout.episodeLayout(second) : null;
 const episodeLayout = structured && path.relative(structured.bible, files[0]) === '' ? structured : null;
 const projectWorkbench = episodeLayout && !outDir && !workbenchLinkDir ? projectWorkbenchPath(files[0]) : null;
@@ -1276,7 +1277,7 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['tool_profile', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
+const EP_KEYS = ['tool_profile', 'asset_usage', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason'];
 const SETUP_KEYS = ['id', 'scene', 'grid_cell', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'video_beats', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
@@ -2007,7 +2008,11 @@ function markRevealed(text, refs, tok, l) {
  * （→ 文字生影片時，end 才用到的狀態圖）。
  * key 是提示詞裡要代換的東西（造型編號、'bg'、道具或特效編號），label 是資產名稱。清單上的每一張都要在提示詞裡被指到。
  */
-const shotReferenceEnabled = (s, label) => s.ref_roles?.[label] !== false;
+function shotReferenceEnabled(s, label) {
+  const view = label === s.setup + ' 機位背景圖' && setupViews.get(s.setup);
+  const mode = assetUsage['asset:' + (view?.label || label)];
+  return (!mode || mode === 'image') && s.ref_roles?.[label] !== false;
+}
 function refCandidates(s) {
   const out = [];
   // 同一張圖只掛一次：圖名一樣，或指向同一個東西（「C01 頭像」和「C01-a 頭像」都是 C01 的頭像）
@@ -2039,7 +2044,10 @@ function refCandidates(s) {
     const r = m[1][0] === 'P' ? refOfToken(m[1], m[2]) : null;
     if (r && !out.some((x) => x.key === r.key)) add(`extra:${r.label}`, r.label);
   }
-  for (const { e, d } of fxGen(s)) add(fxKey(e, d), `${d.id} 特效參考圖${e.state ? `・${e.state}` : ''}`);
+  for (const { e, d } of fxGen(s)) {
+    const ref = refOfToken(d.id, e.state);
+    if (ref) add(ref.key, ref.label);
+  }
   const end = endRefPlan(s, out);
   for (const r of userRefs(s)) {
     let key = userRefKey(r, s);
@@ -2211,6 +2219,27 @@ function videoReferences(s) {
   if (s.video_inputs?.mode === 'reference') {
     const crop = cameraCropReference(s);
     if (crop && !entries.some(r => typeof r.asset === 'string' && r.asset.trim() === crop.asset)) entries.push(crop);
+    // Keep explicit slots and the camera in place. Effects are visual guides, never timing cues.
+    const guides = fxGen(s).map(({ e, d }) => refOfToken(d.id, e.state)).filter(Boolean);
+    const ending = endRefPlan(s, guides).filter(r => r.key.startsWith('F'));
+    const missing = new Map();
+    for (const ref of [...guides, ...ending]) {
+      if (shotReferenceEnabled(s, ref.label) &&
+          !entries.some(r => typeof r.asset === 'string' && r.asset.trim() === ref.label)) {
+        missing.set(ref.label, ref);
+      }
+    }
+    const used = entries.filter(r => mediaOf(r) === 'image').length;
+    const slots = VIDEO_REF_MAX == null ? null : Math.max(0, VIDEO_REF_MAX - used);
+    for (const ref of selectReferences([...missing.values()], s.ref_roles, slots)) {
+      const role = shotRefRole(s, ref.label);
+      entries.push({
+        asset: ref.label, name: ref.label,
+        use: role?.use || { zh: '特效的形狀、顏色與質感，出現時機及位置依本鏡動作',
+          en: 'effect shape, color and texture at the time and position specified in this shot' },
+        ignore: role?.ignore || { zh: '黑底、圖中構圖與靜止姿勢', en: 'black backdrop, layout and static pose' },
+      });
+    }
   }
   return entries;
 }
@@ -3536,6 +3565,7 @@ for (const [k, s] of [['image_suffix', IMAGE_SUFFIX], ['asset_suffix', ASSET_SUF
 
 // ---------- 檢查分鏡 ----------
 const shots = ep && Array.isArray(ep.shots) ? ep.shots : [];
+if (ep?.asset_usage !== undefined && !isObj(ep.asset_usage)) err('asset_usage', '請用圖片任務 ID 對應 image、text、post 或 spare');
 const feedsNext = new Set(shots.filter((s, i) => s && shots[i + 1] && reusesLast(shots[i + 1])));
 const physicalByShot = resolvePhysicalContinuity(shots, { characters: chars, props: propDefs, reusesLast, report: err });
 // 先從影片、後製與合併的實際輸入逆向找出需要的鏡頭圖。跨鏡引用的底圖也會保留。
@@ -4033,6 +4063,24 @@ if (ep) {
       warn(`${id}.${k}`, `片段寫到了「${w}」；它會進提示詞，工具會試著把字或數字畫出來。替後製留位置時只寫看得見的畫面（「掌心上方留一片暗色的空白」），不要說空白是給什麼的，後製的內容寫在 post`);
     }
 
+    // Compare exact names and IDs only. A resemblance in prose is not permission to upload an image.
+    if (s.video_inputs?.mode === 'reference') {
+      const prose = [s.action, s.frame, s.motion, s.end, s.light,
+        ...(Array.isArray(s.video_beats) ? s.video_beats.map(b => b?.text) : [])]
+        .flatMap(text => langs.map(l => rawPick(text, l))).join('\n');
+      const declared = new Set(fxIn(s).map(({ d }) => d.id));
+      const linked = videoReferences(s);
+      for (const d of fxDefs.values()) {
+        if (declared.has(d.id) || isPost(d) || linked.some(r =>
+          typeof r.asset === 'string' && r.asset.trim().startsWith(d.id + ' 特效參考圖'))) continue;
+        const label = d.id + ' 特效參考圖';
+        if (!shotReferenceEnabled(s, label)) continue;
+        const named = langs.some(l => rawPick(d.name, l).length >= 2 && prose.includes(rawPick(d.name, l)));
+        if (named || [...prose.matchAll(PROP_RE)].some(m => m[1] === d.id)) {
+          warn(id, '文字提到特效 ' + d.id + '，但沒有連到參考圖。請核對 fx 或標明只用文字。');
+        }
+      }
+    }
     // 特效
     if (s.fx != null && !Array.isArray(s.fx)) err(id, 'fx 要寫成陣列，例如 [{"id": "F01", "state": "上弦", "pos": "攤開的左手掌心"}]');
     (Array.isArray(s.fx) ? s.fx : []).forEach((e) => {
@@ -4933,9 +4981,9 @@ function buildMergeGroups() {
 }
 const mergeGroups = buildMergeGroups();
 if (second && EP_ID && ep && !checkOnly && !partial
-    && (fs.existsSync(workbenchManifest(second, EP_ID)) || (projectWorkbench && fs.existsSync(projectWorkbench)))) workbench = true;
+    && (projectWorkbench || fs.existsSync(workbenchManifest(second, EP_ID)))) workbench = true;
 // 即使只檢查或只輸出表格，也確認實際 DAG 中存在這些參考，且不必先生成組內影片。
-let preparedMergedPlan;
+let preparedMergedPlan, checkedUsage;
 // productionPlan 核對每個任務的提示詞是否指到全部編號素材，缺漏收在這裡，每次建置都報
 const citationGaps = [];
 if ((mergeGroups.length || workbench) && !issues.some((x) => x.level === '錯誤')) {
@@ -4943,7 +4991,7 @@ if ((mergeGroups.length || workbench) && !issues.some((x) => x.level === '錯誤
   catch (e) { err(mergeGroups.length ? 'merges' : EP_ID, e.message); }
 } else if (ep && shots.length && !issues.some((x) => x.level === '錯誤')) {
   // 只為了核對引用；製作清單本身的其他問題在匯出 --production-plan 時回報
-  try { productionPlan(EP_ID, () => [], () => ''); } catch { /* 同上 */ }
+  try { checkedUsage = productionPlan(EP_ID, () => [], () => '').assetUsage; } catch { /* 同上 */ }
 }
 for (const g of new Map(citationGaps.map((x) => [x.id + x.msg, x])).values()) err(g.id, g.msg);
 citationGaps.length = 0;
@@ -4956,6 +5004,14 @@ if (workbench && !issues.some((x) => x.level === '錯誤')) {
         bibleFile: files[0], projectPlan: bible.project?.director_plan, assetAliases: preparedMergedPlan.assetAliases });
   }
   catch (e) { err(EP_ID + ' 工作台', e.message); }
+}
+for (const [id, row] of Object.entries(preparedMergedPlan?.assetUsage || checkedUsage || {})) {
+  if (row.mode !== 'unassigned') continue;
+  if (workbenchInput?.assetFiles.get(id)) {
+    warn(EP_ID + ' ' + id, '圖片已綁定，本集尚無引用。請核對鏡頭掛圖，或在 asset_usage 註明文字、後製或備用。');
+  } else if (id.includes(' 特效參考圖') && shots.some(s => s.video_inputs?.mode === 'reference')) {
+    hint(EP_ID + ' ' + id, '本集特效圖尚未分配。出圖前核對 fx、ref_roles 及 asset_usage，避免製作不會使用的圖片。');
+  }
 }
 
 // ---------- 分集表檢查 ----------
@@ -5469,7 +5525,11 @@ function productionPlan(episode, focusOf, postNote) {
       if (extra.length) citationGaps.push({ id, msg: `${lang}提示詞引用了不存在的第 ${extra.join('、')} 張素材` });
     }
   }
+  const postImages = new Set(ordered.filter(t => t.stage === 'asset' && t.label.includes(' 特效設計圖（後製用）')).map(t => t.id));
+  const audit = assetUsageIndex(ordered, mergeList, assetUsage, postImages);
+  for (const problem of audit.problems) err('asset_usage', problem);
   return { schemaVersion: 1, clipAcceptance: 1, episode, models: productionModels(P).models, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
+    assetUsage: audit.usage,
     ...(setupViews.size ? { assetAliases } : {}),
     ...(REF_NUM ? { imageReferenceSyntax: languageMap(l => refToken('{n}', l)) } : {}),
     ...(Object.keys(promptRefs).length ? { referenceTemplates: promptRefs } : {}),
@@ -6309,7 +6369,7 @@ if (ep && !epBlocked) {
     ]);
     return {
       outDir: workbenchOutputDir || outDir, episodeOut: outDir, episode: epId, project: P,
-      shots, scenes: [...scenes.values()], sourceTitle: ep.source_title,
+      shots, scenes: [...scenes.values()], setups: [...setups.values()], sourceTitle: ep.source_title,
       input: workbenchInput, issues, plan, assetNames,
       projectDir: path.resolve(path.dirname(files[0]), episodeLayout ? '../..' : '.'),
     };

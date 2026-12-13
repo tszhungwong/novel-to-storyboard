@@ -127,10 +127,10 @@ function renderReaderBody(lines, body, doc, base) {
 
 function makeReaderContents(headings) {
   const nav = el('nav', null, 'reader-contents');
-  nav.setAttribute('aria-label', '本頁目錄');
+  nav.setAttribute('aria-label', '本页目录');
   const disclosure = el('details');
   disclosure.open = matchMedia('(min-width: 861px)').matches;
-  disclosure.append(el('summary', '本頁目錄'));
+  disclosure.append(el('summary', '本页目录'));
   const list = el('ul');
   for (const { node } of headings) {
     const entry = el('li');
@@ -165,7 +165,7 @@ function showDocument(article, doc) {
   const banner = el('header', null, 'reader-header');
   const name = el('h1');
   appendReaderText(name, title ? title[2] : doc.label, base);
-  banner.append(name, link('開啟原文 ↗', doc.url, 'button'));
+  banner.append(name, link('打开原文 ↗', doc.url, 'button'));
   const layout = el('div', null, 'reader-layout');
   const body = el('div', null, 'reader-body');
   const sections = renderReaderBody(bodyLines, body, doc, base);

@@ -69,6 +69,12 @@ test('新專案初始化為全能參考，製作清單沿用預設並接受逐�
     '# EP01 表演稿\n銅鈴一響，以安停在門邊。手掌收住舊錶，才抬眼看外公。');
   const result = p.run(cli, [shared, episodeFile]);
   assert.equal(result.status, 0, result.text);
+  const page = p.read(path.join(storyboard, workbench));
+  const current = readWorkbench(page).episodes[0];
+  assert.equal(current.fullGroups, false);
+  assert.equal(current.shots[0].direction.cell, cells[ordinary.setup]);
+  assert.match(page, /id="inspector"/);
+  assert.match(page, /id="merged"/);
   const plan = JSON.parse(p.read(path.join(storyboard, output('EP01', 'production/EP01.json'))));
   const clip = plan.tasks.find((task) => task.id === ordinary.id + ':video');
   assert.equal(clip.kind, 'video_t2v');

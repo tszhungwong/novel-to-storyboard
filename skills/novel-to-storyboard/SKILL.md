@@ -37,7 +37,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 | 目標 | 完成條件 |
 |---|---|
 | 導演闡述或拍法比選 | 由 [script-to-treatment](../script-to-treatment/SKILL.md) 獨立交付。委託包含分鏡時，把採用的闡述交給表演稿。 |
-| 專案工作台或一頁查看分鏡與試片 | 用 `build_storyboard.mjs --workbench` 匯出工作台。分集目錄一律使用 `storyboard/shared/out/workbench.html` 切換集數。用 `build_storyboard.mjs storyboard/shared/bible.json --workbench-only` 可以只重建工作台。見[專案工作台](references/project-workbench.md)。 |
+| 專案工作台或一頁查看分鏡與試片 | 分集專案首次正式建置即自動匯出新版離線工作台，後續建置同步刷新。完整合併時預設按段顯示，段內可逐鏡閱讀並複製整段。平面專案用 `--workbench` 匯出同一版面。分集目錄一律使用 `storyboard/shared/out/workbench.html` 切換集數。用 `build_storyboard.mjs storyboard/shared/bible.json --workbench-only` 可以只重建工作台。見[專案工作台](references/project-workbench.md)。 |
 | 分鏡 | 交付獨立的導演闡述與表演稿，以及設定、逐鏡分鏡與提示詞。此處結案。 |
 | 關鍵幀 | 交付所選鏡頭實際需要的獨立關鍵幀或專用起止幀，標出鏡號和用途。 |
 | 逐鏡影片 | 所選鏡頭各自有可播放且已核對的片段。 |
@@ -166,6 +166,8 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 **相鄰鏡頭預設合併生成**　每场拆完后逐一检查相邻切点。同一场景、时间连续，就登记为合并组，同时核对模型时长和参考素材限制。合併提示詞沿用各鏡原定的轉場或接續方式。依[合併欄位](references/fields-shots.md#merges)核對專用畫格與後製依賴。使用者要求逐鏡生成時照做。
 
 保留原有鏡號、剪輯時長及逐鏡提示詞。按組內時間寫清楚何時切、切後看什麼、每張參考圖從何時起生效。製作時優先用合併段，單鏡返修時用逐鏡版本。見[追逐戲範例](examples/en-action/out/EP01-storyboard.md)。
+
+**出圖前核對用途。** 先按分鏡核對角色、場景、道具、特效各圖的使用鏡號、合併段或製圖用途。故事裡的特效即使在動作中改用別稱，也要對應設定檔的編號，逐鏡填 `fx`，狀態和時點依劇情。依[素材用途](references/fields-shots.md#asset_usage)區分圖片、文字、後製與備用。先看製作清單的 `assetUsage`，未分配的圖先判斷是否需要；只用文字的圖不必生成。交付前重新核對每組實際附件、圖號與漏掛警告，勿為消除警告把所有圖標備用。
 
 採用全能參考時，先逐鏡按實際入畫內容選素材，寫明用途，並在合併段保留這些引用。共用圖已能交代的資訊沿用同一張；有不同機位、近景表情或道具細節時，選能補足該鏡的素材。場景九宮格取適用的單格。合併時，同一文件只掛一次，各鏡用途仍可追到。組級清單可補充素材。最後按所選模型的參考模式核對時長及各類素材上限。[合併組欄位](references/fields-shots.md#merges)
 

@@ -330,3 +330,121 @@ test('同場景且時間連續時，疊化和畫面接續可合併並沿用各�
   assert.match(video.prompts.en, /EP01-004 \| Continue the previous framing and movement/);
   assert.doesNotMatch(video.prompts.en, /hard cuts only/i);
 });
+
+import { assetUsageIndex } from '../skills/novel-to-storyboard/scripts/reference_selection.mjs';
+
+function fxProject(t) {
+  const p = project(t);
+  p.bible.effects = [
+    { id: 'F01', name: '弧光', desc: '一道淡青細弧', detail: '亮邊' },
+    { id: 'F02', name: '細霧', desc: '淺灰煙霧', detail: '淡邊' },
+    { id: 'F03', name: '星光', desc: '白星', make: '後製' },
+  ];
+  p.p.video_ref_max = 12;
+  for (const s of p.ep.shots.slice(1, 3)) {
+    s.video_inputs = { mode: 'reference', references: [{ asset: 'C01-a 設定圖', use: '造型' }] };
+    s.fx = [{ id: 'F01', pos: '畫左' }];
+  }
+  return p;
+}
+
+test('全能參考自動補特效，沿用明列用途，合併去重，引用紀錄不重複計組', t => {
+  const { ep, build, plan } = fxProject(t);
+  const [a,b] = ep.shots.slice(1,3);
+  a.video_inputs.references.push({ asset: 'F01 特效參考圖', use: '只取藍光' });
+  b.ref_roles = { 'F01 特效參考圖': { use: '右側亮度', ignore: '黑底' } };
+  const r = build();
+  assert.equal(r.status, 0, r.text);
+  assert.match(r.text, /本集特效圖尚未分配/);
+  const result = plan(), id = 'asset:F01 特效參考圖';
+  for (const [taskId, purpose] of [[a.id+':video','只取藍光'],[b.id+':video','右側亮度'],['G01:merged-video','右側亮度']]) {
+    const task = result.tasks.find(v=>v.id===taskId);
+    assert.equal(task.inputs.filter(r=>r.taskId===id).length, 1);
+    assert.equal(task.inputs[1].taskId,id);
+    assert.ok(task.prompts.zh.includes(purpose), task.prompts.zh);
+  }
+  assert.deepEqual(result.assetUsage[id],{mode:'image',count:3,shots:[a.id,b.id],merges:['G01'],consumers:[],optional:[]});
+  assert.equal(result.assetUsage['asset:F03 特效設計圖（後製用）'].mode,'post');
+});
+
+test('指定文字與備用不掛圖，ref_roles false 只關閉當鏡，圖片額度仍受檢查', t => {
+  const {ep, p, build, plan} = fxProject(t);
+  const [a,b]=ep.shots.slice(1,3);
+  const id='asset:F01 特效參考圖';
+  ep.asset_usage = { [id]:'text', 'asset:F02 特效參考圖':'spare' };
+  let r=build();
+  assert.equal(r.status,0,r.text);
+  assert.doesNotMatch(r.text,/不認得「asset_usage」/);
+  assert.equal(plan().assetUsage[id].count,0);
+  assert.equal(plan().assetUsage[id].mode,'text');
+  assert.equal(plan().assetUsage['asset:F02 特效參考圖'].mode,'spare');
+  assert.match(plan().tasks.find(v=>v.id===a.id+':video').prompts.zh,/淡青細弧/);
+  a.ref_roles = { 'F01 特效參考圖':false };
+  ep.asset_usage[id]='image';
+  r=build();
+  assert.equal(r.status,0,r.text);
+  assert.deepEqual(plan().assetUsage[id].shots,[b.id]);
+  p.video_ref_max=1;
+  r=build(true);
+  assert.notEqual(r.status,0);
+  assert.match(r.text,/超過影片 video_ref_max/);
+});
+
+test('特效狀態取對應圖，後製設計不混入參考圖，重複宣告不重掛', t => {
+  const {bible,ep,build,plan}=fxProject(t);
+  bible.effects[0].states={暗:'暗弧',亮:'亮弧'};
+  const [a,b]=ep.shots.slice(1,3);
+  a.fx[0].state='暗';
+  b.fx[0].state='亮';
+  a.end='畫左出現{F01:亮}';
+  const r=build();
+  assert.equal(r.status,0,r.text);
+  const refs=plan().tasks.find(v=>v.mergeId==='G01').inputs.map(i=>i.taskId);
+  assert.deepEqual(refs.filter(id=>id.startsWith('asset:F')),['asset:F01 特效參考圖・暗','asset:F01 特效參考圖・亮']);
+});
+
+test('資產用途校驗涉及未知、矛盾與漏掛，不讓備用圖偷偷送件',t=>{
+  const {ep,build}=fxProject(t);
+  ep.asset_usage=[];
+  assert.match(build(true).text,/請用圖片任務 ID/);
+  ep.asset_usage={'asset:F00 不存在':'spare','asset:F02 特效參考圖':'image','asset:C01-a 設定圖':'post'};
+  const r=build(true);
+  assert.notEqual(r.status,0);
+  assert.match(r.text,/請核對圖片任務 ID 與用途/);
+  assert.match(r.text,/與用途 post 衝突/);
+  assert.match(r.text,/指定圖片參考但沒有使用者/);
+});
+
+test('工作台顯示已綁定但未引用的特效，含單鏡和合併索引',t=>{
+  const {dir,build,read}=fxProject(t);
+  fs.writeFileSync(path.join(dir,'guide.png'),'placeholder');
+  fs.writeFileSync(path.join(dir,'EP01-workbench.json'), JSON.stringify({assets:{'asset:F02 特效參考圖':'guide.png'}}));
+  const r=build();
+  assert.equal(r.status,0,r.text);
+  assert.match(r.text,/F02 特效參考圖.*圖片已綁定，本集尚無引用/);
+  const html=read('EP01-workbench.html');
+  const data=JSON.parse(html.split('id="data">')[1].split('</script>')[0]);
+  assert.deepEqual(data.assetUsage['asset:F01 特效參考圖'].merges,['G01']);
+  assert.equal(data.assetUsage['asset:F02 特效參考圖'].mode,'unassigned');
+});
+
+test('實際合併圖缺失會被檢出，不把製圖來源或可選圖算成已上傳',()=>{
+  const image='asset:F01 特效參考圖', ref={taskId:image};
+  const tasks=[{id:image,stage:'asset',inputs:[]},{id:'frame',stage:'keyframe',inputs:[ref]},
+    {id:'A:video',kind:'video_t2v',stage:'video',shotId:'A',inputs:[ref],optionalReferences:[{taskId:'frame'}]}];
+  const {usage,problems}=assetUsageIndex(tasks,[{id:'G',shots:[{id:'A'}]}],{},new Set());
+  assert.match(problems.join(' '),/合併後缺少 A/);
+  assert.deepEqual(usage[image].consumers,['frame']);
+  assert.equal(usage.frame.mode,'optional');
+  assert.equal(usage.frame.count,0);
+});
+
+test('分鏡明寫特效名卻未連圖會提醒，不靠散文猜測送件圖', t => {
+  const { ep, build, plan } = fxProject(t);
+  const shot = ep.shots[1];
+  shot.action = '細霧升起';
+  const r = build();
+  assert.equal(r.status, 0, r.text);
+  assert.match(r.text, /文字提到特效 F02/);
+  assert.equal(plan().assetUsage['asset:F02 特效參考圖'].count, 0);
+});

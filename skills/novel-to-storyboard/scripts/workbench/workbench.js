@@ -22,10 +22,10 @@ const seek = get('seek');
 const detail = get('detail');
 const shotList = get('shot-list');
 const takeSelect = get('take');
-const state = { shot: data.shots.find((item) => item.id === data.openShot), take: 0, detail: 'prompt',
+const state = { shot: data.shots.find((item) => item.id === data.openShot), take: 0, detail: 'assets',
   promptSource: 'storyboard', prompt: 0, lang: data.languages[0], time: 0, view: 'shots' };
 const bibliography = { first_frame: '首幀', last_frame: '尾幀', reference: '參考素材', source: '來源素材', grid: '場景九宮格' };
-const languageName = { zh: '繁體中文', en: 'English' };
+const languageName = { zh: '中文', en: 'English' };
 const value = (value) => typeof value === 'string' ? value : value?.[state.lang] || Object.values(value || {})[0] || '';
 
 function el(tag, text, className) {
@@ -72,34 +72,9 @@ const reviewLabels = {
   missing: ['未通過', 'fail'],
   unreviewed: ['待驗', 'pending'],
 };
-function showList(scroll = false) {
-  const query = get('filter').value.trim().toLocaleLowerCase();
-  const onlyTakes = get('takes-only').checked;
-  const shots = data.shots.filter((shot) => (!onlyTakes || shot.takes.length)
-    && [shot.id, shot.title, shot.action, shot.scene, shot.sceneName].some((text) => text.toLocaleLowerCase().includes(query)));
-  get('shot-count').textContent = shots.length + ' / ' + data.shots.length;
-  shotList.replaceChildren();
-  for (const shot of shots) {
-    const row = button('', () => pickShot(shot, false, true), 'shot-row');
-    row.dataset.id = shot.id;
-    if (shot === state.shot) row.setAttribute('aria-current', 'true');
-    const poster = shot.takes.find((take) => take.poster)?.poster;
-    const thumb = el(poster ? 'img' : 'span', poster ? null : shot.id.split('-').pop(), 'thumb mono');
-    if (poster) { thumb.src = poster; thumb.alt = ''; thumb.loading = 'lazy'; }
-    const description = el('span');
-    const title = el('strong', (poster ? shot.id.split('-').pop() + ' ' : '') + shot.title, 'shot-name');
-    title.title = shot.id + ' ' + shot.title;
-    description.append(title, el('span', clock(shot.start) + ' – ' + clock(shot.end), 'shot-time mono'));
-    row.setAttribute('aria-label', shot.id + ' ' + shot.title);
-    row.append(thumb, description);
-    shotList.append(row);
-  }
-  if (!shots.length) shotList.append(el('p', '沒有符合條件的鏡頭。', 'muted'));
-  if (scroll) shotList.querySelector('[aria-current]')?.scrollIntoView({ block:'nearest', inline:'nearest' });
-}
-
 function pickShot(shot, scroll = false, focus = false) {
   if (!shot) return;
+  if(!animating) stopPreview();
   state.shot = shot;
   state.take = 0;
   state.prompt = 0;
@@ -143,6 +118,7 @@ function showTake() {
   }
   clip.load();
   showTimeline();
+  renderMonitor();
   showDetail();
   detail.scrollTop = 0;
 }
@@ -238,7 +214,7 @@ function listItems(parent, items) {
 
 function references(parent, inputs) {
   if (!inputs?.length) return;
-  parent.append(el('h3', '生成用素材'));
+  parent.append(el('h3', '引用素材'));
   const list = el('ul');
   for (const input of inputs) {
     const item = el('li', (bibliography[input.role] || input.role) + ' · ');
@@ -253,7 +229,7 @@ async function copyPrompt(text, origin, promptText) {
   const field = el('textarea');
   field.value = text;
   field.className = 'sr-only';
-  document.body.append(field);
+  (document.querySelector('dialog[open]') || document.body).append(field);
   field.select();
   let copied = false;
   try { copied = document.execCommand('copy'); }
@@ -266,8 +242,9 @@ async function copyPrompt(text, origin, promptText) {
       copied = true;
     } catch { /* 讓使用者直接以鍵盤複製 */ }
   }
-  if (copied) { notify('已複製提示詞'); return; }
+  if(copied){notify('提示词已复制');return;}
   const range = document.createRange();
+  promptText.dispatchEvent(new Event('copyfallback'));
   range.selectNodeContents(promptText);
   window.getSelection().removeAllRanges();
   window.getSelection().addRange(range);
@@ -276,7 +253,7 @@ async function copyPrompt(text, origin, promptText) {
 
 function appendPrompt(toolbar, prompt, fallback, metadata) {
   const text = el('pre', prompt || fallback, 'prompt-text');
-  if (prompt) toolbar.append(button('複製提示詞', (event) => copyPrompt(prompt, event.currentTarget, text), 'primary'));
+  if (prompt) toolbar.append(button('复制提示词', (event) => copyPrompt(prompt, event.currentTarget, text), 'primary'));
   text.tabIndex = 0;
   text.id = 'prompt-text';
   detail.append(toolbar);
@@ -334,7 +311,7 @@ function showPrompt() {
   if (take) {
     const source = el('select');
     source.setAttribute('aria-label', '提示詞版本');
-    source.append(new Option('當時送件', 'submission'), new Option('目前分鏡', 'storyboard'));
+    source.append(new Option('當時送件', 'submission'), new Option('当前分镜', 'storyboard'));
     source.value = state.promptSource;
     source.addEventListener('change', () => {
       state.promptSource = source.value;
@@ -351,13 +328,13 @@ function showPrompt() {
   if (!entry) { detail.append(toolbar); return; }
   const task = entry.task;
   const selector = el('select');
-  selector.setAttribute('aria-label', '提示詞類型');
+  selector.setAttribute('aria-label', '提示词类型');
   selector.replaceChildren(...state.shot.prompts.map((prompt, index) => new Option(prompt.label, index)));
   selector.value = state.prompt;
   selector.addEventListener('change', () => {
     state.prompt = Number(selector.value);
     showDetail();
-    detail.querySelector('[aria-label="提示詞類型"]').focus();
+    detail.querySelector('select[aria-label="'+selector.getAttribute('aria-label')+'"]').focus();
   });
   toolbar.append(selector);
   if (data.languages.length > 1) {
@@ -374,9 +351,13 @@ function showPrompt() {
   }
   const missing = take && !take.submission ? el('p', '這版試片的送件紀錄待補', 'pending') : null;
   appendPrompt(toolbar, task.prompts[state.lang], '', missing);
-  if (libraryById.has(task.id)) detail.append(assetLink(task.id, '查看對應素材'));
+  if (libraryById.has(task.id)) detail.append(assetLink(task.id, '查看对应素材'));
   if (task.negatives?.[state.lang]) detail.append(el('h3', '負面提示詞'), el('pre', task.negatives[state.lang], 'prompt-text'));
   references(detail, task.inputs);
+  if (task.optional?.length) {
+    detail.append(el('h3', '可选参考（未计入上传顺序）'));
+    for (const ref of task.optional) detail.append(libraryById.has(ref.id) ? assetLink(ref.id, ref.label) : el('p', ref.label));
+  }
   if (state.shot.line) detail.append(el('h3', '原台詞'), el('p', state.shot.line));
 }
 
@@ -513,11 +494,11 @@ function showReview() {
     listItems(detail, audit.events.map((event) => event.at + 's ' + (event.frame || event.audio || event.label)));
   }
   if (state.shot.acceptance.length) {
-    detail.append(el('h3', '分鏡驗收要求'));
+    detail.append(el('h3', '分镜验收要求'));
     listItems(detail, state.shot.acceptance);
   }
   const notes = savedNotes.filter((note) => note.shotId === state.shot.id && note.takeId === (take?.id || null));
-  detail.append(el('h3', '工作台備註'));
+  detail.append(el('h3', '工作台备注'));
   for (const note of notes) {
     const row = el('div', null, 'note');
     if (Number.isFinite(note.seconds)) row.append(button(note.seconds.toFixed(2) + 's', () => jump(note.seconds), 'mono'));
@@ -525,23 +506,23 @@ function showReview() {
     detail.append(row);
   }
   const field = el('textarea', null, 'note-field');
-  field.setAttribute('aria-label', '驗收備註');
-  field.placeholder = take ? '輸入備註，會一併記錄目前播放位置' : '輸入這個鏡頭的備註';
+  field.setAttribute('aria-label', '验收备注');
+  field.placeholder = take ? '輸入備註，會一併記錄目前播放位置' : '输入当前镜头的备注';
   const tools = el('div', null, 'tools');
-  tools.append(button('儲存備註', () => {
+  tools.append(button('保存备注', () => {
     const text = field.value.trim();
     if (!text) { field.focus(); return; }
     savedNotes.push({ shotId: state.shot.id, takeId: take?.id || null, seconds: take ? state.time : null, text });
     try {
       localStorage.setItem(noteKey, JSON.stringify(savedNotes));
-      notify('備註已存到此瀏覽器');
+      notify('备注已保存到此浏览器');
     } catch {
       notify('瀏覽器禁止本機儲存，可下載備註保留');
     }
     showDetail();
     detail.querySelector('textarea').focus();
   }, 'primary'));
-  if (episodeNotes().length) tools.append(button('下載備註', downloadNotes));
+  if (episodeNotes().length) tools.append(button('下载备注', downloadNotes));
   detail.append(field, tools);
 }
 
@@ -557,8 +538,9 @@ function showDetail() {
     else control.removeAttribute('aria-current');
   }
   if (state.detail === 'prompt') showPrompt();
-  if (state.detail === 'assets') showAssets();
+  if (state.detail === 'assets') { showDirection(); if(activeTake()) showAssets(); }
   if (state.detail === 'review') showReview();
+  renderInputs();
 }
 
 function showOverview(article) {
@@ -571,8 +553,8 @@ function showOverview(article) {
   const stats = el('dl', null, 'overview-stats');
   const takes = data.shots.flatMap((shot) => shot.takes).filter((take) => take.clip);
   const scenes = new Set(data.shots.map((shot) => shot.scene).filter(Boolean));
-  for (const [label, value] of [['場景', scenes.size], ['鏡頭', data.shots.length], ['成片秒數', data.duration],
-    ['畫面比例', data.aspect], ['已掛載影片', takes.length], ['素材條目', data.library.length]]) {
+  for (const [label, value] of [['场景', scenes.size], ['镜头', data.shots.length], ['成片秒数', data.duration],
+    ['画面比例', data.aspect], ['已挂载影片', takes.length], ['素材条目', data.library.length]]) {
     const metric = el('div');
     metric.append(el('dt', label), el('dd', String(value), 'mono'));
     stats.append(metric);
@@ -581,15 +563,15 @@ function showOverview(article) {
   const section = el('section', null, 'overview-section');
   const exports = el('div', null, 'overview-exports');
   exports.append(...data.exports.map((asset) => link(asset.label + ' ↗', asset.url, 'button')));
-  section.append(el('h2', '本集匯出'), data.exports.length ? exports : el('p', '本集尚無匯出文件。', 'muted'));
+  section.append(el('h2', '本集导出'), data.exports.length ? exports : el('p', '本集尚無匯出文件。', 'muted'));
 
   const checks = el('section', null, 'overview-section');
-  checks.append(el('h2', '分鏡檢查'));
+  checks.append(el('h2', '分镜检查'));
   const counts = ['錯誤', '警告', '提示'].map((level) => data.issues.filter((item) => item.level === level).length + ' ' + level);
   checks.append(el('p', counts.join(' · '), 'muted'));
   if (data.issues.length) {
     const disclosure = el('details', null, 'overview-checks');
-    disclosure.append(el('summary', '查看檢查明細'));
+    disclosure.append(el('summary', '查看检查详情'));
     const issues = el('ul');
     for (const { level, where, msg } of data.issues) {
       const issue = el('li');
@@ -609,6 +591,7 @@ function showOverview(article) {
 }
 
 function selectView(view) {
+  stopPreview(); document.body.classList.remove('focus');
   state.view = view;
   const isShots = view === 'shots';
   const article = get('document');
@@ -621,6 +604,7 @@ function selectView(view) {
     else control.removeAttribute('aria-current');
   }
   if (isShots) {
+    window.scrollTo(0,0);
     showList(true);
     return;
   }
@@ -635,6 +619,7 @@ function selectView(view) {
 function updateEpisodeHeader() {
   get('project').textContent = workbook.title;
   get('episode').textContent = data.episode;
+  get('episode').hidden = !!workbook.episodes;
   get('episode-select').value = data.episode;
   const planTab = document.querySelector('[data-view="director_plan"]');
   planTab.hidden = !data.docs.some(doc => doc.id === 'director_plan');
@@ -644,12 +629,14 @@ function updateEpisodeHeader() {
   anchor.hidden = !exported;
   if (exported) anchor.href = exported.url;
   else anchor.removeAttribute('href');
-  document.title = data.episode + '｜' + workbook.title + ' · 專案工作台';
+  document.title = workbook.title+' · '+data.episode+' 制作工作台';
 }
 
 function selectEpisode(id) {
   if (!episodes.has(id) || id === data.episode) return;
   data = episodeData(id);
+  wantGroups = true;
+  zoom = 1;
   libraryById = new Map(data.library.map((asset) => [asset.id, asset]));
   state.shot = data.shots.find((item) => item.id === data.openShot);
   state.take = 0;
@@ -662,10 +649,11 @@ function selectEpisode(id) {
   selectView(state.view);
 }
 
+function startDesk(){
 if (workbook.episodes) {
   const select = get('episode-select');
   select.append(...[...episodes.values()].map((entry) => new Option(
-    [entry.episode, entry.sourceTitle].filter(Boolean).join('｜'), entry.episode)));
+    entry.episode, entry.episode)));
   for (const item of workbook.unavailable) {
     const option = new Option(item.episode + '（未載入）', item.episode);
     option.disabled = true;
@@ -710,7 +698,11 @@ if (activeRow) shotList.scrollTop = Math.max(0, activeRow.offsetTop - shotList.o
 function applyRoute() {
   const target = route();
   selectEpisode(target.get('episode'));
+  const shot=data.shots.find(s=>s.id===target.get('shot')); if(shot) pickShot(shot,true);
   if (target.has('asset')) revealAsset(target.get('asset'));
 }
 window.addEventListener('hashchange', applyRoute);
 applyRoute();
+
+
+}

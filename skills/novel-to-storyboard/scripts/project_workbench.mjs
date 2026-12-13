@@ -304,7 +304,8 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
   return { title, openShot, docs, attachments, assetFiles };
 }
 
-export function workbenchData({ outDir, episodeOut = outDir, episode, project, shots, scenes, sourceTitle, plan, input, issues, assetNames, projectDir }) {
+export function workbenchData({ outDir, episodeOut = outDir, episode, project, shots, scenes, setups = [], sourceTitle, plan, input, issues, assetNames, projectDir }) {
+  const cells = new Map(setups.map(s => [s.id, s.grid_cell]));
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
   const source = new Map(shots.map((shot) => [shot.id, shot]));
   const sceneNames = new Map(scenes.map((scene) => [scene.id, scene.name]));
@@ -315,7 +316,9 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     if (!task) return null;
     return {
       id: task.id, label: task.label, duration: task.duration, prompts: localized(task.prompts), negatives: localized(task.negativePrompts),
-      instructions: task.instructions, inputs: [...task.inputs, ...(task.optionalReferences || [])].map((item) => ({
+      instructions: task.instructions,
+      optional: (task.optionalReferences || []).map(item => ({id: item.taskId, label: tasks.get(item.taskId)?.label ?? item.taskId})),
+      inputs: task.inputs.map((item) => ({
         id: item.taskId, role: item.role, label: tasks.get(item.taskId)?.label ?? item.taskId, use: item.use, ignore: item.ignore,
       })),
     };
@@ -345,6 +348,13 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     const video = describeTask(shot.video);
     const frames = shotFrames(shot).map(({ label, taskId }) => ({ label, id: taskId }));
     return {
+      direction: {
+        setup: raw.setup, cell: cells.get(raw.setup), lens: value(raw.lens) || raw.lens,
+        frame: value(raw.frame), end: value(raw.end), light: value(raw.light), sound: value(raw.sound),
+        risk: value(raw.risk), continuity: value(raw.continuity),
+        cast: (raw.cast || []).map(c => ({char: c.char, pos: value(c.pos), gaze: value(c.gaze), hands: value(c.hands), face: value(c.face)})),
+        video_beats: (raw.video_beats || []).map(b => ({at:b.at, text:value(b.text)})),
+      },
       id: shot.id, title: attachment?.title || value(raw.action) || shot.id, start, end: time,
       duration: shot.duration, scene: shot.scene, sceneName: value(sceneNames.get(shot.scene)) || shot.scene,
       angle: value(raw.angle), size: value(raw.size), camera: value(raw.camera), action: value(raw.action),
@@ -362,6 +372,10 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
       ].filter(({ task }) => task && Object.keys(task.prompts).length),
     };
   });
+  // Use the merged rail only when each shot belongs to exactly one playable group in order.
+  const segments = (plan.merges || []).flatMap(group => group.shots.map(part => ({ part, group })));
+  const fullGroups = segments.length > 0 && segments.length === entries.length && segments.every(({part, group}, i) =>
+    part.id === entries[i].id && entries[i].prompts.some(p => p.task.id === group.video));
   const exports = [['分鏡表', '-storyboard.md'], ['逐鏡表', '-shots.csv'], ['粗剪時間線', '-animatic.csv'], ['臨時字幕', '.srt']]
     .map(([label, suffix]) => ({ label, file: path.resolve(episodeOut, episode + suffix) }))
     .filter(({ file }) => fs.statSync(file, { throwIfNoEntry: false })?.isFile())
@@ -369,6 +383,11 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
   return {
     title: input.title || value(project.title) || '小說轉分鏡', episode, sourceTitle, duration: time,
     aspect: plan.aspect, languages: plan.languages, shots: entries, docs: input.docs, issues: [...issues], library,
+    assetUsage: plan.assetUsage, fullGroups,
+    merges: (plan.merges || []).map(({id, from, to, duration, generatedDuration, video, why, shots}) => ({
+      id, from, to, duration, generatedDuration, video, why: value(why),
+      shots: shots.map(({id, start, end}) => ({id, start, end})),
+    })),
     openShot: input.openShot ?? entries.find((entry) => entry.takes.length)?.id ?? entries[0]?.id,
     exports,
   };
@@ -378,7 +397,7 @@ function writeWorkbench(destination, payload) {
   const readTemplate = (name) => fs.readFileSync(new URL('./workbench/' + name, import.meta.url), 'utf8');
   const inserts = {
     STYLES: readTemplate('workbench.css'),
-    SCRIPT: ['workbench.js', 'document-reader.js', 'asset-library.js'].map(readTemplate).join('\n'),
+    SCRIPT: ['workbench.js', 'document-reader.js', 'asset-library.js', 'studio.js'].map(readTemplate).join('\n'),
     DATA: JSON.stringify(payload).replace(/</g, '\\u003c'),
   };
   const html = readTemplate('index.html').replace(/<!-- (STYLES|SCRIPT|DATA) -->/g, (_, key) => inserts[key]);

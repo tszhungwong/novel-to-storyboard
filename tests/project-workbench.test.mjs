@@ -177,7 +177,11 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.deepEqual(data.library.map(({ id, prompts }) => [id, prompts]), imageTasks.map(({ id, prompts }) => [id, prompts]));
   assert.deepEqual(data.shots[0].frameAssets[0], { label: '首幀', id: firstFrame });
   assert.equal(data.library.find(({ id }) => id === firstFrame).image, '../review%20take/first.png');
-  assert.match(html, /data-view="asset-library">資產素材/);
+  assert.match(html, /data-view="asset-library"><i data-icon="grid"><\/i>素材库/);
+  assert.match(html, /id="timeline"/);
+  assert.match(html, /function cueSheet\(/);
+  assert.doesNotMatch(html, /S01-三维白模|门前交锋/);
+  new vm.Script(html.split('<script>').at(-1).split('</script>')[0]);
   assert.equal(data.shots[0].takes[0].clip, '../review%20take/take.mp4');
   assert.equal(data.shots[0].takes[0].status, '試片');
   assert.equal(data.shots[0].takes[0].audit.events[0].observed, .3);
@@ -302,4 +306,39 @@ test('工作台依試片保留實送提示詞、模型及掛圖次序，拒用�
     assert.equal(take.submission, undefined);
     assert.deepEqual(take.missing, ['送件紀錄']);
   }
+});
+
+test('完整合併才切段，部分合併保留逐鏡，選用圖片不算入上傳順序', () => {
+  const shots = ['A', 'B', 'C'].map(id => ({ id, duration: 1, video: id + ':video' }));
+  const merged = 'G01:merged-video';
+  const tasks = [...shots.map(s => s.video), merged].map(id => ({
+    id, label: id, kind: 'video_t2v', stage: 'video', prompts: { zh: id + ' 原文' },
+    inputs: [{taskId: 'main'}], optionalReferences: [{taskId: 'optional'}],
+  }));
+  const group = { id: 'G01', video: merged, from: 'A', to: 'C', duration: 3, generatedDuration: 4,
+    shots: shots.map(({id}, i) => ({id, start:i, end:i+1})) };
+  const data = () => workbenchData({
+    outDir: os.tmpdir(), episode: 'EP03', project: {}, scenes: [], shots,
+    plan: {languages:['zh'], shots, tasks, merges:[group]},
+    input: {attachments:{}, docs:[]}, issues:[], assetNames:new Map(),
+  });
+  const full = data();
+  assert.equal(full.fullGroups, true);
+  assert.equal(full.merges[0].generatedDuration, 4);
+  assert.deepEqual(full.merges[0].shots, group.shots);
+  for (const s of full.shots) {
+    const prompt = s.prompts.at(-1).task;
+    assert.equal(prompt.prompts.zh, merged + ' 原文');
+    assert.deepEqual(prompt.inputs.map(r => r.id), ['main']);
+    assert.deepEqual(prompt.optional.map(r => r.id), ['optional']);
+  }
+  group.shots.pop();
+  group.to = 'B';
+  const partial = data();
+  assert.equal(partial.fullGroups, false);
+  assert.deepEqual(partial.shots.map(s => s.prompts.length), [2,2,1]);
+  group.shots.push({id:'C',start:2,end:3});
+  group.to = 'C';
+  tasks.pop();
+  assert.equal(data().fullGroups, false);
 });
