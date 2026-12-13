@@ -611,6 +611,7 @@ function selectView(view) {
   clip.pause();
   article.replaceChildren();
   if (view === 'overview') showOverview(article);
+  else if (view === 'action') showActionDirection(article);
   else if (view === 'asset-library') showAssetLibrary(article);
   else showDocument(article, data.docs.find((doc) => doc.id === view));
   window.scrollTo(0, 0);
@@ -621,6 +622,9 @@ function updateEpisodeHeader() {
   get('episode').textContent = data.episode;
   get('episode').hidden = !!workbook.episodes;
   get('episode-select').value = data.episode;
+  const actionTab = document.querySelector('[data-view="action"]');
+  actionTab.hidden = !data.actionDirection;
+  if (actionTab.hidden && state.view === 'action') state.view = 'shots';
   const planTab = document.querySelector('[data-view="director_plan"]');
   planTab.hidden = !data.docs.some(doc => doc.id === 'director_plan');
   if (planTab.hidden && state.view === 'director_plan') state.view = 'overview';

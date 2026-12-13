@@ -311,7 +311,7 @@ function showDirection() {
   for (const b of x.video_beats || []) {
     const row = el('div');
     row.append(
-      button(
+      b.at == null ? el('span', '顺接', 'mono') : button(
         '+' + b.at + 's',
         () => {
           stopPreview();
@@ -965,6 +965,114 @@ function openAsset(a, arr) {
   side.append(content);
   body.append(stage, side);
 }
+function showActionDirection(article) {
+  const { styles, rounds } = data.actionDirection;
+  const names = new Map(styles.map((s) => [s.id, s.name]));
+  const head = el('header', null, 'reader-header');
+  head.append(
+    el('h1', '动作编排'),
+    el('span', '静态检查 · ' + rounds.length + ' 回合'),
+    el('span', '动作衔接和音画同步待试片核对', 'muted')
+  );
+  article.append(head);
+  if (styles.length) {
+    const cast = el('section', null, 'action-styles');
+    cast.setAttribute('aria-label', '角色动作风格');
+    for (const { id, name, style } of styles) {
+      const character = el('div');
+      character.append(el('h2', name || id), el('p', style));
+      cast.append(character);
+    }
+    article.append(cast);
+  }
+  if (!rounds.length) {
+    article.append(el('p', '本集尚未编排回合。', 'muted'));
+    return;
+  }
+  const layout = el('div', null, 'action-layout');
+  const index = el('nav', null, 'action-index');
+  index.setAttribute('aria-label', '回合时间线');
+  index.append(el('h2', '回合时间线'), el('small', '成片时间 · 共 ' + clock(total())));
+  const list = el('div');
+  for (const [i, round] of rounds.entries()) {
+    const lead = names.get(round.lead) || round.lead;
+    const label = '第 ' + (i + 1) + ' 回合';
+    const time = clock(round.start) + ' – ' + clock(round.end);
+    const section = el('section', null, 'action-round');
+    const title = el('h2', label + ' · ' + lead + ' 主导');
+    title.tabIndex = -1;
+    const jump = button('', () => {
+      title.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
+    });
+    const bar = el('span', null, 'action-range');
+    const span = el('span');
+    span.style.marginLeft = 100 * round.start / total() + '%';
+    span.style.width = 100 * (round.end - round.start) / total() + '%';
+    bar.append(span);
+    jump.append(el('strong', label + ' · ' + lead), el('small', time, 'mono'), bar);
+    if (round.note || round.warnings.length) {
+      jump.append(el('small', [round.note && '待返修', round.warnings.length && round.warnings.length + ' 条提示']
+        .filter(Boolean).join(' · '), 'action-flag'));
+    }
+    index.append(jump);
+    const header = el('header');
+    const back = button('回到时间线', () => jump.focus());
+    header.append(title, el('small', time, 'mono'), back);
+    section.append(header);
+    const summary = el('dl', null, 'action-summary');
+    const line = (key, text, kind) => {
+      if (text) summary.append(el('dt', key, kind), el('dd', text, kind));
+    };
+    line('动作模式', round.pattern);
+    line('回合结果', round.result);
+    line('刻意呼应', round.echo, 'action-echo');
+    line('待返修', round.note, 'action-note');
+    for (const warning of round.warnings) line('静态提示', warning, 'action-warning');
+    section.append(summary);
+    for (const shot of round.shots) section.append(actionShot(shot));
+    list.append(section);
+  }
+  layout.append(index, list);
+  article.append(layout);
+}
+
+function actionShot(shot) {
+  const row = el('div', null, 'action-shot');
+  const timing = el('div');
+  const open = button(shot.id, () => {
+    const target = shotById(shot.id);
+    get('filter').value = '';
+    get('takes-only').checked = false;
+    selectView('shots');
+    switchMode(false);
+    state.detail = 'assets';
+    pickShot(target, true);
+    get('shot-heading').focus();
+  }, 'button');
+  open.dataset.actionShot = shot.id;
+  open.setAttribute('aria-label', '查看分镜 ' + shot.id);
+  open.append(icon('arrow'));
+  timing.append(open, el('small', clock(shot.start) + ' – ' + clock(shot.end), 'mono'));
+  const movement = el('div', null, 'action-movement');
+  movement.append(el('h3', '身体变化'), el('p', shot.action));
+  for (const beat of shot.beats) {
+    const item = el('div', null, 'action-beat');
+    item.append(el('span', beat.at == null ? '顺接' : '+' + beat.at + 's', 'mono'), el('p', beat.text));
+    movement.append(item);
+  }
+  const cues = el('dl', null, 'action-cues');
+  for (const [key, text] of [
+    ['摄影', [simp(shot.size), simp(shot.camera)].filter(Boolean).join(' · ')],
+    ['音效', shot.sound],
+    ['特效', shot.fx.join('、')],
+  ]) {
+    cues.append(el('dt', key), el('dd', text || '—'));
+  }
+  row.append(timing, movement, cues);
+  return row;
+}
+
 function showAssetLibrary(article) {
   const head = el('header', null, 'reader-header'),
     search = el('input'),

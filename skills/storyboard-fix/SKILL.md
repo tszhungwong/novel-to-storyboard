@@ -47,7 +47,7 @@ node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.
 
 1. 查 `tool-capabilities.md`。使用者說的工具或版本不在表裡，或今天距離表上的查證日期超過三個月，而且能上網搜尋：先查那個工具的官方文件。然後照表裡「對應到 `bible.json`」一節填本次適用的 `project` 或 `tool_profile` 工具欄位：`image_tool`、`video_tool`、`prompt_langs`、`use_last_frame`、`clip_range` 或 `clip_lengths`、`prompt_limits`、`ref_mode` 與 `ref_syntax`、`ref_max`、`video_mode`（全能參考這類只吃文字加參考素材的模式填 `t2v`，不收任何圖的端點填 `text`）、加掛參考影片或聲音時的 `video_ref_video_syntax`、`video_ref_audio_syntax` 與張數上限、`speech_lang`（原生音訊時台詞語言和提示詞語言不同才填）、要接在提示詞最後的 `image_suffix`、`asset_suffix`（Midjourney 這類把參數寫在提示詞裡的工具）、`video_suffix`、`audio_suffix`，以及 `tool_limits`（這個工具做不好的事）。工具沒有負面詞欄位就清空 `negative_global` 與 `negative_video`。工具會生成聲音、但使用者要自己配台詞時，`audio_plan` 改成「原生音效」。查不到、或表裡寫「未查證」的項目先不填，照 `generation-qa.md` 的「量產前的測試回合」請使用者測兩三鏡，做壞了再補上；不能上網時照表填，交付時請使用者確認三件事：單次可生成幾秒、有沒有負面詞欄位、支不支援首尾幀。同一個模型在不同平台（官方 API、LibTV、WaveSpeed 這類）可能欄位名稱不同、少了某些功能，照使用者實際送件的平台填。
 2. 重建受換工具影響的集數。依 `tool-capabilities.md`「秒數與裁頭尾」核對生成檔位及受保護的首尾、動作與台詞。目標超過工具上限才因超長拆鏡。若較長檔位留不出可調停頓，也要重排動作。提示詞超過長度上限時照 `prompt-writing.md` 縮減，參考圖超過張數時減少引用。
-3. `tool_limits` 裡是 `false` 的項目，照 `anti-ai-rules.md` 的「替代拍法」換拍法：快速動作拆成預備、結果與反應；字改成後製；甩鏡改成轉場、環繞改成推近。`risk` 寫了備案的鏡頭，先看備案是不是就是答案。
+3. `tool_limits` 裡是 `false` 的項目，照 `anti-ai-rules.md` 的「替代拍法」換拍法：快速動作先簡化運鏡，保留可辨的起因與結果；字改成後製；甩鏡改成轉場、環繞改成推近。`risk` 寫了備案的鏡頭，先看備案是不是就是答案。
 4. 提示詞語言變了（中文改英文），片段要重寫成新語言，不是逐字翻譯，見 `prompt-writing.md` 的「英文片段」。
 5. 整集量產之前，照 `../novel-to-storyboard/references/generation-qa.md` 的「量產前的測試回合」挑兩三鏡代表鏡頭，固定參數跑基線，再做每次只改一件事的變體，定案的寫法寫回分鏡檔或設定檔。
 6. 依 `prompt-writing.md`「生成前審稿」對照將要上傳的實圖與組合提示詞。改為只掛首幀時，按[單首幀的修改方式](../novel-to-storyboard/references/fields-shots.md#從首尾幀改用單首幀)調整 `video_inputs` 或舊鏡頭的 `last_frame`，重組後確認影片正文含關鍵 `end`。換聲音方案時核對動作觸發與字尾分工。交付時列出改了哪些鏡頭及原因。
@@ -61,7 +61,13 @@ node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.
   - 只是某一集起換裝、受傷、變髒：新開一個造型變體，從那一集起引用它，不要改原本的造型。
 - **改某幾鏡**：改對應的 `EPxx.json` 後重跑。插入鏡頭時用 `EP01-004a` 這種鏡號，不要重編後面的號碼：使用者可能已經用舊鏡號生成了素材，CSV 的手填紀錄也是按鏡號對回去的。刪掉的鏡頭，紀錄會移到 `EPxx-shots-removed.csv` 或沿用已有的舊紀錄表。
 - **改動牽動前後鏡**。從人物、門或持物上次入畫的 `end` 核對到改後的起點和下一次入畫，涵蓋中間的插鏡與刻意省略。改了節拍或高點時一併檢查 `plan`。拍法見 `../novel-to-storyboard/references/shot-craft.md`。
-- **改動多到等於重拆一場戲**：照 `novel-to-storyboard` 的「拆鏡」「寫分鏡檔、跑腳本」「檢查與審查」重做那一場，包含三個角色的審查。
+- **改動多到等於重拆一場戲**：照 `novel-to-storyboard` 的「拆鏡」「寫分鏡檔、跑腳本」「檢查與審查」重做那一場，包含常設審查，動作密集時另加第四位動作審查。
+
+## 動作段返修
+
+換工具、修單鏡或重拆時，先從表演稿對照[動作指導](../novel-to-storyboard/references/action-direction.md)和本集 `action_direction`。舊稿缺索引就從實際鏡頭辨認回合，一般文戲跳過。確認問題出在角色風格、回合重複、重心、持物、遮擋、切點還是特效。從 `shots` 修正起幅、`video_beats` 或 `motion`、可見末態與聲音。插刪或調序後核對回合首尾、主導者、結果、呼應與合併組。保留無關鏡號。
+
+重建後依[動作審查](../novel-to-storyboard/references/review-action.md)重審逐鏡、相交的完整合併段與工作台，連同前後鏡確認動勢和聲響。仍待返修的意見留在該回合的 `note`，已驗證解決的才移除並重新匯出。
 
 ## 生成結果不對
 

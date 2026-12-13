@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { directionMarkdown } from './action_direction.mjs';
 
 const labels = {
   zh: {
@@ -54,6 +55,8 @@ export function renderStoryboardFinal(plan, language) {
     plan.aspect && `- ${lang.aspect} ${plan.aspect}`,
     `- ${lang.total} ${seconds(total)}`,
   ].filter(Boolean).join('\n'));
+
+  if (plan.actionDirection) sections.push(directionMarkdown(plan.actionDirection, languages[0]));
 
   function addMedia(heading, inputs) {
     if (!inputs?.length) return;

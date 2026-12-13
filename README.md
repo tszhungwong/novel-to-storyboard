@@ -42,10 +42,16 @@
 | `novel-to-storyboard` | 統一入口。從故事、素材或設定開始，交付分鏡、關鍵幀、逐鏡影片或整集。拿到劇本時依序接導演闡述、表演稿與分鏡 |
 | `storyboard-fix` | 分鏡做好之後：選定或換了生成工具、要修改、生成出來的結果不對 |
 
-**三個審查角色**：攝影與連戲、表演、美術。拆完一集、腳本檢查乾淨之後，三個角色各從自己的角度挑問題，只回報不改檔，由主流程（導演）決定改不改。
+**審查分工**　攝影與連戲、表演、美術負責每集基本審查。動作密集的場次另加動作指導。每位審查者只回報問題，由主流程（導演）決定改不改。返修後重建，連前後鏡、整個合併段和工作台一併複查。
 
 - 審查要點在 `skills/novel-to-storyboard/references/review-*.md`。
-- Codex 可用一般子代理分頭審查。沒有子代理時，依攝影、表演、美術的要點各審一次。
+- Codex 可用一般子代理分頭審查。沒有子代理時，按適用角色分別審查。
+
+### 動作編排（2.14.0）
+
+表演稿完成後，先依[動作指導](skills/novel-to-storyboard/references/action-direction.md)比較角色的身體節奏和每回合的局勢變化，再選切點。追逐、舞蹈、體育、飛行、變身和打鬥都可使用。鏡號確定後填寫 [action_direction](skills/novel-to-storyboard/references/fields-shots.md#action_direction)。未填寫的舊集數與一般文戲沿用原來的介面。
+
+工作台「动作编排」按成片時間列出回合、角色風格、動作節拍和聲畫提示，可跳到原鏡。分鏡表與最終稿附編排摘要，製作清單的 `actionDirection` 由同一份來源產生。審稿資料不送入影片提示詞。角色表演的改動要同步回寫 `shots`。重複動勢提示由人工判斷，有意呼應可說明理由。依[第四位審查角色](skills/novel-to-storyboard/references/review-action.md)暫去特效核對動作可讀性，實際試片另行驗收。
 
 **自動檢查的 hook**：改了 `bible.json`、`EPxx.json`、`series.json` 或分集劇本，就自動跑一次檢查腳本，把錯誤與警告回給模型。它只檢查、不更新 `out/` 的產出，也不動 CSV 裡的手填紀錄。技能本身照樣會叫模型執行腳本，hook 只是保險。
 
@@ -148,6 +154,8 @@ node tests/coverage-gate.mjs
 每次推送到 main、每個 PR，GitHub Actions 都會在 Ubuntu 與 Windows、Node 18 與 22 上跑一次 `node --test`，在 Node 22 跑一次 `tests/coverage-gate.mjs`，另外用 Node 16 跑一次每個範例（README 寫的最低版本），設定在 `.github/workflows/test.yml`。
 
 ## 審查代理的埋錯測試
+
+以下為三個基本角色的既有測試。動作指導另用有動作編排的片段，分別埋入切點重演、角色風格互換、特效蓋住關鍵落點三種錯誤，另留有意呼應的對照組。核對能否指出鏡號、遺失的可見變化及修正方式。結構、時間及輸出一致性由 `tests/action-direction.test.mjs` 另行檢驗。
 
 三個審查代理（攝影與連戲、表演、美術）是模型照審查檔做事，`node --test` 測不到它們準不準。這個測試在 `live-action` 範例裡故意埋 15 個已知的錯（每個角色 5 個，全是腳本抓不到的），請審查代理去審，算它們抓到幾個、另外報了什麼。每一條錯、埋在哪裡、怎樣算抓到，寫在 `tests/reviewer-defects/defects.json`。
 

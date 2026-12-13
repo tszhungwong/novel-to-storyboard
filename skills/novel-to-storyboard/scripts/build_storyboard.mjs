@@ -48,6 +48,7 @@ import { parseAspect } from './aspect_ratio.mjs';
 import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 import { concreteModel, productionModels, productionPreflight } from './production_preflight.mjs';
 import { renderStoryboardFinal } from './export_storyboard_final.mjs';
+import { actionDirection, directionMarkdown } from './action_direction.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -1277,7 +1278,7 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['tool_profile', 'asset_usage', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
+const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason'];
 const SETUP_KEYS = ['id', 'scene', 'grid_cell', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'video_beats', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
@@ -4980,6 +4981,9 @@ function buildMergeGroups() {
   return groups;
 }
 const mergeGroups = buildMergeGroups();
+const direction = !issues.some(x => x.level === '錯誤') && actionDirection(ep?.action_direction, shots, {
+  characters: chars, effects: fxDefs, language: langs[0], sceneId: shot => beatOf(shot)?.pid, err, warn,
+});
 if (second && EP_ID && ep && !checkOnly && !partial
     && (projectWorkbench || fs.existsSync(workbenchManifest(second, EP_ID)))) workbench = true;
 // 即使只檢查或只輸出表格，也確認實際 DAG 中存在這些參考，且不必先生成組內影片。
@@ -5530,6 +5534,7 @@ function productionPlan(episode, focusOf, postNote) {
   for (const problem of audit.problems) err('asset_usage', problem);
   return { schemaVersion: 1, clipAcceptance: 1, episode, models: productionModels(P).models, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
     assetUsage: audit.usage,
+    ...(direction ? {actionDirection: direction} : {}),
     ...(setupViews.size ? { assetAliases } : {}),
     ...(REF_NUM ? { imageReferenceSyntax: languageMap(l => refToken('{n}', l)) } : {}),
     ...(Object.keys(promptRefs).length ? { referenceTemplates: promptRefs } : {}),
@@ -6019,7 +6024,7 @@ const ASSET_CSV = {
   gone: '已經不在資產清單裡（資產刪了、改了編號，或狀態改了名字）',
 };
 
-const lenText = EP_LEN ? `${EP_LEN[0]} 到 ${EP_LEN[1]} 秒` : '';
+const lenText = EP_LEN ? (EP_LEN[0] === EP_LEN[1] ? EP_LEN[0] + ' 秒' : `${EP_LEN[0]} 到 ${EP_LEN[1]} 秒`) : '';
 /** 設定表的「參考圖模式」：照正在用的指稱寫法（影片的那一列用 asVideoRefs 包起來）。 */
 function refModeText(rm, max = REF_MAX) {
   if (rm === '混合') return `混合（外貌照文字完整寫，再標上「${langs.map((l) => T[l].refSee(refToken(1, l)).trim()).join('」「')}」這類編號；有掛圖就照分鏡表列的順序上傳${max ? `，一次最多 ${max} 張` : ''}，沒掛圖文字也完整）`;
@@ -6403,6 +6408,7 @@ if (ep && !epBlocked) {
   const stills = shots.filter(isStill).length;
   const split = stills ? `（影片 ${shots.length - stills} 鏡、靜幀 ${stills} 鏡）` : '';
   L.push(`共 ${shots.length} 鏡${split}，成片 ${Number(total.toFixed(2))} 秒${lenText ? `（單集長度 ${lenText}）` : ''}${P.aspect ? `，畫幅 ${P.aspect}（在生成工具裡選）` : ''}。${settingsReference()}。`, '');
+  if (direction) L.push(directionMarkdown(direction), '');
   if (epPlan) {
     L.push('## 這一集要做到的事', '');
     L.push(table(['項目', '內容'], [

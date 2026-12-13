@@ -384,6 +384,7 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     title: input.title || value(project.title) || '小說轉分鏡', episode, sourceTitle, duration: time,
     aspect: plan.aspect, languages: plan.languages, shots: entries, docs: input.docs, issues: [...issues], library,
     assetUsage: plan.assetUsage, fullGroups,
+    ...(plan.actionDirection ? {actionDirection: plan.actionDirection} : {}),
     merges: (plan.merges || []).map(({id, from, to, duration, generatedDuration, video, why, shots}) => ({
       id, from, to, duration, generatedDuration, video, why: value(why),
       shots: shots.map(({id, start, end}) => ({id, start, end})),
