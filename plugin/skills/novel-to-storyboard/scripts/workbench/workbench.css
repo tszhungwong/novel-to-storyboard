@@ -992,6 +992,18 @@ th {
 th {
   background: var(--raised);
 }
+.scene-choices details {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.scene-choices summary { cursor: pointer; color: var(--gold); font-weight: 600; }
+.scene-choices summary span { margin-left: 12px; color: var(--ink); }
+.scene-choices dl { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 8px; }
+.scene-choices dt { color: var(--muted); }
+.scene-choices dd { margin: 0; }
+.scene-choices .overview-exports { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+.scene-choices .button span { color: var(--gold); }
 .overview-stats {
   display: flex;
   gap: 15px;

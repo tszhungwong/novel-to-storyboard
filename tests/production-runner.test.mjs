@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
+import { reviewCommand } from '../plugin/skills/novel-to-storyboard/scripts/review_stages.mjs';
 
 const runner = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/run_production.mjs', import.meta.url));
 const png = fs.readFileSync(new URL('./fixtures/one-frame.png', import.meta.url));
@@ -73,6 +74,30 @@ function setup(t) {
   }
   return { dir, plan, savePlan, ok, rejects, write };
 }
+
+test('跨程序執行仍需使用者確認，只放行指定試製任務', t => {
+  const { dir, ok, rejects, write } = setup(t);
+  const plan = path.join(dir,'plan.json');
+  const cmd = (action,...args) => reviewCommand(plan,action,args).current;
+  const design = ok('next').next;
+  assert.equal(design.id,'design');
+  cmd('init','board','trial','final');
+  assert.equal(ok('next').next,null);
+  assert.match(rejects('start',design.id,design.signature,'--state-dir',path.join(dir,'elsewhere')),/使用者審核/);
+  const board = cmd('submit','board','plan='+plan,'sample=design');
+  cmd('approve','board',board.version,'只試 design','plan');
+  assert.equal(ok('next').next.id,design.id);
+  const file = write('existing.png',png);
+  ok('bind','design',file);
+  assert.equal(ok('next').next,null);
+  const trial = cmd('submit','trial','frame='+file);
+  assert.equal(ok('status').userReview.state,'pending');
+  cmd('approve','trial',trial.version,'樣片通過，按清單繼續','frame');
+  const asset = ok('next').next;
+  assert.equal(asset.id,'asset');
+  cmd('submit','final','result='+file);
+  assert.match(rejects('start',asset.id,asset.signature),/使用者審核/);
+});
 
 test('全能參考只送明列附件，純文字鏡頭的獨立關鍵幀只在交付幀圖時排隊', t => {
   const { plan, savePlan, ok, write } = setup(t);

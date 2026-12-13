@@ -2,6 +2,7 @@
 // The host chooses the configured generation tool. This CLI owns the durable hand-off.
 import { checkObservations } from './scene_blockout.mjs';
 import { sceneOverlay } from './scene_overlay.mjs';
+import { productionReview } from './review_stages.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { previewImageInputs } from './reference_preview.mjs';
@@ -446,6 +447,9 @@ function main() {
       }
     }
     graph.targets.forEach(need);
+    const review = ['status','next','start','extract','render-solid','crop-grid-cell','compose-scene-grid'].includes(command)
+      ? productionReview(planPath) : undefined;
+    const gate = review ? { userReview: review.summary } : {};
     if (['next', 'status', 'timeline', 'scene-overlay'].includes(command)) {
       if (args.length) fail('多餘參數：' + args.join(' '));
       if (upgraded) persist();
@@ -457,8 +461,9 @@ function main() {
         return writeTimeline(runDir, plan.episode, graph.shots, view);
       }
       if (command === 'next') {
-        const pending = tasks.filter(t => needed.has(t.id));
-        const active = pending.find(t => ['submitted', 'started', 'failed', 'changed_during_job', 'needs_validation'].includes(t.status));
+        const inFlight = t => ['submitted', 'started', 'failed', 'changed_during_job', 'needs_validation'].includes(t.status);
+        const pending = tasks.filter(t => needed.has(t.id) && (!review || review.allowed(t.id) || inFlight(t)));
+        const active = pending.find(inFlight);
         let next = active || pending.find(t => t.status === 'needs_keyframe_repair' ||
           (t.status === 'needs_keyframe_review' && !t.keyframeReview.missingPrevious)) ||
            pending.find(t => t.status === 'needs_review' || t.status === 'needs_clip_review' || t.status === 'needs_scene_view_review') ||
@@ -468,11 +473,11 @@ function main() {
           const source = view.get(next.reviewTaskId);
           next = { ...source, status: 'needs_review', expectedCuts: graph.groups.get(source.id).merge.shots };
         }
-        return { complete, next: complete ? null : next, outputs: complete ? [...graph.targets].map(id => view.get(id).file).filter(Boolean) : [] };
+        return { ...gate, complete, next: complete ? null : next ?? (review ? null : undefined), outputs: complete ? [...graph.targets].map(id => view.get(id).file).filter(Boolean) : [] };
       }
       const adoption = id => (graph.keyframes.owners.get(id) || []).flatMap(g =>
         (view.get(g.id)?.keyframeReview.frames || []).filter(f => f.taskId === id).map(f => ({ shotId: g.shot.id, role: f.role, disposition: f.disposition })));
-      return { complete, tasks: tasks.map(({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, clipReviewSignature, clipReview, technical }) =>
+      return { ...gate, complete, tasks: tasks.map(({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, clipReviewSignature, clipReview, technical }) =>
         ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, clipReviewSignature, clipReview, technical,
           ...(view.get(id).keyframeReview ? { signature: view.get(id).signature, keyframeReview: view.get(id).keyframeReview } : {}),
            ...((view.get(id).task?.sceneView || view.get(id).kind === 'compose_scene_grid') ? {
@@ -483,6 +488,7 @@ function main() {
     }
     const id = args.shift(), current = view.get(id);
     if (!current) fail('任務不在所選範圍內：' + id);
+    if (review && !review.allowed(id)) fail('使用者審核尚未放行任務 ' + id + '，請查看 review_stages.mjs 的 status');
     const old = records.get(id);
     if (callback && attemptId !== old?.attemptId) fail('嘗試 ID 不符；此回報不屬於目前的任務');
     const { signature } = current;

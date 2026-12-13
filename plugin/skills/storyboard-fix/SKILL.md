@@ -5,6 +5,8 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 
 # 分鏡做好之後：換工具、修改、生成結果不對
 
+製作先依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
+
 開始製作、續作或返修前，依[製作前確認](../novel-to-storyboard/references/intake.md)讀回本專案或該集的生圖、生影片模型。缺哪一項就問哪一項，記入設定並核對後才繼續。
 
 若問題是轉向或持物跳接，按[空間交接](../novel-to-storyboard/patterns/space.md)找出第一個不連續的畫面。若是反應重演，核對[跨鏡切點](../novel-to-storyboard/patterns/motion.md)。
@@ -57,6 +59,8 @@ node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.
 選定或更換工具時，逐場依[相鄰鏡頭預設合併規則](../novel-to-storyboard/SKILL.md#5-拆鏡)重查相鄰切點，將符合新工具條件的鏡頭合成一次多參考影片生成，保留每筆 `shots`，把起訖鏡號、理由與掛圖用途寫進本集的 [merges](../novel-to-storyboard/references/fields-shots.md#merges)。多參考模式若有獨立張數、秒數限制，在本集工具設定填 `video_ref_max`、`merge_clip_range` 或 `merge_clip_lengths`。換工具後重新核對組內總時長、可選生成秒數、掛圖數量與參考模式。成片若漏切、兩種構圖混在同一格或收尾動作太晚，先對照時間碼、參考圖及用途。需要單獨重拍時，選原鏡號按逐鏡提示詞生成，再用實際可用區間接回去。
 
 ## 修改既有分鏡
+
+依[電影創作流程](../novel-to-storyboard/references/film-workflow.md)查最早受影響的一層。遇到拍法衝突，回看[場面調度與導演取捨](../novel-to-storyboard/references/previsualization.md)。若本場有 `plan[].director_choice`，先核對原裁決是否仍適用。改動另寫回實際鏡頭、素材與聲音，重建工作台、最終稿、製作清單和相交合併段。從「项目概览 → 场次拍板」回跳，確認修後仍看得懂高點。未採用的提案不覆寫既有設定。
 
 - **改角色、場景、道具或風格**：改 `bible.json`，把每一集重跑一次。已經定稿的資產圖受影響時，提醒使用者重新生成那張資產圖，以及用到它的鏡頭。
   - 已有的描述只改使用者要改的那一處，其餘一個字都不要動：改寫舊描述，前後集的角色會長得不一樣。使用者沒有要改、是你或審查角色覺得該改的既有描述（外貌、造型、場景、光線、色彩、風格鎖定句），能在鏡頭層修就在鏡頭層修，否則先問使用者。

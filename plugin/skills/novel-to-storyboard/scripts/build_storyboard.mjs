@@ -49,6 +49,7 @@ import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parse
 import { concreteModel, productionModels, productionPreflight } from './production_preflight.mjs';
 import { renderStoryboardFinal } from './export_storyboard_final.mjs';
 import { actionDirection, directionMarkdown } from './action_direction.mjs';
+import { sceneDirection, sceneMarkdown } from './scene_direction.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -1279,7 +1280,7 @@ function mentionsCharacter(vals) {
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
 const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
-const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason'];
+const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason', 'director_choice'];
 const SETUP_KEYS = ['id', 'scene', 'grid_cell', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'video_beats', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
 const CAST_KEYS = ['char', 'facing', 'pos', 'gaze', 'hands', 'face', 'partial', 'reveal_in_end'];
@@ -4981,6 +4982,9 @@ function buildMergeGroups() {
   return groups;
 }
 const mergeGroups = buildMergeGroups();
+const choices = !issues.some(x => x.level === '錯誤') && sceneDirection(plans, shots, {
+  planId, omitted, peakIndex, beatOf, partial, err, warn,
+});
 const direction = !issues.some(x => x.level === '錯誤') && actionDirection(ep?.action_direction, shots, {
   characters: chars, effects: fxDefs, language: langs[0], sceneId: shot => beatOf(shot)?.pid, err, warn,
 });
@@ -5535,6 +5539,7 @@ function productionPlan(episode, focusOf, postNote) {
   return { schemaVersion: 1, clipAcceptance: 1, episode, models: productionModels(P).models, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
     assetUsage: audit.usage,
     ...(direction ? {actionDirection: direction} : {}),
+    ...(choices ? {sceneDirection: choices} : {}),
     ...(setupViews.size ? { assetAliases } : {}),
     ...(REF_NUM ? { imageReferenceSyntax: languageMap(l => refToken('{n}', l)) } : {}),
     ...(Object.keys(promptRefs).length ? { referenceTemplates: promptRefs } : {}),
@@ -6408,6 +6413,7 @@ if (ep && !epBlocked) {
   const stills = shots.filter(isStill).length;
   const split = stills ? `（影片 ${shots.length - stills} 鏡、靜幀 ${stills} 鏡）` : '';
   L.push(`共 ${shots.length} 鏡${split}，成片 ${Number(total.toFixed(2))} 秒${lenText ? `（單集長度 ${lenText}）` : ''}${P.aspect ? `，畫幅 ${P.aspect}（在生成工具裡選）` : ''}。${settingsReference()}。`, '');
+  if (choices) L.push(sceneMarkdown(choices), '');
   if (direction) L.push(directionMarkdown(direction), '');
   if (epPlan) {
     L.push('## 這一集要做到的事', '');

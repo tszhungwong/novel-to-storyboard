@@ -1,17 +1,25 @@
 # 從製作清單交付關鍵幀與影片
 
-使用者要求實際媒體時，由主技能在同一次委託內完成下列步驟。一般分鏡沿用原本的建置命令。媒體製作在主技能讀取清單後啟動；儲存 JSON 觸發的校驗 hook 只做檢查。
+使用者要求實際媒體時，主技能先依[使用者分階段審核](user-review.md)建立或讀回記錄。分鏡、實際清單與試製範圍獲准後才啟動。批量製作另等試製審核與授權。儲存 JSON 觸發的校驗 hook 只做檢查。
 
 ## 產生清單及選定範圍
 
-沿用本集的設定和鏡號，以 Node 執行插件內 `scripts/` 下的兩個腳本。例：
+按[電影創作流程](film-workflow.md)確認本次交付範圍。涉及拍法取捨時對照[場面調度與導演拍板](previsualization.md)，把保留資訊和失敗條件帶到本步核對。
+
+沿用本集的設定和鏡號，以 Node 執行插件內 `scripts/` 下的腳本。以下以已有審核記錄的本集為例。建置後先查狀態，若分鏡待審，送審後停下；獲准才查可執行的下一項。
 
 ```text
 node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json
+node review_stages.mjs storyboard/episodes/EP01/out/production/EP01.json status
+```
+
+通過後只接續核准的鏡頭與用量。
+
+```text
 node run_production.mjs storyboard/episodes/EP01/out/production/EP01.json next --goal clips --shots EP01-001,EP01-002
 ```
 
-`--goal frames` 交付選定鏡頭實際規劃的獨立關鍵幀及專用起止幀。續接前段尚缺的影片時，先尋找已完成片段綁定；新增影片生成需要在委託範圍內。`--goal clips` 交付逐鏡影片，省略 `--shots` 會涵蓋本集。根據現有授權決定服務、模型和用量。自動模式由插件持續呼叫工具、查詢現有任務到交付或出現阻礙。
+`--goal frames` 交付選定鏡頭實際規劃的獨立關鍵幀及專用起止幀。續接前段尚缺的影片時，先尋找已完成片段綁定；新增影片生成需要在委託範圍內。`--goal clips` 交付逐鏡影片，省略 `--shots` 會涵蓋本集。根據現有授權決定服務、模型和用量。依[使用者分階段審核](user-review.md)先查進度。自動模式只在核准範圍呼叫工具，試製與終審都要停下。在途任務可查詢、收件。
 
 ## 選素材、執行與續跑
 

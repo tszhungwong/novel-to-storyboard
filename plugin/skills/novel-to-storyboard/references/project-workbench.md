@@ -19,6 +19,10 @@ node build_storyboard.mjs storyboard/shared/bible.json --workbench-only
 
 共用資產依製作任務 ID 合併。同一項有不同提示詞或圖檔時，工作台會依所選集數顯示對應版本。可在 `storyboard/shared/workbench.json` 設定 `"assets": { "asset:C01-a 設定圖": "assets/C01-a.png" }`，圖檔路徑以 `shared/` 為準，各集共用。單集附件設定可覆蓋該集的綁定。
 
+## 場次拍板
+
+本集有 [director_choice](fields-shots.md#director_choice) 時，在「项目概览」展開採用的逐場取捨。高點標在對應分鏡按鈕上，點按後回到逐鏡模式。依場次與節拍歸屬，同一地點的多場戲分開顯示。重新建置才同步。未填的舊案不顯示此區。製作清單的 `sceneDirection`、分鏡表與最終稿同源，審稿註記不送入生成模型。
+
 ## 掛載一集的資料
 
 附件設定可選填。需要指定檔案時，把 `EP01-workbench.json` 放在該集分鏡檔旁，所有附件路徑以這個資料夾為準。只需填已有的文件和素材。有這份設定時，之後完整重建分鏡會一併更新工作台。

@@ -1037,11 +1037,9 @@ function showActionDirection(article) {
   article.append(layout);
 }
 
-function actionShot(shot) {
-  const row = el('div', null, 'action-shot');
-  const timing = el('div');
-  const open = button(shot.id, () => {
-    const target = shotById(shot.id);
+function openShotButton(id) {
+  const open = button(id, () => {
+    const target = shotById(id);
     get('filter').value = '';
     get('takes-only').checked = false;
     selectView('shots');
@@ -1050,9 +1048,16 @@ function actionShot(shot) {
     pickShot(target, true);
     get('shot-heading').focus();
   }, 'button');
-  open.dataset.actionShot = shot.id;
-  open.setAttribute('aria-label', '查看分镜 ' + shot.id);
+  open.setAttribute('aria-label', '查看分镜 ' + id);
   open.append(icon('arrow'));
+  return open;
+}
+
+function actionShot(shot) {
+  const row = el('div', null, 'action-shot');
+  const timing = el('div');
+  const open = openShotButton(shot.id);
+  open.dataset.actionShot = shot.id;
   timing.append(open, el('small', clock(shot.start) + ' – ' + clock(shot.end), 'mono'));
   const movement = el('div', null, 'action-movement');
   movement.append(el('h3', '身体变化'), el('p', shot.action));

@@ -543,6 +543,33 @@ function showDetail() {
   renderInputs();
 }
 
+function sceneChoices(cards) {
+  const section = el('section', null, 'overview-section scene-choices');
+  section.append(el('h2', '场次拍板'));
+  for (const scene of cards) {
+    const panel = el('details');
+    panel.open = cards.length === 1;
+    const heading = el('summary', '第 ' + scene.id + ' 场');
+    heading.append(el('span', scene.notes[0].text));
+    panel.append(heading);
+    const notes = el('dl');
+    for (const note of scene.notes.slice(1)) notes.append(el('dt', note.label), el('dd', note.text));
+    if (notes.childElementCount) panel.append(notes);
+    const links = el('div', null, 'overview-exports');
+    for (const shot of scene.shots) {
+      const open = openShotButton(shot.id);
+      if (shot.peak) {
+        open.prepend(el('span', '高点'));
+        open.setAttribute('aria-label', '查看高点分镜 ' + shot.id);
+      }
+      links.append(open);
+    }
+    if (scene.shots.length) panel.append(links);
+    section.append(panel);
+  }
+  return section;
+}
+
 function showOverview(article) {
   const heading = el('header', null, 'reader-header');
   const title = el('div');
@@ -581,7 +608,9 @@ function showOverview(article) {
     disclosure.append(issues);
     checks.append(disclosure);
   }
-  article.append(heading, stats, section, checks);
+  article.append(heading, stats);
+  if (data.sceneDirection?.length) article.append(sceneChoices(data.sceneDirection));
+  article.append(section, checks);
   if (workbook.unavailable?.length) {
     const pending = el('details', null, 'unavailable-episodes');
     pending.append(el('summary', '未載入的集數'));
