@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolvePhysicalContinuity, visiblePhysicalFacts } from '../skills/novel-to-storyboard/scripts/physical_continuity.mjs';
+import { resolvePhysicalContinuity, visiblePhysicalFacts } from '../plugin/skills/novel-to-storyboard/scripts/physical_continuity.mjs';
 
 function shot(id, entries, extra = {}) {
   return { id, scene: 'S01', cast: [{ char: 'C01' }], physical_continuity: entries, ...extra };

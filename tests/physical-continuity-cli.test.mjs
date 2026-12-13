@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,14 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { solidFrameSize } from '../skills/novel-to-storyboard/scripts/aspect_ratio.mjs';
+import { solidFrameSize } from '../plugin/skills/novel-to-storyboard/scripts/aspect_ratio.mjs';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const bilingual = (zh, en) => ({ zh, en });
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-continuity-cli-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const bible = JSON.parse(fs.readFileSync(path.join(skill, 'examples', 'live-action', 'bible.json'), 'utf8'));
+  const bible = JSON.parse(fs.readFileSync(path.join(exampleRoot, 'live-action', 'bible.json'), 'utf8'));
   Object.assign(bible.project, { video_tool: 'fixture', ref_max: 8, clip_range: [2, 10],
     tool_limits: { multi_shot_reference: true }, ref_mode: '混合' });
   fs.writeFileSync(path.join(dir, bible.project.director_plan), '# 《宴會》影片導演方案\n\n' +

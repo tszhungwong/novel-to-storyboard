@@ -3,6 +3,7 @@
 // 頭身比、影片的參考圖寫法、道具收走、色票，以及幾段文件。
 // 寫法同 people-prompts.test.mjs：拿一個範例，改掉某些欄位（要用到的欄位都在這裡寫明，不依賴範例的內容），跑腳本，看產出。
 // 執行：node --test（需要 Node 18 以上）
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,9 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKILL = path.join(ROOT, 'skills', 'novel-to-storyboard');
+const SKILL = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard');
 const SCRIPT = path.join(SKILL, 'scripts', 'build_storyboard.mjs');
-const EXAMPLES = path.join(SKILL, 'examples');
+const EXAMPLES = exampleRoot;
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const doc = (name) => fs.readFileSync(path.join(SKILL, 'references', name), 'utf8').replace(/\r\n/g, '\n');
 

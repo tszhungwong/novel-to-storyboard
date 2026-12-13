@@ -1,0 +1,7 @@
+# 小說轉分鏡開發導覽
+
+- [市場清單](.agents/plugins/marketplace.json) 指向 [plugin/](plugin/)。發佈時保留兩者的相對位置，核對 [plugin.json](plugin/.codex-plugin/plugin.json) 版號相同。安裝後的根目錄就是 `plugin/` 內的內容。
+- [技能入口](plugin/README.md) 沿用同一套相對路徑。[創作片段](plugin/skills/novel-to-storyboard/patterns/README.md) 按需讀取，欄位與流程由 [核心技能](plugin/skills/novel-to-storyboard/SKILL.md) 及其 references 定義。
+- [建置](plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs)、[媒體製作](plugin/skills/novel-to-storyboard/scripts/run_production.mjs)、[檢查 hook](plugin/hooks/check-storyboard.cjs) 都從插件內載入依賴。
+- [分鏡案例](examples/novel-to-storyboard/README.md)、[劇本](examples/story-to-script/)和[表演稿](examples/script-to-performance/)供教學與測試。案例來源和預期輸出留在倉庫。
+- [發佈邊界](tests/distribution.test.mjs)和[案例重建](tests/examples.test.mjs)可單獨執行。共用變更執行 `node tests/coverage-gate.mjs`。[創作盲題](tests/fixtures/storyboard-craft/README.md)與[審稿驗證](README.md)另行核對。

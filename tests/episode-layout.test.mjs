@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -7,10 +8,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skill = path.join(root, 'skills/novel-to-storyboard');
+const skill = path.join(root, 'plugin/skills/novel-to-storyboard');
 const cli = path.join(skill, 'scripts/build_storyboard.mjs');
-const hook = path.join(root, 'hooks/check-storyboard.cjs');
-const fixture = path.join(skill, 'examples/multi-scene');
+const hook = path.join(root, 'plugin/hooks/check-storyboard.cjs');
+const fixture = path.join(exampleRoot, 'multi-scene');
 const bible = 'shared/bible.json';
 const source = (id) => `episodes/${id}/source/${id}.json`;
 const output = (id, name) => `episodes/${id}/out/${name}`;
@@ -96,7 +97,7 @@ test('初始化辨認舊平面設定，省略影片模式的原專案仍用圖�
   const dir = '既有專案';
   const shared = path.join(dir, 'storyboard', 'bible.json');
   const episode = path.join(dir, 'storyboard', 'EP01.json');
-  const examples = path.join(skill, 'examples');
+  const examples = exampleRoot;
   const old = JSON.parse(fs.readFileSync(path.join(examples, 'bible.json'), 'utf8'));
   delete old.project.video_mode;
   const saved = JSON.stringify(old);

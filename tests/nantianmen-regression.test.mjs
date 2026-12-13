@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const nantianmen = path.join(fixtures, 'nantianmen');
 const asset = 'gpt-image-duel-reference.png';
@@ -288,7 +289,7 @@ test('video_beats 拒絕不完整或超過入剪區間的拍點', async t => {
 });
 
 test('舊專案可匯出無合併段和指定語言，保留專用首尾幀與原字節', t => {
-  const working = project(t, path.join(skill, 'examples', 'en-action'), { files: ['bible.json', 'EP01.json'] });
+  const working = project(t, path.join(exampleRoot, 'en-action'), { files: ['bible.json', 'EP01.json'] });
   const episode = working.read(working.episodePath);
   delete episode.merges;
   working.write(working.episodePath, episode);

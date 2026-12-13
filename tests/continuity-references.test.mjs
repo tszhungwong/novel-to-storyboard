@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,16 +6,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { selectReferences } from '../skills/novel-to-storyboard/scripts/reference_selection.mjs';
-import { gridPrompt } from '../skills/novel-to-storyboard/scripts/scene_grid.mjs';
+import { selectReferences } from '../plugin/skills/novel-to-storyboard/scripts/reference_selection.mjs';
+import { gridPrompt } from '../plugin/skills/novel-to-storyboard/scripts/scene_grid.mjs';
 
 test('the builder numbers the adopted tail first and trims optional guides from both prompt and plan', t => {
-  const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+  const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-reference-cut-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
-  const bible = read(path.join(skill, 'examples/bible.json'));
-  const episode = read(path.join(skill, 'examples/EP01.json'));
+  const bible = read(path.join(exampleRoot, 'bible.json'));
+  const episode = read(path.join(exampleRoot, 'EP01.json'));
   const shot = episode.shots.find(s => s.id === 'EP01-007');
   const tail = 'EP01-004 的尾幀圖', wrist = '接筆腕部對照', style = '背景紋理細節';
   bible.project.ref_mode = '參考圖';

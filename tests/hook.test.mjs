@@ -10,8 +10,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const BUILD = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
-const EXAMPLE = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
+const BUILD = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+const EXAMPLE = path.join(ROOT, 'examples', 'novel-to-storyboard');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 /**
@@ -37,14 +37,14 @@ function project(t, { count = 1, editBible, editEp } = {}) {
 function hook(cwd, toolInput, env = {}) {
   const tool_name = toolInput.command ? 'apply_patch' : 'Edit';
   const input = JSON.stringify({ cwd, hook_event_name: 'PostToolUse', tool_name, tool_input: toolInput });
-  const manifest = readJson(path.join(ROOT, '.codex-plugin', 'plugin.json'));
-  const config = readJson(path.join(ROOT, manifest.hooks));
+  const manifest = readJson(path.join(ROOT, 'plugin', '.codex-plugin', 'plugin.json'));
+  const config = readJson(path.join(ROOT, 'plugin', manifest.hooks));
   const handler = config.hooks.PostToolUse.find(entry => new RegExp(entry.matcher).test(tool_name));
   assert.ok(handler, tool_name);
   const wrapper = /^node -e "(.*)"$/.exec(handler.hooks[0].command);
   assert.ok(wrapper, 'Codex Hook wrapper');
   const r = spawnSync(process.execPath, ['-e', wrapper[1]], {
-    input, encoding: 'utf8', env: { ...process.env, PLUGIN_ROOT: ROOT, ...env },
+    input, encoding: 'utf8', env: { ...process.env, PLUGIN_ROOT: path.join(ROOT, 'plugin'), ...env },
   });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '';

@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
-const EXAMPLES = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
-const OUTLINE = path.join(ROOT, 'skills', 'story-to-script', 'examples');
+const SCRIPT = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+const EXAMPLES = path.join(ROOT, 'examples', 'novel-to-storyboard');
+const OUTLINE = path.join(ROOT, 'examples', 'story-to-script');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 /**

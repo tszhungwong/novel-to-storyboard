@@ -1,5 +1,6 @@
 // 三種影片輸入（圖生、文字加參考素材、純文字）、參考影片與聲音、生成紀錄與提示詞版本。
 // 執行：node --test（需要 Node 18 以上）
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,12 +8,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkMedia } from '../skills/novel-to-storyboard/scripts/check_media.mjs';
+import { checkMedia } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const builder = path.join(skill, 'scripts', 'build_storyboard.mjs');
 const runner = path.join(skill, 'scripts', 'run_production.mjs');
-const fixture = (example, name) => JSON.parse(fs.readFileSync(path.join(skill, 'examples', example, name), 'utf8'));
+const fixture = (example, name) => JSON.parse(fs.readFileSync(path.join(exampleRoot, example, name), 'utf8'));
 
 function scratch(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));

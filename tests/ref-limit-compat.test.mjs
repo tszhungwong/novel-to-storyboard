@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,9 +7,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const builder = path.join(skill, 'scripts', 'build_storyboard.mjs');
-const load = (file) => JSON.parse(fs.readFileSync(path.join(skill, 'examples', file), 'utf8'));
+const load = (file) => JSON.parse(fs.readFileSync(path.join(exampleRoot, file), 'utf8'));
 const guide = (asset) => ({ asset, use: '造型' });
 
 function setup(t) {

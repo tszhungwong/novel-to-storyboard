@@ -14,7 +14,7 @@ import { copyExampleProductionDocuments } from '../helpers/example-production-do
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..', '..');
-export const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+export const SCRIPT = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 export const DEFECTS = JSON.parse(fs.readFileSync(path.join(HERE, 'defects.json'), 'utf8'));
 const BASE = path.join(ROOT, DEFECTS.base);
 

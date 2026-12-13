@@ -1,6 +1,7 @@
 // 掛上去的每份素材都要在提示詞裡被指名：逐鏡影片加掛的圖用圖號，製作清單頂層的 referenceTemplates
 // 把圖號換成 {{ref:N}}，prepare_libtv_prompt.mjs 再換成 LibTV 的 {{Node}}。
 // 執行：node --test（需要 Node 18 以上）
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKILL = path.join(ROOT, 'skills', 'novel-to-storyboard');
+const SKILL = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard');
 const BUILD = path.join(SKILL, 'scripts', 'build_storyboard.mjs');
 const BIND = path.join(SKILL, 'scripts', 'prepare_libtv_prompt.mjs');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -19,9 +20,9 @@ const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 function project(t, example = '') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-cite-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const bible = readJson(path.join(SKILL, 'examples', example, 'bible.json'));
-  const ep = readJson(path.join(SKILL, 'examples', example, 'EP01.json'));
-  copyExampleProductionDocuments(path.join(SKILL, 'examples', example), dir, bible.project);
+  const bible = readJson(path.join(exampleRoot, example, 'bible.json'));
+  const ep = readJson(path.join(exampleRoot, example, 'EP01.json'));
+  copyExampleProductionDocuments(path.join(exampleRoot, example), dir, bible.project);
   const shot = (n) => ep.shots.find((s) => s.id.endsWith('-' + n));
   function build() {
     fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));

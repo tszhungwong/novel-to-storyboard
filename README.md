@@ -8,27 +8,27 @@
 
 把故事或素材交給 `novel-to-storyboard`，說明想收到什麼，以及要處理哪些集或鏡頭。插件會依輸入接到分集、分鏡或製作階段。
 
-每次製作先讀回已確認的生圖和生影片模型，缺項先問並記錄。拆鏡前逐集核對劇本自己的影片導演方案、當集導演闡述及表演稿。[製作前確認](skills/novel-to-storyboard/references/intake.md)
+每次製作先讀回已確認的生圖和生影片模型，缺項先問並記錄。拆鏡前逐集核對劇本自己的影片導演方案、當集導演闡述及表演稿。[製作前確認](plugin/skills/novel-to-storyboard/references/intake.md)
 
-提示詞預設只出中文，可明選英文或雙語。新專案的影片預設採全能參考，逐鏡選用角色圖、場景圖或所需的影像與聲音素材。需要固定開場或收尾構圖的鏡頭可以單獨指定首幀或首尾幀。見[影片輸入](skills/novel-to-storyboard/references/fields-shots.md#影片輸入)。
+提示詞預設只出中文，可明選英文或雙語。新專案的影片預設採全能參考，逐鏡選用角色圖、場景圖或所需的影像與聲音素材。需要固定開場或收尾構圖的鏡頭可以單獨指定首幀或首尾幀。見[影片輸入](plugin/skills/novel-to-storyboard/references/fields-shots.md#影片輸入)。
 
-每套角色造型預設產出一張整合型設定圖的提示詞，含多角度全身、頭像及表情或狀態、服裝與隨身道具細節和無字色票。搭配各鏡景別使用定稿單圖或獨立頭像。見[角色設定圖範例](skills/novel-to-storyboard/examples/README.md)。
+每套角色造型預設產出一張整合型設定圖的提示詞，含多角度全身、頭像及表情或狀態、服裝與隨身道具細節和無字色票。搭配各鏡景別使用定稿單圖或獨立頭像。見[角色設定圖範例](examples/novel-to-storyboard/README.md)。
 
 | 你可以這樣說 | 交付內容 |
 |---|---|
 |「把第一章拆成分鏡」| 設定、逐鏡表、提示詞、時間線與字幕稿。這是預設交付。 |
-|「先給我第一集的導演闡述」| 一份獨立 Markdown，寫清戲的核心、情緒、視覺母題、節奏、鏡頭、光與聲，以及最後一格。見[劇本轉導演闡述](skills/script-to-treatment/SKILL.md)。 |
-|「給我一頁式專案工作台」| 標準分集專案正式建置時自動產出 `storyboard/shared/out/workbench.html`，可切換合併段與逐鏡、核對參考圖並複製完整提示詞，從同一頁看劇本、導演闡述、表演稿、提示詞與已掛載試片的聲畫驗收。見[專案工作台](skills/novel-to-storyboard/references/project-workbench.md)。 |
+|「先給我第一集的導演闡述」| 一份獨立 Markdown，寫清戲的核心、情緒、視覺母題、節奏、鏡頭、光與聲，以及最後一格。見[劇本轉導演闡述](plugin/skills/script-to-treatment/SKILL.md)。 |
+|「給我一頁式專案工作台」| 標準分集專案正式建置時自動產出 `storyboard/shared/out/workbench.html`，可切換合併段與逐鏡、核對參考圖並複製完整提示詞，從同一頁看劇本、導演闡述、表演稿、提示詞與已掛載試片的聲畫驗收。見[專案工作台](plugin/skills/novel-to-storyboard/references/project-workbench.md)。 |
 |「用我的角色圖，把第一場做成關鍵幀」| 指定鏡頭需要的首幀及適用的尾幀影像。 |
 |「把 EP01 的分鏡生成逐鏡影片」| 逐鏡可播放的片段，保留鏡號供剪接。 |
-|「這兩鏡接同一串腳步聲，掛三張圖一起生成」| 為相鄰鏡頭編一段帶切點的影片提示詞，列出每張圖控制的畫面，保留逐鏡版本供返修。見[追逐戲範例](skills/novel-to-storyboard/examples/en-action/out/EP01-storyboard.md)。 |
+|「這兩鏡接同一串腳步聲，掛三張圖一起生成」| 為相鄰鏡頭編一段帶切點的影片提示詞，列出每張圖控制的畫面，保留逐鏡版本供返修。見[追逐戲範例](examples/novel-to-storyboard/en-action/out/EP01-storyboard.md)。 |
 |「沿用這批素材，把第一集全自動做成影片」| 在已授權的工具和用量內，接續製作、驗收並合成一支可播放的整集影片。 |
 
-可以直接提供角色圖、場景圖、聲音、片段或既有設定。已定稿的素材先沿用。想從設定發展新故事時，可直接說明希望誰遇見什麼事，或交由插件編寫。實際製作需要可用的媒體生成工具或已有素材，整集還需要可用的剪輯與匯出能力。若目前工具只能產出逐鏡影片，會交付已完成片段並標明整集待合成。工具配置、檔案登記與續跑方式見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
+可以直接提供角色圖、場景圖、聲音、片段或既有設定。已定稿的素材先沿用。想從設定發展新故事時，可直接說明希望誰遇見什麼事，或交由插件編寫。實際製作需要可用的媒體生成工具或已有素材，整集還需要可用的剪輯與匯出能力。若目前工具只能產出逐鏡影片，會交付已完成片段並標明整集待合成。工具配置、檔案登記與續跑方式見[製作流程](plugin/skills/novel-to-storyboard/references/media-production.md)。
 
 ### 從 1.x 升級製作流程
 
-2.0 起，`start` 會回傳 `attemptId`。送件、完工、失敗與重試回報都要帶該次的 `--attempt`，舊狀態可從 `status` 或 `next` 接續。驗收媒體及擷取末幀需要 FFmpeg，可用 `FFMPEG_PATH` 指定。只製作分鏡文字或粗剪表仍可直接使用 Node。完整指令見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
+2.0 起，`start` 會回傳 `attemptId`。送件、完工、失敗與重試回報都要帶該次的 `--attempt`，舊狀態可從 `status` 或 `next` 接續。驗收媒體及擷取末幀需要 FFmpeg，可用 `FFMPEG_PATH` 指定。只製作分鏡文字或粗剪表仍可直接使用 Node。完整指令見[製作流程](plugin/skills/novel-to-storyboard/references/media-production.md)。
 
 ## 裡面有什麼
 
@@ -42,20 +42,28 @@
 | `novel-to-storyboard` | 統一入口。從故事、素材或設定開始，交付分鏡、關鍵幀、逐鏡影片或整集。拿到劇本時依序接導演闡述、表演稿與分鏡 |
 | `storyboard-fix` | 分鏡做好之後：選定或換了生成工具、要修改、生成出來的結果不對 |
 
-**三個審查角色**：攝影與連戲、表演、美術。拆完一集、腳本檢查乾淨之後，三個角色各從自己的角度挑問題，只回報不改檔，由主流程（導演）決定改不改。
+**審查分工**　攝影與連戲、表演、美術負責每集基本審查。動作密集的場次另加動作指導。每位審查者只回報問題，由主流程（導演）決定改不改。返修後重建，連前後鏡、整個合併段和工作台一併複查。
 
-- 審查要點在 `skills/novel-to-storyboard/references/review-*.md`。
-- Codex 可用一般子代理分頭審查。沒有子代理時，依攝影、表演、美術的要點各審一次。
+- 審查要點在 `plugin/skills/novel-to-storyboard/references/review-*.md`。
+- Codex 可用一般子代理分頭審查。沒有子代理時，按適用角色分別審查。
+
+### 動作編排
+
+表演稿完成後，先依[動作指導](plugin/skills/novel-to-storyboard/references/action-direction.md)比較角色的身體節奏和每回合的局勢變化，再選切點。追逐、舞蹈、體育、飛行、變身和打鬥都可使用。鏡號確定後填寫 [action_direction](plugin/skills/novel-to-storyboard/references/fields-shots.md#action_direction)。未填寫的舊集數與一般文戲沿用原來的介面。
+
+工作台「动作编排」按成片時間列出回合、角色風格、動作節拍和聲畫提示，可跳到原鏡。分鏡表與最終稿附編排摘要，製作清單的 `actionDirection` 由同一份來源產生。審稿資料不送入影片提示詞。角色表演的改動要同步回寫 `shots`。重複動勢提示由人工判斷，有意呼應可說明理由。依[第四位審查角色](plugin/skills/novel-to-storyboard/references/review-action.md)暫去特效核對動作可讀性，實際試片另行驗收。
 
 **自動檢查的 hook**：改了 `bible.json`、`EPxx.json`、`series.json` 或分集劇本，就自動跑一次檢查腳本，把錯誤與警告回給模型。它只檢查、不更新 `out/` 的產出，也不動 CSV 裡的手填紀錄。技能本身照樣會叫模型執行腳本，hook 只是保險。
 
-多集專案用 `script/` 存劇本，`storyboard/shared/` 存共用設定與素材，`storyboard/episodes/EP01/` 存單集來源、媒體及匯出。先建置共用表，再按集建置。舊平面專案可沿用原有路徑。[多集製作目錄及命令](skills/novel-to-storyboard/references/project-layout.md)
+多集專案用 `script/` 存劇本，`storyboard/shared/` 存共用設定與素材，`storyboard/episodes/EP01/` 存單集來源、媒體及匯出。先建置共用表，再按集建置。舊平面專案可沿用原有路徑。[多集製作目錄及命令](plugin/skills/novel-to-storyboard/references/project-layout.md)
 
-工作台附件 `EPxx-workbench.json` 走附件校驗。草稿用 `--partial` 另存到 `out/drafts/<集數>/`。新版製作清單的逐鏡影片在登記後須執行 `review-clip` 採用，才可交付或接續使用。見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
+工作台附件 `EPxx-workbench.json` 走附件校驗。草稿用 `--partial` 另存到 `out/drafts/<集數>/`。新版製作清單的逐鏡影片在登記後須執行 `review-clip` 採用，才可交付或接續使用。見[製作流程](plugin/skills/novel-to-storyboard/references/media-production.md)。
 
 ## 安裝
 
-分鏡編製與 hook 需要 Node.js 16 以上。媒體製作依目標使用已連接的生成工具及可用的剪輯工具，詳見[製作流程](skills/novel-to-storyboard/references/media-production.md)。
+v2.14.1 將五個技能、腳本、hook 與[按需閱讀的片段](plugin/skills/novel-to-storyboard/patterns/README.md)放在 `plugin/`。市場只安裝這個子目錄。[完整案例](examples/novel-to-storyboard/README.md)與其餘測試留在開發倉庫。從原始碼執行開發命令時以倉庫根目錄為準。在已安裝的插件目錄內，腳本路徑從 `skills/` 開始。
+
+分鏡編製與 hook 需要 Node.js 16 以上。媒體製作依目標使用已連接的生成工具及可用的剪輯工具，詳見[製作流程](plugin/skills/novel-to-storyboard/references/media-production.md)。
 
 ```
 codex plugin marketplace add tszhungwong/novel-to-storyboard
@@ -67,15 +75,12 @@ codex plugin add novel-to-storyboard@novel-to-storyboard
 ## 資料夾結構
 
 ```
-.codex-plugin/        Codex 的 plugin 設定
-.agents/plugins/      Codex 的 marketplace 設定
-skills/
-  novel-to-storyboard/  核心技能、參考文件、範例、scripts/build_storyboard.mjs 與 scripts/run_production.mjs
-  story-to-script/       一句話或大綱寫成劇本：SKILL.md、references/、examples/
-  script-to-treatment/   劇本寫成導演闡述：SKILL.md
-  script-to-performance/ 劇本寫成表演稿：SKILL.md、references/、examples/
-  storyboard-fix/       換工具、修改、生成結果不對：SKILL.md
-hooks/                codex-hooks.json、check-storyboard.cjs
+.agents/plugins/      Codex 市場清單
+plugin/               發佈目錄
+  .codex-plugin/      插件設定
+  skills/             五個技能、規則、片段及執行腳本
+  hooks/              codex-hooks.json、check-storyboard.cjs
+examples/             完整劇本、表演稿、分鏡來源及預期輸出
 tests/                腳本的測試（node --test）
 .github/workflows/    GitHub Actions：每個 PR 自動跑測試
 ```
@@ -91,19 +96,19 @@ tests/                腳本的測試（node --test）
 ## 自己跑檢查腳本
 
 ```
-node skills/novel-to-storyboard/scripts/build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>]
+node plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs <bible.json> [<EPxx.json> | <series.json> | <EPxx-script.md>] [--out <資料夾>]
 ```
 
 範例的產出在各自的 `out/`；改了腳本之後重跑每個範例：
 
 ```
-node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/bible.json skills/novel-to-storyboard/examples/EP01.json
-node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/multi-scene/bible.json skills/novel-to-storyboard/examples/multi-scene/EP01.json
-node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/novel-to-storyboard/examples/multi-scene/bible.json skills/novel-to-storyboard/examples/multi-scene/EP02.json
-node skills/novel-to-storyboard/scripts/build_storyboard.mjs skills/story-to-script/examples/bible.json skills/story-to-script/examples/series.json
+node plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs examples/novel-to-storyboard/bible.json examples/novel-to-storyboard/EP01.json
+node plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs examples/novel-to-storyboard/multi-scene/bible.json examples/novel-to-storyboard/multi-scene/EP01.json
+node plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs examples/novel-to-storyboard/multi-scene/bible.json examples/novel-to-storyboard/multi-scene/EP02.json
+node plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs examples/story-to-script/bible.json examples/story-to-script/series.json
 ```
 
-`creature-fx`、`en-action`、`live-action` 三個範例照第一行的寫法跑。`multi-scene` 有兩集，EP01、EP02 都要跑，產到同一個 `out/`。
+`creature-fx`、`en-action`、`live-action` 三個範例照第一行的寫法跑。`multi-scene` 有兩集，EP01、EP02 都要跑，產到同一個 `out/`。另跑 `stamp-counter` 三集和[雨夜茶館參考版](examples/novel-to-storyboard/README.md)。執行 `node --test tests/examples.test.mjs` 可在暫存目錄重建所有案例並逐檔比對。
 
 ## 測試
 
@@ -149,7 +154,9 @@ node tests/coverage-gate.mjs
 
 ## 審查代理的埋錯測試
 
-三個審查代理（攝影與連戲、表演、美術）是模型照審查檔做事，`node --test` 測不到它們準不準。這個測試在 `live-action` 範例裡故意埋 15 個已知的錯（每個角色 5 個，全是腳本抓不到的），請審查代理去審，算它們抓到幾個、另外報了什麼。每一條錯、埋在哪裡、怎樣算抓到，寫在 `tests/reviewer-defects/defects.json`。
+以下為三個基本角色的既有測試。動作指導另用有動作編排的片段，分別埋入切點重演、角色風格互換、特效蓋住關鍵落點三種錯誤，另留有意呼應的對照組。核對能否指出鏡號、遺失的可見變化及修正方式。結構、時間及輸出一致性由 `tests/action-direction.test.mjs` 另行檢驗。
+
+三個常設審查代理（攝影與連戲、表演、美術）是模型照審查檔做事，`node --test` 測不到它們準不準。這個測試在 `live-action` 範例裡故意埋 15 個已知的錯（每個角色 5 個，全是腳本抓不到的），請審查代理去審，算它們抓到幾個、另外報了什麼。每一條錯、埋在哪裡、怎樣算抓到，寫在 `tests/reviewer-defects/defects.json`。
 
 1. 做兩份分鏡，一份埋錯、一份不埋當對照組。資料夾名稱不要看得出哪份有埋錯：
 
@@ -165,4 +172,4 @@ node tests/coverage-gate.mjs
 
 ## 空間與關鍵幀連戲
 
-要求正式九宮格或多機位背景時，助手會自動讀取場景定稿和分鏡，補齊俯視圖，建立或沿用一套共用三維白模，再呼叫插件腳本渲染九個機位。無須另下建模指令。助手逐格疊圖核對地標、透視和遮擋，通過後再拼版。若只需快速勘景，可明確指定。機位引用格號，讓同一視角在不同鏡頭沿用。[場景定稿與九宮格](skills/novel-to-storyboard/references/scene-grid.md)。逐鏡保留[左右、承重、持物與比例](skills/novel-to-storyboard/references/physical-continuity.md)，需要修手勢或背景時按[選圖與局部返修](skills/novel-to-storyboard/references/continuity-references.md)處理。
+要求正式九宮格或多機位背景時，助手會自動讀取場景定稿和分鏡，補齊俯視圖，建立或沿用一套共用三維白模，再呼叫插件腳本渲染九個機位。無須另下建模指令。助手逐格疊圖核對地標、透視和遮擋，通過後再拼版。若只需快速勘景，可明確指定。機位引用格號，讓同一視角在不同鏡頭沿用。[場景定稿與九宮格](plugin/skills/novel-to-storyboard/references/scene-grid.md)。逐鏡保留[左右、承重、持物與比例](plugin/skills/novel-to-storyboard/references/physical-continuity.md)，需要修手勢或背景時按[選圖與局部返修](plugin/skills/novel-to-storyboard/references/continuity-references.md)處理。

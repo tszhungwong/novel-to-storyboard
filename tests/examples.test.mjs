@@ -10,20 +10,20 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+const SCRIPT = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
 const TREATMENT = path.join(path.dirname(SCRIPT), 'write_director_treatment.mjs');
-const N = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
-const O = path.join(ROOT, 'skills', 'story-to-script', 'examples');
+const N = path.join(ROOT, 'examples', 'novel-to-storyboard');
+const O = path.join(ROOT, 'examples', 'story-to-script');
 const TEA_HOUSE = path.join(N, 'creature-fx');
 const REFERENCE_VIDEO = path.join(TEA_HOUSE, 'reference-video');
 
 // 每個範例：名稱、設定檔、分鏡或分集表、repo 的 out/，以及選填的單集闡述來源。
 const EXAMPLES = [
-  ['novel-to-storyboard/examples', path.join(N, 'bible.json'), [path.join(N, 'EP01.json')], path.join(N, 'out')],
-  ...['creature-fx', 'en-action', 'live-action'].map((x) => [`novel-to-storyboard/examples/${x}`, path.join(N, x, 'bible.json'), [path.join(N, x, 'EP01.json')], path.join(N, x, 'out')]),
-  ['novel-to-storyboard/examples/multi-scene', path.join(N, 'multi-scene', 'bible.json'), ['series.json', 'EP01.json', 'EP02.json'].map((f) => path.join(N, 'multi-scene', f)), path.join(N, 'multi-scene', 'out')],
-  ['novel-to-storyboard/examples/stamp-counter', path.join(N, 'stamp-counter', 'bible.json'), ['EP01.json', 'EP02.json', 'EP03.json'].map(f => path.join(N, 'stamp-counter', f)), path.join(N, 'stamp-counter/out')],
-  ['story-to-script/examples', path.join(O, 'bible.json'), [path.join(O, 'series.json')], path.join(O, 'out')],
+  ['examples/novel-to-storyboard', path.join(N, 'bible.json'), [path.join(N, 'EP01.json')], path.join(N, 'out')],
+  ...['creature-fx', 'en-action', 'live-action'].map((x) => [`examples/novel-to-storyboard/${x}`, path.join(N, x, 'bible.json'), [path.join(N, x, 'EP01.json')], path.join(N, x, 'out')]),
+  ['examples/novel-to-storyboard/multi-scene', path.join(N, 'multi-scene', 'bible.json'), ['series.json', 'EP01.json', 'EP02.json'].map((f) => path.join(N, 'multi-scene', f)), path.join(N, 'multi-scene', 'out')],
+  ['examples/novel-to-storyboard/stamp-counter', path.join(N, 'stamp-counter', 'bible.json'), ['EP01.json', 'EP02.json', 'EP03.json'].map(f => path.join(N, 'stamp-counter', f)), path.join(N, 'stamp-counter/out')],
+  ['examples/story-to-script', path.join(O, 'bible.json'), [path.join(O, 'series.json')], path.join(O, 'out')],
   ['creature-fx/reference-video', path.join(TEA_HOUSE, 'bible.json'), [path.join(REFERENCE_VIDEO, 'EP01.json')],
     path.join(REFERENCE_VIDEO, 'out'), path.join(REFERENCE_VIDEO, 'EP01-director-treatment.json')],
 ];

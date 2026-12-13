@@ -11,7 +11,7 @@
 
 ## 獨立盲答與離線核對
 
-把各題 `prompt.md` 正文及本輪指定版本的技能交給答題者。評分鍵留給另一位審閱者，等原答凍結後，再逐項讀同題的 `graders/*.md`。在 Codex 交題時指定審閱者只讀評分鍵及原答。命令從插件根目錄執行，所有文字檔用 UTF-8。
+把各題 `prompt.md` 正文及本輪指定版本的技能交給答題者。評分鍵留給另一位審閱者，等原答凍結後，再逐項讀同題的 `graders/*.md`。在 Codex 交題時指定審閱者只讀評分鍵及原答。命令從倉庫根目錄執行，所有文字檔用 UTF-8。
 
 ```bash
 node tests/fixtures/storyboard-craft/review.mjs sheet radio-take answer.md review.json

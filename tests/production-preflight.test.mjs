@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -5,9 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { productionPreflight } from '../skills/novel-to-storyboard/scripts/production_preflight.mjs';
+import { productionPreflight } from '../plugin/skills/novel-to-storyboard/scripts/production_preflight.mjs';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const cli = path.join(skill, 'scripts/production_preflight.mjs');
 const builder = path.join(skill, 'scripts/build_storyboard.mjs');
 const runner = path.join(skill, 'scripts/run_production.mjs');
@@ -177,7 +178,7 @@ test('同一份手冊可分別引用各集的獨立稿件段落，同一段不�
 test('普通與分批建置重查已登記的平面製作專案，無須額外開關，錯誤保留前版匯出', t => {
   const p = workspace(t);
   const at = name => path.join(p.dir, name);
-  const fixture = path.join(skill, 'examples');
+  const fixture = exampleRoot;
   const bible = JSON.parse(fs.readFileSync(path.join(fixture, 'bible.json'), 'utf8'));
   bible.project.director_plan = '導演手記.md';
   p.write(p.bibleFile, bible);

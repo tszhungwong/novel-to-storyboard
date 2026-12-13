@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const examples = path.resolve(here, '../../skills/novel-to-storyboard/examples');
+export const examples = path.resolve(here, '../../examples/novel-to-storyboard');
 export const readJson = p => JSON.parse(fs.readFileSync(p, 'utf8'));
 const episodeSource = path.join(examples, 'multi-scene');
 

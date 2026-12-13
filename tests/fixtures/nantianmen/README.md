@@ -5,7 +5,7 @@
 从插件根目录执行，输出路径替换成临时目录。
 
 ```sh
-node skills/novel-to-storyboard/scripts/build_storyboard.mjs tests/fixtures/nantianmen/bible.json tests/fixtures/nantianmen/EP01.json --out <临时目录> --production-plan <临时目录>/EP01-production.json
+node plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs tests/fixtures/nantianmen/bible.json tests/fixtures/nantianmen/EP01.json --out <临时目录> --production-plan <临时目录>/EP01-production.json
 ```
 
 ## 五项验收

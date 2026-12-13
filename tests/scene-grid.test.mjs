@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,11 +7,11 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { sceneGridPng } from '../skills/novel-to-storyboard/scripts/scene_grid.mjs';
+import { sceneGridPng } from '../plugin/skills/novel-to-storyboard/scripts/scene_grid.mjs';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
-const example = name => read(path.join(skill, 'examples', name));
+const example = name => read(path.join(exampleRoot, name));
 const sceneGridId = 'asset:S01 場景九宮格';
 const sceneMasterId = 'asset:S01 場景定稿圖';
 const sceneLayoutId = 'asset:S01 場景俯視參考圖';
@@ -243,7 +244,7 @@ test('registered crops bind the correct camera in each shot and merge segment', 
 });
 
 import { createHash } from 'node:crypto';
-import { renderBlockout, verifyBlockout, checkObservations } from '../skills/novel-to-storyboard/scripts/scene_blockout.mjs';
+import { renderBlockout, verifyBlockout, checkObservations } from '../plugin/skills/novel-to-storyboard/scripts/scene_blockout.mjs';
 
 function blockoutFixture(t) {
   const p = project(t);

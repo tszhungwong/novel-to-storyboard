@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,11 +8,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
-import { loadWorkbench, workbenchData } from '../skills/novel-to-storyboard/scripts/project_workbench.mjs';
+import { loadWorkbench, workbenchData } from '../plugin/skills/novel-to-storyboard/scripts/project_workbench.mjs';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const cli = path.join(skill, 'scripts/build_storyboard.mjs');
-const examples = path.join(skill, 'examples');
+const examples = exampleRoot;
 
 test('工作台只列實際的圖與提示詞，保留具名關鍵幀、九宮格來源及靜幀後製說明', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-frame-types-'));

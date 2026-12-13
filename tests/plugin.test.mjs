@@ -15,21 +15,21 @@ const frontmatter = (p) => {
 };
 
 test('Codex 市場版號及插件入口對應本機檔案', () => {
-  const plugin = readJson('.codex-plugin/plugin.json');
+  const plugin = readJson('plugin/.codex-plugin/plugin.json');
   const market = readJson('.agents/plugins/marketplace.json').plugins.find(p => p.name === plugin.name);
   assert.match(plugin.version, /^\d+\.\d+\.\d+$/);
   assert.equal(market?.version, plugin.version);
   assert.equal(market.source.source, 'local');
-  assert.equal(path.resolve(ROOT, market.source.path), ROOT);
-  assert.ok(fs.statSync(path.resolve(ROOT, plugin.skills)).isDirectory());
-  const { hooks } = readJson(plugin.hooks);
+  assert.equal(path.resolve(ROOT, market.source.path), path.join(ROOT, 'plugin'));
+  assert.ok(fs.statSync(path.resolve(ROOT, 'plugin', plugin.skills)).isDirectory());
+  const { hooks } = readJson(path.join('plugin', plugin.hooks));
   const [handler] = hooks.PostToolUse;
   assert.ok(new RegExp(handler.matcher).test('apply_patch'));
   assert.equal(handler.hooks[0].type, 'command');
 });
 
 test('每個技能的 name 和資料夾同名，description 不超過 1024 字', () => {
-  const dir = path.join(ROOT, 'skills');
+  const dir = path.join(ROOT, 'plugin', 'skills');
   const skills = fs.readdirSync(dir).filter((d) => fs.statSync(path.join(dir, d)).isDirectory());
   assert.ok(skills.includes('script-to-treatment'), 'marketplace must ship the treatment skill');
   for (const s of skills) {

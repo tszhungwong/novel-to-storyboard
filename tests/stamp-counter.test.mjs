@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,8 +7,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
-const fixture = path.join(skill, 'examples', 'stamp-counter');
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
+const fixture = path.join(exampleRoot, 'stamp-counter');
 
 function build(t, episode, edit) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-counter-'));

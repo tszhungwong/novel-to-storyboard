@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,9 +7,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const builder = path.join(skill, 'scripts', 'build_storyboard.mjs');
-const fixture = (name) => JSON.parse(fs.readFileSync(path.join(skill, 'examples', name), 'utf8'));
+const fixture = (name) => JSON.parse(fs.readFileSync(path.join(exampleRoot, name), 'utf8'));
 
 function build(t, edit) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-video-inputs-'));

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: file: 'self'; media-src file: 'self'">
+<title>分镜制作工作台</title>
+<style><!-- STYLES --></style>
+</head>
+<body>
+<a class="sr-only skip" href="#main-content">跳到工作区</a>
+<header id="mast">
+ <div class="identity"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true" fill="currentColor"><path d="M1 8q19 7 38 0l-5 6H6zM5 16h30v3H5zM8 21h5v11H8zm19 0h5v11h-5zM4 34h32v2H4z"/><path d="M15 8a5 5 0 0110 0zM17 30V21h6v9z" opacity=".75"/></svg><strong id="project"></strong><span hidden id="episode"></span><select id="episode-select" aria-label="选择集数" hidden></select></div>
+ <nav id="nav" aria-label="项目导航">
+  <button data-view="shots"><i data-icon="board"></i>分镜台</button>
+  <button data-view="action" hidden>动作编排</button>
+  <button data-view="asset-library"><i data-icon="grid"></i>素材库</button>
+  <button data-view="script">剧本</button>
+  <button data-view="director_plan">导演方案</button>
+  <button data-view="treatment">导演阐述</button>
+  <button data-view="performance">表演稿</button>
+  <button data-view="overview">项目概览</button>
+ </nav>
+ <div class="actions"><button id="help" aria-label="键盘快捷键" title="键盘快捷键" data-icon="keys"></button><button id="export"><i data-icon="export"></i>导出</button><a id="storyboard-link" style="display:none"></a></div>
+</header>
+<main id="main-content" tabindex="-1">
+<div id="workspace">
+ <aside class="queue">
+  <div class="bar"><h2>镜头列表 <small id="shot-count"></small></h2><label title="只看有试片的镜头"><input id="takes-only" type="checkbox">有试片</label></div>
+  <div class="search"><i data-icon="search"></i><input type="search" id="filter" aria-label="搜索镜头" placeholder="搜索镜头或机位"></div>
+  <div id="shot-list"></div>
+ </aside>
+ <section id="monitor">
+  <div class="bar title"><h1 id="shot-heading" tabindex="-1"></h1><span id="take-status"></span><select id="take" aria-label="选择试片" hidden></select></div>
+  <div class="screen">
+   <video id="clip" hidden controls playsinline preload="metadata" aria-label="试片"></video>
+   <div id="no-clip"><b></b><p></p></div>
+   <button id="preview" aria-label="放大参考图"><img id="poster" alt=""><span id="badge"></span><i data-icon="expand"></i></button>
+  </div>
+  <div class="transport"><div id="timer" class="mono"></div><div class="controls"><button id="previous" data-icon="prev" title="上一镜 (←)" aria-label="上一镜"></button><button id="play" data-icon="play" title="播放分镜参考 (空格)" aria-label="播放分镜参考"></button><button id="next" data-icon="next" title="下一镜 (→)" aria-label="下一镜"></button></div><div class="opt"><button id="speed" title="参考图播放速度">1×</button><button id="full" data-icon="full" title="专注模式 (F)" aria-label="专注模式"></button></div></div>
+  <div id="track"><output id="timecode"></output><div id="ruler"></div><label class="wave"><canvas id="waveform" width="900" height="65"></canvas><span id="wave-empty"></span><input aria-label="试片时间" type="range" id="seek" min="0" max="1" step=".01" value="0"></label><div id="markers"></div></div><div hidden id="timeline-empty" style="display:none"></div>
+  <div id="source-panel"><div class="bar"><h2 id="input-heading"></h2><button id="browse">全部素材 <i data-icon="right"></i></button></div><div id="inputs"></div></div>
+  <div id="frame-shortcuts" hidden></div><div hidden id="shot-meta"></div>
+ </section>
+ <aside id="inspector">
+  <nav aria-label="镜头详情" id="tabs"><button data-detail="assets">镜头详情</button><button data-detail="prompt">提示词</button><button data-detail="review">验收记录</button></nav>
+  <div id="detail"></div>
+ </aside>
+ <section id="timeline">
+  <div class="bar"><h2><i data-icon="timeline"></i>时间线</h2>
+   <div id="mode" role="group" aria-label="时间线视图"><button id="merged">合并段</button><button id="individual">逐镜</button></div>
+   <span id="length"></span><span class="line-spacer"></span><button id="minus" data-icon="minus" aria-label="缩小时间线"></button><button id="fit">适应窗口</button><button id="plus" data-icon="plus" aria-label="放大时间线"></button></div>
+  <div id="scroll-track"><div id="rail"><div id="ticks"></div><div id="film"></div><div id="needle"></div><input id="scrub" type="range" step="0.01" min="0" value="0" aria-label="分镜时间定位"></div></div>
+ </section>
+</div>
+<article id="document" class="reader" hidden></article>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title"><div class="bar"><h2 id="dialog-title"></h2><button id="close" data-icon="close" aria-label="关闭"></button></div><div id="dialog-body"></div></dialog>
+<div id="feedback" role="status" hidden></div>
+<script type="application/json" id="data"><!-- DATA --></script>
+<script><!-- SCRIPT --></script>
+</body></html>

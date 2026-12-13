@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(new URL('../skills/novel-to-storyboard/scripts/write_director_treatment.mjs', import.meta.url));
+const script = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/write_director_treatment.mjs', import.meta.url));
 const data = {
   title: 'EP01 會眨眼的簡歷',
   core: '小滿以為紅門是出口，卻走進另一場交易。',
@@ -79,7 +79,7 @@ test('分集目錄的闡述稿匯出到該集 out/', t => {
 
 test('獨立工作台預覽保留平面與分集目錄的正式闡述，亦可覆寫', t => {
   const cwd = sandbox(t);
-  const examples = new URL('../skills/novel-to-storyboard/examples/', import.meta.url);
+  const examples = new URL('../examples/novel-to-storyboard/', import.meta.url);
   const builder = path.join(path.dirname(script), 'build_storyboard.mjs');
   for (const grouped of [false, true]) {
     const root = path.join(cwd, grouped ? 'grouped' : 'flat');

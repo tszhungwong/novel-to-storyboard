@@ -10,10 +10,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPTS = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts');
-const PROJECT = path.join(ROOT, 'skills', 'story-to-script', 'examples', 'midnight-pawnshop-script');
-const LEGACY_SCRIPT = path.join(ROOT, 'skills', 'story-to-script', 'examples', 'EP01-script.md');
-const PERF = path.join(ROOT, 'skills', 'script-to-performance', 'examples', 'EP01-scene-2-performance.md');
+const SCRIPTS = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts');
+const PROJECT = path.join(ROOT, 'examples', 'story-to-script', 'midnight-pawnshop-script');
+const LEGACY_SCRIPT = path.join(ROOT, 'examples', 'story-to-script', 'EP01-script.md');
+const PERF = path.join(ROOT, 'examples', 'script-to-performance', 'EP01-scene-2-performance.md');
 
 function tmp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'script-tools-'));

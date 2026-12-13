@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getFfmpeg } from '../skills/novel-to-storyboard/scripts/check_media.mjs';
+import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
 import { examples, readJson } from './fixtures/seed.mjs';
 
 function verifyRepair(dir) {

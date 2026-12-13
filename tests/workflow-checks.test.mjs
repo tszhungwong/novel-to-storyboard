@@ -10,9 +10,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
-const EXAMPLES = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
-const OUTLINE = path.join(ROOT, 'skills', 'story-to-script', 'examples');
+const SCRIPT = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+const EXAMPLES = path.join(ROOT, 'examples', 'novel-to-storyboard');
+const OUTLINE = path.join(ROOT, 'examples', 'story-to-script');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 /** 跑一次腳本：有 series 就用 story-to-script 的範例跑分集表，否則用主範例跑分鏡。 */

@@ -6,8 +6,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(new URL('../skills/novel-to-storyboard/scripts/prepare_libtv_merge.mjs', import.meta.url));
-const example = fileURLToPath(new URL('../skills/novel-to-storyboard/examples/en-action/', import.meta.url));
+const script = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/prepare_libtv_merge.mjs', import.meta.url));
+const example = fileURLToPath(new URL('../examples/novel-to-storyboard/en-action/', import.meta.url));
 const inputs = ['wide', 'shoe', 'stop'].map(taskId => ({ taskId, role: 'reference' }));
 function fixture() {
   const group = { id: 'G01', video: 'G01:merged-video', duration: 3.9 };

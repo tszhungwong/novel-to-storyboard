@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,11 +8,11 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { evaluateTake, takeReviewError } from '../skills/novel-to-storyboard/scripts/take_review.mjs';
-import { getFfmpeg } from '../skills/novel-to-storyboard/scripts/check_media.mjs';
+import { evaluateTake, takeReviewError } from '../plugin/skills/novel-to-storyboard/scripts/take_review.mjs';
+import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skill=path.join(root,'skills','novel-to-storyboard');
+const skill=path.join(root, 'plugin', 'skills','novel-to-storyboard');
 const spec={
   events:[{id:'word',at:0.2,audio:'字尾落下'},{id:'lift',at:0.5,frame:'右手離腰'},{id:'rest',at:0.85,frame:'手回腰側'}],
   before:[['word','lift',0.05],['lift','rest']]
@@ -46,7 +47,7 @@ test('姿勢和音軌事件有序且必須對應清單中的時刻',()=>{
 });
 
 test('建置匯出逐鏡預演資料，無效事件攔截建置',t=>{
-  const dir=scratch(t),examples=path.join(skill,'examples');
+  const dir=scratch(t),examples=exampleRoot;
   fs.copyFileSync(path.join(examples,'bible.json'),path.join(dir,'bible.json'));
   const episode=read(examples,'EP01.json');
   const shot=episode.shots[1];

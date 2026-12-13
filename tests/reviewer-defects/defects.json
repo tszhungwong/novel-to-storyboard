@@ -1,6 +1,6 @@
 {
-  "_說明": "審查代理的埋錯測試。拿 examples/live-action 當底，照下面每一條改掉某些欄位，做出一份埋了已知錯誤的分鏡，再請三個審查代理去審，算它們抓到幾條。每一條都是腳本抓不到的（tests/reviewer-defects.test.mjs 會確認），所以只能靠審查代理。from 是範例現在的值（範例改了，測試會失敗，要跟著更新這裡）；from 為 null 表示原本沒有這個欄位。expect 是判定「抓到」的標準：回報要指到對的鏡號或資產，並說出這個問題。",
-  "base": "skills/novel-to-storyboard/examples/live-action",
+  "_說明": "審查代理的埋錯測試。拿 examples/novel-to-storyboard/live-action 當底，照下面每一條改掉某些欄位，做出一份埋了已知錯誤的分鏡，再請三個審查代理去審，算它們抓到幾條。每一條都是腳本抓不到的（tests/reviewer-defects.test.mjs 會確認），所以只能靠審查代理。from 是範例現在的值（範例改了，測試會失敗，要跟著更新這裡）；from 為 null 表示原本沒有這個欄位。expect 是判定「抓到」的標準：回報要指到對的鏡號或資產，並說出這個問題。",
+  "base": "examples/novel-to-storyboard/live-action",
   "defects": [
     {
       "id": "C1",

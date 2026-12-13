@@ -1,3 +1,4 @@
+import { examples as exampleRoot } from './fixtures/seed.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,14 +7,14 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../skills/novel-to-storyboard/', import.meta.url));
+const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 function build(t, edit) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'video-state-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const bible = read(path.join(skill, 'examples/bible.json'));
-  const episode = read(path.join(skill, 'examples/EP01.json'));
+  const bible = read(path.join(exampleRoot, 'bible.json'));
+  const episode = read(path.join(exampleRoot, 'EP01.json'));
   const shot = n => episode.shots[n-1];
   Object.assign(shot(5).line, {type:'對白',who:'C01'});
   edit(bible, shot);

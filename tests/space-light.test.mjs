@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPT = path.join(ROOT, 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
-const EXAMPLES = path.join(ROOT, 'skills', 'novel-to-storyboard', 'examples');
+const SCRIPT = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+const EXAMPLES = path.join(ROOT, 'examples', 'novel-to-storyboard');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 /** 複製範例（'' 是主範例）到暫存資料夾，改完再跑。 */
