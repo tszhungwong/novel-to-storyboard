@@ -44,6 +44,8 @@ node run_production.mjs EP01-production.json review-clip EP01-022:video <clipRev
 | `image` | 全新圖用圖像生成。有 `reference` 輸入時，使用能接收這些圖片的生成或編輯工具，按清單順序掛圖。 |
 | `image_edit` | 以 `source` 為底圖，按 `editMode` 執行局部編輯、裁切或擴圖。首幀派生使用較早鏡頭的已確認首幀，尾幀編輯使用本鏡首幀。按每項輸入的 `use`、`ignore` 限定參考用途。結尾才出現的狀態圖在尾幀階段加入。 |
 | `crop_grid_cell` | 九宮格確認後，以 `crop-grid-cell <任務ID> <signature>` 在本機裁出指定格。用實際九宮格圖檔作為 `grid` 輸入，後續鏡頭掛上裁出的單格。 |
+| `scene-overlay` | 白模機位登記後，用 `scene-overlay --goal scene-assets` 檢查白模疊圖，記錄實測地標。依 [場景取景](scene-grid.md) 在 accept 備註後附觀測 JSON。 |
+| `compose_scene_grid` | 已提供俯視參考的場景，先逐張產出與審查 `場景機位 N`。獨立機位通過後即可提供給鏡頭；九格全部通過後用 `--goal scene-assets` 與 `compose-scene-grid <任務ID> <signature>` 在本機拼版。 |
 | `video_i2v`、`video_t2v` | 用已選影片工具。按 `inputs` 的角色與順序掛 `first_frame`、`last_frame` 或 `reference`，按各項的 `use` 核對用途。`reference` 依出現順序就是提示詞的圖號，專用首尾幀不編號。若有 `sourceFile`，先綁定該定稿。核對所選模型接受整組輸入後再建連線。 |
 | `extract_last_frame` | 執行 `extract 任務ID`，逐幀解碼上一段完成影片並保存最後顯示的一幀。需要支援該來源編碼及 PNG 輸出的 FFmpeg，可用 `FFMPEG_PATH` 指定程式。 |
 | `solid_frame` | 固定純色、純黑或只需加字的色底走本機。執行 `render-solid 任務ID signature`，由 FFmpeg 生成符合畫幅的 PNG 並登記，或用 `bind` 登記剪輯器輸出的色底。字幕、音橋和停留秒數由剪輯處理。 |

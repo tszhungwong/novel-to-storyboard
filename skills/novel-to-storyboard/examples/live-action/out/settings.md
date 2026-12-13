@@ -217,6 +217,7 @@ Tall wooden double doors open from the hotel corridor into a high-ceilinged banq
 
 ```text
 以已定稿的圖1（S01 場景定稿圖）作為同一實景的唯一母圖。製作三列三欄、九格等大、邊緣相接的無人空景圖。依下列順序從左到右、從上到下取景。門窗、固定陳設、材質及主光在場地中的位置一致，反打時依新視角呈現遮擋與透視。每格都是可獨立裁取的滿版清晰畫面，畫內無文字、格號、框線或留白。
+全場固定的空間與光線。兩扇高大的木門連接酒店走廊與挑高宴會廳。從走廊進門，右手牆邊是鋪白布的簽到台；再往廳內，白布圓桌分列在中央走道兩旁，桌上擺著高腳杯與白餐巾，走道上方懸著水晶吊燈。門外的深紅地毯沿走廊延伸，壁燈沿走廊牆面排開。深色木門有拼花與黃銅把手，廳內牆面裱淺金色絲質壁布；門檻外側的深紅地毯才看得到被踩倒的絨毛。水晶吊燈的暖黃光從上方柔和地灑下，門外的走廊較暗。晚上，室內。
 1. 簽到台側靠門檻的位置，平視廳內中央走道；白布圓桌分列走道兩旁，暖色吊燈在上。
 2. 簽到台側靠廳內的位置，平視敞開的雙木門，門外較暗，深紅地毯通向走廊。
 3. 從門外走廊沿深紅地毯正望廳內，門框收住中央走道，簽到台在進門右側。
@@ -230,6 +231,7 @@ Tall wooden double doors open from the hotel corridor into a high-ceilinged banq
 
 ```text
 Use the approved image 1 (S01 scene master) as the reference for one physical set. Make a 3-by-3 contact sheet of nine equal edge-to-edge, unoccupied camera views, in row-major order. Keep the doors, windows, fixed furnishings, materials and light sources in their physical locations. Show the appropriate occlusion and perspective in reverse views. Each panel is a sharp, full-bleed camera plate without captions, numerals, borders or gutters.
+Set layout and lighting for every view. Tall wooden double doors open from the hotel corridor into a high-ceilinged banquet hall. Entering from the corridor, the white-draped sign-in table stands against the wall on the right. Farther inside, round tables with white cloths, stemware and white napkins flank the centre aisle beneath crystal chandeliers. Beyond the threshold, a deep red carpet runs along the corridor beneath a row of wall sconces. Dark inlaid wood and brass handles on the doors, pale gold silk on the hall walls, flattened pile on the deep red carpet just outside the threshold. Warm yellow light falling softly from the crystal chandeliers above, the corridor outside the doors dimmer. Night, interior.
 1. At the threshold on the sign-in-table side, face into the hall at eye level. White-clothed tables flank the centre aisle beneath warm chandeliers.
 2. From inside the hall on the sign-in-table side, face the open double doors at eye level. A deep red carpet recedes into the darker corridor.
 3. From the corridor, look straight along the deep red carpet through the doors. The frame centres the aisle, with the sign-in table on the right on entering.

@@ -17,7 +17,9 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ## 跨鏡需要對位時
 
-同場有多個可見背景的機位時，先用無人場景定稿圖做九宮格。各鏡的 `setup` 指向實際取景的單格，機位裁圖是製作該鏡首幀和參考生影片的必掛素材。同一機位沿用同一裁圖。合併段依子鏡引用所需的幾格。走位與視線用門窗、桌沿等固定地標描述。[場景定稿與九宮格](references/scene-grid.md)
+**製作或重做同一場景的正式九宮格、多機位背景時，由助手自動建立或沿用三維白模。** 使用者無須另下建模指令、提供模型或執行腳本。先讀場景定稿實圖、俯視圖和分鏡走位。缺俯視圖就依定稿與走位補畫，缺模型就建立共用的 `model.json`，記下推估值。依[白模流程](references/scene-grid.md)填好 `grid_layout.file`、`grid_layout.blockout` 和九條 `grid_views`，主動執行投影與核對。不得因舊案缺欄位而直接生成整張拼圖。
+
+製作實圖時，白模作底圖，定稿供美術，俯視圖供方位。先試全景與戲用局部，逐格疊圖量測並核對遮擋。地標偏離、遮擋反向或裝飾不連戲時退回重做。各鏡的 `setup` 直接引用已驗收的獨立圖，九格通過後才拼版。僅在使用者指定快速勘景或其他製法時依其指定處理。只問用法或只要文字時，遵守原交付範圍。同一機位沿用同一張圖，合併段依子鏡引用實際需要的機位。走位與視線用門窗、桌沿等固定地標描述。[場景定稿與九宮格](references/scene-grid.md)
 
 遞物、倒吊翻正、落地、人物或道具需對尺時，把可見的手、承重點及比例記入[跨鏡身體與持物狀態](references/physical-continuity.md)。生成提示詞寫出肢體來源、接觸點和入畫方向。軸線改變可改畫面左右，持物仍跟隨角色自身那隻手。
 
@@ -185,7 +187,7 @@ node <這個 skill 的資料夾>/scripts/build_storyboard.mjs storyboard/shared/
 
 單一場超過約 30 鏡時，也拆成前後兩段寫。批次草稿加 `--partial` 存到 `out/drafts/<集數>/`，可同時用 `--check-only` 只檢查。最終驗收與匯出製作清單時使用完整建置，每場要有鏡頭或在 `plan` 寫下 `omit_reason`。分批仍使用同一集的分鏡來源檔。
 
-共用建置把 `settings.md`、`assets.csv` 放在 `storyboard/shared/out/`。單集的分鏡表、逐鏡表、動態分鏡、字幕、九宮格機位裁圖清單及製作清單放在該集的 `out/`。使用 `tool_profile` 的集數另產 `EPxx-settings.md` 與 `EPxx-tool-assets.csv`。舊平面專案沿用原本的 `storyboard/out/`。CSV 的手填紀錄會在重跑時保留，見 `references/generation-qa.md` 的「重跑時紀錄怎麼保留」。提示詞請改來源分鏡或設定後再重跑。
+共用建置把 `settings.md`、`assets.csv` 放在 `storyboard/shared/out/`。單集的分鏡表、逐鏡表、動態分鏡、字幕、機位清單及製作清單放在該集的 `out/`。使用 `tool_profile` 的集數另產 `EPxx-settings.md` 與 `EPxx-tool-assets.csv`。舊平面專案沿用原本的 `storyboard/out/`。CSV 的手填紀錄會在重跑時保留，見 `references/generation-qa.md` 的「重跑時紀錄怎麼保留」。提示詞請改來源分鏡或設定後再重跑。
 
 第二個參數也可以是 `series.json`（產出 `series.md`）或劇本 Markdown（逐集列出台詞估時與未計入的段落，結果印在畫面上）。分幕劇本可用 `--episode EP01` 只看一集。格式與估時口徑見 [分集劇本](references/fields-bible.md#分集劇本epxx-scriptmd)。
 

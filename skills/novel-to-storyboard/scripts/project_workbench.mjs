@@ -190,14 +190,16 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
   if (options.sharedDirectory) {
     const sharedFile = path.join(options.sharedDirectory, 'workbench.json');
     const bindings = fs.existsSync(sharedFile) ? readJson(sharedFile).assets ?? {} : {};
-    for (const [id, value] of Object.entries(bindings)) {
+    for (const [name, value] of Object.entries(bindings)) {
+      const id = options.assetAliases?.[name] || name;
       if (!id.startsWith('asset:')) throw new Error('共用工作台只接受共用圖片素材 ' + id);
       if (!tasks.some((task) => task.id === id && task.stage === 'asset' && isImageAsset(task))) continue;
       const file = resolveFile(value, 'image', id, options.sharedDirectory);
       assetFiles.set(id, file ? localUrl(linkDir, file) : null);
     }
   }
-  for (const [id, value] of Object.entries(assets)) {
+  for (const [name, value] of Object.entries(assets)) {
+    const id = options.assetAliases?.[name] || name;
     if (!imageIds.has(id)) {
       const oldFrame = /^(.*):(?:first|tail|last|keyframe:[\p{L}\p{N}][\p{L}\p{N}_-]*)$/u.exec(id);
       if ((oldFrame && ids.has(oldFrame[1])) || /^external:.+ (?:場景|走位)平面圖$/u.test(id)) {
@@ -329,7 +331,7 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
       name: value(assetNames.get(task.label.split(' ')[0])),
       design: value(task.stage === 'first_frame' ? raw?.frame : task.stage === 'last_frame' ? raw?.end : frameUses.get(task.id)),
       ...(task.color ? { color: task.color } : {}),
-      ...(task.kind === 'crop_grid_cell' ? { cell: task.cell } : {}),
+      ...(task.kind === 'crop_grid_cell' ? { cell: task.cell } : task.sceneView ? { cell: task.sceneView.cell } : {}),
     };
   });
   const lastFrames = new Map(library.filter((asset) => asset.kind === 'extract_last_frame').map((asset) => [asset.shot, asset.id]));

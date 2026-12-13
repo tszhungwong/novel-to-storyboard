@@ -1,5 +1,6 @@
 ﻿"編號","類型","建議畫幅","語言","提示詞","底圖","格號","提示詞版本","生成日期","平台","模型","seed","生成用提示詞版本","定稿檔名","備註"
 "S01","EP01 場景九宮格","16:9","English","Use the approved image 1 (S01 scene master) as the reference for one physical set. Make a 3-by-3 contact sheet of nine equal edge-to-edge, unoccupied camera views, in row-major order. Keep the doors, windows, fixed furnishings, materials and light sources in their physical locations. Show the appropriate occlusion and perspective in reverse views. Each panel is a sharp, full-bleed camera plate without captions, numerals, borders or gutters.
+Set layout and lighting for every view. A narrow night-market lane between two rows of wheeled food carts with canvas awnings, strings of bare bulbs hanging overhead along the lane, wet asphalt underfoot, a brick wall closing the far end of the lane. Canvas awnings stained and patched, bulb wires taped to the poles, puddles collecting in the dips of the asphalt, the brick wall streaked with damp. Warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts. Night, steady rain.
 1. two rows of food carts with canvas awnings receding down the lane toward a brick wall, red and blue neon signs on the cart fronts, strings of bare bulbs overhead, wet asphalt, awning fringes dripping, plastic stools stacked beside the carts, puddles catching the bulb light, warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts, night, steady rain
 2. the side of a food cart with a canvas awning, warm bulbs behind, the cart's steel counter dented and dulled with grease, a coil of extension cord hanging on a hook, warm bulbs glowing behind the awning, a red neon glow reflected on the wet ground, night, steady rain, eye-level shot
 3. the dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections, a rusted axle and spokes, crushed paper cups on the asphalt, a strip of red neon reflected on the asphalt in the foreground, the underside of the cart in deep shadow, night, steady rain, ground-level camera
@@ -8,7 +9,7 @@
 6. side view from the right
 7. elevated wide view
 8. low camera looking into the depth of the set
-9. close view of the principal fixed feature and its surroundings","S01 場景定稿圖","","cd4788","","","","","","",""
+9. close view of the principal fixed feature and its surroundings","S01 場景定稿圖","","478b18","","","","","","",""
 "S01-A","機位背景圖","16:9","","","S01 EP01 場景九宮格","1","7d6aa6","","","","","","",""
 "S01-B","機位背景圖","16:9","","","S01 EP01 場景九宮格","2","3e021f","","","","","","",""
 "S01-C","機位背景圖","16:9","","","S01 EP01 場景九宮格","3","63c563","","","","","","",""

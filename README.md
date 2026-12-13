@@ -165,4 +165,4 @@ node tests/coverage-gate.mjs
 
 ## 空間與關鍵幀連戲
 
-先定稿一張無人場景圖，以它生成九宮格。機位引用格號，本機裁圖可在不同鏡頭沿用。[場景定稿與九宮格](skills/novel-to-storyboard/references/scene-grid.md)。逐鏡保留[左右、承重、持物與比例](skills/novel-to-storyboard/references/physical-continuity.md)，需要修手勢或背景時按[選圖與局部返修](skills/novel-to-storyboard/references/continuity-references.md)處理。
+要求正式九宮格或多機位背景時，助手會自動讀取場景定稿和分鏡，補齊俯視圖，建立或沿用一套共用三維白模，再呼叫插件腳本渲染九個機位。無須另下建模指令。助手逐格疊圖核對地標、透視和遮擋，通過後再拼版。若只需快速勘景，可明確指定。機位引用格號，讓同一視角在不同鏡頭沿用。[場景定稿與九宮格](skills/novel-to-storyboard/references/scene-grid.md)。逐鏡保留[左右、承重、持物與比例](skills/novel-to-storyboard/references/physical-continuity.md)，需要修手勢或背景時按[選圖與局部返修](skills/novel-to-storyboard/references/continuity-references.md)處理。

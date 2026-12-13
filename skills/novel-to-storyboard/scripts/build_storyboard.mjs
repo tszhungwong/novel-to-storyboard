@@ -32,7 +32,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { gridPrompt } from './scene_grid.mjs';
+import { verifyBlockout } from './scene_blockout.mjs';
+import { gridPrompt, sceneViewPrompt } from './scene_grid.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
 import { selectReferences } from './reference_selection.mjs';
@@ -3268,6 +3269,10 @@ function plateBg(text, l) {
 const plateAssets = [];
 const plateCrops = [];
 const gridKind = '場景九宮格';
+const independentGrids = new Map();
+const setupViews = new Map();
+const sceneImageInputs = new Map();
+const sceneAnchorText = (s, l) => joinS(['space', 'detail', 'light', 'time'].map(k => pick(s[k], l)), l);
 function legacyCameraView(u, l) {
   const sc = scenes.get(u.scene) || {};
   const used = (ep && Array.isArray(ep.shots) ? ep.shots : []).filter((s) => s.setup === u.id);
@@ -3289,10 +3294,70 @@ function addGrid(rows, scene, kind, viewAt) {
     const cellViews = Array.from({ length: 9 }, (_, i) => viewAt(i, l));
     rows.push({ id: scene.id, kind, lang: l, ar: AR.plate, editSource: master,
       focus: '逐格核對門窗、固定陳設、主光與遮擋；九格等大且邊緣可直接裁取',
-      ...assetPrompt(() => gridPrompt(l, citeRef(srcTok(l), l === 'zh' ? master : scene.id + ' scene master', l), cellViews)),
+      ...assetPrompt(() => gridPrompt(l, citeRef(srcTok(l), l === 'zh' ? master : scene.id + ' scene master', l), cellViews, sceneAnchorText(scene, l))),
     });
   }
   return scene.id + ' ' + kind;
+}
+
+function sceneImage(label, file, key) {
+  const absolute = typeof file === 'string' && file.trim() && path.resolve(path.dirname(files[0]), file.trim());
+  if (!absolute || !/\.(png|jpe?g|webp)$/i.test(absolute) || !fs.statSync(absolute, { throwIfNoEntry: false })?.isFile()) {
+    err(key, '請指定從 bible.json 解析得到的 PNG、JPEG 或 WebP 圖檔');
+    return false;
+  }
+  const root = path.resolve(path.dirname(files[0]), episodeLayout ? '../..' : '.');
+  sceneImageInputs.set(label, path.relative(root, absolute).replace(/\\/g, '/'));
+  return true;
+}
+
+function addIndependentGrid(scene, layout, views) {
+  const key = scene.id + '.grid_layout';
+  if (!views) {
+    err(key, '逐機位生成須提供九格 grid_views');
+    return;
+  }
+  const master = scene.id + ' 場景定稿圖';
+  const layoutLabel = scene.id + ' 場景俯視參考圖';
+  if (!sceneImage(layoutLabel, layout?.file, key + '.file')) return;
+  let projections;
+  if (layout.blockout !== undefined) {
+    if (layout.guides != null) return err(key,'白模模式由同一模型產生九格，不可混用手填 guides');
+    try {
+      const root = path.dirname(files[0]);
+      projections = verifyBlockout(path.resolve(root, layout.blockout), path.resolve(root, layout.file), AR.plate);
+    } catch (e) { err(key + '.blockout', e.message); return; }
+  }
+  const guides = projections ? Object.fromEntries(projections.map((v,i) => [i+1,v.guide])) : layout.guides || {};
+  if (typeof guides !== 'object' || Array.isArray(guides) || Object.keys(guides).some(n => !/^[1-9]$/.test(n))) {
+    err(key + '.guides', '取景參考須用 1 至 9 的格號對應圖檔');
+    return;
+  }
+  const labels = [];
+  for (let n = 1; n <= 9; n++) {
+    const blockout = projections?.[n-1].check;
+    const guideLabel = scene.id + ' 第 ' + n + ' 格取景參考圖';
+    const guide = guides[n] != null && sceneImage(guideLabel, guides[n], key + '.guides.' + n);
+    const kind = '場景機位 ' + n;
+    const label = scene.id + ' ' + kind;
+    labels.push(label);
+    for (const l of langs) {
+      const image = (i, name) => citeRef(REF_NUM ? refToken(i, l) : undefined, name, l);
+      assets.push({
+        id: scene.id, kind, lang: l, ar: AR.plate, editSource: blockout ? guideLabel : master,
+        sceneReferences: blockout ? [master,layoutLabel] : [layoutLabel, ...(guide ? [guideLabel] : [])],
+        sceneView: { scene: scene.id, cell: n, ...(blockout ? { blockout } : {}) },
+        focus: blockout ? '疊合白模，量測可見地標中心百分比，核對消失線、遮擋、光向和材質' : '依定稿與俯視圖核對可見地標、實際遮擋、取景與主光，通過後採用',
+        ...assetPrompt(() => sceneViewPrompt(l, {
+          blockout, master: image(blockout ? 2 : 1, l === 'zh' ? master : scene.id + ' approved scene image'),
+          layout: image(blockout ? 3 : 2, l === 'zh' ? layoutLabel : scene.id + ' overhead layout'),
+          guide: guide && image(blockout ? 1 : 3, l === 'zh' ? guideLabel : 'composition guide for this camera'),
+          anchors: sceneAnchorText(scene, l), camera: pick(views[n - 1], l),
+        })),
+      });
+    }
+  }
+  independentGrids.set(scene.id, labels);
 }
 
 for (const scene of scenes.values()) {
@@ -3306,7 +3371,18 @@ for (const scene of scenes.values()) {
   // Older shot lists have camera descriptions but no shared cell assignments.
   // Keep those angles in an episode-specific sheet to prevent cross-episode substitution.
   const legacy = cameras.length && !sharedViews && !P.director_plan && cameras.every(u => u.grid_cell === undefined);
-  if (legacy) {
+  const layout = scene.grid_layout === undefined ? sameSpaceBase.get(scene.id)?.grid_layout : scene.grid_layout;
+  if (layout != null) {
+    addIndependentGrid(scene, layout, sharedViews);
+    const labels = independentGrids.get(scene.id);
+    for (const u of cameras) {
+      if (!Number.isInteger(u.grid_cell) || u.grid_cell < 1 || u.grid_cell > 9) {
+        err(u.id + '.grid_cell', '機位須指向場景的第 1 至 9 格');
+      } else if (labels) {
+        setupViews.set(u.id, { label: labels[u.grid_cell - 1], cell: u.grid_cell });
+      }
+    }
+  } else if (legacy) {
     for (let start = 0; start < cameras.length; start += 9) {
       const page = cameras.slice(start, start + 9);
       const kind = (epKey || '本集') + ' ' + gridKind + (start ? ' ' + (1 + start / 9) : '');
@@ -4877,7 +4953,7 @@ if (workbench && !issues.some((x) => x.level === '錯誤')) {
     workbenchInput = loadWorkbench(second, EP_ID, shots, outDir,
       (context, message) => warn(EP_ID + ' 工作台 ' + context, message), preparedMergedPlan.tasks,
       { linkDir: workbenchOutputDir || outDir, sharedDirectory: episodeLayout && path.dirname(episodeLayout.bible),
-        bibleFile: files[0], projectPlan: bible.project?.director_plan });
+        bibleFile: files[0], projectPlan: bible.project?.director_plan, assetAliases: preparedMergedPlan.assetAliases });
   }
   catch (e) { err(EP_ID + ' 工作台', e.message); }
 }
@@ -5158,6 +5234,9 @@ function productionPlan(episode, focusOf, postNote) {
     if (order.length) promptRefs[taskId] = { inputs: order, prompts: languageMap((l) => templated(() => gen(l))) };
   };
   const assetTemplates = new Map();
+  for (const [label, sourceFile] of sceneImageInputs) {
+    add({ id: 'asset:' + label, kind: 'external', stage: 'asset', label, sourceFile, inputs: [], prompts: {}, aspect: null });
+  }
   for (const a of [...assets, ...plateAssets]) {
     const label = `${a.id} ${a.assetKind || a.kind}`;
     const id = `asset:${label}`;
@@ -5165,8 +5244,12 @@ function productionPlan(episode, focusOf, postNote) {
     const kind = a.editSource ? 'image_edit' : 'image';
     if (!tasks.has(id)) add({
       id, kind, stage: plateAssets.includes(a) ? 'setup' : 'asset', label, aspect: a.ar,
-      inputs: source ? [input(a.editSource ? 'source' : 'reference', `asset:${source}`)] : [],
+      inputs: [
+        ...(source ? [input(a.editSource ? 'source' : 'reference', `asset:${source}`)] : []),
+        ...(a.sceneReferences || []).map(ref => input('reference', 'asset:' + ref)),
+      ],
       ...(a.editSource ? { editMode: 'edit' } : {}),
+      ...(a.sceneView ? { sceneView: a.sceneView } : {}),
       prompts: {}, negativePrompts: NO_NEGATIVE ? {} : languageMap((l) => pick(P.negative_global, l)),
     });
     const task = tasks.get(id);
@@ -5175,6 +5258,13 @@ function productionPlan(episode, focusOf, postNote) {
     if (a.template && task.inputs.length) assetTemplates.set(id, { ...assetTemplates.get(id), [a.lang]: a.template });
   }
   for (const [id, prompts] of assetTemplates) promptRefs[id] = { inputs: tasks.get(id).inputs.map((x) => x.taskId), prompts };
+  for (const [scene, labels] of independentGrids) {
+    const label = scene + ' ' + gridKind;
+    add({ id: 'asset:' + label, kind: 'compose_scene_grid', stage: 'asset', label, scene, aspect: AR.plate,
+      inputs: labels.map(view => input('cell', 'asset:' + view)), prompts: {} });
+  }
+  const assetAliases = Object.fromEntries([...setupViews].map(([setup, view]) =>
+    ['asset:' + setup + ' 機位背景圖', 'asset:' + view.label]));
   for (const crop of plateCrops) {
     const label = crop.id + ' 機位背景圖';
     add({ id: 'asset:' + label, kind: 'crop_grid_cell', stage: 'setup', label, cell: crop.cell,
@@ -5196,6 +5286,7 @@ function productionPlan(episode, focusOf, postNote) {
     if (/^(face|expr):/.test(ref.key)) label = `${ref.key.split(':')[1]} ${ref.key.startsWith('face:') ? '頭像' : '表情組圖'}`;
     const canonical = ref.key.startsWith('extra:') ? null : /^(P[\w-]+)(?::(.+))?$/.exec(ref.key);
     if (canonical) label = refOfToken(canonical[1], canonical[2])?.label || label;
+    if (assetAliases['asset:' + label]) return assetAliases['asset:' + label];
     if (tasks.has(`asset:${label}`)) return `asset:${label}`;
     const src = shotNamed(label, shot);
     if (src) {
@@ -5379,6 +5470,7 @@ function productionPlan(episode, focusOf, postNote) {
     }
   }
   return { schemaVersion: 1, clipAcceptance: 1, episode, models: productionModels(P).models, mode: MODE, languages: langs, aspect, shots: shotList, tasks: ordered,
+    ...(setupViews.size ? { assetAliases } : {}),
     ...(REF_NUM ? { imageReferenceSyntax: languageMap(l => refToken('{n}', l)) } : {}),
     ...(Object.keys(promptRefs).length ? { referenceTemplates: promptRefs } : {}),
     ...(mergeList.length ? { merges: mergeList } : {}) };
@@ -6044,6 +6136,9 @@ if (!workbenchLinkDir && !usesSharedSettings && scriptText == null && (profile =
     }
     L.push(code(a.prompt), '');
   }
+  for (const scene of independentGrids.keys()) {
+    L.push(`### ${scene}　${gridKind}（畫幅 ${AR.plate}）`, '', '依格號拼接通過實圖驗收的九張獨立機位。', '');
+  }
   if (Array.isArray(bible.log) && bible.log.length) {
     L.push('## 進度紀錄', '');
     for (const g of bible.log) L.push(`- ${g}`);
@@ -6287,10 +6382,11 @@ if (ep && !epBlocked) {
     const usedBy = (id) => shots.filter((s) => s.setup === id).map(shortId).join('、');
     const cropBySetup = new Map(plateCrops.map(crop => [crop.id, crop]));
     L.push('## 機位', '', table(
-      ['機位', '場景', '取景', '裁圖來源', '用到的鏡頭'],
+      ['機位', '場景', '取景', setupViews.size ? '背景素材' : '裁圖來源', '用到的鏡頭'],
       [...setups.values()].map(u => {
         const crop = cropBySetup.get(u.id);
-        return [u.id, u.scene || '', u.desc || show(u.bg), crop ? crop.source + ' 第 ' + crop.cell + ' 格' : '', usedBy(u.id) || '—'];
+        const view = setupViews.get(u.id);
+        return [u.id, u.scene || '', u.desc || show(u.bg), view?.label || (crop ? crop.source + ' 第 ' + crop.cell + ' 格' : ''), usedBy(u.id) || '—'];
       }),
     ), '');
     for (const a of plateAssets) {
@@ -6500,11 +6596,14 @@ if (ep && !epBlocked) {
     return r;
   });
   written.push(writeCsv(`${epId}-shots.csv`, [head, ...rows], SHOT_CSV));
-  if (plateAssets.length || plateCrops.length) {
+  if (plateAssets.length || plateCrops.length || setupViews.size) {
     written.push(writeCsv(`${epId}-assets.csv`, [
       ['編號', '類型', '建議畫幅', '語言', '提示詞', '底圖', '格號', '提示詞版本', ...ASSET_MANUAL],
       ...plateAssets.map(a => [a.id, a.kind, a.ar, T[a.lang].name, a.prompt, a.editSource, '', promptVersion(a.prompt), ...ASSET_MANUAL.map(() => '')]),
       ...plateCrops.map(c => [c.id, '機位背景圖', AR.plate, '', '', c.source, c.cell, promptVersion(c.source + '#' + c.cell), ...ASSET_MANUAL.map(() => '')]),
+      ...[...setupViews].flatMap(([setup, view]) => assets
+        .filter(a => a.sceneView && a.id + ' ' + a.kind === view.label)
+        .map(a => [setup, '機位背景圖', a.ar, T[a.lang].name, a.prompt, a.editSource, view.cell, promptVersion(a.prompt), ...ASSET_MANUAL.map(() => '')])),
     ], ASSET_CSV));
   }
 

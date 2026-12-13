@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // The host chooses the configured generation tool. This CLI owns the durable hand-off.
+import { checkObservations } from './scene_blockout.mjs';
+import { sceneOverlay } from './scene_overlay.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { previewImageInputs } from './reference_preview.mjs';
@@ -13,6 +15,7 @@ import { solidFrameSize } from './aspect_ratio.mjs';
 import { evaluateTake, takeReviewError } from './take_review.mjs';
 import { shotFrames, keyframeGates, keyframeView, keyframeBoard, frameDecision } from './keyframe_review.mjs';
 import { prepareImageRequest } from './image_request.mjs';
+import { sceneGridPng } from './scene_grid.mjs';
 import { concreteModel, productionModels } from './production_preflight.mjs';
 import { readVideoSubmission, writeTakeSubmission } from './take_submission.mjs';
 
@@ -20,7 +23,7 @@ const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const json = (value) => JSON.stringify(value, null, 2);
 const fail = (message) => { throw new Error(message); };
 const exists = fs.existsSync;
-const kinds = new Set(['image', 'image_edit', 'video_i2v', 'video_t2v', 'extract_last_frame', 'solid_frame', 'crop_grid_cell', 'still_post', 'external']);
+const kinds = new Set(['image', 'image_edit', 'video_i2v', 'video_t2v', 'extract_last_frame', 'solid_frame', 'crop_grid_cell', 'compose_scene_grid', 'still_post', 'external']);
 const isVideo = (kind) => ['video_i2v', 'video_t2v', 'still_post'].includes(kind);
 // 驗收時照什麼解碼：已有的參考素材檔標了 media（video、audio），其餘照任務種類
 const mediaKind = (t) => t.media || (isVideo(t.kind) ? 'video' : 'image');
@@ -49,6 +52,26 @@ function loadGraph(plan, goal, selected, records, single) {
     tasks.set(t.id, t);
   }
   for (const t of tasks.values()) {
+    if (t.sceneView && (t.kind !== 'image_edit' || !t.sceneView.scene ||
+        !Number.isInteger(t.sceneView.cell) || t.sceneView.cell < 1 || t.sceneView.cell > 9)) {
+      fail(t.id + ' 需要場景與 1 至 9 的機位格號');
+    }
+    if (t.kind === 'compose_scene_grid' && (!t.scene || t.inputs.length !== 9 || t.inputs.some((input, i) => {
+      const view = tasks.get(input.taskId)?.sceneView;
+      return input.role !== 'cell' || view?.scene !== t.scene || view?.cell !== i + 1;
+    }))) {
+      fail(t.id + ' 需要同一場景的九張機位依格號排列');
+    }
+    if (t.kind === 'compose_scene_grid') {
+      const models = new Set(t.inputs.map(i => tasks.get(i.taskId).sceneView.blockout?.modelDigest));
+      if (models.size !== 1) fail('拼版必須使用同一套白模');
+    }
+    const projection = t.sceneView?.blockout;
+    if (projection && (projection.cell !== t.sceneView.cell || t.inputs.length !== 3 ||
+        t.inputs[0].role !== 'source' || !projection.guideDigest || !projection.layoutDigest ||
+        !projection.modelDigest || !projection.points || !(projection.tolerance > 0 && projection.tolerance <= 10))) {
+      fail('白模機位須依序掛取景圖、場景定稿和俯視圖');
+    }
     if (t.kind !== 'crop_grid_cell') continue;
     const grid = tasks.get(t.inputs[0]?.taskId);
     if (!Number.isInteger(t.cell) || t.cell < 1 || t.cell > 9 || t.inputs.length !== 1 ||
@@ -124,10 +147,21 @@ function loadGraph(plan, goal, selected, records, single) {
     visited.add(id);
     order.push(task);
   }
-  if (!['frames', 'clips'].includes(goal)) fail('goal 請用 frames 或 clips');
+  if (!['frames', 'clips', 'scene-assets'].includes(goal)) fail('goal 請用 frames、clips 或 scene-assets');
   for (const id of selected) if (!plan.shots.some(s => s.id === id)) fail('找不到鏡號：' + id);
   if (!shots.length) fail('清單沒有可製作的鏡頭');
   const targets = new Set();
+  if (goal === 'scene-assets') {
+    const scenes = new Set(shots.map(shot => shot.scene));
+    for (const t of tasks.values()) {
+      if (t.kind === 'compose_scene_grid' && (!selected.length || scenes.has(t.scene))) {
+        visit(t.id);
+        targets.add(t.id);
+      }
+    }
+    if (!targets.size) fail('所選範圍沒有逐機位生成的場景');
+    return { order, targets, alternatives, groups, shots, keyframes, blockedMergeJobs, clipReviews, clipChecks };
+  }
   for (const s of shots) {
     const ids = goal === 'frames' ? shotFrames(s).map(frame => frame.taskId) : [s.video];
     for (const id of ids) { visit(id); targets.add(id); }
@@ -158,6 +192,30 @@ function clipReviewState(shot, record) {
 
 const clipStatus = (review) => review?.verdict === 'accept' ? 'done'
   : review?.verdict === 'reject' ? 'rejected_clip' : 'needs_clip_review';
+
+function sceneReviewState(task, record) {
+  if (!task.sceneView) return {};
+  const sceneReviewSignature = hash(JSON.stringify([record.signature, record.digest, record.attemptId || record.file]));
+  return { sceneReviewSignature, sceneReview: record.sceneReview?.signature === sceneReviewSignature ? record.sceneReview : null };
+}
+
+const sceneStatus = (review) => review?.verdict === 'accept' ? 'done'
+  : review?.verdict === 'reject' ? 'rejected_scene_view' : 'needs_scene_view_review';
+
+function sceneGridRender(inputs, aspect, output) {
+  const size = solidFrameSize(aspect);
+  if (!size) fail('九宮格需要可用的畫幅');
+  const scale = Math.min(1, 960 / Math.max(...size));
+  const [w, h] = size.map(n => Math.max(1, Math.round(n * scale)));
+  const filters = inputs.map((_, i) =>
+    '[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=increase,crop=' + w + ':' + h + ',setsar=1,format=rgb24[p' + i + ']');
+  const layout = inputs.map((_, i) => (i % 3) * w + '_' + Math.floor(i / 3) * h).join('|');
+  filters.push(inputs.map((_, i) => '[p' + i + ']').join('') + 'xstack=inputs=9:layout=' + layout + '[grid]');
+  const args = ['-nostdin', '-v', 'error', '-xerror', ...inputs.flatMap(input => ['-i', input.file]),
+    '-filter_complex_threads', '1', '-filter_complex', filters.join(';'), '-map', '[grid]',
+    '-frames:v', '1', '-threads', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', output];
+  return { args, width: 3 * w, height: 3 * h };
+}
 
 function validateTaskFile(file, task, requirements) {
   if (requirements) return checkDeliveryClip(file, requirements);
@@ -214,7 +272,10 @@ function getView(graph, records, goal, candidateLog) {
       const { file, digest } = approved ? byId.get(ref.taskId) : { file: null, digest: null };
       return { ...ref, file, digest, ...(reviews.length ? { approvals: reviews.map(g => [g.id, g.digest]) } : {}) };
     });
-    const ready = cleared && refs.every(i => i.dependency.status === 'done');
+    const projection = t.sceneView?.blockout;
+    const wrongProjection = projection && ((refs[0].dependency.digest && refs[0].dependency.digest !== projection.guideDigest) ||
+      (refs[2].dependency.digest && refs[2].dependency.digest !== projection.layoutDigest));
+    const ready = cleared && !wrongProjection && refs.every(i => i.dependency.status === 'done');
     // Include the full dependency identity even when a reference is being regenerated.
     const recipe = gates.length ? [t, gates.map(g => [g.id, g.signature, g.digest])] : t;
     const recipeSignature = hash(JSON.stringify(recipe));
@@ -233,7 +294,7 @@ function getView(graph, records, goal, candidateLog) {
     }
     if (record?.status === 'done' && exists(record.file) && !checked.has(record.file)) checked.set(record.file, fingerprint(record.file));
     let intact = record?.status === 'done' && checked.has(record.file) && checked.get(record.file) === record.digest;
-    let validationError;
+    let validationError = wrongProjection ? '取景圖或俯視圖與白模不符，請重新核對' : undefined;
     if (intact && (record.mediaValidation !== mediaValidation || (requirements && record.technical?.signature !== technicalSignature))) {
       try {
         const technical = validateTaskFile(record.file, t, requirements);
@@ -249,13 +310,13 @@ function getView(graph, records, goal, candidateLog) {
       }
     }
     if (intact && unknownReferences) validationError = '舊生成紀錄缺少可選參考圖採用明細，請核對成品後綁定或 retry 重做';
-    const bound = intact && record.origin === 'bound' && record.recipeSignature === recipeSignature;
+    const bound = intact && record.origin === 'bound' && !t.sceneView && record.recipeSignature === recipeSignature;
     const signature = bound ? recipeSignature : computed;
     let status = 'waiting', digest = null, file = null;
     let evaluation = {};
-    if (intact && cleared && !unknownReferences && record.signature === signature) {
-      evaluation = clipReviewState(graph.clipReviews.get(t.id), record);
-      status = evaluation.clipReviewSignature ? clipStatus(evaluation.clipReview) : 'done';
+    if (intact && cleared && (!t.sceneView || ready) && !unknownReferences && record.signature === signature) {
+      evaluation = t.sceneView ? sceneReviewState(t, record) : clipReviewState(graph.clipReviews.get(t.id), record);
+      status = t.sceneView ? sceneStatus(evaluation.sceneReview) : evaluation.clipReviewSignature ? clipStatus(evaluation.clipReview) : 'done';
       if (status === 'done') { file = record.file; digest = record.digest; }
     }
     if (validationError) {
@@ -282,6 +343,7 @@ function getView(graph, records, goal, candidateLog) {
       ...(record?.attemptId ? { attemptId: record.attemptId } : {}),
       ...(record?.job ? { job: record.job } : {}),
       ...evaluation,
+      ...(evaluation.sceneReviewSignature ? { registeredFile: record.file } : {}),
       ...(evaluation.clipReviewSignature ? { registeredFile: record.file, technical: record.technical,
         acceptance: graph.clipReviews.get(t.id).acceptance, takeReview: graph.clipReviews.get(t.id).takeReview } : {}),
       ...(validationError ? { registeredFile: record.file, reason: validationError } : record?.reason ? { reason: record.reason } : {}) };
@@ -378,16 +440,17 @@ function main() {
       const item = view.get(id);
       if (needed.has(id) || item.status === 'done') return;
       needed.add(id);
-      if (['waiting', 'ready', 'needs_review', 'rejected_clip'].includes(item.status)) {
+      if (['waiting', 'ready', 'needs_review', 'rejected_clip', 'rejected_scene_view'].includes(item.status)) {
         item.inputs.forEach(i => need(i.taskId));
         for (const gateId of item.gateIds || []) need(gateId);
       }
     }
     graph.targets.forEach(need);
-    if (['next', 'status', 'timeline'].includes(command)) {
+    if (['next', 'status', 'timeline', 'scene-overlay'].includes(command)) {
       if (args.length) fail('多餘參數：' + args.join(' '));
       if (upgraded) persist();
       const tasks = [...view.values()];
+      if (command === 'scene-overlay') return sceneOverlay(runDir,tasks);
       const complete = [...graph.targets].every(id => view.get(id).status === 'done');
       if (command === 'timeline') {
         if (goal !== 'clips' || !complete) fail('時間線需要選定鏡頭的已驗收影片');
@@ -398,8 +461,8 @@ function main() {
         const active = pending.find(t => ['submitted', 'started', 'failed', 'changed_during_job', 'needs_validation'].includes(t.status));
         let next = active || pending.find(t => t.status === 'needs_keyframe_repair' ||
           (t.status === 'needs_keyframe_review' && !t.keyframeReview.missingPrevious)) ||
-          pending.find(t => t.status === 'needs_review' || t.status === 'needs_clip_review') ||
-          pending.find(t => t.status === 'ready' || (t.status === 'rejected_clip' && t.inputs.every(input => input.file))) ||
+           pending.find(t => t.status === 'needs_review' || t.status === 'needs_clip_review' || t.status === 'needs_scene_view_review') ||
+           pending.find(t => t.status === 'ready' || (['rejected_clip', 'rejected_scene_view'].includes(t.status) && t.inputs.every(input => input.file))) ||
           pending.find(t => t.status === 'needs_keyframe_review') || pending.find(t => t.status === 'needs_file');
         if (next?.status === 'needs_review') {
           const source = view.get(next.reviewTaskId);
@@ -412,6 +475,10 @@ function main() {
       return { complete, tasks: tasks.map(({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, clipReviewSignature, clipReview, technical }) =>
         ({ id, status, file, registeredFile, attemptId, job, reason, adoptedReferences, mergeId, cut, reviewSignature, review, clipReviewSignature, clipReview, technical,
           ...(view.get(id).keyframeReview ? { signature: view.get(id).signature, keyframeReview: view.get(id).keyframeReview } : {}),
+           ...((view.get(id).task?.sceneView || view.get(id).kind === 'compose_scene_grid') ? {
+             signature: view.get(id).signature, sceneView: view.get(id).task.sceneView,
+             sceneReviewSignature: view.get(id).sceneReviewSignature, sceneReview: view.get(id).sceneReview,
+           } : {}),
           ...(adoption(id).length ? { adoption: adoption(id) } : {}), ...logOf(records.get(id)) })) };
     }
     const id = args.shift(), current = view.get(id);
@@ -423,6 +490,15 @@ function main() {
     function saveFile(file, origin) {
       const absolute = path.resolve(file);
       const digest = fingerprint(absolute);
+      if (current.task.sceneView?.blockout && current.inputs.some(i => view.get(i.taskId).digest === digest)) {
+        fail('不能把白模、定稿或俯視圖當成機位成品');
+      }
+      for (const t of plan.tasks) {
+        const blockout = t.sceneView?.blockout;
+        if (!blockout) continue;
+        if ((t.inputs[0].taskId === id && digest !== blockout.guideDigest) ||
+            (t.inputs[2].taskId === id && digest !== blockout.layoutDigest)) fail('綁定檔與白模取景或俯視圖不符');
+      }
       const requirements = graph.clipChecks.get(id);
       const technical = validateTaskFile(absolute, current.task, requirements);
       if (digest !== fingerprint(absolute)) fail('驗收期間檔案已改動，請等寫入完成');
@@ -434,7 +510,7 @@ function main() {
         (data.keyframeCandidates ||= []).push({ taskId: id, digest, file: absolute, origin, time: now(),
           ...(origin === 'generated' ? { attemptId: old.attemptId, provider: old.provider, model: old.model } : {}) });
       }
-      records.set(id, { signature: origin === 'bound' ? current.recipeSignature : signature,
+      records.set(id, { signature: origin === 'bound' && !current.task.sceneView ? current.recipeSignature : signature,
         recipeSignature: current.recipeSignature, status: 'done', file: absolute, digest, origin, mediaValidation, finishedAt: now(),
         ...(technical ? { technical: { signature: hash(JSON.stringify(requirements)), ...technical } } : {}),
         ...(origin === 'bound' && (graph.groups.has(id) || graph.clipReviews.has(id)) ? { takeId: crypto.randomUUID() } : {}),
@@ -481,13 +557,14 @@ function main() {
       }
       case 'preview-inputs':
       case 'start': {
-        expect('ready', 'rejected_clip');
-        if (current.status === 'rejected_clip' && current.inputs.some(input => !input.file)) fail('先補齊返修所需的素材');
+        expect('ready', 'rejected_clip', 'rejected_scene_view');
+        if (['rejected_clip', 'rejected_scene_view'].includes(current.status) && current.inputs.some(input => !input.file)) fail('先補齊返修所需的素材');
         if (!needed.has(id)) fail('目前選取的交付範圍不需要此任務');
         if (args.shift() !== signature) fail('清單或依賴已更新，請重新讀取 next');
         if (current.kind === 'extract_last_frame') fail('抽幀請用 extract');
         if (current.kind === 'solid_frame') fail('剪輯色底請用 render-solid 本機產生，或用 bind 登記剪輯器輸出的色底');
         if (current.kind === 'crop_grid_cell') fail('九宮格取景請用 crop-grid-cell 從原圖裁切');
+        if (current.kind === 'compose_scene_grid') fail('九宮格請用 compose-scene-grid 拼接已驗收的機位圖');
         const adoptedReferences = (current.optionalReferences || []).filter(ref => useReferences.has(ref.taskId));
         if (adoptedReferences.length !== useReferences.size) fail('選用的參考圖不在本任務的候選清單');
         for (const ref of adoptedReferences) if (!ref.file || !ref.digest) fail('選用的參考圖尚未驗收：' + ref.taskId);
@@ -541,21 +618,43 @@ function main() {
       case 'finish': {
         const file = args.shift() || fail('缺少驗收後的本機檔案');
         if (args.length) fail('多餘參數：' + args.join(' '));
-        if (['done', 'needs_clip_review', 'rejected_clip'].includes(current.status) &&
+        if (['done', 'needs_clip_review', 'rejected_clip', 'needs_scene_view_review', 'rejected_scene_view'].includes(current.status) &&
             old?.file === path.resolve(file) && old.origin === 'generated') break;
         expect('submitted', 'started');
         saveFile(file, 'generated');
         break;
       }
       case 'bind': {
-        expect('ready', 'needs_file', 'needs_validation', 'needs_review', 'needs_clip_review', 'rejected_clip', 'done', 'waiting');
+        expect('ready', 'needs_file', 'needs_validation', 'needs_review', 'needs_clip_review', 'rejected_clip',
+          'needs_scene_view_review', 'rejected_scene_view', 'done', 'waiting');
         if (current.kind === 'crop_grid_cell') fail('請先 bind 九宮格原圖，再用 crop-grid-cell 裁出指定格');
+        if (current.kind === 'compose_scene_grid') fail('請用 compose-scene-grid 從已驗收的機位圖拼接');
+        if (current.task.sceneView && (current.status === 'waiting' || current.inputs.some(input => !input.file))) fail('請先登記場景定稿與空間參考圖');
         const file = args.shift() || fail('缺少已定稿的本機檔案');
         if (graph.groups.has(id) && !graph.groups.get(id).covered) fail('登記合併段須選取完整段落');
         if (current.gateIds?.some(g => view.get(g).status !== 'done')) fail('下游檔案須在相依關鍵幀通過審核後綁定');
         if (['done', 'needs_clip_review', 'rejected_clip'].includes(current.status) && old?.origin === 'bound' &&
             (current.file || current.registeredFile) === old.file && old.file === path.resolve(file)) break;
         saveFile(file, 'bound');
+        break;
+      }
+      case 'review-scene-view': {
+        expect('needs_scene_view_review', 'rejected_scene_view', 'done');
+        if (!current.sceneReviewSignature || args.shift() !== current.sceneReviewSignature) {
+          fail('請重讀本次機位圖的 sceneReviewSignature');
+        }
+        const verdict = args.shift();
+        const note = args.shift()?.trim();
+        let observations;
+        if (verdict === 'accept' && current.task.sceneView.blockout) {
+          observations = JSON.parse(args.shift() || 'null');
+          checkObservations(current.task.sceneView.blockout, observations);
+        }
+        if (!['accept', 'reject'].includes(verdict) || !note || args.length) {
+          fail('請填 accept 或 reject，並記錄地標、透視或遮擋的核對結果');
+        }
+        if (fingerprint(old.file) !== old.digest) fail('驗收期間機位圖已改動');
+        records.set(id, { ...old, sceneReview: { signature: current.sceneReviewSignature, verdict, note, ...(observations ? { observations } : {}), reviewedAt: now() } });
         break;
       }
       case 'review-clip': {
@@ -664,12 +763,43 @@ function main() {
         }
         break;
       }
+      case 'compose-scene-grid': {
+        if (current.kind !== 'compose_scene_grid' || args.shift() !== signature || args.length) {
+          fail('請指定九宮格拼版任務與本次 signature');
+        }
+        if (current.status === 'done' && old.origin === 'composed') break;
+        expect('ready', 'needs_validation');
+        const cells = current.inputs.map(input => view.get(input.taskId));
+        if (cells.some(cell => !cell.file || !cell.digest)) fail('請先通過所有機位圖的實圖驗收');
+        const output = path.join(runDir, hash(id + signature) + '.png');
+        const temporary = path.join(runDir, crypto.randomUUID() + '.png');
+        const rgb = path.join(runDir, crypto.randomUUID() + '.rgb');
+        try {
+          const { args: renderArgs, width, height } = sceneGridRender(cells, current.task.aspect, rgb);
+          const result = spawnSync(getFfmpeg(), renderArgs, { encoding: 'utf8', windowsHide: true });
+          if (result.status !== 0) fail(result.error?.message || result.stderr || '無法拼接九宮格');
+          if (cells.some(cell => fingerprint(cell.file) !== cell.digest)) fail('拼接時機位圖已改動');
+          fs.writeFileSync(temporary, sceneGridPng(fs.readFileSync(rgb), width, height), { flag: 'wx' });
+          fs.renameSync(temporary, output);
+          saveFile(output, 'composed');
+        } finally {
+          if (exists(temporary)) fs.unlinkSync(temporary);
+          if (exists(rgb)) fs.unlinkSync(rgb);
+        }
+        break;
+      }
       default: fail('未知命令：' + command);
     }
     if (args.length) fail('多餘參數：' + args.join(' '));
     persist();
     const saved = records.get(id);
     const submission = saved?.submissionFile ? { submissionFile: saved.submissionFile } : {};
+    if (current.task.sceneView && ['bind', 'finish', 'review-scene-view'].includes(command)) {
+      const evaluation = sceneReviewState(current.task, saved);
+      const status = sceneStatus(evaluation.sceneReview);
+      return { id, status, ...evaluation, attemptId: saved.attemptId,
+        ...(status === 'done' ? { file: saved.file } : { registeredFile: saved.file }) };
+    }
     if (graph.clipReviews.has(id) && ['bind', 'finish', 'review-clip'].includes(command)) {
       const evaluation = clipReviewState(graph.clipReviews.get(id), saved);
       const status = clipStatus(evaluation.clipReview);
