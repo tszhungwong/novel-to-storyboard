@@ -1,0 +1,90 @@
+// Editorial checks stay out of model prompts. Exact commitments are opt-in.
+// Heuristics ask for a human review, never infer identity, intent or real geometry.
+const text = value => typeof value === 'string' && value.trim().length > 0;
+const normalized = value => value.normalize('NFKC').replace(/\s+/gu,'');
+const pick = (v, lang) => typeof v === 'string' ? v : v?.[lang] ?? '';
+const timed = shot => (shot.video_beats || []).filter(b => Number.isFinite(b.at));
+
+export function reviewPoints(points, shots, { languages, partial, err }) {
+  if (points === undefined) return;
+  if (!Array.isArray(points) || !points.length) {
+    err('review_points','請列出需要保留的動作或聲音，未指定時省略整欄');
+    return;
+  }
+  const byId = new Map(shots.map(s => [s.id,s]));
+  for (const [i,p] of points.entries()) {
+    const label = 'review_points[' + i + ']';
+    if (!p || !text(p.shot) || !text(p.why) || ![p.see,p.hear].some(text) ||
+        [p.see,p.hear].some(v => v !== undefined && !text(v)) ||
+        (p.lang !== undefined && !languages.includes(p.lang)) ||
+        (p.at !== undefined && (!text(p.see) || !Number.isFinite(p.at) || p.at < 0)) ||
+        Object.keys(p).some(k => !['shot','why','see','hear','at','lang'].includes(k))) {
+      err(label,'填 shot、why 和 see 或 hear 的原文。at 只搭配 see，lang 須為本次輸出語言');
+      continue;
+    }
+    const s = byId.get(p.shot);
+    if (!s) {
+      if (!partial) err(label,'找不到指定鏡頭 '+p.shot);
+      continue;
+    }
+    const lang = p.lang ?? languages[0];
+    const matches = (sources,needle) => sources.some(v => {
+      const str = pick(v,lang);
+      return text(str) && normalized(str).includes(normalized(needle));
+    });
+    const beats = s.video_beats || [];
+    const visuals = p.at !== undefined ? beats.filter(b => b.at === p.at).map(b => b.text) :
+      beats.length ? beats.map(b => b.text) : [s.motion];
+    if (p.see && !matches(visuals,p.see)) {
+      err(label, p.shot+' '+(p.at === undefined ? '' : '鏡內 '+p.at+' 秒 ')+'動作缺少「'+p.see+'」：'+p.why);
+    }
+    if (p.hear && !matches([s.sound,s.ambient_sound],p.hear)) {
+      err(label, p.shot+' 聲音欄缺少「'+p.hear+'」：'+p.why);
+    }
+  }
+}
+
+export function editorialHints(shots, groups, direction, { sceneId, lang, hint }) {
+  if (!direction) return;
+  const read = v => pick(v,lang);
+  const byId = new Map(shots.map(s => [s.id,s]));
+  let streak = [];
+  const flush = () => {
+    if (streak.length >= 3) {
+      hint(streak.map(x => x.id).join('、'), '連續 '+streak.length+' 回合的起鏡首個非零節拍同在鏡內 '+streak[0].at+' 秒，請核對是否機械重複或有意呼應');
+    }
+    streak = [];
+  };
+  for (const r of direction.rounds) {
+    const first = byId.get(r.from);
+    const at = timed(first).find(b => b.at > 0)?.at;
+    const prev = streak.at(-1);
+    const scene = JSON.stringify([first.scene,sceneId(first)]);
+    if (prev && (prev.scene !== scene || prev.end !== r.start || at !== prev.at || r.echo)) flush();
+    if (at !== undefined && !r.echo) streak.push({id:first.id,at,scene,end:r.end});
+  }
+  flush();
+
+  const actionIds = new Set(direction.rounds.flatMap(r => r.shots.map(s => s.id)));
+  for (const s of shots) {
+    const motion = s.video_beats?.length ? s.video_beats.map(b => read(b.text)).join(' ') : read(s.motion);
+    const sound = [read(s.sound),read(s.ambient_sound)].join(' ');
+    if (/(?:呼出|呼[氣气]|吐[氣气]|嘆[氣气]|叹气|exhal\w*|sigh\b)/iu.test(motion) &&
+        !/(?:呼|吐|喘|氣|气|息|無聲|无声|靜音|静音|breath|exhal|sigh|silent|mute)/iu.test(sound)) {
+      hint(s.id,'動作有呼氣，聲音欄未見對應氣息。核對是否要聽見，或刻意留白');
+    }
+    if (read(s.size) === '特寫' && read(s.camera) === '推近' && /^(?:近景|中景|全景)/u.test(read(s.end).trim())) {
+      hint(s.id,'特寫推近卻以更寬景別收尾，請核對運鏡與末幅');
+    }
+    if (actionIds.has(s.id) && read(s.size) === '中全景' &&
+        /(?:追出一步|跨步|踩[實实]|[腳脚]步|落[腳脚]|[靴腳脚]底|step(?:s|ped)? forward|footwork)/iu.test(motion) &&
+        !/(?:[腳脚靴]底入[畫画]|全身入[畫画]|[畫画]外|以聲音|以声音|肩[線线]|[腳脚]步聲|[脚腳]步声)/u.test(motion)) {
+      hint(s.id,'膝上取景含關鍵步伐。確認能從肩線、聲音或相鄰全景讀出落點');
+    }
+  }
+  for (const g of groups) {
+    if (g.generatedDuration === g.duration && g.members.length >= 3 && g.members.some(s => actionIds.has(s.id))) {
+      hint(g.id,'多鏡動作合併段沒有尾部剪輯餘量。核對尾拍與返修方案，可按工具範圍設定 tail_seconds');
+    }
+  }
+}

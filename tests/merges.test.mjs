@@ -34,6 +34,31 @@ function project(t, variant = '') {
   return { dir, bible, ep, p, out, read, build, plan };
 }
 
+test('指定合併尾部餘量只延長生成，切點不變，工具放不下時拒絕',t=>{
+  const {ep,p,build,plan,read}=project(t);
+  ep.shots[1].duration=2.6;
+  ep.shots[2].duration=1.3;
+  p.merge_clip_lengths=[4,6];
+  const group=ep.merges[0];
+  group.tail_seconds=1;
+  const pass=build();
+  assert.equal(pass.status,0,pass.text);
+  const data=plan(),g=data.merges[0],video=data.tasks.find(v=>v.id===g.video);
+  assert.deepEqual([g.duration,g.generatedDuration,video.duration],[3.9,6,6]);
+  assert.equal(g.shots.at(-1).end,3.9);
+  assert.match(video.prompts.zh,/3.9–6s/);
+  assert.ok(read('EP01-merges.csv').includes('3.9–6s'));
+  for(const value of [-1,null,'1',3]){
+    group.tail_seconds=value;
+    const result=build(true);
+    assert.notEqual(result.status,0);
+    assert.match(result.text,/tail_seconds|尾部餘量/);
+  }
+  group.tail_seconds=0;
+  assert.equal(build().status,0);
+  assert.equal(plan().merges[0].generatedDuration,4);
+});
+
 test('共享掛圖、雙語分段、實際任務與原逐鏡素材對得上，3.9 秒用 4 秒生成', (t) => {
   const { ep, p, build, read, plan } = project(t);
   const [a, b] = ep.shots.slice(1, 3);

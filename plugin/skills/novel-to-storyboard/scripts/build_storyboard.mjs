@@ -49,6 +49,7 @@ import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parse
 import { concreteModel, productionModels, productionPreflight } from './production_preflight.mjs';
 import { renderStoryboardFinal } from './export_storyboard_final.mjs';
 import { actionDirection, directionMarkdown } from './action_direction.mjs';
+import { reviewPoints, editorialHints } from './editorial_review.mjs';
 import { sceneDirection, sceneMarkdown } from './scene_direction.mjs';
 
 // ---------- 參數 ----------
@@ -1279,7 +1280,7 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
+const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'review_points', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason', 'director_choice'];
 const SETUP_KEYS = ['id', 'scene', 'grid_cell', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'video_beats', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
@@ -4895,7 +4896,11 @@ function buildMergeGroups() {
     const where = 'merges[' + i + ']';
     if (!isObj(g)) { err(where, '每個合併組要填物件 {id, from, to, why}'); continue; }
     const startIssues = issues.length;
-    checkKeys(where, g, ['id', 'from', 'to', 'why', 'references'], 'merge');
+    checkKeys(where, g, ['id', 'from', 'to', 'why', 'references', 'tail_seconds'], 'merge');
+    if (g.tail_seconds !== undefined && (!Number.isFinite(g.tail_seconds) || g.tail_seconds < 0)) {
+      err(where, 'tail_seconds 需為非負的秒數，成片及切點不含這段剪輯餘量');
+      continue;
+    }
     if (typeof g.id !== 'string' || !/^[\w-]+$/.test(g.id) || ids.has(g.id) || shots.some((s) => s.id === g.id)) {
       err(where, '合併組 id 請用唯一的英數、底線或連字號，不能和鏡號重複');
     }
@@ -4932,9 +4937,10 @@ function buildMergeGroups() {
       duration = roundVideoSeconds(start + Number(s.duration));
       return { id: s.id, start, end: duration };
     });
-    const generatedDuration = validMergeClips && fittingClip(duration, mergeRange, orderedMergeLengths);
+    const required = roundVideoSeconds(duration + (g.tail_seconds ?? 0));
+    const generatedDuration = validMergeClips && fittingClip(required, mergeRange, orderedMergeLengths);
     if (!Number.isFinite(duration) || duration <= 0 || !generatedDuration) {
-      err(where, '合併成片 ' + duration + ' 秒，沒有可容納的 ' + (customMergeClips ? 'merge_clip_range／merge_clip_lengths' : 'clip_range／clip_lengths') + '；確認選定模式的秒數或縮短此組');
+      err(where, '合併成片 ' + duration + ' 秒' + (g.tail_seconds ? ' 加尾部餘量 '+g.tail_seconds+' 秒' : '') + '，沒有可容納的 ' + (customMergeClips ? 'merge_clip_range／merge_clip_lengths' : 'clip_range／clip_lengths') + '；確認選定模式的秒數或縮短此組');
     }
     if (!Number.isInteger(VIDEO_REF_MAX) || VIDEO_REF_MAX < 1) err(where, '請填選定影片工具的正整數 ' + VIDEO_REF_FIELD + '，才能核對整組掛圖上限');
     if (g.references !== undefined && (!Array.isArray(g.references) || !g.references.length || g.references.some((r) => !isObj(r) ||
@@ -4988,6 +4994,10 @@ const choices = !issues.some(x => x.level === '錯誤') && sceneDirection(plans,
 const direction = !issues.some(x => x.level === '錯誤') && actionDirection(ep?.action_direction, shots, {
   characters: chars, effects: fxDefs, language: langs[0], sceneId: shot => beatOf(shot)?.pid, err, warn,
 });
+if (!issues.some(x => x.level === '錯誤')) {
+  reviewPoints(ep?.review_points, shots, {languages:langs, partial, err});
+  editorialHints(shots, mergeGroups, direction, {sceneId: shot => beatOf(shot)?.pid, lang:langs[0], hint});
+}
 if (second && EP_ID && ep && !checkOnly && !partial
     && (projectWorkbench || fs.existsSync(workbenchManifest(second, EP_ID)))) workbench = true;
 // 即使只檢查或只輸出表格，也確認實際 DAG 中存在這些參考，且不必先生成組內影片。

@@ -7,6 +7,8 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 
 製作先依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
 
+依[劇情與分鏡反查](../novel-to-storyboard/references/editorial-review.md)辦理。復查上游原因、相鄰畫面和完整合併詞。保留已確認的 review_points，有意改詞先核對戲意。
+
 開始製作、續作或返修前，依[製作前確認](../novel-to-storyboard/references/intake.md)讀回本專案或該集的生圖、生影片模型。缺哪一項就問哪一項，記入設定並核對後才繼續。
 
 若問題是轉向或持物跳接，按[空間交接](../novel-to-storyboard/patterns/space.md)找出第一個不連續的畫面。若是反應重演，核對[跨鏡切點](../novel-to-storyboard/patterns/motion.md)。

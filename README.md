@@ -33,6 +33,10 @@
 - **改動已通過的內容**　說「退回劇本改結局，先列影響」。重送劇本會撤銷後續簽核，沿用的內容也會列明。若從文字改做影片，需另外確認實際清單、試製和費用。
 - **查看工作台**　標準分集建置後，開啟 `storyboard/shared/out/workbench.html`。有填導演取捨時，在「项目概览 → 场次拍板」點「高点」回到原鏡。動作場次可在「动作编排」逐回合看。正式的通過或退修請在 Codex 對話回覆，工作台的看片備註不會替你簽核。
 
+### 分鏡交付前再查一次
+
+從 v2.15.1 起，可以直接說「先查主角最早能作選擇的時刻、鏡外人物的移動時間、關鍵反應、機位實圖和聲音。有問題先列鏡號和依據」。插件按劇情與分鏡反查規則核對。有動作編排時建置會提示重複拍點等風險。需要保護特定表演可填 review_points，合併段可用 tail_seconds 預留剪輯時間。實際畫面仍要人工驗收。
+
 ### 需要自己查進度時
 
 在專案內可直接問「目前等我審哪一版？把所有未通過項目貼出來」。若要用命令列查詢，在**原始碼倉庫根目錄**執行下列唯讀命令，把引號內換成該集實際製作清單的完整路徑。
@@ -43,7 +47,7 @@ node plugin/skills/novel-to-storyboard/scripts/review_stages.mjs "/path/to/story
 
 `current` 是目前階段與狀態，`batches` 列分項和版本，`history` 保留歷次決定。出現 `changed` 時先核對哪些檔案有異動。記錄在清單旁的 `EP01.json.review.json`。純對話未建檔時直接回看對話。舊案若沒有記錄，請先在對話說「按本次範圍建立審核進度，先列出沿用的定稿」，不要把缺少記錄當成已通過。
 
-進一步了解[電影創作流程](plugin/skills/novel-to-storyboard/references/film-workflow.md)、[版本與分項審核命令](plugin/skills/novel-to-storyboard/references/user-review.md)和[實際媒體製作](plugin/skills/novel-to-storyboard/references/media-production.md)。
+進一步了解[劇情與分鏡反查](plugin/skills/novel-to-storyboard/references/editorial-review.md)、[電影創作流程](plugin/skills/novel-to-storyboard/references/film-workflow.md)、[版本與分項審核命令](plugin/skills/novel-to-storyboard/references/user-review.md)和[實際媒體製作](plugin/skills/novel-to-storyboard/references/media-production.md)。
 
 ## 其他委託與交付方式
 
@@ -100,7 +104,7 @@ node plugin/skills/novel-to-storyboard/scripts/review_stages.mjs "/path/to/story
 
 ## 安裝
 
-v2.15.0 將五個技能、腳本、hook 與[按需閱讀的片段](plugin/skills/novel-to-storyboard/patterns/README.md)放在 `plugin/`。市場只安裝這個子目錄。[完整案例](examples/novel-to-storyboard/README.md)與其餘測試留在開發倉庫。從原始碼執行開發命令時以倉庫根目錄為準。在已安裝的插件目錄內，腳本路徑從 `skills/` 開始。
+v2.15.1 將五個技能、腳本、hook 與[按需閱讀的片段](plugin/skills/novel-to-storyboard/patterns/README.md)放在 `plugin/`。市場只安裝這個子目錄。[完整案例](examples/novel-to-storyboard/README.md)與其餘測試留在開發倉庫。從原始碼執行開發命令時以倉庫根目錄為準。在已安裝的插件目錄內，腳本路徑從 `skills/` 開始。
 
 以下命令安裝市場來源提供的版本。若使用尚未發佈的原始碼，先核對本機插件版本；七個停點及審核指令從 2.15.0 開始提供。
 
