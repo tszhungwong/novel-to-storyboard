@@ -7,6 +7,8 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 
 製作先依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
 
+依[場景功能與視線](../novel-to-storyboard/references/world-space.md)辦理。核對角色視線能落到哪裡，區分先看見和觀眾才看見。
+
 依[劇情與分鏡反查](../novel-to-storyboard/references/editorial-review.md)辦理。排出兩人視線的先後、畫外移動經過的秒數、最後一口呼吸與對應聲音。
 
 開始製作、續作或返修前，依[製作前確認](../novel-to-storyboard/references/intake.md)讀回本專案或該集的生圖、生影片模型。缺哪一項就問哪一項，記入設定並核對後才繼續。

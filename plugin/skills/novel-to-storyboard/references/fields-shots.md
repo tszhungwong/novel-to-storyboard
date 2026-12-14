@@ -72,6 +72,8 @@
 
 ### director_choice
 
+可選的場景功能三欄 boundary、access、sightline 需一起填。review_points 可用 frame、end 指定起幅與落幅各自應有的原文。詳見[場景功能與視線](world-space.md)。
+
 場次設計 `plan[]` 的選填物件。只供審稿，不進生成提示詞。未採用或省略的場次不填。欄位存在時均為非空文字，底線開頭的私注不匯出。
 
 - `decision` 必填。說明觀眾最需要看見什麼、採取哪個拍法和放棄其他方案的理由。沿用本場既有走位 `blocking` 和高點 `peak`，鏡號由 `shots[].beat` 推導。

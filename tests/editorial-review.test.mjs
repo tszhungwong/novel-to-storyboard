@@ -11,6 +11,14 @@ test('簽定畫面與聲音不可只寫在摘要，鏡內時點及語言各自�
     return errors;
   };
   const p={shot:'a',why:'在出發前看見家人',see:'望向車窗',hear:'嘆氣',at:1};
+  s.frame={zh:'門內是月台',en:'platform'};s.end='車廂遮住月台';
+  const view={shot:'a',why:'離別',frame:'門內是月台',end:'遮住月台'};
+  assert.deepEqual(check([view]),[]);
+  assert.deepEqual(check([{...view,frame:'platform',lang:'en'}]),[]);
+  assert.equal(check([{...view,frame:view.end,end:view.frame}]).length,2);
+  assert.equal(check([{...view,frame:'抬眼'}]).length,1);
+  assert.equal(check([{...view,at:0}]).length,1);
+  assert.equal(check([{...view,end:' '}]).length,1);
   assert.deepEqual(check(undefined),[]);
   for(const x of [null,{},[],[null],[{...p,typo:true}],[{...p,lang:'de'}],[{...p,at:-1}],[{...p,see:undefined}],[{...p,why:''}]])assert.equal(check(x).length,1);
   assert.equal(check([p]).length,2);

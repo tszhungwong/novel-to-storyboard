@@ -7,6 +7,8 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 製作先依[使用者分階段審核](references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
 
+依[場景功能與視線](references/world-space.md)辦理。在場景影響故事時填場次拍板，將證據放進起幅、節拍與落幅。
+
 依[劇情與分鏡反查](references/editorial-review.md)辦理。開工前列關鍵選擇，交付前核對實際掛圖、時間、動作與聲音，回報仍未驗證的部分。
 
 把文字故事拆成「每鏡一個主要敘事目的、可以直接餵給 AI 生成工具」的分鏡。漫劇、短劇、動畫、真人寫實劇、MV 與廣告用的是同一套拆鏡方法，差在節奏、景別、聲音方案與資產圖的做法（形式怎麼判斷見 `references/intake.md` 的「形式」，拍法見 `references/shot-craft.md` 的「依形式調整」，資產圖見 `references/prompt-writing.md` 的「真人寫實」）。

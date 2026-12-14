@@ -7,3 +7,5 @@
 - [分鏡案例](examples/novel-to-storyboard/README.md)、[劇本](examples/story-to-script/)和[表演稿](examples/script-to-performance/)供教學與測試。案例來源和預期輸出留在倉庫。
 - [發佈邊界](tests/distribution.test.mjs)和[案例重建](tests/examples.test.mjs)可單獨執行。共用變更執行 `node tests/coverage-gate.mjs`。[創作盲題](tests/fixtures/storyboard-craft/README.md)與[審稿驗證](README.md)另行核對。
 - [創作反查](plugin/skills/novel-to-storyboard/references/editorial-review.md) 由 [文字校驗](plugin/skills/novel-to-storyboard/scripts/editorial_review.mjs) 與 [白模距離](plugin/skills/novel-to-storyboard/scripts/landmark_distance.mjs) 輔助，合併尾量由建置器計算。
+
+- [場景功能與視線](plugin/skills/novel-to-storyboard/references/world-space.md)由場次拍板輸出，review_points 分開核對起幅、節拍、落幅與聲音。

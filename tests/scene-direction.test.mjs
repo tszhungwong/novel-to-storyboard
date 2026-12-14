@@ -35,6 +35,16 @@ test('場次拍板為選填，略場、空稿、錯鍵和缺半邊的備案不�
   assert.ok(!JSON.stringify(inspect(choice).cards).includes('私注'));
 });
 
+test('空間取捨按需成組，無法以美術描述代替通行條件或視線',()=>{
+  const world={boundary:'碼頭通往船艙',access:'唯一舷梯，水面結冰不通航',sightline:'船離岸才看見對岸'};
+  for (const key of Object.keys(world)) {
+    const fragment={decision:'送行',...world};
+    delete fragment[key];
+    assert.match(inspect(fragment).errors[0],/boundary、access、sightline/);
+  }
+  assert.match(sceneMarkdown(inspect({decision:'送行',...world}).cards,'en'),/Boundary.*碼頭[\s\S]*Access.*舷梯[\s\S]*Sightlines.*對岸/);
+});
+
 test('同地不同場按節拍分組，保留交叉剪輯順序及多個高點鏡號',()=>{
   const plans=['a','b'].map(id=>({id,scene:'S01',director_choice:{decision:id}}));
   const shots=['b','a','a','b'].map((pid,i)=>({pid,id:String(i)}));
@@ -82,11 +92,19 @@ test('拍板與高點同源，返修重建四處更新，舊專案和實際任�
   assert.equal(plan.sceneDirection[0].notes.length,9);
   assert.ok(!JSON.stringify(plan.sceneDirection).includes('私注'));
   ep.plan[0].peak=2;
-  ep.plan[0].director_choice={decision:'先看門口'};
+  ep.plan[0].director_choice={decision:'先看門口',boundary:'大堂與街道',access:'走側門',sightline:'從側窗看街'};
   const revised=build();
   assert.deepEqual(revised.sceneDirection[0].shots.filter(s=>s.peak).map(s=>s.id),['EP01-004','EP01-005']);
   assert.doesNotMatch(get('out/EP01-workbench.html'),/保住信封滑過桌面/);
   const last=get('plan.json');
+  ep.review_points=[{shot:ep.shots[0].id,frame:'未交代的窗外空間',end:'未交代的遮擋變化',why:'觀眾須看清方向'}];
+  for(const args of [['--check-only'],['--production-plan','plan.json']]){
+    const r=run(...args);
+    assert.notEqual(r.status,0);
+    assert.match(r.stdout+r.stderr,/起幅缺少[\s\S]*落幅缺少/);
+    assert.equal(get('plan.json'),last);
+  }
+  delete ep.review_points;
   ep.plan[0].director_choice={decision:'採用',risk:'遮住門'};
   for(const args of [['--check-only'],['--production-plan','plan.json']]){
     const r=run(...args);

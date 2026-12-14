@@ -14,12 +14,12 @@ export function reviewPoints(points, shots, { languages, partial, err }) {
   const byId = new Map(shots.map(s => [s.id,s]));
   for (const [i,p] of points.entries()) {
     const label = 'review_points[' + i + ']';
-    if (!p || !text(p.shot) || !text(p.why) || ![p.see,p.hear].some(text) ||
-        [p.see,p.hear].some(v => v !== undefined && !text(v)) ||
+    if (!p || !text(p.shot) || !text(p.why) || ![p.see,p.hear,p.frame,p.end].some(text) ||
+        [p.see,p.hear,p.frame,p.end].some(v => v !== undefined && !text(v)) ||
         (p.lang !== undefined && !languages.includes(p.lang)) ||
         (p.at !== undefined && (!text(p.see) || !Number.isFinite(p.at) || p.at < 0)) ||
-        Object.keys(p).some(k => !['shot','why','see','hear','at','lang'].includes(k))) {
-      err(label,'填 shot、why 和 see 或 hear 的原文。at 只搭配 see，lang 須為本次輸出語言');
+        Object.keys(p).some(k => !['shot','why','see','hear','at','lang','frame','end'].includes(k))) {
+      err(label,'填 shot、why 和 frame、see、end、hear 至少一項原文。at 只搭配 see，lang 須為本次輸出語言');
       continue;
     }
     const s = byId.get(p.shot);
@@ -32,6 +32,11 @@ export function reviewPoints(points, shots, { languages, partial, err }) {
       const str = pick(v,lang);
       return text(str) && normalized(str).includes(normalized(needle));
     });
+    for (const [key,title] of [['frame','起幅'],['end','落幅']]) {
+      if (p[key] && !matches([s[key]],p[key])) {
+        err(label,p.shot+' '+title+'缺少「'+p[key]+'」：'+p.why);
+      }
+    }
     const beats = s.video_beats || [];
     const visuals = p.at !== undefined ? beats.filter(b => b.at === p.at).map(b => b.text) :
       beats.length ? beats.map(b => b.text) : [s.motion];

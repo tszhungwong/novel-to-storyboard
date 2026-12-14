@@ -1,6 +1,9 @@
 // Direction is editorial metadata. All shot membership comes from the canonical beat parser.
 const fields = {
   decision: ['导演取舍', 'Decision'],
+  boundary: ['空间边界', 'Boundary'],
+  access: ['通行规则', 'Access'],
+  sightline: ['视线与遮挡', 'Sightlines'],
   art: ['美术', 'Art direction'],
   camera: ['摄影', 'Camera'],
   cut: ['剪辑', 'Editing'],
@@ -29,6 +32,11 @@ export function sceneDirection(plans, shots, {planId, omitted, peakIndex, beatOf
         err(where, '不支援的欄位或空白內容：' + key);
         return;
       }
+    }
+    const spatial = ['boundary', 'access', 'sightline'];
+    if (spatial.some(key => Object.hasOwn(input,key)) && !spatial.every(key => Object.hasOwn(input,key))) {
+      err(where, '場景功能需一起填 boundary、access、sightline，交代兩側空間、替代路線與可見變化');
+      return;
     }
     if (('risk' in input) !== ('fallback' in input)) {
       err(where, 'risk 與 fallback 需一起填寫，說明風險和保住關鍵資訊的拍法');

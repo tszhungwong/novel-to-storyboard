@@ -7,6 +7,8 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 製作先依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
 
+依[場景功能與視線](../novel-to-storyboard/references/world-space.md)辦理。先推演兩側空間和替代路線，讓劇情理由能從畫面讀出。
+
 依[劇情與分鏡反查](../novel-to-storyboard/references/editorial-review.md)辦理。先找最早能完成目標的時刻。每次回到同一位置，交代當時的阻礙和這一次能選擇的原因。
 
 開始製作、續作或返修前，依[製作前確認](../novel-to-storyboard/references/intake.md)讀回本專案或該集的生圖、生影片模型。缺哪一項就問哪一項，記入設定並核對後才繼續。

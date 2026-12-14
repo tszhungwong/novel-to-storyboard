@@ -7,6 +7,8 @@ description: 從劇本寫成導演闡述，定下觀眾的視點與情緒走向�
 
 製作先依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
 
+依[場景功能與視線](../novel-to-storyboard/references/world-space.md)辦理。先定兩側空間、通行限制、鏡頭視線與遮擋，再決定揭露順序。
+
 依[劇情與分鏡反查](../novel-to-storyboard/references/editorial-review.md)辦理。對照場地尺度與機位實圖，把未採取的退路和選擇的代價落在看得見的畫面。
 
 依[電影創作流程](../novel-to-storyboard/references/film-workflow.md)讀採用的劇本與上游開發結論。新資產先確認外觀、比例與材質，交美術落實。八項決定交表演稿後，依[場面調度與導演取捨](../novel-to-storyboard/references/previsualization.md)解決逐場拍法衝突。未定案的改戲提議不進正式分鏡。
