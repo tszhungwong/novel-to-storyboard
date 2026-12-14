@@ -5,13 +5,7 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 
 # 分鏡做好之後：換工具、修改、生成結果不對
 
-製作先依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
-
-依[場景功能與視線](../novel-to-storyboard/references/world-space.md)辦理。從場景功能回查舊圖、背景、視線和遠景，改動後重建所有受影響的輸出。
-
-依[劇情與分鏡反查](../novel-to-storyboard/references/editorial-review.md)辦理。復查上游原因、相鄰畫面和完整合併詞。保留已確認的 review_points，有意改詞先核對戲意。
-
-開始製作、續作或返修前，依[製作前確認](../novel-to-storyboard/references/intake.md)讀回本專案或該集的生圖、生影片模型。缺哪一項就問哪一項，記入設定並核對後才繼續。
+**返修入口**　先按[電影創作流程](../novel-to-storyboard/references/film-workflow.md)界定範圍，依[製作前確認](../novel-to-storyboard/references/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)逐站等本版批准。文字委託不啟動媒體。
 
 若問題是轉向或持物跳接，按[空間交接](../novel-to-storyboard/patterns/space.md)找出第一個不連續的畫面。若是反應重演，核對[跨鏡切點](../novel-to-storyboard/patterns/motion.md)。
 
@@ -64,14 +58,17 @@ node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.
 
 ## 修改既有分鏡
 
-依[電影創作流程](../novel-to-storyboard/references/film-workflow.md)查最早受影響的一層。遇到拍法衝突，回看[場面調度與導演取捨](../novel-to-storyboard/references/previsualization.md)。若本場有 `plan[].director_choice`，先核對原裁決是否仍適用。改動另寫回實際鏡頭、素材與聲音，重建工作台、最終稿、製作清單和相交合併段。從「项目概览 → 场次拍板」回跳，確認修後仍看得懂高點。未採用的提案不覆寫既有設定。
+1. 依[決定歸屬](../novel-to-storyboard/references/film-workflow.md#決定寫在哪裡)查最早受影響的來源。核對本場 `plan[].director_choice`、[調度](../novel-to-storyboard/references/previsualization.md)和[全片意圖](../novel-to-storyboard/references/directing-film.md)。未採用方案不覆寫設定。
+2. [因果反查](../novel-to-storyboard/references/editorial-review.md)　復查上游原因、相鄰畫面和完整合併詞。保留已確認的 review_points，有意改詞先核對戲意。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。從場景功能回查舊圖、背景、視線和遠景，改動後重建所有受影響的輸出。
+3. 追到人物弧線、觀眾知情、視聽母題、聲橋及後續回收。插刪、重排或改秒數時重核鏡號、拍點、取捨與待驗事項。改實際鏡頭、素材和聲音後，同步既有 `director_supervision` 摘要，重建正式表、最終稿、清單、相交合併段和工作台。從「项目概览 → 场次拍板」回跳高點。
+4. 新舊清單符合[版本比對](../novel-to-storyboard/references/director-supervision.md#版本比對)條件時執行比對。另查附件及實圖，列出影響和重審範圍。核心揭示變更要重新隔離材料做[初讀與全片預演](../novel-to-storyboard/references/paper-edit.md)。版本差異不授權重做。
 
 - **改角色、場景、道具或風格**：改 `bible.json`，把每一集重跑一次。已經定稿的資產圖受影響時，提醒使用者重新生成那張資產圖，以及用到它的鏡頭。
   - 已有的描述只改使用者要改的那一處，其餘一個字都不要動：改寫舊描述，前後集的角色會長得不一樣。使用者沒有要改、是你或審查角色覺得該改的既有描述（外貌、造型、場景、光線、色彩、風格鎖定句），能在鏡頭層修就在鏡頭層修，否則先問使用者。
   - 只是某一集起換裝、受傷、變髒：新開一個造型變體，從那一集起引用它，不要改原本的造型。
 - **改某幾鏡**：改對應的 `EPxx.json` 後重跑。插入鏡頭時用 `EP01-004a` 這種鏡號，不要重編後面的號碼：使用者可能已經用舊鏡號生成了素材，CSV 的手填紀錄也是按鏡號對回去的。刪掉的鏡頭，紀錄會移到 `EPxx-shots-removed.csv` 或沿用已有的舊紀錄表。
 - **改動牽動前後鏡**。從人物、門或持物上次入畫的 `end` 核對到改後的起點和下一次入畫，涵蓋中間的插鏡與刻意省略。改了節拍或高點時一併檢查 `plan`。拍法見 `../novel-to-storyboard/references/shot-craft.md`。
-- **改動多到等於重拆一場戲**：照 `novel-to-storyboard` 的「拆鏡」「寫分鏡檔、跑腳本」「檢查與審查」重做那一場，包含常設審查，動作密集時另加第四位動作審查。
+- **改動多到等於重拆一場戲**：照 `novel-to-storyboard` 的「拆鏡」「寫分鏡檔、跑腳本」「檢查與審查」重做那一場，包含常設審查，動作密集時另加動作審查。重查對全片剪輯與聲音的影響。
 
 ## 動作段返修
 

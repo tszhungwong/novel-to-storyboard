@@ -51,6 +51,7 @@ import { renderStoryboardFinal } from './export_storyboard_final.mjs';
 import { actionDirection, directionMarkdown } from './action_direction.mjs';
 import { reviewPoints, editorialHints } from './editorial_review.mjs';
 import { sceneDirection, sceneMarkdown } from './scene_direction.mjs';
+import { directorSupervision, directorMarkdown } from './director_supervision.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -1280,7 +1281,7 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'review_points', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
+const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'director_supervision', 'review_points', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason', 'director_choice'];
 const SETUP_KEYS = ['id', 'scene', 'grid_cell', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'video_beats', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
@@ -2441,7 +2442,7 @@ function tailRefLabels(s) {
 const castCount = (s) => (s.cast || []).filter((e) => chars.has(e.char)).length;
 /** 完整入鏡幾個人、背影或局部入鏡幾個：「一個人加一隻伸進來的手」和「兩個人」不是同一種取景。 */
 const castShape = (s) => { const c = (s.cast || []).filter((e) => chars.has(e.char)); return `${c.filter((e) => !e.partial).length}+${c.filter((e) => e.partial).length}`; };
-/** 兩鏡的取景一樣：景別、鏡頭類型與入鏡人數都相同，才能借對方的構圖、拿對方的首幀圖來改。 */
+/** 候選構圖只按景別、類型與入鏡組成篩選。落位、遮擋與留白須另對實圖確認。 */
 const sameFraming = (a, b) => !!a && !!b && spec(a).size === spec(b).size && spec(a).type === spec(b).type && castShape(a) === castShape(b);
 /**
  * refs 裡前一鏡的畫面（「EP01-004 的首幀圖」）：取景一樣才寫「構圖與光線參照」；
@@ -4988,6 +4989,9 @@ function buildMergeGroups() {
   return groups;
 }
 const mergeGroups = buildMergeGroups();
+const supervision = !issues.some(x => x.level === '錯誤') && directorSupervision(ep?.director_supervision, shots, {
+  groups:mergeGroups, partial, value:v=>displayText(v,langs[0]), audio:s=>soundOf(s,langs[0]), err, hint,
+});
 const choices = !issues.some(x => x.level === '錯誤') && sceneDirection(plans, shots, {
   planId, omitted, peakIndex, beatOf, partial, err, warn,
 });
@@ -5550,6 +5554,7 @@ function productionPlan(episode, focusOf, postNote) {
     assetUsage: audit.usage,
     ...(direction ? {actionDirection: direction} : {}),
     ...(choices ? {sceneDirection: choices} : {}),
+    ...(supervision ? {directorSupervision: supervision} : {}),
     ...(setupViews.size ? { assetAliases } : {}),
     ...(REF_NUM ? { imageReferenceSyntax: languageMap(l => refToken('{n}', l)) } : {}),
     ...(Object.keys(promptRefs).length ? { referenceTemplates: promptRefs } : {}),
@@ -6328,11 +6333,15 @@ if (ep && !epBlocked) {
   // 驗收重點：這一鏡生成出來先看哪幾件事。通用的項目（臉像不像設定圖、頭尾變形）見 references/generation-qa.md
   const earlierSetup = (s, i) => (s.setup ? shots.slice(0, i).filter((x) => x.setup === s.setup && !reusesLast(x)).pop() : null);
   const focusText = v => strip(displayText(v, HL).replace(/\s*\n\s*/g, ' '));
-  const focusOf = (s, i) => {
+  // 舊片的內容驗收簽章包含原驗收陣列。只在閱讀版補入局部角色，保留製作清單的原始判準。
+  const focusOf = (s, i, display = false) => {
     const f = [];
     const cast = Array.isArray(s.cast) ? s.cast : [];
     const full = cast.filter((e) => !e.partial && chars.has(e.char));
-    if (full.length >= 2) f.push(`人數正確，${full.length === 2 ? '兩人' : '每個人'}的髮色與服裝沒有互串`);
+    const visible = castCount(s);
+    if (display && visible > full.length && full.length >= 2) {
+      f.push(`核對 ${visible} 名指定角色（含局部入鏡），逐人確認可見的髮色、服裝與局部特徵沒有互串`);
+    } else if (full.length >= 2) f.push(`人數正確，${full.length === 2 ? '兩人' : '每個人'}的髮色與服裝沒有互串`);
     const handy = cast.filter((e) => {
       const h = chars.get(e.char);
       if (!h || !isPerson(e)) return false;
@@ -6390,21 +6399,37 @@ if (ep && !epBlocked) {
     return {
       outDir: workbenchOutputDir || outDir, episodeOut: outDir, episode: epId, project: P,
       shots, scenes: [...scenes.values()], setups: [...setups.values()], sourceTitle: ep.source_title,
-      input: workbenchInput, issues, plan, assetNames,
+      input: workbenchInput, issues, plan, planPath, assetNames,
+      displayFocus: (shot, i) => focusOf(shot, i, true),
       projectDir: path.resolve(path.dirname(files[0]), episodeLayout ? '../..' : '.'),
     };
-  }
-  if (workbenchLinkDir) {
-    preparedMergedPlan.shots.forEach((shot, i) => {
-      shot.post = postNote(shots[i]);
-      shot.acceptance = focusOf(shots[i], i);
-    });
-    await new Promise((resolve) => process.stdout.write(JSON.stringify(workbenchData(workbenchOptions(preparedMergedPlan))), resolve));
-    process.exit(0);
   }
   // 累計時間：播到這一鏡結束是第幾秒（用成片秒數，也就是裁完頭尾的長度）
   const ends = [];
   shots.reduce((acc, s) => { ends.push(acc + (Number(s.duration) || 0)); return ends[ends.length - 1]; }, 0);
+  const startOf = (i) => (i ? ends[i - 1] : 0);
+  const subCues = shots.map((s, i) => ({ s, i })).filter(({ s }) => isObj(s.line) && s.line.text).map(({ s, i }) => {
+    const a = startOf(i) + 0.2;
+    return { id: s.id, a, b: Math.max(a + 0.8, Math.min(ends[i], a + speakSeconds(s.line.text) + 0.3)), text: spokenText(s.line) };
+  });
+  // 很短的鏡頭撐不到 0.8 秒的字幕時，截到下一句開始之前，字幕才不會疊在一起
+  subCues.forEach((c, k) => {
+    const next = subCues[k + 1];
+    if (next && c.b > next.a - 0.05) c.b = Math.max(c.a + 0.1, next.a - 0.05);
+  });
+  if (preparedMergedPlan) {
+    const cues = new Map(subCues.map((c) => [c.id, c]));
+    preparedMergedPlan.shots.forEach((s, i) => {
+      s.post = postNote(shots[i]);
+      s.acceptance = focusOf(shots[i], i);
+      const c = cues.get(s.id);
+      s.subtitles = c ? [{ start: roundVideoSeconds(c.a - startOf(i)), end: roundVideoSeconds(c.b - startOf(i)), text: c.text }] : [];
+    });
+  }
+  if (workbenchLinkDir) {
+    await new Promise((resolve) => process.stdout.write(JSON.stringify(workbenchData(workbenchOptions(preparedMergedPlan))), resolve));
+    process.exit(0);
+  }
   const tc = (sec) => {
     const t = Math.round(sec * 10) / 10;
     const m = Math.floor(t / 60);
@@ -6423,6 +6448,7 @@ if (ep && !epBlocked) {
   const stills = shots.filter(isStill).length;
   const split = stills ? `（影片 ${shots.length - stills} 鏡、靜幀 ${stills} 鏡）` : '';
   L.push(`共 ${shots.length} 鏡${split}，成片 ${Number(total.toFixed(2))} 秒${lenText ? `（單集長度 ${lenText}）` : ''}${P.aspect ? `，畫幅 ${P.aspect}（在生成工具裡選）` : ''}。${settingsReference()}。`, '');
+  if (supervision) L.push(directorMarkdown(supervision), '');
   if (choices) L.push(sceneMarkdown(choices), '');
   if (direction) L.push(directionMarkdown(direction), '');
   if (epPlan) {
@@ -6520,7 +6546,7 @@ if (ep && !epBlocked) {
         // 同機位、各自生成首幀、而且景別與人數一樣的前一鏡：拿它的首幀圖來改，背景和光線最不會跑掉。
         // 取景不一樣的拿來改，人的大小、位置和動作會跟著那一鏡跑
         const earlier = generatesFirst(s) && shots.slice(0, i).filter((x) => x.setup === s.setup && neededFirst.has(x) && sameFraming(x, s)).pop();
-        const tip = earlier ? `；${earlier.id} 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯，背景才會一致` : '';
+        const tip = earlier ? `；先核對人物落位、遮擋、留白和光線。若確認 ${earlier.id} 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯。取景不符時只借相符的背景細節。不得自行更換掛圖或編號` : '';
         start.push(`機位：${su.id}${su.desc ? `（${su.desc}）` : ''}${tip}`);
       }
       if (s.bg) start.push(`看得到的背景：${zhOf(s.bg)}`);
@@ -6565,7 +6591,7 @@ if (ep && !epBlocked) {
     if (trim) L.push(`- ${trim}`);
     if (noEndNote(s, 'zh')) L.push(`- 尾幀：${noEndNote(s, 'zh')}`);
     if (!singleVideoPrompt) {
-      const focus = focusOf(s, i);
+      const focus = focusOf(s, i, true);
       if (focus.length) L.push(`- 驗收重點：${focus.join('；')}`);
     }
     if (s.take_review) {
@@ -6674,7 +6700,7 @@ if (ep && !epBlocked) {
       if (hasVideoNegative.includes(l)) r.push(generatesVideo(s) ? videoNegative(s, l) : '');
     }
     if (hasRefColumn) r.push(refCells[i]);
-    r.push(s.risk || '', s.continuity || '', postNote(s), focusOf(s, i).join('；'), shotVersion(s, i), ...SHOT_MANUAL.map(() => ''));
+    r.push(s.risk || '', s.continuity || '', postNote(s), focusOf(s, i, true).join('；'), shotVersion(s, i), ...SHOT_MANUAL.map(() => ''));
     return r;
   });
   written.push(writeCsv(`${epId}-shots.csv`, [head, ...rows], SHOT_CSV));
@@ -6690,7 +6716,6 @@ if (ep && !epBlocked) {
   }
 
   // 動態分鏡：每一鏡用哪張圖、停多久、怎麼模擬動作，配上台詞、聲線與配樂提示
-  const startOf = (i) => (i ? ends[i - 1] : 0);
   const imageFor = (s, i) => {
     const prev = shots[i - 1];
     if (reuseClip(s)) return s.video_inputs.from + ' 的影片片段';
@@ -6722,15 +6747,6 @@ if (ep && !epBlocked) {
     const p = (n, w = 2) => String(n).padStart(w, '0');
     return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
   };
-  const subCues = shots.map((s, i) => ({ s, i })).filter(({ s }) => isObj(s.line) && s.line.text).map(({ s, i }) => {
-    const a = startOf(i) + 0.2;
-    return { id: s.id, a, b: Math.max(a + 0.8, Math.min(ends[i], a + speakSeconds(s.line.text) + 0.3)), text: spokenText(s.line) };
-  });
-  // 很短的鏡頭撐不到 0.8 秒的字幕時，截到下一句開始之前，字幕才不會疊在一起
-  subCues.forEach((c, k) => {
-    const next = subCues[k + 1];
-    if (next && c.b > next.a - 0.05) c.b = Math.max(c.a + 0.1, next.a - 0.05);
-  });
   const subs = subCues.map((c, k) => `${k + 1}\r\n${srtTime(c.a)} --> ${srtTime(c.b)}\r\n${c.text}\r\n`);
   written.push(write(`${epId}.srt`, subs.join('\r\n')));
   if (planPath || workbench) {
@@ -6740,15 +6756,6 @@ if (ep && !epBlocked) {
     let writing = planPath || epId + ' 工作台';
     try {
       if (issues.some((x) => x.level === '錯誤')) throw new Error('請先修正分鏡檢查中的錯誤');
-      if (preparedMergedPlan) {
-        const cues = new Map(subCues.map((c) => [c.id, c]));
-        preparedMergedPlan.shots.forEach((s, i) => {
-          s.post = postNote(shots[i]);
-          s.acceptance = focusOf(shots[i], i);
-          const c = cues.get(s.id);
-          s.subtitles = c ? [{ start: roundVideoSeconds(c.a - startOf(i)), end: roundVideoSeconds(c.b - startOf(i)), text: c.text }] : [];
-        });
-      }
       const plan = preparedMergedPlan || productionPlan(epId, focusOf, postNote);
       let finalText;
       if (finalPath) {
@@ -6758,6 +6765,11 @@ if (ep && !epBlocked) {
         writing = planPath;
       }
       if (planPath) writeProductionPlan(plan);
+      if (finalText !== undefined) {
+        writing = finalPath;
+        writeAtomicText(finalPath, finalText);
+        written.push(finalPath);
+      }
       if (workbench && !(projectWorkbench && deferWorkbench)) {
         writing = epId + ' 工作台';
         const options = workbenchOptions(plan);
@@ -6765,11 +6777,6 @@ if (ep && !epBlocked) {
           bibleFile: files[0], cli: entryPoint, current: workbenchData(options),
           warn: (episode, message) => warn(episode + ' 工作台', message),
         }) : renderWorkbench(options));
-      }
-      if (finalText !== undefined) {
-        writing = finalPath;
-        writeAtomicText(finalPath, finalText);
-        written.push(finalPath);
       }
     } catch (e) {
       writeFailed.push({ name: writing, msg: e.message });

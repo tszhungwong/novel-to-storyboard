@@ -1,0 +1,175 @@
+// Per-episode editorial projection. Nothing here is interpolated into a generation task.
+const headings = {
+  theme: ['核心主题','Theme'], experience: ['观众体验','Experience'], pov: ['视点','POV'],
+  question: ['戏剧问题','Dramatic question'], turn: ['转折与代价','Turn and cost'],
+  memory: ['视觉记忆','Visual motif'], signature: ['声音记忆','Sound motif'],
+  climax: ['高潮','Climax'], ending: ['余韵','Afterimage'], priority: ['保留次序','Priorities'],
+  world: ['环境叙事','Environment'], camera: ['摄影演变','Camera strategy'],
+  color: ['光色与视效','Light and effects'], score: ['声音与音乐','Sound and score'],
+  rhythm: ['剪辑策略','Editing'], motion: ['动作变化','Movement'],
+};
+const object = x => x && typeof x === 'object' && !Array.isArray(x);
+const text = x => typeof x === 'string' && x.trim().length > 0;
+const keys = x => Object.keys(x).filter(k => !k.startsWith('_'));
+const clean = x => Object.fromEntries(keys(x).map(k => [k,typeof x[k] === 'string' ? x[k].trim() : x[k]]));
+const sec = n => Math.round(n * 1e6) / 1e6;
+const sections = {
+  arcs: ['character from to turn', 'style residue'],
+  beats: ['shot focus purpose', 'known reveal hidden expect guide sound fx risk fallback anchor'],
+  choices: ['shot conflict decision reason cost check', ''],
+  reviews: ['role shot issue fix status evidence', 'proof'],
+  screen: ['shot', 'picture sound'],
+};
+
+// The source contains only local offsets. Derive cut and merge clocks from the same edit.
+export function directorSupervision(input, shots, {groups = [], partial = false, value, audio, err, hint}) {
+  if (input === undefined) return;
+  const root = 'director_supervision';
+  const required = ['version','blueprint','beats','audience','verdict',...Object.keys(sections)];
+  if (!object(input) || keys(input).some(k=>!required.includes(k)) || !text(input.version) ||
+      !object(input.blueprint) || !text(input.blueprint.theme) || !text(input.blueprint.priority) ||
+      keys(input.blueprint).some(k=>!Object.hasOwnProperty.call(headings,k) || !text(input.blueprint[k])) ||
+      !Array.isArray(input.beats) || !input.beats.length ||
+      ['audience','verdict'].some(k=>k in input && !text(input[k]))) {
+    err(root,'請填 version、blueprint.theme、blueprint.priority 與非空 beats。核對欄名和非空文字');
+    return;
+  }
+  const blueprint = Object.entries(headings).filter(([key])=>key in input.blueprint)
+    .map(([key,[label,en]])=>({key,label,en,text:input.blueprint[key].trim()}));
+  const grouped = new Map();
+  for (const g of groups) for (const s of g.segments) grouped.set(s.id,{id:g.id,offset:s.start});
+  let time=0;
+  const byShot = new Map(shots.map(s=>{
+    const start=sec(time);
+    time+=Number(s.duration);
+    return [s.id,{source:s,start,end:sec(time),group:grouped.get(s.id)}];
+  }));
+  const result = {version:input.version.trim(),blueprint,arcs:[],beats:[],choices:[],reviews:[],notes:[]};
+  for (const k of ['audience','verdict']) if (input[k]) result[k]=input[k].trim();
+  const screens = new Map();
+  let invalid=false;
+  function reject(where,reason) {
+    invalid=true;
+    err(root+'.'+where,reason);
+  }
+  const indexed = new Map();
+  for (const [name,[must,may]] of Object.entries(sections)) {
+    if (!(name in input)) continue;
+    if (!Array.isArray(input[name])) {
+      reject(name,'請填陣列');
+      continue;
+    }
+    const fields=(must+' '+may).trim().split(' ');
+    const extras=name==='beats'?['at','levels']:[];
+    for(const [i,source] of input[name].entries()) {
+      const pos=name+'['+i+']';
+      if(!object(source) || keys(source).some(k=>![...fields,...extras].includes(k)) ||
+          must.split(' ').some(k=>!text(source[k])) || fields.some(k=>k in source && !text(source[k]))) {
+        reject(pos,'請核對欄名及非空文字，必填 '+must);
+        continue;
+      }
+      const row=clean(source);
+      if(name==='arcs'){
+        result.arcs.push(row);
+        continue;
+      }
+      const entry=byShot.get(row.shot);
+      if(!entry && !partial) reject(pos,'找不到鏡頭 '+row.shot);
+      if(name==='screen'){
+        if(!(row.picture||row.sound) || screens.has(row.shot)) reject(pos,'每鏡只覆寫一次觀眾可見或可聽的內容');
+        screens.set(row.shot,row);
+        continue;
+      }
+      if(name==='reviews' && (!['open','resolved','accepted'].includes(row.status) ||
+          !['text','media'].includes(row.evidence) || (row.evidence==='media' && !row.proof))) {
+        reject(pos,'status 用 open／resolved／accepted，evidence 用 text／media，實片判斷須附 proof 定位依據');
+        continue;
+      }
+      if(name!=='beats'){
+        if(entry) result[name].push(row);
+        continue;
+      }
+      const at='at' in row?row.at:0;
+      const levels='levels' in row?row.levels:[null,null,null,null];
+      if(!Array.isArray(levels) || levels.length!==4 || levels.some(n=>n!==null && (!Number.isInteger(n)||n<1||n>5))) {
+        reject(pos,'levels 按張力、動作、資訊、聲畫填四項 1–5 整數或 null');
+        continue;
+      }
+      if(Boolean(row.risk)!==Boolean(row.fallback)) reject(pos,'risk 和 fallback 需一起填寫');
+      if(!Number.isFinite(at) || at<0 || at!==sec(at) || (entry && at>=entry.source.duration)) {
+        reject(pos,'at 須是鏡內秒，含起點不含終點，最多六位小數');
+        continue;
+      }
+      if(!entry) continue;
+      if(row.anchor && !(entry.source.video_beats||[]).some(b=>b.at===at && value(b.text).includes(row.anchor)))
+        reject(pos,'anchor 與指定鏡內秒的 video_beats 不符，請重查動作與聲音');
+      const beat={...row,at,levels,start:sec(entry.start+at),end:entry.end};
+      if(entry.group) Object.assign(beat,{group:entry.group.id,groupAt:sec(entry.group.offset+at)});
+      if(!indexed.has(row.shot)) indexed.set(row.shot,[]);
+      indexed.get(row.shot).push(beat);
+    }
+  }
+  // Sparse direction is intentional. Never extend a rating through an unannotated shot.
+  for(const list of indexed.values()){
+    list.sort((a,b)=>a.at-b.at);
+    for(let i=1;i<list.length;i++){
+      if(list[i-1].at===list[i].at) reject('beats',list[i].shot+' 同一時點請合併為一個主要焦點');
+      list[i-1].end=list[i].start;
+    }
+    result.beats.push(...list);
+  }
+  if(invalid) return;
+  result.beats.sort((a,b)=>a.start-b.start);
+  const note=(where,msg)=>{
+    result.notes.push(where+' · '+msg);
+    hint(where,msg);
+  };
+  for(const b of result.beats){
+    const [tension,motion,info,av]=b.levels;
+    if(info>=4 && (motion>=4 || av>=4)) note(b.shot+' '+b.at+'s','信息与动作或声画同时密集，确认能先看清「'+b.focus+'」');
+    if(b.reveal && !b.guide && b.end-b.start<1) note(b.shot,'短拍揭示新信息，检查视线、声音提示和停留时间');
+    if(tension>=4 && b.risk) note(b.shot,'高张力段优先检验备选拍法能否保住「'+b.purpose+'」');
+  }
+  for(const r of result.reviews) if(r.status==='open') note(r.shot,r.role+' 待处理 · '+r.issue);
+  result.paper = shots.map(s=>{
+    const {start,end}=byShot.get(s.id);
+    const view=screens.get(s.id);
+    // Keep the audience track separate from the detailed continuity read.
+    const picture=view?.picture || value(s.action) || value(s.motion) || value(s.frame);
+    const sound=view?.sound || [audio(s),value(s.line?.text),value(s.music)].filter(Boolean).join(' / ');
+    const beats=(s.video_beats||[]).map(b=>({...(b.at===undefined?{}:{time:sec(start+b.at)}),text:value(b.text)}));
+    return {shot:s.id,start,end,picture,sound,opening:value(s.frame),beats,closing:value(s.end)};
+  });
+  return result;
+}
+
+// Private editorial prose stays in editorial sections, outside every copyable model prompt.
+export function directorMarkdown(d,language='zh') {
+  const en=language==='en';
+  const label=(zh,english)=>en?english:zh;
+  const safe=x=>String(x).replace(/[\r\n]+/g,' ').replaceAll('&','&amp;').replaceAll('<','&lt;')
+    .replaceAll('>','&gt;').replace(/([\\|*_~\x60\[\]])/g,'\\$1');
+  const line=(...values)=>values.filter(v=>v!==undefined && v!=='').map(safe).join(' · ');
+  const lines=['## '+label('導演總覽','Director overview')+' · '+safe(d.version),''];
+  for(const b of d.blueprint) lines.push('- '+line(en?b.en:b.label,b.text));
+  for(const a of d.arcs) lines.push('- '+line(a.character,a.from+' → '+a.turn+' → '+a.to,a.style,a.residue));
+  lines.push('',label('成片秒／鏡內秒／合併段秒。四項依次是張力、動作、資訊、聲畫。空項未評估。',
+    'Cut / shot / group seconds. Tension, motion, information and audiovisual intensity. Gaps are unrated.'),'');
+  const fields={
+    known:label('已知','Known'), hidden:label('暫藏','Withhold'), reveal:label('揭示','Reveal'),
+    expect:label('期待','Expectation'),guide:label('引導','Cue'), sound:label('聲音','Sound'),
+    fx:label('視效','VFX'),risk:label('風險','Risk'), fallback:label('備案','Fallback'),
+  };
+  for(const b of d.beats){
+    lines.push('- '+line(b.start+'–'+b.end+'s',b.shot+' +'+b.at+'s',b.group && b.group+' +'+b.groupAt+'s',
+      b.levels.map(v=>v??'–').join('/'),b.focus,b.purpose));
+    for(const [key,title] of Object.entries(fields)) if(b[key]) lines.push('  - '+line(title,b[key]));
+  }
+  for(const c of d.choices) lines.push('- '+line(label('取捨','Decision'),c.shot,c.conflict,c.decision,c.reason,c.cost,c.check));
+  if(d.audience) lines.push('',line(label('觀眾視角回饋','Audience perspective'),d.audience));
+  for(const r of d.reviews) lines.push('- '+line(r.role,r.shot,r.status,r.evidence,r.proof,r.issue,r.fix));
+  for(const n of d.notes) lines.push('- '+line(label('待核對','Check'),n));
+  if(d.verdict) lines.push('',line(label('導演終審','Director review'),d.verdict));
+  lines.push('',label('文字預演不代表實片驗收。導演意見不替代使用者簽核。','Paper edit only. Direction does not authorize production.'));
+  return lines.join('\n');
+}

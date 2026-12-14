@@ -15,3 +15,6 @@ backups/
 *-removed.csv
 備份/
 *-已移除.csv
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/

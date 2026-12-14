@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { directionMarkdown } from './action_direction.mjs';
 import { sceneMarkdown } from './scene_direction.mjs';
+import { directorMarkdown } from './director_supervision.mjs';
 
 const labels = {
   zh: {
@@ -57,6 +58,7 @@ export function renderStoryboardFinal(plan, language) {
     `- ${lang.total} ${seconds(total)}`,
   ].filter(Boolean).join('\n'));
 
+  if (plan.directorSupervision) sections.push(directorMarkdown(plan.directorSupervision,languages[0]));
   if (plan.sceneDirection) sections.push(sceneMarkdown(plan.sceneDirection, languages[0]));
   if (plan.actionDirection) sections.push(directionMarkdown(plan.actionDirection, languages[0]));
 

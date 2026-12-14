@@ -570,6 +570,223 @@ function sceneChoices(cards) {
   return section;
 }
 
+function directorFields(rows) {
+  const list = el('dl', null, 'director-fields');
+  for (const [label, text] of rows) {
+    if (text) list.append(el('dt', label), el('dd', text));
+  }
+  return list;
+}
+
+function directorReview(snapshot) {
+  if (!snapshot) return el('p', '尚无审核记录', 'director-review muted');
+  if (snapshot.state === 'unavailable') return el('p', '生成工作台时无法读取审核记录。', 'director-review muted');
+  const stages = { story: '故事', script: '剧本', assets: '资产', direction: '导演', board: '分镜与送件', trial: '试制', final: '终审' };
+  const states = { draft: '未送审', pending: '待审', changed: '文件已变更', revision: '需修改', complete: '本次审核范围已完成' };
+  const parts = ['建置时审核记录', stages[snapshot.stage], states[snapshot.state] || snapshot.state, snapshot.version];
+  if (snapshot.state !== 'draft') parts.push('待审 ' + snapshot.pending + ' 项', '已变更 ' + snapshot.stale + ' 项');
+  return el('p', parts.filter(Boolean).join(' · '), 'director-review');
+}
+
+const directorTracks = ['戏剧张力', '动作密度', '信息密度', '声画强度'];
+
+// Each beat owns half of both neighboring segments. Never draw through an unrated beat.
+function directorLane(level, before, after) {
+  const lane = el('span', null, 'director-lane');
+  lane.dataset.level = level ?? '';
+  if (level == null) {
+    lane.append('—');
+    return lane;
+  }
+  const y = 24 - (level - 3) * 7;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 48');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  const half = (x, neighbor) => neighbor == null ? '' : 'M50 ' + y + 'L' + x + ' ' + (y + (level - neighbor) * 3.5);
+  path.setAttribute('d', half(0, before) + half(100, after));
+  svg.append(path);
+  const point = el('b', level);
+  point.style.top = y + 'px';
+  lane.append(svg, point);
+  return lane;
+}
+
+function directorBeatDetails(panel, beat) {
+  const heading = el('h3', beat.shot);
+  const times = [clock(beat.start) + ' – ' + clock(beat.end), '镜内 +' + beat.at + 's'];
+  if (beat.group) times.push(beat.group + ' 内 +' + beat.groupAt + 's');
+  heading.append(el('small', times.join(' · ')));
+  const columns = el('div', null, 'director-columns');
+  const groups = [
+    [['观众焦点', beat.focus], ['节拍目的', beat.purpose], ['视线引导', beat.guide], ['锁定节拍原文', beat.anchor]],
+    [['已经知道', beat.known], ['此刻揭示', beat.reveal], ['暂时隐瞒', beat.hidden], ['观众期待', beat.expect]],
+    [['声音', beat.sound], ['视效', beat.fx], ['制作风险', beat.risk], ['备选拍法', beat.fallback]],
+  ];
+  for (const rows of groups) {
+    const fields = directorFields(rows);
+    if (fields.childElementCount) columns.append(fields);
+  }
+  panel.replaceChildren(heading, columns);
+}
+
+function directorRhythm(section, beats) {
+  const chart = el('div', null, 'director-chart');
+  const key = el('div', null, 'director-key');
+  key.setAttribute('aria-hidden', 'true');
+  key.append(el('span', '节拍起点'), ...directorTracks.map(label => el('span', label)));
+  const plot = el('div', null, 'director-plot');
+  plot.setAttribute('role', 'group');
+  plot.setAttribute('aria-label', '节奏曲线，左右键切换节拍，Tab 键移至分镜按钮');
+  const panel = el('div', null, 'director-detail');
+  panel.id = 'director-detail';
+  panel.setAttribute('aria-live', 'polite');
+  chart.append(key, plot);
+  let active;
+  const heading = el('div', null, 'director-rhythm-heading');
+  const previous = button('上一拍', () => select(active - 1), 'button');
+  const next = button('下一拍', () => select(active + 1), 'button');
+  const position = el('span', null, 'mono');
+  heading.append(el('h3', '节奏曲线'), previous, position, next);
+  section.append(heading,
+    el('p', '已标注的节拍按顺序等距排列，强度由人工评为 1 至 5，— 表示未评分。点时码看注记，点曲线进分镜。', 'muted'), chart, panel);
+  function select(index) {
+    if (active === index) return;
+    if (active != null) {
+      columns[active].time.setAttribute('aria-pressed', 'false');
+      columns[active].time.tabIndex = columns[active].open.tabIndex = -1;
+    }
+    const { time, open } = columns[index];
+    time.setAttribute('aria-pressed', 'true');
+    time.tabIndex = open.tabIndex = 0;
+    active = index;
+    previous.disabled = index === 0;
+    next.disabled = index === beats.length - 1;
+    position.textContent = (index + 1) + ' / ' + beats.length;
+    const width = plot.scrollWidth / beats.length;
+    if (index * width < plot.scrollLeft || (index + 1) * width > plot.scrollLeft + plot.clientWidth) {
+      plot.scrollLeft = (index + .5) * width - plot.clientWidth / 2;
+    }
+    directorBeatDetails(panel, beats[index]);
+  }
+  const columns = beats.map((beat, index) => {
+    const column = el('div', null, 'director-column');
+    const time = button(clock(beat.start), () => select(index), 'director-time mono');
+    const label = '第 ' + (index + 1) + ' 拍，' + beat.shot + '，' + clock(beat.start);
+    time.setAttribute('aria-label', '查看节拍注记，' + label);
+    time.setAttribute('aria-controls', panel.id);
+    time.setAttribute('aria-pressed', 'false');
+    const open = openShotButton(beat.shot);
+    open.className = 'director-beat mono';
+    open.dataset.shot = beat.shot;
+    open.dataset.at = beat.at;
+    const levels = directorTracks.map((name, i) => name + ' ' + (beat.levels[i] ?? '未标注'));
+    open.title = ['查看分镜', label, ...levels].join('，');
+    open.setAttribute('aria-label', open.title);
+    const before = beats[index - 1];
+    const after = beats[index + 1];
+    open.replaceChildren(...beat.levels.map((level, i) => directorLane(level,
+      before?.end === beat.start ? before.levels[i] : null, after?.start === beat.end ? after.levels[i] : null)));
+    time.tabIndex = open.tabIndex = -1;
+    column.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: beats.length - 1 }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      if (!columns[next]) return;
+      select(next);
+      columns[next][event.target === open ? 'open' : 'time'].focus();
+    });
+    column.append(time, open);
+    plot.append(column);
+    return { time, open };
+  });
+  select(Math.max(0, beats.findIndex(beat => beat.shot === state.shot?.id)));
+}
+
+function showDirector(article) {
+  const plan = data.directorSupervision;
+  const section = el('section', null, 'director-overview');
+  const heading = el('header', null, 'reader-header');
+  heading.append(el('h1', '导演总览'), el('span', data.episode + ' · ' + plan.version, 'mono'),
+    button('项目概览与导出', () => {
+      selectView('overview');
+      document.querySelector('[data-view="overview"]').focus();
+    }, 'button'));
+  section.append(heading, directorReview(data.directorReview));
+  article.append(section);
+
+  function fold(label, count, expanded = false) {
+    const group = el('details');
+    group.open = expanded;
+    const title = el('summary', label);
+    if (count) title.append(el('small', count));
+    group.append(title);
+    section.append(group);
+    return group;
+  }
+  function row(group, title, fields, caption) {
+    const item = el('div', null, 'director-row');
+    const head = el('div');
+    head.append(title);
+    if (caption) head.append(el('small', caption));
+    item.append(head, directorFields(fields));
+    group.append(item);
+    return item;
+  }
+  if (plan.blueprint.length) {
+    const group = fold('创作蓝图', '', plan.blueprint.length <= 4);
+    group.firstChild.append(el('small', plan.blueprint[0].text, 'director-glance'));
+    group.append(directorFields(plan.blueprint.map(item => [item.label, item.text])));
+  }
+  if (plan.beats.length) directorRhythm(section, plan.beats);
+  if (plan.arcs.length) {
+    const group = fold('人物弧线', plan.arcs.length + ' 人');
+    for (const arc of plan.arcs) {
+      row(group, el('h3', arc.character), [['起点', arc.from], ['转折', arc.turn], ['落点', arc.to],
+        ['表演风格', arc.style], ['余韵', arc.residue]]);
+    }
+  }
+  if (plan.paper.length) {
+    const group = fold('纸上剪辑', plan.paper.length + ' 镜');
+    for (const cut of plan.paper) {
+      const item = row(group, openShotButton(cut.shot), [['画面', cut.picture], ['声音', cut.sound]],
+        clock(cut.start) + ' – ' + clock(cut.end));
+      if (cut.opening || cut.beats?.length || cut.closing) {
+        const continuity = el('details');
+        continuity.append(el('summary', '起落幅与动作节拍'), directorFields([
+          ['起幅', cut.opening], ...(cut.beats || []).map(beat => [beat.time == null ? '动作' : clock(beat.time), beat.text]),
+          ['落幅', cut.closing],
+        ]));
+        item.append(continuity);
+      }
+    }
+  }
+  if (plan.choices.length) {
+    const group = fold('导演取舍', plan.choices.length + ' 项');
+    group.append(el('p', '这里记录跨场取舍。单场决定见项目概览中的场次拍板，点镜号核对实际声画。', 'muted'));
+    for (const choice of plan.choices) {
+      row(group, openShotButton(choice.shot), [['冲突', choice.conflict], ['决定', choice.decision],
+        ['理由', choice.reason], ['代价', choice.cost], ['复核方式', choice.check]]);
+    }
+  }
+  if (plan.reviews.length) {
+    const pending = plan.reviews.filter(item => item.status === 'open').length;
+    const group = fold('专业审查', plan.reviews.length + ' 项 · ' + pending + ' 项待处理', pending > 0);
+    const statuses = { open: '待处理', resolved: '已修正', accepted: '保留取舍' };
+    for (const review of plan.reviews) {
+      row(group, openShotButton(review.shot), [['专业', review.role], ['问题', review.issue], ['处理方式', review.fix],
+        ['证据位置', review.proof]], statuses[review.status] + ' · ' + (review.evidence === 'media' ? '媒体核对' : '文字核对'));
+    }
+  }
+  const boundary = fold('验证边界', '', true);
+  if (plan.audience || plan.verdict) {
+    boundary.append(directorFields([['观众视角反馈', plan.audience], ['导演终审意见', plan.verdict]]));
+  }
+  boundary.append(el('p', '观众反馈以注明的初读或自查方式为准。导演意见不代表授权。最新进度请在对话核对分阶段审核记录，试制结果请查对应镜头的验收记录。', 'muted'));
+  listItems(boundary, plan.notes);
+}
+
 function showOverview(article) {
   const heading = el('header', null, 'reader-header');
   const title = el('div');
@@ -640,6 +857,7 @@ function selectView(view) {
   clip.pause();
   article.replaceChildren();
   if (view === 'overview') showOverview(article);
+  else if (view === 'director') showDirector(article);
   else if (view === 'action') showActionDirection(article);
   else if (view === 'asset-library') showAssetLibrary(article);
   else showDocument(article, data.docs.find((doc) => doc.id === view));
@@ -651,6 +869,9 @@ function updateEpisodeHeader() {
   get('episode').textContent = data.episode;
   get('episode').hidden = !!workbook.episodes;
   get('episode-select').value = data.episode;
+  const directorTab = document.querySelector('[data-view="director"]');
+  directorTab.hidden = !data.directorSupervision;
+  if (directorTab.hidden && state.view === 'director') state.view = 'overview';
   const actionTab = document.querySelector('[data-view="action"]');
   actionTab.hidden = !data.actionDirection;
   if (actionTab.hidden && state.view === 'action') state.view = 'shots';

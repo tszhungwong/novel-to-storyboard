@@ -5,13 +5,7 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 
 # 劇本轉表演稿
 
-製作先依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
-
-依[場景功能與視線](../novel-to-storyboard/references/world-space.md)辦理。核對角色視線能落到哪裡，區分先看見和觀眾才看見。
-
-依[劇情與分鏡反查](../novel-to-storyboard/references/editorial-review.md)辦理。排出兩人視線的先後、畫外移動經過的秒數、最後一口呼吸與對應聲音。
-
-開始製作、續作或返修前，依[製作前確認](../novel-to-storyboard/references/intake.md)讀回本專案或該集的生圖、生影片模型。缺哪一項就問哪一項，記入設定並核對後才繼續。
+**表演稿入口**　先按[電影創作流程](../novel-to-storyboard/references/film-workflow.md)界定範圍，依[製作前確認](../novel-to-storyboard/references/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)逐站等本版批准。文字委託不啟動媒體。
 
 劇本寫的多半是「發生了什麼」：鐘響了、燈自己亮了、貓開口說話、她往後退。直接照它拆鏡，把每個小動作都切開，連起來就像人物在執行指示，生成出來的畫面很硬、沒有感覺。
 
@@ -43,6 +37,10 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 一次做一集（試拍時可以只做一場）。
 
 ### 1. 讀戲
+
+[因果反查](../novel-to-storyboard/references/editorial-review.md)　排出兩人視線的先後、畫外移動經過的秒數、最後一口呼吸與對應聲音。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。核對角色視線能落到哪裡，區分先看見和觀眾才看見。
+
+沿[全片導演統籌](../novel-to-storyboard/references/directing-film.md)追主要角色的表演弧線。對照外在目標、內在需要、害怕失去的事和刻意隱藏的情緒。從上場留下的身體狀態、衣著與情緒開始，找出每人不同的呼吸、眼神或姿態習慣，以及哪次選擇使習慣改變。把證據落在既有的場次節拍和交接提醒。無轉變時保留穩定表演。未獲授權不得替角色新增身世或心理事實。
 
 先讀這一集的劇本與已採用的導演闡述。從劇本一路製作到分鏡、且手上還沒有闡述時，先依 [script-to-treatment](../script-to-treatment/SKILL.md) 補上；單獨排戲可直接用現有材料。把闡述的觀眾視點和表演分寸落到對應場次，並在表演稿開頭連結所用版本。其餘依據包括：上一集的結尾與下一集的開頭（接戲）、劇本說明的角色速查、世界規則與**固定視覺提示**（人物的說話方式、能力的代價、招牌動作）、做過的表演稿（同一個角色的小習慣要前後一致）。專案的 `storyboard/bible.json` 有的話也讀角色外貌、造型與道具狀態：表演稿寫到的東西要和設定對得上（淋濕的人、受傷的手、哪一隻手拿著什麼）。沒有設定檔時照劇本與劇本說明，在表演稿開頭寫明依據什麼。
 
@@ -161,7 +159,7 @@ description: 把寫好的劇本（分集劇本、分幕劇本或電影劇本的�
 
 ## 交給拆鏡
 
-依[電影創作流程](../novel-to-storyboard/references/film-workflow.md)把演出順序、實際持物和反應時間交給[場面調度與導演取捨](../novel-to-storyboard/references/previsualization.md)。動作段先排回合，文戲直接排走位。若預估時長放不下完整反應，先回報需要保留的拍點，交導演取捨。
+把演出順序、實際持物和反應時間交給[場面調度與導演取捨](../novel-to-storyboard/references/previsualization.md)。動作段先排回合，文戲直接排走位。若預估時長放不下完整反應，先回報需要保留的拍點，交導演取捨。
 
 表演稿完成後，打鬥、追逐、舞蹈、體育、飛行、變身等靠連續動作推進的段落，交由[動作指導](../novel-to-storyboard/references/action-direction.md)先排回合再拆鏡。把各人的起步、停勢、換重心習慣，以及誰帶動誰、局勢如何變化留在相關節拍。保留角色反應的時機，勿預設切鏡或每回合停下。一般文戲直接交接。
 

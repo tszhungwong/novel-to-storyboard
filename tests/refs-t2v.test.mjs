@@ -15,7 +15,7 @@ const EXAMPLES = path.join(ROOT, 'examples', 'novel-to-storyboard');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 /** 複製主範例（或指定的範例）到暫存資料夾，改完再跑。 */
-function run(t, { example = '', editBible, editEp } = {}) {
+function run(t, { example = '', editBible, editEp, inspectOutputs = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-r1128a4-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bible = readJson(path.join(EXAMPLES, example, 'bible.json'));
@@ -25,7 +25,8 @@ function run(t, { example = '', editBible, editEp } = {}) {
   if (editEp) editEp(ep);
   fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
   fs.writeFileSync(path.join(dir, 'EP01.json'), JSON.stringify(ep));
-  const r = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'bible.json'), path.join(dir, 'EP01.json')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'bible.json'), path.join(dir, 'EP01.json'),
+    ...(inspectOutputs ? ['--workbench', '--production-plan', path.join(dir, 'out', 'plan.json')] : [])], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const file = (name) => fs.readFileSync(path.join(dir, 'out', name), 'utf8');
   return { checks: r.stdout.split('檢查：')[1] || '', file, md: file('EP01-storyboard.md') };
@@ -142,6 +143,25 @@ test('M10：refs 的前一鏡取景不同時只借背景與光線，機位提示
   // 沒有人入鏡的鏡頭不寫「人物照文字」
   const empty = run(t, { editEp: (e) => { shot(e, 'EP01-001').refs = ['EP01-002 的首幀圖']; } });
   assert.match(promptOf(empty.md, 'EP01-001', '首幀圖像提示詞'), /背景與光線參照圖\d。/);
+});
+
+test('多人驗收計入局部角色，機位相近不能推定畫面相同或自行更換引用', t => {
+  const {md, file} = run(t, {example:'live-action', inspectOutputs:true});
+  const data = JSON.parse(file('EP01-workbench.html').split('id="data">')[1].split('</script>')[0]);
+  const byId = ep => ep.shots.find(s => s.id === 'EP01-007').acceptance;
+  const shown = byId(data.episodes?.[0] ?? data);
+  const signed = byId(JSON.parse(file('plan.json')));
+  assert.match(shown[0], /核對 3 名指定角色（含局部入鏡）/);
+  assert.ok(file('EP01-shots.csv').includes(shown[0]));
+  assert.equal(signed[0], '人數正確，兩人的髮色與服裝沒有互串');
+  assert.deepEqual(shown.slice(1), signed.slice(1));
+  const group = sectionOf(md, 'EP01-007');
+  assert.match(group, /核對 3 名指定角色（含局部入鏡）/);
+  assert.doesNotMatch(group, /人數正確，兩人的髮色/);
+  const candidate = sectionOf(md, 'EP01-009');
+  assert.match(candidate, /先核對人物落位、遮擋、留白和光線。若確認 EP01-006 用過這個機位/);
+  assert.match(candidate, /取景不符時只借相符的背景細節。不得自行更換掛圖或編號/);
+  assert.doesNotMatch(promptOf(md,'EP01-009','首幀圖像提示詞'),/若確認|不得自行更換/);
 });
 
 // ---------- M11：結束狀態的參考圖 ----------

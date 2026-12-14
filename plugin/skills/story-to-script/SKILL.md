@@ -5,13 +5,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 # 從故事到劇本
 
-製作先依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)列本次範圍，建檔時初始化或讀回進度。全自動也要逐站送審，等使用者明確通過該版才繼續。只做文字不得啟動媒體。
-
-依[場景功能與視線](../novel-to-storyboard/references/world-space.md)辦理。先推演兩側空間和替代路線，讓劇情理由能從畫面讀出。
-
-依[劇情與分鏡反查](../novel-to-storyboard/references/editorial-review.md)辦理。先找最早能完成目標的時刻。每次回到同一位置，交代當時的阻礙和這一次能選擇的原因。
-
-開始製作、續作或返修前，依[製作前確認](../novel-to-storyboard/references/intake.md)讀回本專案或該集的生圖、生影片模型。缺哪一項就問哪一項，記入設定並核對後才繼續。
+**故事與劇本入口**　先按[電影創作流程](../novel-to-storyboard/references/film-workflow.md)界定範圍，依[製作前確認](../novel-to-storyboard/references/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)逐站等本版批准。文字委託不啟動媒體。
 
 從一句話、一段梗概或一份大綱，寫出一整套可以直接拍、也可以交給拆鏡的劇本：一份**劇本說明**（整部戲的架構），加上**一幕一個檔的分幕劇本**。
 
@@ -75,7 +69,11 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 ### 1. 故事核心
 
-依[故事開發與壓力測試](references/development.md)先界定可改範圍。開放題在內部比較創意，選一案再推演。保留使用者指定的時間上限與必要事件。有原作只補授權範圍。短片可把開發結論併入現有的故事核心，略過不適用的季集規劃。交接按[電影創作流程](../novel-to-storyboard/references/film-workflow.md)。
+先用[全片導演統籌](../novel-to-storyboard/references/directing-film.md)的觀看問題試寫主題、第一個期待與最後的記憶，在第 1 點故事審核說清楚。劇本再按角色知情與伏筆回收核對，將採用的意圖交給導演。單項劇本委託不提前寫分鏡。
+
+依[故事開發與壓力測試](references/development.md)先界定可改範圍。開放題在內部比較創意，選一案再推演。保留使用者指定的時間上限與必要事件。有原作只補授權範圍。短片可把開發結論併入現有的故事核心，略過不適用的季集規劃。
+
+[因果反查](../novel-to-storyboard/references/editorial-review.md)　先找最早能完成目標的時刻。每次回到同一位置，交代當時的阻礙和這一次能選擇的原因。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。先推演兩側空間和替代路線，讓劇情理由能從畫面讀出。
 
 照 `references/architecture.md` 的「故事核心」，從一句話推出：前提（如果……會怎樣）、一句話劇情（logline）、主題問題、主角（想要、需要、缺陷）、對手、世界的核心規則與代價、每集重複的引擎、結局。這一步不單獨交付，寫進劇本說明的開頭。
 

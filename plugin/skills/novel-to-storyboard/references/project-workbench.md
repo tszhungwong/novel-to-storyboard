@@ -2,6 +2,10 @@
 
 `build_storyboard.mjs` 可把各集的分鏡與附加資料寫到 `storyboard/shared/out/workbench.html`。在頁首切換集數，劇本、分鏡、試片、九宮格機位裁圖和實際規劃的關鍵幀會跟著切換。頁面離線可用，影片及附圖沿用專案裡的檔案。移動專案時請保留相對路徑，或重新匯出。平面專案沿用 `out/EP01-workbench.html`。
 
+有統籌資料且審核紀錄已把同目錄的工作台 HTML 列作送審檔時，重建會保留該頁，另存 `workbench.preview.html`（平面案為 `EP01-workbench.preview.html`）。若預覽也已入審，另用帶序號的預覽檔。以建置輸出路徑為準。改稿後先核對預覽，再依實際版本重送。
+
+已填[導演統籌](director-supervision.md)的單集可進「导演总览」。按時間看觀眾焦點、資訊與取捨，按四列節奏圖的同一欄跳回該鏡。評估留白表示未填，圖表不推測觀眾反應。切換到未使用統籌欄位的集數會回到「项目概览」。「导演取舍」對應跨場意圖，「项目概览 → 场次拍板」對應單場取捨。到「验证边界」查看「观众视角反馈」，未註明初讀方式時不可假定獨立盲讀。頁內只顯示建置時的人工審核摘要，批准仍在對話和審核紀錄中處理。
+
 ```sh
 node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --workbench
 node build_storyboard.mjs storyboard/shared/bible.json --workbench-only

@@ -375,7 +375,7 @@ Audio: steady rain drumming on the canvas awnings, the last rattle of the tin dy
 - 起點
   - 構圖：the tin in the centre of the frame
   - 場上道具：a freshly dented battered pale-blue biscuit tin lying flat on the wet asphalt in the shadow under the cart
-  - 機位：S01-C（地面高度，朝攤車底下拍：鐵盒掉落的位置）；EP01-006 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯，背景才會一致
+  - 機位：S01-C（地面高度，朝攤車底下拍：鐵盒掉落的位置）；先核對人物落位、遮擋、留白和光線。若確認 EP01-006 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯。取景不符時只借相符的背景細節。不得自行更換掛圖或編號
   - 看得到的背景（來自機位）：the dark underside of a food cart, one wheel at the left edge of the frame, wet asphalt with neon reflections
 - 動作：raindrops land on the lid of the tin and run off its edge, the neon reflection on the asphalt wavers; everything else stays still
 - 運鏡：緩慢推近

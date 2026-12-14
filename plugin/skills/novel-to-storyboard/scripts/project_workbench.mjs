@@ -7,6 +7,7 @@ import names from './episode_names.cjs';
 import layout from './project_layout.cjs';
 import { readTakeSubmission } from './take_submission.mjs';
 import { shotFrames } from './keyframe_review.mjs';
+import { reviewCommand } from './review_stages.mjs';
 
 const media = {
   video: /\.(mp4|webm|mov|m4v)$/i,
@@ -304,7 +305,34 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
   return { title, openShot, docs, attachments, assetFiles };
 }
 
-export function workbenchData({ outDir, episodeOut = outDir, episode, project, shots, scenes, setups = [], sourceTitle, plan, input, issues, assetNames, projectDir }) {
+// A snapshot only. Never put a ledger, private replies or a signature into a production plan.
+export function reviewSnapshot(file, plan, workbenchDir) {
+  if (!file || !fs.existsSync(file+'.review.json')) return;
+  try {
+    const {current,batches} = reviewCommand(file,'status');
+    const {stage,state,version,items=[],stale=[]}=current;
+    const snapshot={stage,state,version,pending:items.filter(i=>i.state==='pending').length,stale:stale.length};
+    // A submitted page is immutable. Keep only local basenames, never paths or user replies.
+    const sealed = Object.values(batches).flatMap(b=>b.items)
+      .map(i=>path.resolve(path.dirname(file),i.file))
+      .filter(p=>/\.html?$/i.test(p) && workbenchDir && !path.relative(workbenchDir,path.dirname(p)))
+      .map(p=>path.basename(p));
+    if (sealed.length) snapshot.sealed=sealed;
+    // --workbench-only can have newer source data than the approved production plan.
+    if (batches.board) {
+      let disk;
+      try { disk=JSON.parse(fs.readFileSync(file,'utf8')); }
+      catch { return {...snapshot,state:'unavailable'}; }
+      if (JSON.stringify(disk)!==JSON.stringify(plan))
+        return {...snapshot,stage:'board',state:'changed',stale:Math.max(1,snapshot.stale)};
+    }
+    return snapshot;
+  } catch {
+    return {stage:null,state:'unavailable',pending:0,stale:0};
+  }
+}
+
+export function workbenchData({ outDir, episodeOut = outDir, episode, project, shots, scenes, setups = [], sourceTitle, plan, planPath, input, issues, assetNames, projectDir, displayFocus }) {
   const cells = new Map(setups.map(s => [s.id, s.grid_cell]));
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
   const source = new Map(shots.map((shot) => [shot.id, shot]));
@@ -339,7 +367,7 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
   });
   const lastFrames = new Map(library.filter((asset) => asset.kind === 'extract_last_frame').map((asset) => [asset.shot, asset.id]));
   let time = 0;
-  const entries = plan.shots.map((shot) => {
+  const entries = plan.shots.map((shot, index) => {
     const raw = source.get(shot.id);
     const attachment = input.attachments[shot.id];
     const start = time;
@@ -360,7 +388,7 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
       angle: value(raw.angle), size: value(raw.size), camera: value(raw.camera), action: value(raw.action),
       line: value(raw.line?.text), startFrame: shot.firstFrame ? value(raw.frame) : '', endFrame: shot.tailFrame ? value(raw.end) : '',
       videoInputs: video?.inputs, videoInstructions: video?.instructions,
-      post: shot.post, acceptance: shot.acceptance, review: shot.takeReview ?? null,
+      post: shot.post, acceptance: displayFocus ? displayFocus(raw, index) : shot.acceptance, review: shot.takeReview ?? null,
       frameAssets: [
         ...frames,
         { label: '影片末幀', id: lastFrames.get(shot.id) },
@@ -386,6 +414,8 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     assetUsage: plan.assetUsage, fullGroups,
     ...(plan.actionDirection ? {actionDirection: plan.actionDirection} : {}),
     ...(plan.sceneDirection ? {sceneDirection: plan.sceneDirection} : {}),
+    ...(plan.directorSupervision ? {directorSupervision:plan.directorSupervision,
+      directorReview:reviewSnapshot(planPath,plan,outDir)} : {}),
     merges: (plan.merges || []).map(({id, from, to, duration, generatedDuration, video, why, shots}) => ({
       id, from, to, duration, generatedDuration, video, why: value(why),
       shots: shots.map(({id, start, end}) => ({id, start, end})),
@@ -396,6 +426,16 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
 }
 
 function writeWorkbench(destination, payload) {
+  const sealed = new Set((payload.episodes || [payload]).flatMap(ep=>ep.directorReview?.sealed || [])
+    .map(name=>name.toLowerCase()));
+  if (sealed.has(path.basename(destination).toLowerCase())) {
+    const stem=destination.slice(0,-5);
+    let suffix=1;
+    do {
+      destination=stem+'.preview'+(suffix===1?'':'-'+suffix)+'.html';
+      suffix++;
+    } while (sealed.has(path.basename(destination).toLowerCase()));
+  }
   const readTemplate = (name) => fs.readFileSync(new URL('./workbench/' + name, import.meta.url), 'utf8');
   const inserts = {
     STYLES: readTemplate('workbench.css'),

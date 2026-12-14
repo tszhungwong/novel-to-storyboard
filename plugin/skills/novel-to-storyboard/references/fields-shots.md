@@ -18,6 +18,7 @@
 | `setups[]` | 機位：一場戲裡反覆使用的拍攝位置。可省略，對話戲建議用，見下表 |
 | `asset_usage` | 選填。以圖片任務 ID 指定本集引用圖片、文字描述、後製或備用，見[素材用途](#asset_usage)。 |
 | `action_direction` | 選填。按角色及回合編排動作，見[動作編排](#action_direction)。 |
+| `director_supervision` | 選填。全片意圖、角色弧線、觀眾焦點、節奏、取捨與審稿。見[導演統籌欄位及預演](director-supervision.md)。 |
 | `review_points` | 選填。鎖定要保留的鏡內表演和聲音短語，見[劇情與分鏡反查](editorial-review.md)。 |
 | `keyframe_review` | 選填。true 啟用本集關鍵幀採用審核，各鏡可覆寫。見[相鄰幀實圖審核](keyframe-review.md)。 |
 | `shots[]` | 鏡頭，依播放順序 |

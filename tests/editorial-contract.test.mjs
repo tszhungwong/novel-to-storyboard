@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { stages } from '../plugin/skills/novel-to-storyboard/scripts/review_stages.mjs';
+import { directorMarkdown } from '../plugin/skills/novel-to-storyboard/scripts/director_supervision.mjs';
+
+const root = new URL('../', import.meta.url);
+const skills = 'plugin/skills/';
+const core = skills + 'novel-to-storyboard/';
+const ref = core + 'references/';
+const read = name => fs.readFileSync(new URL(name, root), 'utf8').replace(/\r\n/g, '\n');
+const panel = read(core + 'scripts/workbench/workbench.js');
+const docs = Object.fromEntries(fs.readdirSync(new URL(ref, root)).filter(f => f.endsWith('.md')).map(f => [f, read(ref + f)]));
+const owners = re => Object.keys(docs).filter(k => re.test(docs[k]));
+
+test('倉庫與安裝版入門、停點、操作和驗證限制一致，工作台只顯示對應階段', () => {
+  const version = JSON.parse(read('plugin/.codex-plugin/plugin.json')).version;
+  const [a, b] = ['README.md', 'plugin/README.md'].map(f => {
+    const text = read(f);
+    assert.ok(text.includes('**v' + version + '**'));
+    assert.doesNotMatch(text, /第.位審查角色/);
+    const section = text.slice(text.indexOf('## 第一次用'), text.indexOf('### 需要自己查進度'));
+    assert.ok(section.includes('知情自查') && section.includes('逐鏡表'));
+    return section.replaceAll('plugin/skills/', 'skills/');
+  });
+  assert.equal(a, b);
+  const approvals = [...docs['user-review.md'].matchAll(/^\| ([1-7]) (\S+) (\w+) \|/gm)];
+  assert.deepEqual(approvals.map(m => m[3]), stages);
+  const labels = { story:'故事', script:'剧本', assets:'资产', direction:'导演', board:'分镜与送件', trial:'试制', final:'终审' };
+  for (const [,n,label,key] of approvals) {
+    assert.ok(a.includes('| ' + n + ' ' + label + ' |'), key);
+    assert.ok(panel.includes(key + ": '" + labels[key] + "'"), key);
+  }
+});
+
+test('獨立入口保留必要限制，闡述、分審與命令各有唯一規格', () => {
+  for (const name of ['novel-to-storyboard','script-to-performance','script-to-treatment','story-to-script','storyboard-fix']) {
+    const s = read(skills + name + '/SKILL.md').split('---')[2];
+    for (const target of ['user-review.md','intake.md','film-workflow.md']) assert.ok(s.includes('references/' + target + ')'), name + target);
+    assert.match(s,/全自動.*批准.*文字.*不啟動媒體/);
+  }
+  assert.deepEqual(owners(/^## 八項決定$|^\| 八項決定 \|/m), ['director-treatment.md']);
+  assert.equal(docs['director-treatment.md'].split('## 存檔')[0].split('\n').filter(l => l.startsWith('| '+String.fromCharCode(96))).length, 8);
+  assert.deepEqual(owners(/^## 專業審查分工$/m), ['paper-edit.md']);
+  const paper = docs['paper-edit.md'];
+  assert.ok(paper.indexOf('review-audience.md') < paper.indexOf('## 專業審查分工'));
+  for (const role of ['audience','acting','action','camera','art','editing','sound']) {
+    assert.ok(paper.includes('(review-' + role + '.md)'), role);
+  }
+  assert.deepEqual(owners(/export_director_review\.mjs .*--view/), ['paper-edit.md']);
+  assert.deepEqual([...paper.matchAll(/--view (\w+)/g)].map(m => m[1]), ['audience','picture','sound','continuous','feasibility']);
+  assert.deepEqual(owners(/export_director_review\.mjs .*--compare/), ['director-supervision.md']);
+});
+
+test('文字和工作台不得把未註明方式的回饋或知情自查標為盲讀', () => {
+  for (const audience of ['曾讀過劇本','知情自查','獨立初讀']) {
+    const d = {version:'1', audience, blueprint:[],arcs:[],beats:[],choices:[],reviews:[],notes:[]};
+    for (const lang of ['zh','en']) {
+      const text = directorMarkdown(d,lang);
+      assert.ok(text.includes(audience));
+      assert.doesNotMatch(text,/觀眾盲讀|Blind read/);
+    }
+  }
+  assert.match(panel,/观众视角反馈/);
+  assert.doesNotMatch(panel,/观众盲读反馈/);
+});

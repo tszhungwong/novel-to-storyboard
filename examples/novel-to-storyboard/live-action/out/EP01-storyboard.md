@@ -486,7 +486,7 @@ Apart from the changes described, faces, outfits and the background stay as in t
 - 聲線：二十出頭的女聲，音調偏高，說話快，尾音上揚
 - 參考圖（依這個順序上傳，提示詞裡的「圖N」就是第 N 張）：1. C01-b 設定圖；2. C02-a 設定圖；3. C03-a 設定圖；4. S01-A 機位背景圖；5. P01 道具圖・空
 - 成片 3 秒，工具秒數待定；保留設計的收尾落點；開頭確認有空拍才可裁；起手已在動作中時，改調整停頓或重排節拍；配上成片聲軌，保留完整音節、對應表演與必要停頓
-- 驗收重點：人數正確，兩人的髮色與服裝沒有互串；手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-004 一致；尾幀與影片收尾符合「戴細框眼鏡的灰髮中年男子站在畫面中央偏右，面對左前景的女子，雙手已交疊在腰前。栗色大波浪長髮的年輕女子在他右後方，臉與胸前的空杯露在他的輪廓之外」；預留對口型的時段內，嘴部清楚可見、嘴唇閉合、頭部穩定；對齊成片字音再驗動作先後；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；後製完成後核對「用臨時配音量「經理，把她趕出去」的長度。從第一字到「去」嘴部全程可見，經理才從她身旁通過。若兩秒不足，延長前段並重算本鏡時長，保留站定交手的尾格」
+- 驗收重點：核對 3 名指定角色（含局部入鏡），逐人確認可見的髮色、服裝與局部特徵沒有互串；手指數量，手上拿的東西沒有變形；人物在畫面的左右位置和分鏡一致（軸線）；背景與光線和 EP01-004 一致；尾幀與影片收尾符合「戴細框眼鏡的灰髮中年男子站在畫面中央偏右，面對左前景的女子，雙手已交疊在腰前。栗色大波浪長髮的年輕女子在他右後方，臉與胸前的空杯露在他的輪廓之外」；預留對口型的時段內，嘴部清楚可見、嘴唇閉合、頭部穩定；對齊成片字音再驗動作先後；背景的環境動態與影片提示詞一致；背景的臨時演員和同一場的前後鏡一致，沒有忽多忽少，也沒有人搶到主體前面；後製完成後核對「用臨時配音量「經理，把她趕出去」的長度。從第一字到「去」嘴部全程可見，經理才從她身旁通過。若兩秒不足，延長前段並重算本鏡時長，保留站定交手的尾格」
 - 提示詞版本：5b5ce1
 
 首幀圖像提示詞（中文）
@@ -645,7 +645,7 @@ The lips of the grey-haired middle-aged man in thin-framed glasses stay closed a
 - 起點
   - C01-b　位置：臉在畫面左側偏上｜朝向：半側朝右｜視線：目光落在畫外右側、正彎腰的男子身上｜手部／道具：手不在畫面內｜表情：嘴角微微上揚，沒有笑出來，眼神很穩
   - 構圖：胸上取景，臉在左側偏上，右翻領及其下方的淡金濕痕在下緣內，畫面右側留出一片失焦的暗色走廊<br>framed from the chest up, her face high on the left and the right lapel and pale gold patch just below it inside the lower edge, with soft dark corridor space on the right
-  - 機位：S01-B（簽到台旁，越過許曼的左肩朝門口拍：沈知意正面，在畫面左、看向畫面右；敞開的木門與較暗的走廊在背景）；EP01-006 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯，背景才會一致
+  - 機位：S01-B（簽到台旁，越過許曼的左肩朝門口拍：沈知意正面，在畫面左、看向畫面右；敞開的木門與較暗的走廊在背景）；先核對人物落位、遮擋、留白和光線。若確認 EP01-006 用過這個機位，取景也一樣，這一鏡的首幀可以拿它的首幀圖做圖像編輯。取景不符時只借相符的背景細節。不得自行更換掛圖或編號
   - 看得到的背景：敞開木門的深棕色門框與暗處的走廊化作柔焦色塊
 - 動作：黑色及肩直髮的高瘦女子慢慢抬起下巴，眼睛從畫外右下移到畫外右側的平視高度，視線定住，嘴角輕輕一動。畫面右側留著走廊失焦的暗色。<br>The tall slim woman with straight shoulder-length black hair lifts her chin. Her gaze rises from low offscreen right to eye level on that side and settles. One corner of her mouth twitches. The right side of the frame stays a soft blur of dark corridor.
 - 終點：黑色及肩直髮的高瘦女子下巴微抬，視線定在畫外右側拿空杯的栗髮女子身上。<br>The tall slim woman with straight shoulder-length black hair holds her chin slightly raised, eyes fixed on the chestnut-haired woman with the empty glass offscreen right.
