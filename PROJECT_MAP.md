@@ -1,5 +1,9 @@
 # 小說轉分鏡開發導覽
 
+修改前先讀[倉庫維護規則](AGENTS.md)，查明規則歸屬與改動範圍。
+
+- [人物選擇](plugin/skills/story-to-script/references/development.md#各人先走一遍)由 [story_choices.mjs](plugin/skills/novel-to-storyboard/scripts/story_choices.mjs) 核對故事原文及事件區間，review_stages.mjs 可選擇在故事送審前執行。故事與選擇原稿由 connectStory 連結鏡號及字幕，導演總覽按人物和證據狀態呈現。測試見 tests/story-choices.test.mjs 和 tests/creative-decisions.test.mjs。
+
 - [影片複核](plugin/skills/novel-to-storyboard/references/film-review.md)以 [film_review.mjs](plugin/skills/novel-to-storyboard/scripts/film_review.mjs) 串起事件、任務、時序和證據。初讀與試片分別見 tests/audience-isolation.test.mjs 和 tests/motion-timing.test.mjs，整合測試見 tests/film-review.test.mjs。
 
 - [創作決定歸屬](plugin/skills/novel-to-storyboard/references/film-workflow.md#決定寫在哪裡)、[專業審查分工](plugin/skills/novel-to-storyboard/references/paper-edit.md#專業審查分工)與[八項闡述](plugin/skills/novel-to-storyboard/references/director-treatment.md#八項決定)各自維護一份。共用規則和雙 README 由 [一致性測試](tests/editorial-contract.test.mjs) 核對。

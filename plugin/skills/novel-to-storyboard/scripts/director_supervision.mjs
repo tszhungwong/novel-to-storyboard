@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 
 const headings = {
-  theme: ['核心主题','Theme'], experience: ['观众体验','Experience'], pov: ['视点','POV'],
+  steady: ['持續強度的理由','Sustained intensity'], theme: ['核心主题','Theme'], experience: ['观众体验','Experience'], pov: ['视点','POV'],
   question: ['戏剧问题','Dramatic question'], turn: ['转折与代价','Turn and cost'],
   memory: ['视觉记忆','Visual motif'], signature: ['声音记忆','Sound motif'],
   climax: ['高潮','Climax'], ending: ['余韵','Afterimage'], priority: ['保留次序','Priorities'],
@@ -82,7 +82,7 @@ export function directorSupervision(input, shots, {groups = [], partial = false,
       continue;
     }
     const fields=(must+' '+may).trim().split(' ');
-    const extras=name==='beats'?['at','levels']:[];
+    const extras=name==='beats'?['at','levels','emotion']:[];
     for(const [i,source] of input[name].entries()) {
       const pos=name+'['+i+']';
       if(!object(source) || keys(source).some(k=>![...fields,...extras].includes(k)) ||
@@ -114,6 +114,10 @@ export function directorSupervision(input, shots, {groups = [], partial = false,
         continue;
       }
       const at='at' in row?row.at:0;
+      if(row.emotion!=null && (!Number.isInteger(row.emotion)||row.emotion<1||row.emotion>5)){
+        reject(pos,'emotion 須為 1–5 整數或 null');
+        continue;
+      }
       const levels='levels' in row?row.levels:[null,null,null,null];
       if(!Array.isArray(levels) || levels.length!==4 || levels.some(n=>n!==null && (!Number.isInteger(n)||n<1||n>5))) {
         reject(pos,'levels 按張力、動作、資訊、聲畫填四項 1–5 整數或 null');
@@ -148,8 +152,14 @@ export function directorSupervision(input, shots, {groups = [], partial = false,
     result.notes.push(where+' · '+msg);
     hint(where,msg);
   };
+  const rated=result.beats.filter(b=>b.levels.some(v=>v!==null));
+  if (rated.length>=3 && rated.every(b=>String(b.levels)===String(rated[0].levels)) &&
+      !input.blueprint.steady?.trim().match(/^(?!(?:待定|待補|待补|todo|tbd)$).+/i))
+    note(rated[0].shot,'多拍四項強度完全相同，逐拍複看；刻意保持可在 blueprint.steady 說明');
   for(const b of result.beats){
     const [tension,motion,info,av]=b.levels;
+    if ([b.focus,b.purpose,b.guide].some(v=>v && /^(待定|待補|待补|同上|todo|tbd)$/i.test(v)))
+      note(b.shot,'焦點、用途或引導仍是佔位字，補一個可觀察的改變');
     if(info>=4 && (motion>=4 || av>=4)) note(b.shot+' '+b.at+'s','信息与动作或声画同时密集，确认能先看清「'+b.focus+'」');
     if(b.reveal && !b.guide && b.end-b.start<1) note(b.shot,'短拍揭示新信息，检查视线、声音提示和停留时间');
     if(tension>=4 && b.risk) note(b.shot,'高张力段优先检验备选拍法能否保住「'+b.purpose+'」');
@@ -178,6 +188,40 @@ export function directorSupervision(input, shots, {groups = [], partial = false,
 }
 
 // Private editorial prose stays in editorial sections, outside every copyable model prompt.
+// Group decisions by evidence. A screen digest or a clean build never signs off a film.
+export function creativeReview(d, review, direction) {
+  const items=[];
+  const add=(state,shot,title,detail)=>items.push({state,shot,title,detail});
+  for(const r of review?.rows??[]) {
+    if(r.status==='na') continue;
+    const state=r.status==='conflict'?'conflict':r.status==='verified'?'verified':'pending';
+    add(state,r.shot,r.id+' · '+r.cue,r.problems.join(' / ')||
+      (state==='verified'?'L'+r.level+' · '+r.proof:r.check||r.purpose));
+  }
+  for(const r of d.reviews) {
+    const kept=r.status==='accepted' && r.proof;
+    if(r.status!=='resolved') add(kept?'kept':r.status==='open'?'risk':'pending',
+      r.shot,r.role+' · '+r.issue,kept?r.proof:r.fix);
+  }
+  for(const c of direction?.comparisons??[]) add('pending',c.to,c.from+' → '+c.to,c.reason);
+  for(const beat of d.beats) {
+    if(beat.risk) add('risk',beat.shot,beat.risk,beat.fallback);
+    if(beat.levels.every(n=>n==null) && beat.emotion==null)
+      add('unrated',beat.shot,beat.focus,'此拍未評分');
+  }
+  for(const n of d.notes){
+    if(n.includes('待处理 · '))continue;
+    const shot=d.paper.find(r=>n.startsWith(r.shot+' '));
+    if(shot)add('pending',shot.shot,'導演核對',n);
+  }
+  for(const cut of d.paper) {
+    if(cut.screen.status!=='reviewed') add(cut.screen.status==='stale'?'pending':'unrated',
+      cut.shot,'文字聲畫',cut.screen.status==='stale'?'本版已變更':'尚未核對');
+  }
+  if(!review?.rows?.length && d.paper.length) add('unrated',d.paper[0].shot,'事件驗證','未提供 film_review');
+  return items;
+}
+
 export function directorMarkdown(d,language='zh') {
   const en=language==='en';
   const label=(zh,english)=>en?english:zh;
@@ -196,10 +240,16 @@ export function directorMarkdown(d,language='zh') {
   };
   for(const b of d.beats){
     lines.push('- '+line(b.start+'–'+b.end+'s',b.shot+' +'+b.at+'s',b.group && b.group+' +'+b.groupAt+'s',
-      b.levels.map(v=>v??'–').join('/'),b.focus,b.purpose));
+      b.levels.map(v=>v??'–').join('/'),b.emotion && label('情緒 ','Emotion ')+b.emotion,b.focus,b.purpose));
     for(const [key,title] of Object.entries(fields)) if(b[key]) lines.push('  - '+line(title,b[key]));
   }
   for(const c of d.choices) lines.push('- '+line(label('取捨','Decision'),c.shot,c.conflict,c.decision,c.reason,c.cost,c.check));
+  for(const p of d.people||[]) lines.push('- '+line(p.id,p.shot,p.start+'–'+p.end+'s',p.actor,p.goal+' → '+p.outcome,p.cue,p.emotion,p.position,p.state));
+  if(d.quality?.length){
+    const states=en?{}:{conflict:'衝突',risk:'高風險',pending:'待驗證',verified:'已驗證',unrated:'未評估',kept:'創作保留'};
+    lines.push('',label('創作複核（按證據範圍）','Creative checks by scope'));
+    for(const x of d.quality)lines.push('- '+line(states[x.state]||x.state,x.shot,x.title,x.detail));
+  }
   if(d.audience) lines.push('',line(label('觀眾視角回饋','Audience perspective'),d.audience));
   for(const r of d.reviews) lines.push('- '+line(r.role,r.shot,r.status,r.evidence,r.proof,r.issue,r.fix));
   for(const n of d.notes) lines.push('- '+line(label('待核對','Check'),n));

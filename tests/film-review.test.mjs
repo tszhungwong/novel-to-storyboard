@@ -114,3 +114,11 @@ test('同源輸出且提示詞不含內部批註，資料錯誤不覆蓋已建�
   assert.deepEqual(data.filmReview,result.filmReview);
   assert.deepEqual(run([{...rec,until:999}],false),result);
 });
+
+test('可辨秒數扣掉遮蔽時間，不把整鏡當成閱讀時間',()=>{
+  const x={...event,at:1,until:3,obscured:1.5,mask:'背影',minimum:1};
+  const r=build([x]).rows[0];
+  assert.equal(r.visibleSeconds,.5);
+  assert.match(r.problems.join(' '),/可辨/);
+  assert.throws(()=>build([{...x,obscured:3}]),/遮擋/);
+});

@@ -1035,6 +1035,10 @@ function showActionDirection(article) {
       if (text) summary.append(el('dt', key, kind), el('dd', text, kind));
     };
     line('动作模式', round.pattern);
+    if (round.body) {
+      const {pose,travel,tempo,response,emotion}=round.body;
+      line('身体表演', '姿态 · '+pose+' ／ 移动 · '+travel+' ／ 节奏 · '+tempo+' ／ 承接 · '+response+' ／ 情绪 · '+emotion);
+    }
     line('回合结果', round.result);
     line('刻意呼应', round.echo, 'action-echo');
     line('待返修', round.note, 'action-note');

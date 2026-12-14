@@ -70,13 +70,13 @@ export function actionDirection(input, shots, { characters, effects, language, s
     };
   };
   const rounds = [];
-  const patterns = new Map(), results = new Map(), sequences = new Map(), gestures = new Map();
+  const performances = new Map(), patterns = new Map(), results = new Map(), sequences = new Map(), gestures = new Map();
   const pairs = new Map();
   const scene = shot => JSON.stringify([shot.scene, sceneId(shot)]);
   let last = -1, lastScene;
   for (const [i,r] of input.rounds.entries()) {
     const where = 'action_direction.rounds[' + i + ']';
-    if (!object(r) || !keysOnly(r,['from','to','lead','pattern','result','echo','note']) ||
+    if (!object(r) || !keysOnly(r,['from','to','lead','pattern','result','echo','note','body']) ||
         !['lead','from','to','pattern','result'].every(k => text(r[k])) ||
         ['echo','note'].some(k => r[k] !== undefined && !text(r[k]))) {
       err(where, '每回合要填 from、to、lead、pattern、result，選填 echo、note，皆用非空文字');
@@ -98,7 +98,7 @@ export function actionDirection(input, shots, { characters, effects, language, s
       err(where, 'lead ' + r.lead + ' 須有 styles 且在此回合的 cast 中出現');
       continue;
     }
-    if (lastScene !== key) { patterns.clear(); results.clear(); sequences.clear(); gestures.clear(); }
+    if (lastScene !== key) { performances.clear(); patterns.clear(); results.clear(); sequences.clear(); gestures.clear(); }
     const warnings = [];
     // Keep the evidence even for an intentional echo. Never infer similarity
     // from the shared actor, camera choice or timing alone.
@@ -117,6 +117,21 @@ export function actionDirection(input, shots, { characters, effects, language, s
         if (!r.echo) warnings.push(title + '與第 ' + prior.number + ' 回合相同，請比較表演或用 echo 說明呼應');
       }
       seen.set(signature, {from:r.from, number:i+1});
+    }
+    if (r.body!==undefined) {
+      const axes=['pose','travel','tempo','response','emotion'];
+      if(!object(r.body) || !keysOnly(r.body,axes) || !axes.every(k=>text(r.body[k]) && clean(r.body[k]))) {
+        err(where,'body 請填 pose、travel、tempo、response、emotion');
+        continue;
+      }
+      const signature=JSON.stringify(axes.map(k=>clean(r.body[k])));
+      const prior=performances.get(signature);
+      if(prior){
+        const reason='姿態、移動、節奏、承接和情緒相同，核對局勢變化';
+        compare(prior,r.from,reason);
+        if(!r.echo) warnings.push(prior+' → '+r.from+' '+reason);
+      }
+      performances.set(signature,r.from);
     }
     const items = members.map((s,j) => projectShot(s,begin+j));
     // Compare the performed sequence even when the round summary or cuts
@@ -156,7 +171,7 @@ export function actionDirection(input, shots, { characters, effects, language, s
       gestures.set(keyMoves,r.from);
     }
     for (const message of warnings) warn(where, message);
-    rounds.push({from:r.from,to:r.to,lead:r.lead,pattern:r.pattern.trim(),result:r.result.trim(),
+    rounds.push({...(r.body?{body:r.body}:{}),from:r.from,to:r.to,lead:r.lead,pattern:r.pattern.trim(),result:r.result.trim(),
       ...(r.echo ? {echo:r.echo.trim()} : {}), ...(r.note ? {note:r.note.trim()} : {}),
       start:items[0].start,end:items.at(-1).end,shots:items,warnings});
     last = end;
@@ -177,6 +192,7 @@ export function directionMarkdown(direction, lang='zh') {
   for(const [i,r] of direction.rounds.entries()){
     lines.push('', '### '+(en?'Round '+(i+1):'第 '+(i+1)+' 回合')+' · '+r.start+'–'+r.end+'s · '+inline(r.from+' → '+r.to),'',
       '- '+inline(r.lead+' · '+r.pattern+' → '+r.result));
+    if (r.body) lines.push('- '+inline(['pose','travel','tempo','response','emotion'].map(k=>r.body[k]).join(' · ')));
     if (r.echo) lines.push('- '+(en?'Echo':'呼應')+' · '+inline(r.echo));
     if (r.note) lines.push('- '+(en?'To revise':'待返修')+' · '+inline(r.note));
     for (const w of r.warnings) lines.push('- '+(en?'Review':'待複核')+' · '+inline(w));

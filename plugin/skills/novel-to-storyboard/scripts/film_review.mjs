@@ -8,8 +8,8 @@ const owns = (v,k) => Object.prototype.hasOwnProperty.call(v,k);
 const audio = ['dialogue','breath','foley','effect','ambience','special','music'];
 const tracks = ['performance','movement','camera','read','light','vfx','edit',...audio];
 const fields = ['id','shot','end_shot','track','cue','purpose','after','anchor','take','subject','from','to',
-  'alternate','cost','check','source','audience','mask','result','proof','basis'];
-const numbers = ['at','until','minimum','distance','speed','level'];
+  'alternate','cost','check','source','audience','mask','result','proof','basis','story_id'];
+const numbers = ['obscured','at','until','minimum','distance','speed','level'];
 const statuses = ['verified','review','trial','conflict','na'];
 const levels = ['劇本及表演','文字預演','空間走位','動態試剪','實片'];
 
@@ -82,6 +82,11 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
       if (!event || event.at<at || event.at>=sec(end-ds.paper[a].start)) flag(row,'起鏡缺對應的樣片驗收事件或秒數不符');
       else row.event=event;
     }
+    const obscured=raw.obscured??0;
+    requireRule(obscured>=0 && obscured<=row.seconds && (!obscured || raw.mask),id,'遮擋秒數須有 mask 且在事件內');
+    if (obscured) row.visibleSeconds=sec(row.seconds-obscured);
+    if (obscured && (!raw.minimum || row.visibleSeconds<raw.minimum))
+      flag(row,'扣除遮擋後可辨 '+row.visibleSeconds+'s，請核對最短辨認時間');
     const needed=Math.max(raw.minimum||0,raw.speed?raw.distance/raw.speed:0);
     if (needed>row.seconds+1e-6) flag(row,'至少需 '+sec(needed)+'s，僅有 '+row.seconds+'s');
     const {proof,basis,result,level,...decision}=raw;
@@ -151,7 +156,7 @@ export function filmMarkdown(review,lang='zh') {
     out.push('',clean('### '+r.id+' · '+range+' · '+r.start+'–'+r.end+'s · '+r.track+' · '+names[statuses.indexOf(r.status)]),
       ...[r.cue+' ／ '+r.purpose,r.source,r.from && r.subject+' · '+r.from+' → '+r.to,
         r.after && (en?'After ':'接續 ')+r.after,r.mask,r.alternate && r.alternate+' ／ '+r.cost,r.check,
-        r.anchor,r.take,r.audience,...r.problems,r.proof && [r.stale?(en?'Previous':'舊記錄'):'',level,r.proof].filter(Boolean).join(' · '),
+        r.story_id, r.visibleSeconds!=null && (en?'Visible ':'可辨 ')+r.visibleSeconds+'s',r.anchor,r.take,r.audience,...r.problems,r.proof && [r.stale?(en?'Previous':'舊記錄'):'',level,r.proof].filter(Boolean).join(' · '),
         r.fingerprint].filter(Boolean).map(t=>'- '+clean(t)));
   }
   return out.join('\n');

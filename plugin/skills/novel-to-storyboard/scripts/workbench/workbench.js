@@ -619,7 +619,7 @@ function directorBeatDetails(panel, beat) {
   heading.append(el('small', times.join(' · ')));
   const columns = el('div', null, 'director-columns');
   const groups = [
-    [['观众焦点', beat.focus], ['节拍目的', beat.purpose], ['视线引导', beat.guide], ['锁定节拍原文', beat.anchor]],
+    [['观众焦点', beat.focus], ['节拍目的', beat.purpose], ['视线引导', beat.guide], ['情绪强度',String(beat.emotion??'未评估')], ['锁定节拍原文', beat.anchor]],
     [['已经知道', beat.known], ['此刻揭示', beat.reveal], ['暂时隐瞒', beat.hidden], ['观众期待', beat.expect]],
     [['声音', beat.sound], ['视效', beat.fx], ['制作风险', beat.risk], ['备选拍法', beat.fallback]],
   ];
@@ -631,10 +631,12 @@ function directorBeatDetails(panel, beat) {
 }
 
 function directorRhythm(section, beats) {
+  const tracks=[...directorTracks,'情绪强度'];
+  const scores=beat=>[...beat.levels,beat.emotion??null];
   const chart = el('div', null, 'director-chart');
   const key = el('div', null, 'director-key');
   key.setAttribute('aria-hidden', 'true');
-  key.append(el('span', '节拍起点'), ...directorTracks.map(label => el('span', label)));
+  key.append(el('span', '节拍起点'), ...tracks.map(label => el('span', label)));
   const plot = el('div', null, 'director-plot');
   plot.setAttribute('role', 'group');
   plot.setAttribute('aria-label', '节奏曲线，左右键切换节拍，Tab 键移至分镜按钮');
@@ -680,13 +682,13 @@ function directorRhythm(section, beats) {
     open.className = 'director-beat mono';
     open.dataset.shot = beat.shot;
     open.dataset.at = beat.at;
-    const levels = directorTracks.map((name, i) => name + ' ' + (beat.levels[i] ?? '未标注'));
+    const levels = tracks.map((name, i) => name + ' ' + (scores(beat)[i] ?? '未标注'));
     open.title = ['查看分镜', label, ...levels].join('，');
     open.setAttribute('aria-label', open.title);
     const before = beats[index - 1];
     const after = beats[index + 1];
-    open.replaceChildren(...beat.levels.map((level, i) => directorLane(level,
-      before?.end === beat.start ? before.levels[i] : null, after?.start === beat.end ? after.levels[i] : null)));
+    open.replaceChildren(...scores(beat).map((level, i) => directorLane(level,
+      before?.end === beat.start ? scores(before)[i] : null, after?.start === beat.end ? scores(after)[i] : null)));
     time.tabIndex = open.tabIndex = -1;
     column.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -741,7 +743,7 @@ function filmTimeline(group, rows, row) {
     if (r.end_shot && r.end_shot!==r.shot) head.append(openShotButton(r.end_shot));
     const ev=r.event;
     const card=row(group,head,[
-      ['可见或可听',r.cue],['意图',r.purpose],['来源',r.source],['接续',r.after],
+      ['可见或可听',r.cue],['意图',r.purpose],['来源',r.source],['故事事件',r.story_id],['可辨时间',r.visibleSeconds!=null?r.visibleSeconds+'s':''],['接续',r.after],
       ['状态',r.from && r.subject+' · '+r.from+' → '+r.to],['遮挡',r.mask],
       ['可用时间', r.seconds+'s'+(r.minimum?' · 至少 '+r.minimum+'s':'')],
       ['路程',r.distance && r.distance+'m / '+r.speed+'m·s⁻¹'],
@@ -802,6 +804,56 @@ function showDirector(article) {
     group.append(directorFields(plan.blueprint.map(item => [item.label, item.text])));
   }
   if (plan.beats.length) directorRhythm(section, plan.beats);
+  if (plan.people?.length) {
+    const group=fold('角色状态追踪',plan.people.length+' 项',true);
+    const list=[];
+    const tools=el('div',null,'film-tools');
+    group.append(tools);
+    for(const name of new Set(plan.people.map(p=>p.actor))){
+      const btn=button(name,()=>{
+        for(const b of tools.children)b.setAttribute('aria-pressed',String(b===btn));
+        for(const [card,actor] of list)card.hidden=name!==actor;
+      });
+      tools.append(btn);
+    }
+    for(const p of plan.people){
+      const card=row(group,openShotButton(p.shot),[['人物',p.actor],['事件',p.id],['目标',p.goal],
+        ['触发',p.cue],['转向',p.outcome===p.goal?'目标延续':p.outcome],
+        ['情绪',p.emotion],['位置',p.position],['身体与状态',p.state]],clock(p.start)+' – '+clock(p.end));
+      list.push([card,p.actor]);
+    }
+    tools.firstChild.click();
+  }
+  if(plan.quality?.length) {
+    const names={conflict:'冲突',risk:'高风险',pending:'待验证',verified:'已验证',unrated:'未评估',kept:'创作保留'};
+    const group=fold('创作问题与证据',plan.quality.length+' 项',plan.quality.some(i=>i.state==='conflict'));
+    group.className='creative-checks';
+    const tools=el('div',null,'film-tools'),cards=[];
+    group.append(el('p','只代表所列事件与证据级别。文字核对不代表实拍通过。','muted'),tools);
+    for(const [id,label] of Object.entries({all:'全部',...names})){
+      const count=plan.quality.filter(i=>id==='all'||i.state===id).length;
+      const btn=button(label+' '+count,()=>{
+        for(const b of tools.children)b.setAttribute('aria-pressed',String(b===btn));
+        for(const [card,state] of cards)card.hidden=id!=='all' && id!==state;
+      });
+      btn.disabled=!count;
+      btn.setAttribute('aria-pressed',String(id==='all'));
+      tools.append(btn);
+    }
+    for(const item of plan.quality) {
+      const head=el('div');
+      head.append(el('strong',names[item.state]),openShotButton(item.shot));
+      const card=row(group,head,[['项目',item.title],['核对',item.detail]]);
+      card.dataset.check=item.state;
+      cards.push([card,item.state]);
+    }
+    const jump=el('div',null,'film-tools');
+    for(const [view,label] of [['script','打开剧本'],['asset-library','打开素材库'],['overview','查看场次']]){
+      if(view!=='script'||data.docs?.some(doc=>doc.id==='script'))
+        jump.append(button(label,()=>selectView(view),'button'));
+    }
+    group.append(jump);
+  }
   if (data.filmReview) {
     const rows=data.filmReview.rows;
     const count=rows.filter(r=>r.stale || r.status==='conflict').length;

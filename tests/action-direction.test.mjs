@@ -113,3 +113,11 @@ test('同一動作表貫穿分鏡、最終稿、製作清單與工作台，審�
     assert.equal(read('plan.json'),last);
   }
 });
+
+test('身體表演獨立於招式名稱，五項要完整，相同編排保留並排複查',()=>{
+  const body={pose:'低身',travel:'後移',tempo:'快慢',response:'停步',emotion:'驚疑'};
+  const two=[{...round('a'),body},{...round('b','b','抬頭','錯過'),body}];
+  assert.match(check({styles,rounds:[{...two[0],body:{pose:'低身'}}]}).errors[0],/body/);
+  assert.match(check({styles,rounds:two}).data.comparisons[0].reason,/姿態/);
+  assert.doesNotMatch(JSON.stringify(check({styles,rounds:two},[shots[0],{...shots[1],scene:'S02'}]).data.comparisons??[]),/姿態/);
+});

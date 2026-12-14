@@ -119,7 +119,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 [因果反查](references/editorial-review.md)　開工前列關鍵選擇，交付前核對實際掛圖、時間、動作與聲音，回報仍未驗證的部分。場地影響選擇時查[空間與視線](references/world-space.md)，填場次拍板，將證據放進起幅、節拍與落幅。
 
-依[全片導演統籌](references/directing-film.md)先排觀眾的知情順序與全片視聽演變，確認高潮與最後反應要留給誰。鏡號確定後依委託深度把重要決定、節奏及返修追蹤寫入[導演統籌欄位](references/director-supervision.md)的 `director_supervision`。複雜走位、聲畫先後、關鍵反應和備選剪法依[影片複核](references/film-review.md)追到工作台及實際驗收。簡單作品可只在原稿交代，既有專案不強制新增。
+依[全片導演統籌](references/directing-film.md)先排觀眾的知情順序與全片視聽演變，確認高潮與最後反應要留給誰。鏡號確定後依委託深度把重要決定、節奏及返修追蹤寫入[導演統籌欄位](references/director-supervision.md)的 `director_supervision`。已有定稿人物選擇與成片時碼，依[故事對時](references/film-review.md#故事與分鏡對時)連回分鏡，核對角色目標、逐字台詞和字幕。複雜走位、聲畫先後、關鍵反應和備選剪法依[影片複核](references/film-review.md)追到工作台及實際驗收。簡單作品可只在原稿交代，既有專案不強制新增。
 
 表演和適用的動作編排完成後，依[前期設計](references/previsualization.md)走完整場。先確定空間與高點，再協調攝影、剪輯、光色、聲音及適用的視效，檢查生成可行性。重大取捨用 [director_choice](references/fields-shots.md#director_choice) 記在本場。簡單場次沿用原有 plan，無須為此加文件或停等。拆完核對採用要求是否寫進實際鏡頭。
 

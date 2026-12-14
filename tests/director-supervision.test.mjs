@@ -158,3 +158,12 @@ test('正式表、最終稿、工作台、清單同源。舊案任務、提示�
   assert.match(fail.stdout+fail.stderr,/director_supervision/);
   assert.deepEqual(readJson(file('plan.json')),revised);
 });
+
+test('情緒另列，保留刻意平穩的選擇，未評估不補分',()=>{
+  const beats=[0,.5,1].map((at,i)=>({...base.beats[0],at,emotion:[null,1,5][i]}));
+  const x=inspect({...base,beats});
+  assert.equal(x.data.beats[0].emotion,null);
+  assert.match(x.hints.join(''),/強度完全相同/);
+  assert.doesNotMatch(inspect({...base,beats,blueprint:{...base.blueprint,steady:'等待同一句話'}}).hints.join(''),/強度完全相同/);
+  assert.match(inspect({...base,beats:[{...beats[0],emotion:6}]}).errors.join(''),/emotion/);
+});

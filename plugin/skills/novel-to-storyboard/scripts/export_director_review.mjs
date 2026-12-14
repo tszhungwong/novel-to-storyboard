@@ -87,13 +87,13 @@ export function compareDirection(before, after){
     for(const row of rows) if(filmReview.includes(row.id))
       for(const shot of coveredShots(plan,row)) shots.add(shot);
   }
-  const decisions=['blueprint','arcs','beats','choices','reviews','audience','verdict','version']
+  const decisions=['blueprint','arcs','beats','choices','reviews','audience','verdict','version','people','storyHashes']
     .filter(k=>!same(old[k],next[k]));
   const global=['sceneDirection','actionDirection','assetUsage','models','languages','aspect','mode','assetAliases']
     .filter(k=>!same(before[k],after[k]));
-  for(const k of ['beats','choices','reviews']){
+  for(const k of ['beats','choices','reviews','people']){
     if(!decisions.includes(k)) continue;
-    const byShot=xs=>xs.reduce((map,x)=>{
+    const byShot=(xs=[])=>xs.reduce((map,x)=>{
       if(!map.has(x.shot)) map.set(x.shot,[]);
       map.get(x.shot).push(x);
       return map;

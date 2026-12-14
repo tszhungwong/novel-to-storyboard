@@ -48,11 +48,12 @@ import { parseAspect } from './aspect_ratio.mjs';
 import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 import { concreteModel, productionModels, productionPreflight } from './production_preflight.mjs';
 import { renderStoryboardFinal } from './export_storyboard_final.mjs';
+import { connectStory } from './story_choices.mjs';
 import { filmReview, filmMarkdown } from './film_review.mjs';
 import { actionDirection, directionMarkdown } from './action_direction.mjs';
 import { reviewPoints, editorialHints } from './editorial_review.mjs';
 import { sceneDirection, sceneMarkdown } from './scene_direction.mjs';
-import { directorSupervision, directorMarkdown } from './director_supervision.mjs';
+import { directorSupervision, directorMarkdown, creativeReview } from './director_supervision.mjs';
 
 // ---------- 參數 ----------
 function usage(code) {
@@ -219,6 +220,7 @@ function readText(p) {
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const bible = readJson(files[0]);
 // 第二個檔案可以是分鏡檔（有 shots）、分集表（有 episodes）或分集劇本（.md）
+let storyLink;
 const second = files[1] || null;
 const scriptText = second && /\.(md|markdown|txt)$/i.test(second) ? readText(second) : null;
 if (estimateEpisode != null && scriptText == null) usage(2);
@@ -1282,7 +1284,7 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'director_supervision', 'film_review', 'review_points', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
+const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'director_supervision', 'story_link', 'film_review', 'review_points', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason', 'director_choice'];
 const SETUP_KEYS = ['id', 'scene', 'grid_cell', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'video_beats', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
@@ -2648,13 +2650,19 @@ function checkDialogueCues(shot) {
   }
 }
 
+function deliveryTone(shot,l) {
+  const t=storyLink?.speech.get(shot.id);
+  const tone=pick(shot.line?.tone,l);
+  if(!t) return tone;
+  return joinC([l==='zh'?'本鏡起算 '+t.at+'–'+t.until+' 秒':'shot-local '+t.at+'–'+t.until+'s',tone],l);
+}
 function dialogueParts(shot, l, tok = null) {
   const spk = onScreenSpeaker(shot);
   if (!spk) return [];
   const line = shot.line;
   const { c, v } = chars.get(spk.char);
   const language = pick(P.speech_lang, l);
-  const overallTone = strip(pick(line.tone, l));
+  const overallTone = strip(deliveryTone(shot,l));
   if (!lineCues(shot).length) {
     if (!NATIVE_AUDIO) return [];
     const who = tagOf(c, v, l) || c.name;
@@ -2700,7 +2708,7 @@ function offscreenNativeLine(shot, l) {
   const entry = pick(line.native_audio.entry, l);
   const text = spokenText(line);
   const language = pick(P.speech_lang, l);
-  const tone = pick(line.tone, l);
+  const tone = deliveryTone(shot,l);
   const spoken = joinC([speaker + (language ? `以${language}發聲` : '發聲'), tone], l);
   const quote = l === 'zh' ? `${spoken}：“${text}”` : T[l].says(speaker, text, language, tone);
   const voice = strip(role ? voiceOf(role.c, role.v, l) : pick(P.narrator_voice, l));
@@ -4990,9 +4998,25 @@ function buildMergeGroups() {
   return groups;
 }
 const mergeGroups = buildMergeGroups();
+if (!issues.some(x=>x.level==='錯誤') && ep) {
+  try {
+    if(ep.story_link!==undefined){
+      storyLink=connectStory(ep.story_link,ep.film_review,path.dirname(second),shots,{
+        partial,words:spokenText,speaker:s=>pick(chars.get(s.line.who)?.c.name,langs[0])||s.line.who
+      });
+      if(partial) hint('story_link','分批建置保留局部時鐘，故事時間及人物狀態待整集核對');
+    }else if(Array.isArray(ep.film_review) && ep.film_review.some(r=>r?.story_id)){
+      throw new Error('使用 story_id 須先指定 story_link');
+    }
+  }catch(e){err('story_link',e.message);}
+}
 const supervision = !issues.some(x => x.level === '錯誤') && directorSupervision(ep?.director_supervision, shots, {
   groups:mergeGroups, partial, value:v=>displayText(v,langs[0]), audio:s=>soundOf(s,langs[0]), err, hint,
 });
+if(supervision && storyLink && !partial) {
+  supervision.people=storyLink.people;
+  supervision.storyHashes=storyLink.inputs.map(v=>createHash('sha256').update(v).digest('hex'));
+}
 const choices = !issues.some(x => x.level === '錯誤') && sceneDirection(plans, shots, {
   planId, omitted, peakIndex, beatOf, partial, err, warn,
 });
@@ -5027,9 +5051,11 @@ if (ep?.film_review !== undefined && preparedMergedPlan && !issues.some(x => x.l
         const body = documentText(file).replace(/\r\n/g,'\n');
         return [id,entry.heading,createHash('sha256').update(body).digest('hex')];
       });
-    preparedMergedPlan.filmReview = filmReview(ep.film_review, shots, preparedMergedPlan, {partial,documents,issue:hint});
+    if(supervision?.storyHashes) documents.push(['story_link',...supervision.storyHashes]);
+    preparedMergedPlan.filmReview = filmReview(storyLink?.rows??ep.film_review, shots, preparedMergedPlan, {partial,documents,issue:hint});
   } catch (e) { err('film_review', e.message); }
 }
+if(supervision) supervision.quality=creativeReview(supervision,preparedMergedPlan?.filmReview,direction);
 let workbenchInput;
 if (workbench && !issues.some((x) => x.level === '錯誤')) {
   try {
@@ -6422,13 +6448,15 @@ if (ep && !epBlocked) {
   shots.reduce((acc, s) => { ends.push(acc + (Number(s.duration) || 0)); return ends[ends.length - 1]; }, 0);
   const startOf = (i) => (i ? ends[i - 1] : 0);
   const subCues = shots.map((s, i) => ({ s, i })).filter(({ s }) => isObj(s.line) && s.line.text).map(({ s, i }) => {
+    const timed=storyLink?.speech.get(s.id);
+    if(timed) return {id:s.id,a:timed.start,b:timed.end,text:spokenText(s.line)};
     const a = startOf(i) + 0.2;
     return { id: s.id, a, b: Math.max(a + 0.8, Math.min(ends[i], a + speakSeconds(s.line.text) + 0.3)), text: spokenText(s.line) };
   });
   // 很短的鏡頭撐不到 0.8 秒的字幕時，截到下一句開始之前，字幕才不會疊在一起
   subCues.forEach((c, k) => {
     const next = subCues[k + 1];
-    if (next && c.b > next.a - 0.05) c.b = Math.max(c.a + 0.1, next.a - 0.05);
+    if (next && !storyLink?.speech.has(c.id) && c.b > next.a - 0.05) c.b = Math.max(c.a + 0.1, next.a - 0.05);
   });
   if (preparedMergedPlan) {
     const cues = new Map(subCues.map((c) => [c.id, c]));
@@ -6586,7 +6614,7 @@ if (ep && !epBlocked) {
     else if (speedOf(s)?.zh) L.push(`- 速度：${zhOf(s.speed)}（影片提示詞寫了「${speedOf(s).zh}」）`);
     else if (speedOf(s)?.post) L.push(`- 速度：${speedOf(s).post}`);
     if (s.post) L.push(`- 後製：${zhOf(s.post)}`);
-    if (s.line?.tone) L.push(`- 台詞語氣：${zhOf(s.line.tone)}`);
+    if (s.line?.tone || storyLink?.speech.has(s.id)) L.push(`- 台詞語氣：${storyLink?.speech.has(s.id)?deliveryTone(s,langs[0]):zhOf(s.line.tone)}`);
     if (speakerVoice(s)) L.push(`- 聲線：${speakerVoice(s)}`);
     if (s.music) L.push(`- 音樂：${zhOf(s.music)}`);
     const { frame: refs, video: videoRefs } = referenceLists(s);
@@ -6701,7 +6729,7 @@ if (ep && !epBlocked) {
   const rows = shots.map((s, i) => {
     const sp = spec(s);
     const gen = isStill(s) || reuseClip(s) ? '' : genLength(s) ?? '';
-    const r = [s.id, s.source || '', beatLabel(s), s.scene, s.setup || '', who(s), s.duration, tc(ends[i]), reuseClip(s) ? '回用片段' : renderOf(s), gen, sp.size || zhOf(s.size), sp.type, sp.angle || '', sp.height || '', sp.lens || '', zhOf(s.camera), zhOf(s.speed), s.link, s.transition || '', zhOf(s.action), lineText(s), zhOf(s.line?.tone), speakerVoice(s), soundText(s), zhOf(s.music), cutOf(s, i)];
+    const r = [s.id, s.source || '', beatLabel(s), s.scene, s.setup || '', who(s), s.duration, tc(ends[i]), reuseClip(s) ? '回用片段' : renderOf(s), gen, sp.size || zhOf(s.size), sp.type, sp.angle || '', sp.height || '', sp.lens || '', zhOf(s.camera), zhOf(s.speed), s.link, s.transition || '', zhOf(s.action), lineText(s), storyLink?.speech.has(s.id)?deliveryTone(s,langs[0]):zhOf(s.line?.tone), speakerVoice(s), soundText(s), zhOf(s.music), cutOf(s, i)];
     if (hasVideoInputs) r.push(s.video_inputs ? VIDEO_INPUT_MODES[s.video_inputs.mode] : '');
     if (hasVideoDetails) r.push(s.video_inputs ? videoInputText(s) : '');
     if (hasKeyframes) r.push(namedKeyframes(s).map(f => `${f.id} · ${focusText(f.use)}${f.file ? '（' + f.file + '）' : ''}`).join('\n'));

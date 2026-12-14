@@ -1,5 +1,6 @@
 /** An editorial record. Explicit human decisions come from the conversation, never from QA. */
 import fs from 'node:fs';
+import {checkChoiceFiles} from './story_choices.mjs';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
@@ -67,6 +68,10 @@ function submit(plan,state,stage,args) {
   const index=state.scope.indexOf(stage);
   requireThat(index>=0 && (!active.stage || index<=state.scope.indexOf(active.stage)),'不可越過待審階段');
   const previous=state.batches[stage];
+  const requested=args[0]==='--check-choices';
+  if(requested)args=args.slice(1);
+  const checkChoices=requested || previous?.checkChoices;
+  if(checkChoices)requireThat(stage==='story','--check-choices 僅限故事送審');
   const items=[], sample=[];
   for(const arg of args) {
     const split=arg.indexOf('='), id=arg.slice(0,split), name=arg.slice(split+1);
@@ -81,16 +86,29 @@ function submit(plan,state,stage,args) {
     items.push(item);
   }
   requireThat(items.length && !previous?.items.some(old=>!items.some(i=>i.id===old.id)),'不可省略已送審的分項');
+  if(checkChoices) {
+    const locate=id=>items.find(i=>i.id===id)?.file;
+    requireThat(locate('story') && locate('choices'),'故事檢查需同時提交 story 及 choices');
+    const absolute=id=>path.resolve(path.dirname(plan),locate(id));
+    checkChoiceFiles(absolute('story'),absolute('choices'));
+  }
+  const bound=stage==='board' && items.some(i=>path.resolve(path.dirname(plan),i.file)===plan);
+  const built=bound && read(plan);
+  if(built?.directorSupervision?.storyHashes) {
+    const sources=[...items,...(state.batches.story?.items??[])];
+    for(const hash of built.directorSupervision.storyHashes)
+      requireThat(sources.some(i=>i.sha256===hash && fresh(plan,i)),'故事或選擇和製作清單不符，請核對來源並重新送審');
+  }
   if(stage==='board' && state.scope.includes('trial')) {
-    requireThat(items.some(i=>path.resolve(path.dirname(plan),i.file)===plan),'需送審實際製作清單');
-    const tasks=read(plan).tasks;
+    requireThat(bound,'需送審實際製作清單');
+    const tasks=built.tasks;
     requireThat(sample.length && new Set(sample).size===sample.length && sample.every(id=>tasks.some(t=>t.id===id)),'請列明有效且不重複的試製任務 ID');
     if(JSON.stringify(sample)!==JSON.stringify(previous?.sample))for(const item of items)item.state='pending';
   } else requireThat(!sample.length,'只有試製前的分鏡審核可列出試製任務');
   requireThat(items.some(i=>i.state==='pending'),'同版已通過，請勿重複提交');
   const invalidated=state.scope.slice(index+1).filter(s=>state.batches[s]);
   for(const s of invalidated)delete state.batches[s];
-  const batch={version:version(),items,sample};
+  const batch={version:version(),items,sample,...(checkChoices?{checkChoices:true}:{})};
   state.batches[stage]=batch;
   state.history.push({action:'submit',stage,at:stamp(),...batch,items:items.map(i=>({...i})),invalidated});
 }

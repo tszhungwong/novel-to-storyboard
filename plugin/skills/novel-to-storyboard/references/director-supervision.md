@@ -26,9 +26,9 @@
 | 位置 | 必填 | 可選 |
 |---|---|---|
 | 統籌根層 | version 創作版本、blueprint 物件、非空 beats 陣列 | arcs、choices、reviews、screen 陣列，audience 初讀回饋（註明獨立初讀或知情自查）、verdict 導演結論。與簽核版本分開 |
-| blueprint | theme 命題、priority 衝突優先序 | experience 觀眾體驗、pov 視點、question 戲劇問題、turn 轉折與代價、memory 記憶畫面、signature 聲音記號、climax 高潮、ending 餘韻、world 環境、camera 攝影、rhythm 剪輯、score 聲音音樂、color 光色視效、motion 動作 |
+| blueprint | theme 命題、priority 衝突優先序 | experience 觀眾體驗、pov 視點、question 戲劇問題、turn 轉折與代價、memory 記憶畫面、signature 聲音記號、climax 高潮、ending 餘韻、world 環境、camera 攝影、rhythm 剪輯、score 聲音音樂、color 光色視效、motion 動作、steady 刻意維持平穩的理由 |
 | arcs[] | character 角色、from 開場、turn 變化、to 結局 | style 個人表演語彙、residue 前後場的情緒或身體殘留。動作回合仍用 action_direction |
-| beats[] | shot 鏡號、focus 主要注意力、purpose 敘事作用 | at 鏡內秒、anchor 保留短語、known 已知、hidden 暫藏、reveal 揭示、expect 下一個期待、guide 引導方式、sound 聲音、fx 特效、levels 四項估計。risk 及 fallback 需成對 |
+| beats[] | shot 鏡號、focus 主要注意力、purpose 敘事作用 | at 鏡內秒、anchor 保留短語、known 已知、hidden 暫藏、reveal 揭示、expect 下一個期待、guide 引導方式、sound 聲音、fx 特效、levels 四項估計、emotion 情緒強度。risk 及 fallback 需成對 |
 | choices[] | shot、conflict 衝突、decision 決定、reason 理由、cost 犧牲、check 驗收方式 | 場景通行等沿用場次 director_choice，這裡只記關鍵取捨 |
 | reviews[] | role 專業、shot、issue 問題、fix 修法或保留理由、status、evidence | proof 實際證據位置。status 用 open 待處理、resolved 已修、accepted 有意保留。evidence 用 text 文字或 media 已檢視媒體，後者須寫 proof，例如片名及時碼。只記錄實際判讀，腳本不能驗證真實觀感 |
 | screen[] | shot 及 picture、sound 至少一項 | 每鏡最多一筆。送獨立初讀時兩項都填，再補 reviewed 核對指紋。只改預演摘錄，不改原鏡或生成提示詞 |
@@ -39,7 +39,11 @@
 - 工作台按成片時間排列，每拍止於下次標記或本鏡結束。合併段秒從該段第一鏡起算。生成尾量不進下一鏡。未標記的區間不補分。
 - levels 按戲劇張力、動作密度、資訊密度、聲畫強度排四項。每項為 1 至 5 的整數或 null。1 低，3 中，5 高。省略整欄表示全未評估。高密度重疊、短拍揭示缺引導、高張力有風險及未處理意見只提示，交導演判斷。缺鏡、錯秒、錯欄或錨點不符阻擋正式匯出。分批草稿只延後查尚未出現的鏡號。
 
+- `emotion` 是本拍焦點人物的情緒強度，另填 1 至 5 的整數或 null。人物外表克制時張力仍可很高。已評估的三拍以上若四項全相同，回看有意維持的差別，再決定是否寫 `blueprint.steady`。情緒不替其他軸補分。
+
 ## 如何審稿與返修
+
+「创作问题与证据」由事件、審稿意見、動作比較、文字聲畫及節拍推導。衝突先修，風險查備案，待驗證指回缺失或過期依據，未評估保留空白。已驗證限所列事件與證據層級。創作保留須有 accepted 和 proof，不能抵消其他衝突。一次複核可同時涵蓋不同狀態，均不代替作者簽核。
 
 先按[初讀、預演與專業審查](paper-edit.md)選取材料並執行五種文字輸出。觀眾初讀不可接觸工作台、全稿或預期答案。
 
