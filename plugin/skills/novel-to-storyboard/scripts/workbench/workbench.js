@@ -488,7 +488,7 @@ function showReview() {
   }
   if (review?.events.length) {
     detail.append(el('h3', '關鍵姿勢與音點'));
-    listItems(detail, review.events.map((event) => event.at + 's ' + (event.frame || event.audio)));
+    listItems(detail, state.shot.eventNotes || review.events.map((event) => event.at + 's ' + (event.frame || event.audio)));
   } else if (audit?.events.length) {
     detail.append(el('h3', '此試片的關鍵姿勢與音點'));
     listItems(detail, audit.events.map((event) => event.at + 's ' + (event.frame || event.audio || event.label)));
@@ -704,6 +704,68 @@ function directorRhythm(section, beats) {
   select(Math.max(0, beats.findIndex(beat => beat.shot === state.shot?.id)));
 }
 
+// Internal review records stay outside the reader's clean-room export.
+function filmTimeline(group, rows, row) {
+  const tracks = {performance:'表演', movement:'走位', camera:'摄影', read:'辨认', light:'光色', vfx:'视效', edit:'剪辑',
+    dialogue:'台词', breath:'气息', foley:'拟音', effect:'事件音', ambience:'环境', special:'特殊音', music:'音乐'};
+  const labels = {verified:'已验证', review:'待人工复核', trial:'待试制', conflict:'冲突', na:'不适用'};
+  const tools = el('div', null, 'film-tools');
+  const live = el('span', '', 'muted');
+  live.setAttribute('role', 'status');
+  const cards = [];
+  const filters = [
+    ['全部', () => true], ['冲突及过期', r=>r.stale || r.status==='conflict'],
+    ['声音', r=>r.sound], ['空间与遮挡', r=>r.subject || r.mask || r.distance],
+    ['备选剪法', r=>r.alternate], ['待验收', r=>r.status==='trial' || r.status==='review']
+  ];
+  for (const [label, match] of filters) {
+    const btn = button(label, ()=>{
+      for (const b of tools.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b===btn));
+      let count=0;
+      cards.forEach((card,i)=>{
+        card.hidden=!match(rows[i]);
+        if (!card.hidden) count++;
+      });
+      live.textContent=count+' / '+cards.length+' 项';
+    });
+    btn.setAttribute('aria-pressed',String(label==='全部'));
+    tools.append(btn);
+  }
+  tools.append(live);
+  group.append(tools,el('p','横条对应成片时间。L1 剧本表演 · L2 文字预演 · L3 空间走位 · L4 动态试剪 · L5 实片。级别只说明证据范围。','muted'));
+  for (const r of rows) {
+    const head=el('div');
+    const chip=el('span',labels[r.status], 'film-state');
+    chip.dataset.state=r.status;
+    head.append(chip,el('strong',tracks[r.track]+' · '+r.id),openShotButton(r.shot));
+    if (r.end_shot && r.end_shot!==r.shot) head.append(openShotButton(r.end_shot));
+    const ev=r.event;
+    const card=row(group,head,[
+      ['可见或可听',r.cue],['意图',r.purpose],['来源',r.source],['接续',r.after],
+      ['状态',r.from && r.subject+' · '+r.from+' → '+r.to],['遮挡',r.mask],
+      ['可用时间', r.seconds+'s'+(r.minimum?' · 至少 '+r.minimum+'s':'')],
+      ['路程',r.distance && r.distance+'m / '+r.speed+'m·s⁻¹'],
+      ['送件原文',r.anchor],['关联任务',r.videos.join('、')],['备选',r.alternate],['代价',r.cost],
+      ['验收',r.check],['事件',r.take],['时限',ev && [ev.at+'s',ev.window?.join('–'),ev.min_duration && '至少 '+ev.min_duration+'s'].filter(Boolean).join(' · ')],
+      ['问题',r.problems.join('\n')],['观众反馈',r.audience],
+      [r.stale?'旧依据':'依据',r.proof && [r.level && 'L'+r.level,r.proof].filter(Boolean).join(' · ')]
+    ], clock(r.start)+' – '+clock(r.end));
+    const rail=el('div',null,'film-rail');
+    const marker=el('span');
+    marker.style.marginLeft=(100*r.start/total())+'%';
+    marker.style.width=(100*r.seconds/total())+'%';
+    rail.append(marker);
+    const proof=el('details');
+    proof.append(el('summary','本版核对指纹'),el('code',r.fingerprint));
+    card.append(proof);
+    card.querySelector('dl').before(rail);
+    rail.style.gridColumn='1 / -1';
+    rail.style.gridRow='1';
+    cards.push(card);
+  }
+  live.textContent=rows.length+' / '+rows.length+' 项';
+}
+
 function showDirector(article) {
   const plan = data.directorSupervision;
   const section = el('section', null, 'director-overview');
@@ -740,6 +802,13 @@ function showDirector(article) {
     group.append(directorFields(plan.blueprint.map(item => [item.label, item.text])));
   }
   if (plan.beats.length) directorRhythm(section, plan.beats);
+  if (data.filmReview) {
+    const rows=data.filmReview.rows;
+    const count=rows.filter(r=>r.stale || r.status==='conflict').length;
+    const group=fold('影片复核',rows.length+' 项 · '+count+' 项冲突或过期',count>0);
+    group.className='film-timeline';
+    filmTimeline(group,rows,row);
+  }
   if (plan.arcs.length) {
     const group = fold('人物弧线', plan.arcs.length + ' 人');
     for (const arc of plan.arcs) {
@@ -749,14 +818,36 @@ function showDirector(article) {
   }
   if (plan.paper.length) {
     const group = fold('纸上剪辑', plan.paper.length + ' 镜');
+    const clean=plan.paper.filter(cut=>cut.screen?.status==='reviewed').length;
+    group.append(el('p','内部资料 · 已核对 '+clean+' / '+plan.paper.length+' 镜。独立初读请单独导出 reader。','muted'));
+    const picker=el('div',null,'film-tools');
+    const cards=[];
+    for (const [view,label] of [['both','声画'],['picture','纯画面'],['sound','纯声音']]) {
+      const btn=button(label,()=>{
+        for(const b of picker.children) b.setAttribute('aria-pressed',String(b===btn));
+        for(const card of cards) {
+          const fields=card.querySelector('.director-fields').children;
+          for (let i=0;i<4;i++) fields[i].hidden=view!=='both' && (i<2 ? view==='sound':view==='picture');
+          const extra=card.querySelector('details');
+          if (extra) extra.hidden=view!=='both';
+        }
+      });
+      btn.setAttribute('aria-pressed',String(view==='both'));
+      picker.append(btn);
+    }
+    group.append(picker);
     for (const cut of plan.paper) {
-      const item = row(group, openShotButton(cut.shot), [['画面', cut.picture], ['声音', cut.sound]],
+      const item = row(group, openShotButton(cut.shot), [['画面', cut.picture || '—'], ['声音', cut.sound || '—']],
         clock(cut.start) + ' – ' + clock(cut.end));
-      if (cut.opening || cut.beats?.length || cut.closing) {
+      cards.push(item);
+      const review=cut.screen;
+      const mode={reviewed:'声画已核对',stale:'来源已改，需重新核对',draft:'内部草稿'};
+      item.firstChild.append(el('small',mode[review?.status] || '未核对','muted'));
+      if (review || cut.opening || cut.beats?.length || cut.closing) {
         const continuity = el('details');
         continuity.append(el('summary', '起落幅与动作节拍'), directorFields([
           ['起幅', cut.opening], ...(cut.beats || []).map(beat => [beat.time == null ? '动作' : clock(beat.time), beat.text]),
-          ['落幅', cut.closing],
+          ['落幅', cut.closing], ['清稿提示',review?.flags?.join('、')], ['清稿指纹',review?.fingerprint],
         ]));
         item.append(continuity);
       }

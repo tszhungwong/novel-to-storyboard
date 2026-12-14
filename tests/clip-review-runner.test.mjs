@@ -108,6 +108,19 @@ test('聲畫驗收鏡頭拒收待驗、失敗或其他試片的單，原版清�
   const accepted = ok(...args, '--audit', file);
   assert.equal(accepted.status, 'done');
   assert.equal(accepted.clipReview.audit.digest, sha(file));
+  const stateFile = path.join(planPath+'.run','state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile,'utf8'));
+  const record = new Map(state.records).get(task.id);
+  const signature = record.clipReview.signature;
+  record.clipReview.signature = createHash('sha256').update(JSON.stringify([
+    record.signature,record.digest,record.attemptId || record.takeId || record.file,
+    shot.id,shot.duration,shot.acceptance,shot.takeReview,record.technical?.signature,
+  ])).digest('hex');
+  write(stateFile,state);
+  assert.equal(ok('next').next.status,'needs_clip_review');
+  record.clipReview.signature = signature;
+  write(stateFile,state);
+  assert.equal(ok('next').complete,true);
   shot.acceptance = ['要看清食指'];
   save();
   assert.equal(ok('next').next.status, 'needs_clip_review');

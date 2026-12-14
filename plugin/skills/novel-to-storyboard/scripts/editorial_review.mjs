@@ -1,7 +1,20 @@
 // Editorial checks stay out of model prompts. Exact commitments are opt-in.
 // Heuristics ask for a human review, never infer identity, intent or real geometry.
 const text = value => typeof value === 'string' && value.trim().length > 0;
-const normalized = value => value.normalize('NFKC').replace(/\s+/gu,'');
+// Only an immediately preceding negation disqualifies a literal occurrence.
+// Preserve spaces for English word boundaries ("piano bell" vs "no bell").
+function matchesPhrase(source, phrase) {
+  const words = source.normalize('NFKC');
+  const needle = phrase.normalize('NFKC').replace(/\s+/gu,'');
+  const positions = Array.from(words.matchAll(/\S/g), match => match.index);
+  const compact = words.replace(/\s+/gu,'');
+  for (let at = compact.indexOf(needle); at !== -1; at = compact.indexOf(needle, at+1)) {
+    const prefix = compact.slice(0, at);
+    if (/(?:不|未|沒|没|無|无|勿|別|别|禁止|切勿|不要|不再|尚未|沒有|没有|聽不見|听不见|看不見|看不见|未見|未见|不見|不见|未聽到|未听到|沒有出現|没有出现)$/u.test(prefix)) continue;
+    if (!/(?:\b(?:no|not|never|without)|n['’]t)\s+(?:(?:a|an|the)\s+)?$/iu.test(words.slice(0,positions[at]))) return true;
+  }
+  return false;
+}
 const pick = (v, lang) => typeof v === 'string' ? v : v?.[lang] ?? '';
 const timed = shot => (shot.video_beats || []).filter(b => Number.isFinite(b.at));
 
@@ -30,7 +43,7 @@ export function reviewPoints(points, shots, { languages, partial, err }) {
     const lang = p.lang ?? languages[0];
     const matches = (sources,needle) => sources.some(v => {
       const str = pick(v,lang);
-      return text(str) && normalized(str).includes(normalized(needle));
+      return text(str) && matchesPhrase(str,needle);
     });
     for (const [key,title] of [['frame','起幅'],['end','落幅']]) {
       if (p[key] && !matches([s[key]],p[key])) {
@@ -51,12 +64,18 @@ export function reviewPoints(points, shots, { languages, partial, err }) {
 
 export function editorialHints(shots, groups, direction, { sceneId, lang, hint }) {
   if (!direction) return;
+  const echoes = new Set(direction.rounds.filter(r => r.echo).flatMap(r => r.shots.map(s => s.id)));
+  for (const pair of direction.comparisons ?? []) {
+    if (echoes.has(pair.to)) hint(pair.from+' → '+pair.to,pair.reason);
+  }
   const read = v => pick(v,lang);
   const byId = new Map(shots.map(s => [s.id,s]));
   let streak = [];
   const flush = () => {
     if (streak.length >= 3) {
-      hint(streak.map(x => x.id).join('、'), '連續 '+streak.length+' 回合的起鏡首個非零節拍同在鏡內 '+streak[0].at+' 秒，請核對是否機械重複或有意呼應');
+      const times = streak.map(x => x.at);
+      const range = [...new Set(times)].length === 1 ? times[0] : Math.min(...times)+'–'+Math.max(...times);
+      hint(streak.map(x => x.id).join('、'), '連續 '+streak.length+' 回合的起鏡首個非零節拍同在鏡內 '+range+' 秒，請核對是否機械重複或有意呼應');
     }
     streak = [];
   };
@@ -65,7 +84,8 @@ export function editorialHints(shots, groups, direction, { sceneId, lang, hint }
     const at = timed(first).find(b => b.at > 0)?.at;
     const prev = streak.at(-1);
     const scene = JSON.stringify([first.scene,sceneId(first)]);
-    if (prev && (prev.scene !== scene || prev.end !== r.start || at !== prev.at || r.echo)) flush();
+    if (prev && (prev.scene !== scene || prev.end !== r.start || at === undefined || r.echo ||
+        streak.some(x => Math.abs(x.at-at) > .02 + 1e-9))) flush();
     if (at !== undefined && !r.echo) streak.push({id:first.id,at,scene,end:r.end});
   }
   flush();

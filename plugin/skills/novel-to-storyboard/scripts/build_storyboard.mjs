@@ -37,9 +37,9 @@ import { gridPrompt, sceneViewPrompt } from './scene_grid.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { changesVisibleHand, physicalPromptKeys, resolvePhysicalContinuity, startProseSources, visiblePhysicalFacts } from './physical_continuity.mjs';
 import { assetUsageIndex, selectReferences } from './reference_selection.mjs';
-import { takeReviewError } from './take_review.mjs';
+import { takeReviewError, eventText } from './take_review.mjs';
 import {
-  loadWorkbench, projectWorkbenchPath, readWorkbenchConfiguration, renderProjectWorkbench,
+  documentText, episodeDocuments, loadWorkbench, projectWorkbenchPath, readWorkbenchConfiguration, renderProjectWorkbench,
   renderWorkbench, workbenchData, workbenchManifest,
 } from './project_workbench.mjs';
 import layout from './project_layout.cjs';
@@ -48,6 +48,7 @@ import { parseAspect } from './aspect_ratio.mjs';
 import { dialogueMismatch, episodeNumber, findEpisodeScene, measureSpeech, parseScript, speakerKey } from './script_parse.mjs';
 import { concreteModel, productionModels, productionPreflight } from './production_preflight.mjs';
 import { renderStoryboardFinal } from './export_storyboard_final.mjs';
+import { filmReview, filmMarkdown } from './film_review.mjs';
 import { actionDirection, directionMarkdown } from './action_direction.mjs';
 import { reviewPoints, editorialHints } from './editorial_review.mjs';
 import { sceneDirection, sceneMarkdown } from './scene_direction.mjs';
@@ -1281,7 +1282,7 @@ function mentionsCharacter(vals) {
   return '';
 }
 // 分鏡檔各層認得的欄位。寫錯名字或放錯層的欄位腳本不會用，寫在裡面的內容也不會進提示詞
-const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'director_supervision', 'review_points', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
+const EP_KEYS = ['tool_profile', 'asset_usage', 'action_direction', 'director_supervision', 'film_review', 'review_points', 'episode', 'source_title', 'changes', 'plan', 'setups', 'shots', 'merges', 'keyframe_review'];
 const PLAN_KEYS = ['id', 'scene', 'purpose', 'pov', 'beats', 'peak', 'blocking', 'mood', 'source_scene', 'omit_reason', 'director_choice'];
 const SETUP_KEYS = ['id', 'scene', 'grid_cell', 'desc', 'bg', 'light', 'detail', 'extras', 'ambient', 'ambient_sound'];
 const SHOT_KEYS = ['id', 'scene', 'beat', 'source', 'duration', 'setup', 'size', 'type', 'angle', 'height', 'lens', 'camera', 'speed', 'render', 'solid_color', 'link', 'transition', 'action', 'line', 'sound', 'ambient', 'ambient_sound', 'music', 'cast', 'props', 'fx', 'bg', 'extras', 'light', 'palette', 'frame', 'end', 'last_frame', 'tail_reason', 'video_inputs', 'keyframes', 'motion', 'video_beats', 'first_edit', 'refs', 'ref_roles', 'negative', 'risk', 'continuity', 'physical_continuity', 'keyframe_review', 'take_review', 'post', 'cut'];
@@ -4300,7 +4301,7 @@ if (ep) {
     checkVideoPromptStates(s, d);
     if (s.take_review !== undefined) {
       const reviewError = isStill(s) || reuseClip(s) ? 'take_review 需用於生成影片的鏡頭' :
-        takeReviewError(s.take_review, genLength(s) ?? d);
+        takeReviewError(s.take_review, genLength(s) ?? d, d);
       if (reviewError) err(id, reviewError);
     }
     if (HAS_CLIP && !still && !reuseClip(s) && genLength(s) === null) {
@@ -5008,7 +5009,7 @@ if (second && EP_ID && ep && !checkOnly && !partial
 let preparedMergedPlan, checkedUsage;
 // productionPlan 核對每個任務的提示詞是否指到全部編號素材，缺漏收在這裡，每次建置都報
 const citationGaps = [];
-if ((mergeGroups.length || workbench) && !issues.some((x) => x.level === '錯誤')) {
+if ((mergeGroups.length || workbench || ep?.film_review !== undefined) && !issues.some((x) => x.level === '錯誤')) {
   try { preparedMergedPlan = productionPlan(EP_ID, () => [], () => ''); }
   catch (e) { err(mergeGroups.length ? 'merges' : EP_ID, e.message); }
 } else if (ep && shots.length && !issues.some((x) => x.level === '錯誤')) {
@@ -5017,6 +5018,18 @@ if ((mergeGroups.length || workbench) && !issues.some((x) => x.level === '錯誤
 }
 for (const g of new Map(citationGaps.map((x) => [x.id + x.msg, x])).values()) err(g.id, g.msg);
 citationGaps.length = 0;
+if (ep?.film_review !== undefined && preparedMergedPlan && !issues.some(x => x.level === '錯誤')) {
+  try {
+    const config = readWorkbenchConfiguration(second, EP_ID);
+    const documents = episodeDocuments(second, EP_ID, outDir, config.documents ?? {}, files[0], bible.project?.director_plan)
+      .filter(doc=>doc.entry).map(({id,entry,base})=>{
+        const file = path.resolve(base, typeof entry==='string'?entry:entry.file);
+        const body = documentText(file).replace(/\r\n/g,'\n');
+        return [id,entry.heading,createHash('sha256').update(body).digest('hex')];
+      });
+    preparedMergedPlan.filmReview = filmReview(ep.film_review, shots, preparedMergedPlan, {partial,documents,issue:hint});
+  } catch (e) { err('film_review', e.message); }
+}
 let workbenchInput;
 if (workbench && !issues.some((x) => x.level === '錯誤')) {
   try {
@@ -6449,6 +6462,7 @@ if (ep && !epBlocked) {
   const split = stills ? `（影片 ${shots.length - stills} 鏡、靜幀 ${stills} 鏡）` : '';
   L.push(`共 ${shots.length} 鏡${split}，成片 ${Number(total.toFixed(2))} 秒${lenText ? `（單集長度 ${lenText}）` : ''}${P.aspect ? `，畫幅 ${P.aspect}（在生成工具裡選）` : ''}。${settingsReference()}。`, '');
   if (supervision) L.push(directorMarkdown(supervision), '');
+  if (preparedMergedPlan?.filmReview) L.push(filmMarkdown(preparedMergedPlan.filmReview), '');
   if (choices) L.push(sceneMarkdown(choices), '');
   if (direction) L.push(directionMarkdown(direction), '');
   if (epPlan) {
@@ -6596,7 +6610,7 @@ if (ep && !epBlocked) {
     }
     if (s.take_review) {
       L.push('- 關鍵姿勢與聲畫預演（數字為鏡內規劃秒數）');
-      for (const event of s.take_review.events) L.push(`  - ${event.at}s ${event.id}｜${event.frame ?? event.audio}`);
+      for (const event of s.take_review.events) L.push('  - '+eventText(event));
       for (const [first, second, gap] of s.take_review.before ?? []) {
         L.push(`  - 先 ${first}，再 ${second}${gap ? `，至少隔 ${gap} 秒` : ''}`);
       }

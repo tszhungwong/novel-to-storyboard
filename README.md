@@ -4,7 +4,7 @@
 
 此插件適用於 Codex。尚未安裝可先看[安裝](#安裝)。
 
-**v2.17.1**　[創作流程與決定歸屬](plugin/skills/novel-to-storyboard/references/film-workflow.md) · [送審與返修](plugin/skills/novel-to-storyboard/references/user-review.md) · [預演與專業審查](plugin/skills/novel-to-storyboard/references/paper-edit.md) · [工作台](plugin/skills/novel-to-storyboard/references/project-workbench.md)
+**v2.18.0**　[創作流程與決定歸屬](plugin/skills/novel-to-storyboard/references/film-workflow.md) · [送審與返修](plugin/skills/novel-to-storyboard/references/user-review.md) · [預演與專業審查](plugin/skills/novel-to-storyboard/references/paper-edit.md) · [工作台](plugin/skills/novel-to-storyboard/references/project-workbench.md)
 
 ## 第一次用，先貼這段
 
@@ -47,6 +47,15 @@
 - **換個角度審稿**　先把按時間排列的聲畫交給未讀過劇本的審閱者，收回第一印象後再對照原意。然後分開查畫面、聲音、連續動作和製作可行性。「验证边界 → 观众视角反馈」記錄初讀或知情自查。無法隔離上下文時只記自查，舊稿未註明方式時不能假定為盲讀。
 - **決定是否修改**　「导演取舍」看跨場選擇，「场次拍板」看單場安排，從鏡號回查實際聲畫。「专业审查」看問題與處理方式，「验证边界」看終審意見及限制。不要用工作台簽核。頁內進度是建置時的摘要，最新狀態請在對話查詢。只改局部會追查前後鏡、相交的合併段和素材引用。
 
+### 讓我核對重要場面
+
+可直接說「保持原定片長，先試排最難的一段。把人物行動、畫外路程、鏡頭移動和辨認時間放在一起看。交給我比較原剪法與備案，先只做文字。」
+
+- **排戲**　每場保留主要高點，可有次轉折。比較最相近的兩回合，檢查實際動勢與後果。建置會提示逐拍重複、部分近似動勢和節奏，刻意呼應仍交導演決定。
+- **審片**　在「导演总览 → 影片复核」按聲音、遮擋、備選剪法及衝突篩選，點鏡號回到原鏡。需要追蹤時用 `film_review`。L1 到 L5 依次標示表演試讀、文字、空間、動態試剪及實片的證據範圍。已驗證只對當版、該級別及所列範圍有效。
+- **獨立初讀**　「纸上剪辑」的三種視圖只供內部檢查。清理聲畫後才交出 `reader` 正文。若原鏡改動或未核對，先停用舊摘錄。
+- **驗收**　需要卡字或留足反應時，在 `take_review` 設時窗和最低留時。舊資料未指定先後規則時，異時事件顛倒或落在剪點外會被退回。刻意錯序請明列實際依賴並重新核對。舊案不用重填全部鏡頭。曾用 `take_review` 採用的舊片會要求重新核對，沿用原檔，無需重生成。
+
 ### 分鏡交付前再查一次
 
 可以直接說「先查主角最早能作選擇的時刻、鏡外人物的移動時間、關鍵反應、機位實圖和聲音。有問題先列鏡號和依據」。插件按劇情與分鏡反查規則核對。有動作編排時建置會提示重複拍點等風險。需要保護特定表演可填 review_points，合併段可用 tail_seconds 預留剪輯時間。實際畫面仍要人工驗收。
@@ -58,6 +67,8 @@
 例如車站送別，開頭要從車窗看見月台上的人，結尾被立柱遮住。用 review_points 的 frame 和 end 分別鎖定兩個畫面。建置只核對填入的原文，不能判定視角可行或舊圖相符。舊圖與新設計衝突時先標明停用範圍，再由你決定要不要重做。
 
 ### 需要自己查進度時
+
+[事件與依據](plugin/skills/novel-to-storyboard/references/film-review.md) · [清理聲畫](plugin/skills/novel-to-storyboard/references/director-supervision.md#逐鏡清理與核對) · [樣片驗收](plugin/skills/novel-to-storyboard/references/media-production.md#關鍵姿勢預演與樣片聲畫驗收)
 
 在專案內可直接問「目前等我審哪一版？把所有未通過項目貼出來」。若要用命令列查詢，在**原始碼倉庫根目錄**執行下列唯讀命令，把引號內換成該集實際製作清單的完整路徑。
 
@@ -165,7 +176,9 @@ tests/                腳本的測試（node --test）
 [導演統籌](plugin/skills/novel-to-storyboard/references/director-supervision.md)列出選填欄位與最小範例。[全片文字預演](plugin/skills/novel-to-storyboard/references/paper-edit.md)說明觀眾、畫面、聲音、連續動作與製作可行性的讀法。以下範例把 P 和 OLD 分別換成同集新版與舊版的完整製作清單，兩版均須含導演統籌資料。只讀輸出，不啟動媒體。
 
 ```sh
-node plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs P --view audience
+# 內部清稿，核對後將 reviewed 寫回來源並重建，才執行第二行
+node plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs P --view screen-check
+node plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs P --view reader
 node plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs P --compare OLD
 ```
 

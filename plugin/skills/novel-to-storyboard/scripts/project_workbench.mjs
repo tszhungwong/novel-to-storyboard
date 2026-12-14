@@ -7,6 +7,7 @@ import names from './episode_names.cjs';
 import layout from './project_layout.cjs';
 import { readTakeSubmission } from './take_submission.mjs';
 import { shotFrames } from './keyframe_review.mjs';
+import { evaluateTake, eventText } from './take_review.mjs';
 import { reviewCommand } from './review_stages.mjs';
 
 const media = {
@@ -230,6 +231,7 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
     return doc;
   });
   const attachments = Object.fromEntries(Object.entries(attachmentMap).map(([id, entry]) => {
+    const currentShot=shots.find(s=>s.id===id);
     const used = new Set();
     const takes = (entry.takes || []).map((take) => {
       const takeId = take.id;
@@ -257,6 +259,20 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
           throw new Error(id + ' 的聲畫驗收單不屬於這個鏡頭或格式不符');
         }
         verifyFile(clip, audit.clipSha256, clipDigest);
+        if (currentShot?.take_review && audit.status==='pass') {
+          // A saved attachment may predate a change to the edit or timing rules.
+          const spec=currentShot.take_review;
+          const matches=spec.events.length===audit.events.length && spec.events.every((e,i)=>{
+            const old=audit.events[i];
+            return old.id===e.id && old.at===e.at && old.frame===e.frame && old.audio===e.audio && old.status==='seen';
+          });
+          if (matches && Number.isFinite(audit.actualDuration) && audit.actualDuration>0) {
+            const actual=Object.fromEntries(audit.events.map(e=>[e.id,e.observed]));
+            if (Object.values(actual).every(t=>Number.isFinite(t) && t>=0 && t<audit.actualDuration))
+              Object.assign(audit,evaluateTake(spec,audit.actualDuration,actual,currentShot.duration));
+            else audit.status='unreviewed';
+          } else audit.status='unreviewed';
+        }
       }
       let submission;
       if (take.submission !== undefined) {
@@ -287,7 +303,7 @@ export function loadWorkbench(episodeFile, episode, shots, outDir, warn, tasks =
         if (file) assets[key] = url(file);
       }
       let status = take.status || (audit?.status === 'fail' ? '待返修' : '試片');
-      if (status === '已採用' && take.audit && audit?.status !== 'pass') {
+      if (status === '已採用' && (take.audit || currentShot?.take_review) && audit?.status !== 'pass') {
         status = audit?.status === 'fail' ? '待返修' : '試片';
         warn(id + ' ' + take.label, '聲畫驗收還不能支持採用，工作台先顯示為「' + status + '」');
       }
@@ -389,6 +405,7 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
       line: value(raw.line?.text), startFrame: shot.firstFrame ? value(raw.frame) : '', endFrame: shot.tailFrame ? value(raw.end) : '',
       videoInputs: video?.inputs, videoInstructions: video?.instructions,
       post: shot.post, acceptance: displayFocus ? displayFocus(raw, index) : shot.acceptance, review: shot.takeReview ?? null,
+      ...(shot.takeReview ? {eventNotes:shot.takeReview.events.map(e=>eventText(e))} : {}),
       frameAssets: [
         ...frames,
         { label: '影片末幀', id: lastFrames.get(shot.id) },
@@ -412,6 +429,7 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     title: input.title || value(project.title) || '小說轉分鏡', episode, sourceTitle, duration: time,
     aspect: plan.aspect, languages: plan.languages, shots: entries, docs: input.docs, issues: [...issues], library,
     assetUsage: plan.assetUsage, fullGroups,
+    ...(plan.filmReview ? {filmReview:plan.filmReview} : {}),
     ...(plan.actionDirection ? {actionDirection: plan.actionDirection} : {}),
     ...(plan.sceneDirection ? {sceneDirection: plan.sceneDirection} : {}),
     ...(plan.directorSupervision ? {directorSupervision:plan.directorSupervision,

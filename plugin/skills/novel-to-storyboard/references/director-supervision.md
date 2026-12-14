@@ -31,7 +31,7 @@
 | beats[] | shot 鏡號、focus 主要注意力、purpose 敘事作用 | at 鏡內秒、anchor 保留短語、known 已知、hidden 暫藏、reveal 揭示、expect 下一個期待、guide 引導方式、sound 聲音、fx 特效、levels 四項估計。risk 及 fallback 需成對 |
 | choices[] | shot、conflict 衝突、decision 決定、reason 理由、cost 犧牲、check 驗收方式 | 場景通行等沿用場次 director_choice，這裡只記關鍵取捨 |
 | reviews[] | role 專業、shot、issue 問題、fix 修法或保留理由、status、evidence | proof 實際證據位置。status 用 open 待處理、resolved 已修、accepted 有意保留。evidence 用 text 文字或 media 已檢視媒體，後者須寫 proof，例如片名及時碼。只記錄實際判讀，腳本不能驗證真實觀感 |
-| screen[] | shot 及 picture、sound 至少一項 | 只供預演。每鏡最多一筆，將內心旁註等換成可見或可聽內容，不改原鏡頭或模型詞。覆寫 sound 時含整鏡對白、環境和音樂 |
+| screen[] | shot 及 picture、sound 至少一項 | 每鏡最多一筆。送獨立初讀時兩項都填，再補 reviewed 核對指紋。只改預演摘錄，不改原鏡或生成提示詞 |
 
 ### 節拍時間
 
@@ -43,10 +43,19 @@
 
 先按[初讀、預演與專業審查](paper-edit.md)選取材料並執行五種文字輸出。觀眾初讀不可接觸工作台、全稿或預期答案。
 
-純聲畫讀取 action（缺時用 motion 或 frame）、音效與環境層、台詞、配樂。先人工排除混入的劇透與不可見解釋，必要時補 screen。連續版另列原起落幅和逐拍成片秒。可行性列出模型、時長、實際參考順序及風險備案，仍須驗證平台限制。只輸出文字，不寄送任務。
+原有五種輸出只供內部預演。audience、picture、sound 在缺少覆寫時沿用 action（缺時用 motion 或 frame）、音效與環境層、台詞、配樂，可能帶入內心或幕後解釋。連續版另列原起落幅和逐拍成片秒。可行性列出模型、時長、實際參考順序及風險備案，仍須驗證平台限制。只輸出文字，不寄送任務。
+
+### 逐鏡清理與核對
+
+1. 依[文字預演](paper-edit.md)把檢視名稱換成 `screen-check`，只交內部編輯。舊清單缺少依據時先重建。逐鏡對照原起落幅、節拍與 `screen.evidence` 的動作、運動、道具和完整聲音。另核對劇本、場景和字幕。提示 `flags` 只抓部分可疑用詞，可能誤報或漏報。
+2. 在來源 `director_supervision.screen` 逐鏡寫兩軌。例如 `{"shot":"EP01-003","picture":"手提起錶鍊，紙上寫著「周　3/12」。","sound":"隔著玻璃傳來人聲與機車聲。三月十二日，是明天。" }`。無聲明寫「靜默」，黑畫面明寫「全黑」。不得把未核實的缺項當成留白。
+3. 重建再讀 `screen-check`。確認 `screen.explicit` 為 true，並逐鏡核對摘錄後，才把該鏡 `screen.fingerprint` 的 64 位小寫十六進位值抄入來源同筆 `reviewed`。不要用程式批次回填。再重建，檢查每鏡 `screen.status`。draft 尚未核對，reviewed 與核對版本相符，stale 表示原鏡資料、解析後的聲畫依據、時間或摘錄已有變動，須重看後更新。指紋只追蹤版本，無法判斷內容真偽或證明人工已審。
+4. 完整清單逐鏡通過後，用 `reader` 匯出時間與兩軌，`reader-picture` 或 `reader-sound` 分別只輸出時間與一軌。分批、缺審或失效時整份拒絕輸出。只交付核對後的初讀正文。所有診斷、清單及檢查稿留在內部。
 
 ### 版本比對
 
 在核心技能目錄執行 `node scripts/export_director_review.mjs NEW --compare OLD`，用實際的新、舊清單路徑替換 NEW 與 OLD。比對需兩份有統籌欄位的同集完整清單。列出變動決定、時碼、鏡號、前後鏡、合併組與任務依賴。wholeEpisode 提醒重新核對全片。這是複查範圍，並不批准重做。外部檔案同名換圖、劇本文意和素材實際採用狀態另依[返修流程](../../storyboard-fix/SKILL.md)核對。先更新來源，再重建所有受影響輸出。不可只修匯出稿。
+
+`filmReview` 列出新增、刪除或修改的判讀編號，鏡號包含調整前後的完整範圍。`recheckFilmReview` 列出過期、衝突或內容未改但涉及變動鏡頭的判讀。`staleScreen` 列出失效的初讀摘錄。草稿狀態另查 `screen-check`。
 
 [工作台](project-workbench.md)、正式表與最終稿均從同一份統籌資料讀取。內部意見不混入逐鏡或合併提示詞。工作台的審核摘要取自製作清單旁現有的審核紀錄，單獨刷新分集工作台時只查預設清單路徑。自訂路徑請在正式建置時指定。審核進度以 [status](user-review.md) 為準，HTML 本身入審時避免讓摘要改變簽核檔。

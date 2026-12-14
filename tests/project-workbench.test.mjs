@@ -213,6 +213,14 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   const config = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   config.shots['EP01-001'].takes[0].status = '已採用';
   fs.writeFileSync(manifest, JSON.stringify(config));
+  const current=[{id:audit.shotId,duration:.5,take_review:{events:[{id:'turn',frame:'轉身',at:.2,min_duration:.25}]}}];
+  const attached=()=>loadWorkbench(path.join(root,'EP01.json'),'EP01',current,path.join(root,'out'),()=>{},plan.tasks).attachments[audit.shotId].takes[0];
+  fs.writeFileSync(auditFile, JSON.stringify({...audit,events:[{id:'turn',frame:'轉身',at:.2,observed:.3,status:'seen'}]}));
+  assert.equal(attached().status,'待返修');
+  current[0].duration=.6;
+  assert.equal(attached().status,'已採用');
+  current[0].take_review.events[0].frame='回眸';
+  assert.equal(attached().status,'試片');
   fs.writeFileSync(auditFile, JSON.stringify({ ...audit, status: 'unreviewed' }));
   const conflict = build();
   assert.equal(conflict.status, 0, conflict.stdout + conflict.stderr);

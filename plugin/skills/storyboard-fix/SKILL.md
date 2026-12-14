@@ -61,7 +61,7 @@ node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.
 1. 依[決定歸屬](../novel-to-storyboard/references/film-workflow.md#決定寫在哪裡)查最早受影響的來源。核對本場 `plan[].director_choice`、[調度](../novel-to-storyboard/references/previsualization.md)和[全片意圖](../novel-to-storyboard/references/directing-film.md)。未採用方案不覆寫設定。
 2. [因果反查](../novel-to-storyboard/references/editorial-review.md)　復查上游原因、相鄰畫面和完整合併詞。保留已確認的 review_points，有意改詞先核對戲意。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。從場景功能回查舊圖、背景、視線和遠景，改動後重建所有受影響的輸出。
 3. 追到人物弧線、觀眾知情、視聽母題、聲橋及後續回收。插刪、重排或改秒數時重核鏡號、拍點、取捨與待驗事項。改實際鏡頭、素材和聲音後，同步既有 `director_supervision` 摘要，重建正式表、最終稿、清單、相交合併段和工作台。從「项目概览 → 场次拍板」回跳高點。
-4. 新舊清單符合[版本比對](../novel-to-storyboard/references/director-supervision.md#版本比對)條件時執行比對。另查附件及實圖，列出影響和重審範圍。核心揭示變更要重新隔離材料做[初讀與全片預演](../novel-to-storyboard/references/paper-edit.md)。版本差異不授權重做。
+4. 新舊清單符合[版本比對](../novel-to-storyboard/references/director-supervision.md#版本比對)條件時執行比對。查舊聲畫摘錄、[事件指紋及時間線](../novel-to-storyboard/references/film-review.md)、附件及實圖，列出影響和重審範圍。核心揭示變更要重新隔離材料做[初讀與全片預演](../novel-to-storyboard/references/paper-edit.md)。版本差異不授權重做。
 
 - **改角色、場景、道具或風格**：改 `bible.json`，把每一集重跑一次。已經定稿的資產圖受影響時，提醒使用者重新生成那張資產圖，以及用到它的鏡頭。
   - 已有的描述只改使用者要改的那一處，其餘一個字都不要動：改寫舊描述，前後集的角色會長得不一樣。使用者沒有要改、是你或審查角色覺得該改的既有描述（外貌、造型、場景、光線、色彩、風格鎖定句），能在鏡頭層修就在鏡頭層修，否則先問使用者。

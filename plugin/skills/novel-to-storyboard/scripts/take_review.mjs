@@ -13,23 +13,41 @@ const object = value => value && typeof value === 'object' && !Array.isArray(val
 const hasOnly = (value, keys) => Object.keys(value).every(key => keys.includes(key));
 const round = value => Math.round(value * 1000) / 1000;
 
-export function takeReviewError(spec, duration) {
+export function eventText(e, lang='zh') {
+  const extras = [e.window && e.window.join('–')+'s',
+    e.min_duration && (lang==='en'?'hold ≥ ':'至少留 ')+e.min_duration+'s → '+(e.until || (lang==='en'?'cut':'剪點'))];
+  return [e.at+'s '+e.id+'｜'+(e.frame ?? e.audio), ...extras].filter(Boolean).join(' · ');
+}
+
+export function takeReviewError(spec, duration, cut = duration) {
   if (!object(spec) || !hasOnly(spec, ['events','before']) ||
       !Array.isArray(spec.events) || !spec.events.length || !Array.isArray(spec.before ?? [])) {
     return 'take_review 請填 events 陣列及選填的 before 陣列';
   }
+  const end = Math.min(duration, cut);
   const marked = new Map();
   let previous = 0;
   for (const e of spec.events) {
-    if (!object(e) || !hasOnly(e, ['id','at','frame','audio']) ||
+    if (!object(e) || !hasOnly(e, ['id','at','frame','audio','window','min_duration','until']) ||
         typeof e.id !== 'string' || !/^[a-z][a-z0-9_-]*$/u.test(e.id) || marked.has(e.id) ||
-        !seconds(e.at) || e.at < previous || e.at >= duration ||
+        !seconds(e.at) || e.at < previous || !(e.at < end) ||
         Object.prototype.hasOwnProperty.call(e, 'frame') === Object.prototype.hasOwnProperty.call(e, 'audio') ||
         !nonblank(e.frame ?? e.audio)) {
-      return 'take_review.events 需依時間排列，at 要在片段內，id 唯一且只填 frame 或 audio 的敘述';
+      return 'take_review.events 需依時間排列，at 要在成片片段內，id 唯一且只填 frame 或 audio 的敘述';
+    }
+    if (e.window !== undefined && (!Array.isArray(e.window) || e.window.length !== 2 ||
+        !e.window.every(seconds) || e.window[0] > e.at || e.window[1] < e.at || e.window[1] > end)) {
+      return 'take_review.events ' + e.id + ' 的 window 要填含 at 的 [最早秒數, 最晚秒數]，不可超過剪點';
     }
     marked.set(e.id, e.at);
     previous = e.at;
+  }
+  for (const e of spec.events) {
+    if (e.min_duration === undefined && e.until === undefined) continue;
+    const stop = e.until === undefined ? end : marked.get(e.until);
+    if (!seconds(e.min_duration) || e.min_duration === 0 || !(stop > e.at) || stop - e.at + 1e-9 < e.min_duration) {
+      return 'take_review.events ' + e.id + ' 的 min_duration 須為正秒數，至後續 until 事件或剪點須留足時間';
+    }
   }
   for (const rule of spec.before ?? []) {
     if (!Array.isArray(rule) || rule.length < 2 || rule.length > 3 ||
@@ -42,7 +60,24 @@ export function takeReviewError(spec, duration) {
   return '';
 }
 
-export function evaluateTake(spec, duration, observed) {
+// An explicit partial order allows independent actions to overlap. Otherwise
+// compare successive groups, without imposing an order within the same instant.
+function orderRules(spec) {
+  if (spec.before?.length) return spec.before;
+  const rules = [];
+  let previous = [], current = [];
+  for (const event of spec.events) {
+    if (current.length && current[0].at !== event.at) {
+      previous = current;
+      current = [];
+    }
+    for (const first of previous) rules.push([first.id, event.id]);
+    current.push(event);
+  }
+  return rules;
+}
+
+export function evaluateTake(spec, duration, observed, cut = duration) {
   if (!object(observed)) throw new Error('observed 須為以事件 id 對應時間或 null 的物件');
   for (const [id, time] of Object.entries(observed)) {
     if (!spec.events.some(e => e.id === id) || time !== null && (!seconds(time) || time >= duration)) {
@@ -50,21 +85,36 @@ export function evaluateTake(spec, duration, observed) {
     }
   }
   const observation = id => Object.prototype.hasOwnProperty.call(observed, id) ? observed[id] : undefined;
+  const end = Math.min(duration, cut);
   const events = spec.events.map(e => {
     const value = observation(e.id);
-    return { ...e, observed: value ?? null, deviation: seconds(value) ? round(value - e.at) : null,
+    const event = { ...e, observed: value ?? null, deviation: seconds(value) ? round(value - e.at) : null,
       status: value === null ? 'missing' : value === undefined ? 'unreviewed' : 'seen' };
+    if (!seconds(value)) return event;
+    if (value >= end) event.afterCut = true;
+    if (e.window) event.inWindow = value >= e.window[0] && value <= e.window[1];
+    if (e.min_duration !== undefined) {
+      const stop = e.until === undefined ? end : observation(e.until);
+      const span = seconds(stop) ? Math.min(stop, end) - value : null;
+      event.observedDuration = span === null ? null : round(span);
+      event.durationMet = span === null ? null : span + 1e-9 >= e.min_duration;
+    }
+    return event;
   });
-  const order = (spec.before ?? []).map(([first, second, gap = 0]) => {
+  const order = orderRules(spec).map(([first, second, gap = 0]) => {
     const a = observation(first), b = observation(second);
     let status = 'unreviewed';
     if (a === null || b === null) status = 'missing';
-    else if (seconds(a) && seconds(b)) status = b > a && b - a + 1e-9 >= gap ? 'pass' : 'fail';
+    else if (seconds(a) && seconds(b)) {
+      const ordered = spec.before?.length ? b > a : b >= a;
+      status = ordered && b - a + 1e-9 >= gap ? 'pass' : 'fail';
+    }
     return { first, second, minimumGap: gap, observedGap: seconds(a) && seconds(b) ? round(b-a) : null, status };
   });
-  const failed = events.some(e => e.status === 'missing') || order.some(e => e.status === 'fail' || e.status === 'missing');
+  const failed = events.some(e => e.status === 'missing' || e.afterCut || e.inWindow === false || e.durationMet === false) ||
+    order.some(e => e.status === 'fail' || e.status === 'missing');
   const incomplete = events.some(e => e.status === 'unreviewed');
-  return { status: failed ? 'fail' : incomplete ? 'unreviewed' : 'pass', events, order };
+  return { status: failed ? 'fail' : incomplete ? 'unreviewed' : 'pass', cut: end, events, order };
 }
 
 const hash = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -119,13 +169,13 @@ function main(args) {
   const shot = plan.shots.find(item => item.id === shotId);
   const task = plan.tasks.find(t => t.id === shot?.video);
   const spec = shot?.takeReview;
-  if (!spec || !task || takeReviewError(spec, task.duration)) throw new Error('該鏡沒有有效的 takeReview');
+  if (!spec || !task || takeReviewError(spec, task.duration, shot.duration)) throw new Error('該鏡沒有有效的 takeReview');
   const dir = path.resolve(outputDir);
   const planSha256 = hash(planPath);
   fs.mkdirSync(dir,{recursive:true});
   if (cmd === 'prepare') {
-    return write(dir,'preview.json',{shotId,planSha256,duration:task.duration,
-      cards:spec.events.filter(e => e.frame).map(e => ({id:e.id,at:e.at,prompt:e.frame})),
+    return write(dir,'preview.json',{shotId,planSha256,duration:task.duration,cut:shot.duration ?? task.duration,
+      cards:spec.events.filter(e => e.frame).map(({frame,...e}) => ({...e,prompt:frame})),
       audio:spec.events.filter(e=>e.audio),before:spec.before ?? [],
       inputs:task.inputs});
   }
@@ -155,7 +205,7 @@ function main(args) {
     throw new Error('請使用同一份清單、樣片及抽取音軌；實測須填樣片摘要');
   }
   const { duration, frameEdges } = checkDeliveryClip(key, { includeFrameEdges: true });
-  const result = evaluateTake(spec, duration, notes.observed);
+  const result = evaluateTake(spec, duration, notes.observed, shot.duration);
   const frames = result.events.filter(e => e.frame && e.status === 'seen').map(e => {
     const file = path.join(dir,'observed-' + e.id + '.png');
     return {id:e.id,...previewFrame(exe,key,frameEdges,e.observed,file)};

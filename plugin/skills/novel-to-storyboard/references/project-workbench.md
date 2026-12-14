@@ -6,6 +6,8 @@
 
 已填[導演統籌](director-supervision.md)的單集可進「导演总览」。按時間看觀眾焦點、資訊與取捨，按四列節奏圖的同一欄跳回該鏡。評估留白表示未填，圖表不推測觀眾反應。切換到未使用統籌欄位的集數會回到「项目概览」。「导演取舍」對應跨場意圖，「项目概览 → 场次拍板」對應單場取捨。到「验证边界」查看「观众视角反馈」，未註明初讀方式時不可假定獨立盲讀。頁內只顯示建置時的人工審核摘要，批准仍在對話和審核紀錄中處理。
 
+有 [film_review](film-review.md) 時展開「影片复核」，橫條按成片時間顯示。可篩選衝突及過期、聲音、空間與遮擋、備選剪法和待驗收，點首尾鏡號可跳回原鏡。依據過期須重審。「纸上剪辑」可在聲畫、純畫面及純聲音間切換，僅作內審。獨立初讀另交[核對後的聲畫](director-supervision.md#逐鏡清理與核對)。「动作编排」有相似回合時可並看提示和兩個鏡號。
+
 ```sh
 node build_storyboard.mjs storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --workbench
 node build_storyboard.mjs storyboard/shared/bible.json --workbench-only

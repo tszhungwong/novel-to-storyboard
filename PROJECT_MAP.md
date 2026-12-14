@@ -1,5 +1,7 @@
 # 小說轉分鏡開發導覽
 
+- [影片複核](plugin/skills/novel-to-storyboard/references/film-review.md)以 [film_review.mjs](plugin/skills/novel-to-storyboard/scripts/film_review.mjs) 串起事件、任務、時序和證據。初讀與試片分別見 tests/audience-isolation.test.mjs 和 tests/motion-timing.test.mjs，整合測試見 tests/film-review.test.mjs。
+
 - [創作決定歸屬](plugin/skills/novel-to-storyboard/references/film-workflow.md#決定寫在哪裡)、[專業審查分工](plugin/skills/novel-to-storyboard/references/paper-edit.md#專業審查分工)與[八項闡述](plugin/skills/novel-to-storyboard/references/director-treatment.md#八項決定)各自維護一份。共用規則和雙 README 由 [一致性測試](tests/editorial-contract.test.mjs) 核對。
 - [全片統籌](plugin/skills/novel-to-storyboard/references/director-supervision.md)由 [director_supervision.mjs](plugin/skills/novel-to-storyboard/scripts/director_supervision.mjs)從鏡頭和合併段產生，供正式表、最終稿、製作清單與離線工作台共用。[預演與版本比對](plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs)只讀清單。創作驗證用[八組新題](tests/fixtures/director-craft/README.md)。
 - [市場清單](.agents/plugins/marketplace.json) 指向 [plugin/](plugin/)。發佈時保留兩者的相對位置，核對 [plugin.json](plugin/.codex-plugin/plugin.json) 版號相同。安裝後的根目錄就是 `plugin/` 內的內容。

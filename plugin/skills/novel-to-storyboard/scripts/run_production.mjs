@@ -186,6 +186,8 @@ function clipReviewState(shot, record) {
   const clipReviewSignature = hash(JSON.stringify([
     record.signature, record.digest, record.attemptId || record.takeId || record.file,
     shot.id, shot.duration, shot.acceptance, shot.takeReview, record.technical?.signature,
+    // Recheck previously adopted takes against the cut and the event order. Keep ordinary clip signatures intact.
+    ...(shot.takeReview ? ['cut-event-review-v2'] : []),
   ]));
   const clipReview = record.clipReview?.signature === clipReviewSignature ? record.clipReview : null;
   return { clipReviewSignature, clipReview };
@@ -238,12 +240,12 @@ function acceptAudit(auditFile, shot, record, planSha256) {
   if (shot.takeReview) {
     const duration = record.technical.duration;
     const spec = shot.takeReview;
-    if (takeReviewError(spec, Number.POSITIVE_INFINITY) || !Array.isArray(audit.events) ||
+    if (takeReviewError(spec, Number.POSITIVE_INFINITY, shot.duration) || !Array.isArray(audit.events) ||
         audit.events.length !== spec.events.length || audit.events.some((e, i) => e.id !== spec.events[i].id || e.status !== 'seen' || !Number.isFinite(e.observed))) {
       fail('聲畫驗收單缺少已核定的事件');
     }
     const observed = Object.fromEntries(audit.events.map(e => [e.id, e.observed]));
-    if (evaluateTake(spec, duration, observed).status !== 'pass') fail('聲畫驗收所列實測時間未達本次要求');
+    if (evaluateTake(spec, duration, observed, shot.duration).status !== 'pass') fail('聲畫驗收所列實測時間未達本次要求');
   }
   return { file: path.resolve(auditFile), digest: hash(raw) };
 }

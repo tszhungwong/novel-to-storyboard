@@ -5,6 +5,25 @@ const clean = v => v.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu, '');
 const seconds = n => Math.round(n * 1e6) / 1e6;
 const keysOnly = (obj, allowed) => Object.keys(obj).every(k => k.startsWith('_') || allowed.includes(k));
 
+// A small movement vocabulary for comparison, never a verdict on performance.
+// Keep direction and sequence. Require more than one distinct observable change.
+function gestureKey(items) {
+  const moves = [];
+  for (const beat of items.flatMap(item=>item.beats)) {
+    if (/(?:沒有|没有|並未|未曾|並不|并不|不再|\b(?:never|not)\b)/iu.test(beat.text)) return;
+    const text = clean(beat.text)
+      .replace(/(?:回到|退回|回歸|回归|歸|归|站回|又在|回)(?:了|原來的|原来的)?(?:原位|起點|起点|原地|原處|原处|出發處|出发处|原先位置)/gu,'歸位')
+      .replace(/(?:抬起?|揚起?|扬起?)(?:雙|双)?(?:眼|頭|头)|仰首|往上看/gu,'抬眼')
+      .replace(/低(?:下)?(?:頭|头)|垂(?:下)?(?:眼|眸)|俯首/gu,'垂眼')
+      .replace(/回望|回頭|回头|回首|轉頭|转头/gu,'回望')
+      .replace(/(?:蹲下|下蹲|屈膝|蹲低)/gu,'下蹲')
+      .replace(/(?:定住|止步|停步|停住|停下|站定|收步)/gu,'停住')
+      .replace(/(?:側|侧|橫|横)?(?:往|向)?([左右])(?:側|侧)?(?:移|跨|挪|走|橫跨|横跨|踏|一步|滑)/gu,'$1移');
+    moves.push(...(text.match(/歸位|[左右]移|抬眼|垂眼|回望|下蹲|停住|起身|轉身|转身/gu)||[]));
+  }
+  if (new Set(moves).size>=2) return moves.join(' → ');
+}
+
 export function actionDirection(input, shots, { characters, effects, language, sceneId, err, warn }) {
   if (input === undefined) return;
   if (!object(input) || !keysOnly(input, ['styles', 'rounds']) || !object(input.styles) ||
@@ -51,7 +70,8 @@ export function actionDirection(input, shots, { characters, effects, language, s
     };
   };
   const rounds = [];
-  const patterns = new Map(), results = new Map();
+  const patterns = new Map(), results = new Map(), sequences = new Map(), gestures = new Map();
+  const pairs = new Map();
   const scene = shot => JSON.stringify([shot.scene, sceneId(shot)]);
   let last = -1, lastScene;
   for (const [i,r] of input.rounds.entries()) {
@@ -78,23 +98,62 @@ export function actionDirection(input, shots, { characters, effects, language, s
       err(where, 'lead ' + r.lead + ' 須有 styles 且在此回合的 cast 中出現');
       continue;
     }
-    if (lastScene !== key) { patterns.clear(); results.clear(); }
+    if (lastScene !== key) { patterns.clear(); results.clear(); sequences.clear(); gestures.clear(); }
     const warnings = [];
+    // Keep the evidence even for an intentional echo. Never infer similarity
+    // from the shared actor, camera choice or timing alone.
+    const compare = (from, to, reason) => {
+      const id = JSON.stringify([from,to]);
+      if (!pairs.has(id)) pairs.set(id, {from,to,reasons:[]});
+      const pair = pairs.get(id);
+      pair.reasons.push(reason);
+      if (r.echo) pair.echo = r.echo.trim();
+    };
     for (const [field,seen,title] of [['pattern',patterns,'身體動勢'],['result',results,'局勢變化']]) {
       const signature = clean(r[field]);
-      if (!r.echo && signature && seen.has(signature)) {
-        warnings.push(title + '與第 ' + seen.get(signature) + ' 回合相同，請比較表演或用 echo 說明呼應');
+      if (signature && seen.has(signature)) {
+        const prior = seen.get(signature);
+        compare(prior.from,r.from,title+'相同');
+        if (!r.echo) warnings.push(title + '與第 ' + prior.number + ' 回合相同，請比較表演或用 echo 說明呼應');
       }
-      seen.set(signature, i+1);
+      seen.set(signature, {from:r.from, number:i+1});
     }
     const items = members.map((s,j) => projectShot(s,begin+j));
-    // Only flag a verbatim replay at a cut. Untimed beats are kept untimed.
+    // Compare the performed sequence even when the round summary or cuts
+    // changed. Beat boundaries matter, timestamps do not.
+    const compareBeats = (id, beats) => {
+      const texts = beats.map(b => clean(b.text));
+      if (texts.length < 2 || texts.some(t => !t)) return;
+      const signature = JSON.stringify(texts);
+      const previous = sequences.get(signature);
+      if (previous) {
+        const reason = texts.length+' 拍動作文字與順序相同';
+        compare(previous,id,reason);
+        if (!r.echo) warnings.push(previous+' → '+id+' '+reason+'，請核對是否重演');
+      }
+      sequences.set(signature,id);
+    };
+    if (items.length > 1 && items.every(item => item.beats.length)) {
+      compareBeats(r.from,items.flatMap(item => item.beats));
+    }
     for (const [j,item] of items.entries()) {
+      compareBeats(item.id,item.beats);
       const previous = j ? items[j-1] : begin === last+1 && key === lastScene ? rounds.at(-1)?.shots.at(-1) : null;
       const tail = previous?.beats.at(-1)?.text;
-      if (!r.echo && tail && clean(tail) && clean(tail) === clean(item.beats[0]?.text || '')) {
-        warnings.push(previous.id + ' → ' + item.id + ' 切點前後節拍相同，請核對是否重做動作');
+      if (tail && clean(tail) && clean(tail) === clean(item.beats[0]?.text || '')) {
+        compare(previous.id,item.id,'切點前後節拍相同');
+        if (!r.echo) warnings.push(previous.id + ' → ' + item.id + ' 切點前後節拍相同，請核對是否重做動作');
       }
+    }
+    const keyMoves=gestureKey(items);
+    if (keyMoves) {
+      const prior=gestures.get(keyMoves);
+      if (prior && !pairs.has(JSON.stringify([prior,r.from]))) {
+        const reason='動勢線索相近「'+keyMoves+'」，請比較路徑、承重與結果';
+        compare(prior,r.from,reason);
+        if (!r.echo) warnings.push(prior+' → '+r.from+' '+reason);
+      }
+      gestures.set(keyMoves,r.from);
     }
     for (const message of warnings) warn(where, message);
     rounds.push({from:r.from,to:r.to,lead:r.lead,pattern:r.pattern.trim(),result:r.result.trim(),
@@ -103,7 +162,10 @@ export function actionDirection(input, shots, { characters, effects, language, s
     last = end;
     lastScene = key;
   }
-  return {styles,rounds};
+  const comparisons = Array.from(pairs.values(), ({from,to,reasons,echo}) => ({
+    from,to,reason:reasons.join('、')+(echo ? '。核對呼應是否可見：'+echo : ''),
+  }));
+  return {styles,rounds,...(comparisons.length ? {comparisons} : {})};
 }
 
 export function directionMarkdown(direction, lang='zh') {
@@ -111,6 +173,7 @@ export function directionMarkdown(direction, lang='zh') {
   const inline = s => s.replace(/[\r\n]+/g, ' ').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const lines = [en ? '## Action direction' : '## 動作編排', ''];
   for(const s of direction.styles) lines.push('- ' + inline(s.name+' ('+s.id+') · '+s.style));
+  for (const p of direction.comparisons || []) lines.push('- '+(en?'Compare':'並看')+' · '+inline(p.from+' ↔ '+p.to+' · '+p.reason));
   for(const [i,r] of direction.rounds.entries()){
     lines.push('', '### '+(en?'Round '+(i+1):'第 '+(i+1)+' 回合')+' · '+r.start+'–'+r.end+'s · '+inline(r.from+' → '+r.to),'',
       '- '+inline(r.lead+' · '+r.pattern+' → '+r.result));

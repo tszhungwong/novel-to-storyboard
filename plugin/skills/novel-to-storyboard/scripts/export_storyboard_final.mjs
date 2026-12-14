@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { eventText } from './take_review.mjs';
+import { filmMarkdown } from './film_review.mjs';
 import { directionMarkdown } from './action_direction.mjs';
 import { sceneMarkdown } from './scene_direction.mjs';
 import { directorMarkdown } from './director_supervision.mjs';
@@ -59,6 +61,7 @@ export function renderStoryboardFinal(plan, language) {
   ].filter(Boolean).join('\n'));
 
   if (plan.directorSupervision) sections.push(directorMarkdown(plan.directorSupervision,languages[0]));
+  if (plan.filmReview) sections.push(filmMarkdown(plan.filmReview,languages[0]));
   if (plan.sceneDirection) sections.push(sceneMarkdown(plan.sceneDirection, languages[0]));
   if (plan.actionDirection) sections.push(directionMarkdown(plan.actionDirection, languages[0]));
 
@@ -105,6 +108,11 @@ export function renderStoryboardFinal(plan, language) {
       if (!id) continue;
       const frame = getTask(id);
       if (frame.kind === 'image' || frame.kind === 'image_edit') addTask(frame);
+    }
+    if (shot.takeReview) {
+      const notes=shot.takeReview.events.map(e=>eventText(e,languages[0]));
+      for (const [a,b,gap] of shot.takeReview.before || []) notes.push(a+' → '+b+(gap?' ≥ '+gap+'s':''));
+      sections.push(notes.map(s=>'- '+s.replace(/[\r\n]+/g,' ').replaceAll('<','&lt;').replaceAll('>','&gt;')).join('\n'));
     }
     addTask(video);
   }

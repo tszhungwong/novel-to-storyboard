@@ -966,7 +966,7 @@ function openAsset(a, arr) {
   body.append(stage, side);
 }
 function showActionDirection(article) {
-  const { styles, rounds } = data.actionDirection;
+  const { styles, rounds, comparisons = [] } = data.actionDirection;
   const names = new Map(styles.map((s) => [s.id, s.name]));
   const head = el('header', null, 'reader-header');
   head.append(
@@ -975,6 +975,16 @@ function showActionDirection(article) {
     el('span', '动作衔接和音画同步待试片核对', 'muted')
   );
   article.append(head);
+  if (comparisons.length) {
+    const review=el('details',null,'film-comparisons');
+    review.append(el('summary','相似回合 · '+comparisons.length+' 组需比较实际表演'));
+    for (const pair of comparisons) {
+      const item=el('div',null,'film-tools');
+      item.append(openShotButton(pair.from),openShotButton(pair.to),el('span',pair.reason));
+      review.append(item);
+    }
+    article.append(review);
+  }
   if (styles.length) {
     const cast = el('section', null, 'action-styles');
     cast.setAttribute('aria-label', '角色动作风格');

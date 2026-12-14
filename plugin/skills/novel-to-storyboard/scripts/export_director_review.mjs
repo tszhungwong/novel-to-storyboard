@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual as same} from 'node:util';
+import {screenFingerprint} from './director_supervision.mjs';
 
 function projection(plan) {
   const paper=plan?.directorSupervision?.paper;
@@ -18,8 +19,26 @@ function projection(plan) {
   return paper;
 }
 
+function reviewed(row) {
+  const s=row.screen;
+  return s?.status==='reviewed' && s.explicit===true && s.reviewed===s.fingerprint &&
+    [row.picture,row.sound,s.source].every(v=>typeof v==='string' && v.trim()) &&
+    s.fingerprint===screenFingerprint(row);
+}
+
+const readerViews=new Map([['reader','audience'],['reader-picture','picture'],['reader-sound','sound']]);
+
 export function reviewText(plan, view) {
   const paper=projection(plan);
+  if(view==='screen-check'){
+    if(paper.some(row=>!row.screen)) throw new Error('舊清單缺少聲畫依據，請用來源重建');
+    return JSON.stringify(paper,null,2);
+  }
+  if(readerViews.has(view)){
+    if(plan.directorSupervision.partial || !paper.every(reviewed))
+      throw new Error('初讀需完整且逐鏡核對的聲畫。請用 screen-check 檢查草稿、過期或缺漏的摘錄，再重建');
+    view=readerViews.get(view);
+  }
   if(view==='feasibility'){
     const critical=plan.directorSupervision.beats.filter(b=>b.risk);
     const local=v=>typeof v==='string'?v:v?.[plan.languages?.[0]]??v?.zh??v?.en;
@@ -45,6 +64,13 @@ export function reviewText(plan, view) {
   }).join('\n\n');
 }
 
+function coveredShots(plan,row) {
+  if(!row) return [];
+  const start=plan.shots.findIndex(s=>s.id===row.shot);
+  const end=row.end_shot ? plan.shots.findIndex(s=>s.id===row.end_shot) : start;
+  return plan.shots.slice(start,end+1).map(s=>s.id);
+}
+
 // Compare exported content, including downstream tasks that still use a changed source.
 export function compareDirection(before, after){
   if(!before?.episode || before.episode!==after?.episode) throw new Error('請比較同一集的清單');
@@ -55,6 +81,12 @@ export function compareDirection(before, after){
     return [...new Set([...x.keys(),...y.keys()])].filter(id=>!same(x.get(id),y.get(id)));
   };
   const shots=new Set([...changed(a,b,'shot'),...changed(before.shots,after.shots,'id')]);
+  const leftRows=before.filmReview?.rows||[], rightRows=after.filmReview?.rows||[];
+  const filmReview=changed(leftRows,rightRows,'id');
+  for(const [plan,rows] of [[before,leftRows],[after,rightRows]]){
+    for(const row of rows) if(filmReview.includes(row.id))
+      for(const shot of coveredShots(plan,row)) shots.add(shot);
+  }
   const decisions=['blueprint','arcs','beats','choices','reviews','audience','verdict','version']
     .filter(k=>!same(old[k],next[k]));
   const global=['sceneDirection','actionDirection','assetUsage','models','languages','aspect','mode','assetAliases']
@@ -102,7 +134,11 @@ export function compareDirection(before, after){
   for(const sheet of [a,b]) sheet.forEach((row,i)=>{
     if(shots.has(row.shot)) for(const adj of [sheet[i-1],sheet[i+1]]) if(adj && !shots.has(adj.shot)) neighbors.add(adj.shot);
   });
-  return {episode:after.episode,from:old.version,to:next.version,decisions,global,
+  const recheckFilmReview=rightRows.filter(row=>row.stale===true || row.status==='conflict' ||
+    (!filmReview.includes(row.id) && coveredShots(after,row).some(id=>shots.has(id)))).map(row=>row.id);
+  const staleScreen=b.filter(row=>row.screen?.status==='stale' ||
+    (row.screen?.status==='reviewed' && !reviewed(row))).map(row=>row.shot);
+  return {episode:after.episode,from:old.version,to:next.version,decisions,global,filmReview,recheckFilmReview,staleScreen,
     wholeEpisode:global.length>0 || decisions.some(k=>['blueprint','arcs'].includes(k)),
     shots:[...shots],neighbors:[...neighbors],merges:[...merges],tasks:[...tasks]};
 }
@@ -111,9 +147,11 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   try {
     const [file,flag,value,...extra]=process.argv.slice(2);
     if(!file || !value || extra.length || !['--view','--compare'].includes(flag))
-      throw new Error('用法：node export_director_review.mjs <plan.json> --view audience|picture|sound|continuous|feasibility 或 --compare <old-plan.json>');
+      throw new Error('用法：node export_director_review.mjs <plan.json> --view audience|picture|sound|continuous|feasibility|screen-check|reader|reader-picture|reader-sound 或 --compare <old-plan.json>');
     const read=f=>JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''));
     const plan=read(file);
+    if(flag==='--view' && !readerViews.has(value))
+      console.error('內部預演，可能含未核對的內容或導演解釋。獨立初讀請用 reader。');
     console.log(flag==='--compare'?JSON.stringify(compareDirection(read(value),plan),null,2):reviewText(plan,value));
   }catch(e){console.error(e.message);process.exitCode=1;}
 }

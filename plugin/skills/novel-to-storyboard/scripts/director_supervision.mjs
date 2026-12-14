@@ -1,4 +1,6 @@
 // Per-episode editorial projection. Nothing here is interpolated into a generation task.
+import {createHash} from 'node:crypto';
+
 const headings = {
   theme: ['核心主题','Theme'], experience: ['观众体验','Experience'], pov: ['视点','POV'],
   question: ['戏剧问题','Dramatic question'], turn: ['转折与代价','Turn and cost'],
@@ -18,8 +20,28 @@ const sections = {
   beats: ['shot focus purpose', 'known reveal hidden expect guide sound fx risk fallback anchor'],
   choices: ['shot conflict decision reason cost check', ''],
   reviews: ['role shot issue fix status evidence', 'proof'],
-  screen: ['shot', 'picture sound'],
+  screen: ['shot', 'picture sound reviewed'],
 };
+
+// Hash the source separately so the projection need not carry private source notes.
+export const editorialDigest = value => createHash('sha256').update(JSON.stringify(value, (_,v) =>
+  object(v) ? Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])) : v)).digest('hex');
+
+export function screenFingerprint({shot,start,end,picture,sound,opening,closing,beats,screen}) {
+  return editorialDigest([shot,start,end,picture,sound,opening,closing,beats,screen.source,screen.evidence,screen.explicit]);
+}
+
+// Prompts for the editor, never a claim that the remaining text is clean.
+function screenFlags(picture,sound) {
+  const flags=[];
+  if(/聽|听|聲|声|說完|说完|「.+」|“.+”|\b(?:heard|hears?|says?|said)\b/i.test(picture))
+    flags.push('畫面含聽覺或引文，核對是否確有畫內文字');
+  if(/明天|昨天|年前|回憶|回忆|知道|明白|意識到|意识到|聽出|听出|\b(?:tomorrow|ago|realizes?)\b/i.test(picture))
+    flags.push('畫面含時間、背景或心理推論，核對可見依據');
+  if(/回憶段|回忆段|回到現在|回到现在|這一鏡|这一镜|旁白[:：]|\bflashback\b/i.test(sound))
+    flags.push('聲音含段落或製作標記，核對實際可聽內容');
+  return flags;
+}
 
 // The source contains only local offsets. Derive cut and merge clocks from the same edit.
 export function directorSupervision(input, shots, {groups = [], partial = false, value, audio, err, hint}) {
@@ -77,6 +99,8 @@ export function directorSupervision(input, shots, {groups = [], partial = false,
       if(!entry && !partial) reject(pos,'找不到鏡頭 '+row.shot);
       if(name==='screen'){
         if(!(row.picture||row.sound) || screens.has(row.shot)) reject(pos,'每鏡只覆寫一次觀眾可見或可聽的內容');
+        if(row.reviewed && (!row.picture || !row.sound || !/^[a-f0-9]{64}$/.test(row.reviewed)))
+          reject(pos,'審閱須明填 picture、sound，並在 reviewed 填入核對後的完整指紋');
         screens.set(row.shot,row);
         continue;
       }
@@ -135,11 +159,21 @@ export function directorSupervision(input, shots, {groups = [], partial = false,
     const {start,end}=byShot.get(s.id);
     const view=screens.get(s.id);
     // Keep the audience track separate from the detailed continuity read.
-    const picture=view?.picture || value(s.action) || value(s.motion) || value(s.frame);
-    const sound=view?.sound || [audio(s),value(s.line?.text),value(s.music)].filter(Boolean).join(' / ');
+    const evidence={action:value(s.action),motion:value(s.motion),props:value(s.props),
+      sound:[audio(s),value(s.line?.text),value(s.music)].filter(Boolean).join(' / ')};
+    const picture=view?.picture || evidence.action || evidence.motion || value(s.frame);
+    const sound=view?.sound || evidence.sound;
     const beats=(s.video_beats||[]).map(b=>({...(b.at===undefined?{}:{time:sec(start+b.at)}),text:value(b.text)}));
-    return {shot:s.id,start,end,picture,sound,opening:value(s.frame),beats,closing:value(s.end)};
+    const screen={source:editorialDigest(s),evidence,explicit:Boolean(view?.picture && view.sound),
+      flags:screenFlags(picture,sound)};
+    const row={shot:s.id,start,end,picture,sound,opening:value(s.frame),beats,closing:value(s.end),screen};
+    screen.fingerprint=screenFingerprint(row);
+    screen.status=!view?.reviewed ? 'draft' : view.reviewed===screen.fingerprint ? 'reviewed' : 'stale';
+    if(view?.reviewed) screen.reviewed=view.reviewed;
+    if(screen.status==='stale') note(s.id,'聲畫來源、時碼或摘錄已變動，請重查畫面與聲音後再送初讀');
+    return row;
   });
+  if(partial) result.partial=true;
   return result;
 }
 

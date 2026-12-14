@@ -1172,6 +1172,19 @@ th {
   font-size: 14px;
   font-weight: normal;
 }
+.film-tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:12px 0; }
+.film-tools button { padding:8px 12px; min-height:42px; border:1px solid var(--line); border-radius:6px; background:var(--raised); color:var(--ink); }
+.film-tools button[aria-pressed="true"] { background:var(--gold); color:var(--base); }
+.film-state { display:block; color:var(--gold); font-size:13px; }
+.film-state[data-state="verified"] { color:#80d7ba; }
+.film-state[data-state="conflict"] { color:#ffa199; }
+.film-state[data-state="na"] { color:var(--muted); }
+.film-state[data-state="trial"] { color:#ffc697; }
+.film-timeline strong { display:block; }
+.film-rail { grid-column:1/-1; background:var(--line); margin:4px 0 10px; }
+.film-rail span { display:block; background:var(--gold); height:5px; min-width:1px; }
+.film-comparisons { padding:12px; border:1px solid var(--line); overflow-wrap:anywhere; }
+.director-overview :is(dd, code, strong) { overflow-wrap:anywhere; }
 .director-row small {
   display: block;
   margin-top: 6px;
