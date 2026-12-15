@@ -56,6 +56,24 @@
 3. 重建再讀 `screen-check`。確認 `screen.explicit` 為 true，並逐鏡核對摘錄後，才把該鏡 `screen.fingerprint` 的 64 位小寫十六進位值抄入來源同筆 `reviewed`。不要用程式批次回填。再重建，檢查每鏡 `screen.status`。draft 尚未核對，reviewed 與核對版本相符，stale 表示原鏡資料、解析後的聲畫依據、時間或摘錄已有變動，須重看後更新。指紋只追蹤版本，無法判斷內容真偽或證明人工已審。
 4. 完整清單逐鏡通過後，用 `reader` 匯出時間與兩軌，`reader-picture` 或 `reader-sound` 分別只輸出時間與一軌。分批、缺審或失效時整份拒絕輸出。只交付核對後的初讀正文。所有診斷、清單及檢查稿留在內部。
 
+### 雙版試剪
+
+需要比較兩種剪法時，先按[剪輯審查](../review/review-editing.md#試一個變因)備妥兩份完整製作清單，分開重建並逐鏡核對。以下從插件安裝目錄執行，`A.json`、`B.json` 換成實際清單路徑，`trial-01` 換成尚不存在的私用目錄。
+
+```sh
+node shared/scripts/export_director_review.mjs A.json --trial B.json trial-01
+```
+
+- 兩版都要能匯出 `reader`，同集、同成片總長、同語言與畫幅。若有故事連結，兩版須連到相同的故事原文。沒有連結時由導演核實同一作品與底稿，不可只認集號。只改鏡號、備註或把同樣的聲畫拆行分鏡，不構成對照。
+- `private.json` 只給主持人。A、B 按命令順序記版本、隨機代碼 `code`、清單與正文的 SHA-256。`changes` 按兩版所有切點切開成片秒區間 `[start,end)`，`shots` 列對應鏡號，僅列不同的 `picture` 或 `sound` 原摘錄。這是兩版該段文字的差異，不代表某個動作或聲音持續整段，也不能推斷觀眾注意到了它。
+- 目錄下兩個代碼子目錄各有一份 `reader.txt`。依[觀眾初讀](../review/review-audience.md)分交，**每人只交一份正文**，不共享路徑、整個目錄或終端紀錄。主持人收回一份未經提示的 UTF-8 原答，立即執行一次下列命令，把 `CODE` 換成這份正文的代碼，另一份另存、另執行：
+
+```sh
+node shared/scripts/export_director_review.mjs trial-01 --freeze CODE 原答.txt
+```
+
+確認正文未變才在私用目錄根層寫入 `CODE.json`，保留代碼、完整原答及對照檔、正文、原答三份檔案的 SHA-256，不覆寫既有回覆。兩道命令的標準錯誤各印出本次新寫的私用 JSON 指紋，另存到當輪紀錄。解盲前核對兩份 `privateSHA256` 都等於開局指紋，原清單、正文與答卷也仍相符。指紋只綁定檔案位元組，不能證明隔離、實看或評審身分。換版、外洩、缺件或指紋不合，不能挪用舊答；換新目錄與新讀者重試。
+
 ### 版本比對
 
 在插件安裝目錄執行 `node shared/scripts/export_director_review.mjs NEW --compare OLD`，用實際的新、舊清單路徑替換 NEW 與 OLD。比對需兩份有統籌欄位的同集完整清單。列出變動決定、時碼、鏡號、前後鏡、合併組與任務依賴。wholeEpisode 提醒重新核對全片。這是複查範圍，並不批准重做。外部檔案同名換圖、劇本文意和素材實際採用狀態另依[返修流程](../../skills/storyboard-fix/SKILL.md)核對。先更新來源，再重建所有受影響輸出。不可只修匯出稿。

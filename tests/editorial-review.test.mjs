@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {editorialHints, reviewPoints} from '../plugin/shared/scripts/editorial_review.mjs';
+import {editorialHints, reviewDelivery, reviewPoints} from '../plugin/shared/scripts/editorial_review.mjs';
 import {landmarkDistance} from '../plugin/shared/scripts/landmark_distance.mjs';
 
 test('簽定畫面與聲音不可只寫在摘要，鏡內時點及語言各自核對',()=>{
@@ -30,6 +30,31 @@ test('簽定畫面與聲音不可只寫在摘要，鏡內時點及語言各自�
   delete s.video_beats;
   assert.deepEqual(check([{...p,at:undefined,hear:'鐘聲'}]),[]);
 });
+test('送件鎖定只接受本鏡及其合併段落，模板、語言與生成尾量分開查',()=>{
+  const line='she looks up';
+  const points=[{shot:'a',lang:'en',prompt:line,why:'辨認聲源'}];
+  const group=body=>`${line}\n0–1.5s | a ${body}\n1.5–3s | b｜${line}\n3–4s | ${line}`;
+  const plan={languages:['zh','en'],shots:[{id:'a',video:'va'}],
+    tasks:[{id:'va',prompts:{en:line}},{id:'group',prompts:{en:group(line)}}],
+    merges:[{video:'group',shots:[{id:'a',start:0,end:1.5},{id:'b',start:1.5,end:3}]}],
+    referenceTemplates:{group:{prompts:{zh:group(line),en:group(line)}}}};
+  const check=()=>{
+    const errors=[];
+    reviewDelivery(points,plan,{err:(_,message)=>errors.push(message)});
+    return errors;
+  };
+  assert.deepEqual(check(),[]);
+  plan.referenceTemplates.group.prompts.en=group('she waits');
+  assert.match(check().join(),/a group en.*辨認聲源/);
+  plan.referenceTemplates.group.prompts.en=group(line);
+  plan.tasks[1].prompts.en=group('she waits');
+  assert.equal(check().length,1);
+  plan.tasks[0].prompts.en='she waits';
+  assert.equal(check().length,2);
+  plan.shots=[];
+  reviewDelivery(points,plan,{partial:true,err:assert.fail});
+});
+
 test('相同比例的節奏提示按實際相鄰場次、呼應和計時重設',()=>{
   const shots=['a','b','c','d'].map(id=>({id,scene:'s',video_beats:[{at:0,text:'等待'},{at:0.5,text:'追出一步'}]}));
   const direction={rounds:shots.map((s,i)=>({from:s.id,shots:[s],start:i,end:i+1}))};

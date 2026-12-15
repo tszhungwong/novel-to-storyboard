@@ -87,6 +87,7 @@ test('跨程序執行仍需使用者確認，只放行指定試製任務', t => 
   const board = cmd('submit','board','plan='+plan,'sample=design');
   cmd('approve','board',board.version,'只試 design','plan');
   assert.equal(ok('next').next.id,design.id);
+  assert.match(rejects('start',design.id,design.signature,'--model','Other Image'),/Other Image.*核准.*FLUX\.1 dev.*重新送審/);
   const file = write('existing.png',png);
   ok('bind','design',file);
   assert.equal(ok('next').next,null);
@@ -95,8 +96,43 @@ test('跨程序執行仍需使用者確認，只放行指定試製任務', t => 
   cmd('approve','trial',trial.version,'樣片通過，按清單繼續','frame');
   const asset = ok('next').next;
   assert.equal(asset.id,'asset');
+  assert.match(rejects('start',asset.id,asset.signature,'--model','Other Image'),/核准.*FLUX\.1 dev/);
   cmd('submit','final','result='+file);
   assert.match(rejects('start',asset.id,asset.signature),/使用者審核/);
+});
+
+test('試製用核准模型；費用條件變更後仍照實收件，保留預送與實送差異', t => {
+  const { dir, ok, rejects, write } = setup(t);
+  const plan = path.join(dir, 'plan.json');
+  const review = (action, ...args) => reviewCommand(plan, action, args).current;
+  ok('bind', 'frame-1', write('frame.png', png));
+  review('init', 'board', 'trial', 'final');
+  const terms = write('terms.txt', '甲平台，Veo 3.1，首幀模式，試製上限 10 點。');
+  const board = review('submit', 'board', 'plan=' + plan, 'terms=' + terms, 'sample=video-1');
+  review('approve', 'board', board.version, '同意這份清單與試製上限', 'plan', 'terms');
+  const video = ok('next').next;
+  assert.match(rejects('start', video.id, video.signature, '--model', 'Other Video'), /Other Video.*核准.*Veo 3\.1/);
+  const take = ok('start', video.id, video.signature, '--provider', '甲平台', '--model', 'Veo 3.1');
+  write('terms.txt', '試製上限改為 20 點。');
+  assert.equal(ok('status').userReview.state, 'changed');
+  const request = { provider: '乙平台', model: 'Other Video', mode: 'image-to-video', prompt: '抬手。',
+    attachments: [{ role: 'first_frame', label: '首幀' }] };
+  const receipt = write('receipt.json', JSON.stringify({ request }));
+  ok('submitted', video.id, 'job-1', '--attempt', take.attemptId, '--video-request', receipt);
+  const status = () => ok('status').tasks.find(item => item.id === video.id);
+  const received = status();
+  assert.equal(received.job, 'job-1');
+  assert.equal(received.plannedModel, 'Veo 3.1');
+  assert.equal(received.model, request.model);
+  assert.equal(received.plannedProvider, '甲平台');
+  assert.equal(received.provider, request.provider);
+  assert.match(received.reconciliation, /查詢.*不要重送.*重審/);
+  ok('finish', video.id, write('clip.mp4', mp4Bytes), '--attempt', take.attemptId);
+  const finished = status();
+  assert.equal(finished.plannedModel, received.plannedModel);
+  assert.equal(finished.plannedProvider, received.plannedProvider);
+  assert.deepEqual(JSON.parse(fs.readFileSync(finished.submissionFile)).request, request);
+  assert.equal(ok('next').next, null);
 });
 
 test('全能參考只送明列附件，純文字鏡頭的獨立關鍵幀只在交付幀圖時排隊', t => {

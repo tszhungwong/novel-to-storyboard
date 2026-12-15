@@ -30,11 +30,13 @@
 
 ### 按時間分段的模板
 
-時間標籤按本鏡起點計算。倒序、重疊或超出單鏡生成時間會報錯，落在成片長度之外會提醒核對裁切。卡字動作中的「靜停 2 秒」或「pause for 2 seconds」等明寫停頓會計入語速估算。與說話同步的動作只寫動作。
+在原鏡填時間時，從本鏡第一格起算。`motion` 或卡字動作的段首標籤倒序、重疊或超出單鏡生成時間會報錯，落在成片長度之外會提醒核對裁切。卡字動作中的「靜停 2 秒」或「pause for 2 seconds」等明寫停頓會計入語速估算。與說話同步的動作只寫動作。
 
 需要讓同一拍點在逐鏡與合併段都有正確時間碼時，填 `video_beats`。例如拍一封信落下，本鏡內第 2 秒填 `{"at":2,"text":"信封拍上桌面，紙面擦過桌緣發出一聲輕響。"}`。若這一鏡在合併段第 3 秒開始，逐鏡提示標 `2s`，合併提示標 `5s`。起幅仍以 `frame` 交代當下可見的畫面，末格用 `end` 交代信封最後停在哪裡。需要安排動作順序而未指定秒數時，可以只填 `text`。
 
-一段寫一個可辨認的動作或表演節拍。把當下才變化的光、聲音和運鏡跟著那個動作寫。已定的鏡內時間可以寫在 `motion` 或卡字動作段首，例如「0–1.2 秒｜」。沒定時點就按事件先後分段。整鏡時長、後製估算與兩段之間的停頓長度，都不足以推算段落的開始秒數。合併生成沿用實際切點。
+一段寫一個可辨認的動作或表演節拍。把當下才變化的光、聲音和運鏡跟著那個動作寫。`motion` 手寫的「0–1.2 秒｜」沿用鏡內時間，合併時需換算的動作改用 `video_beats`。沒定時點就按事件先後分段。整鏡時長、後製估算與兩段之間的停頓長度，都不足以推算段落的開始秒數。
+
+原生音訊有[已連結的台詞](../review/film-review.md#故事與分鏡對時)時，整句時窗隨第一段引文交代一次。逐鏡從本鏡起算，合併段從組首起算，加的是前面各鏡的成片長度，不含生成餘量。`line.cues` 的 `action`、後配採用的 `dub_action` 和畫外發聲的 `line.native_audio.entry` 若有段首標籤（如「1–1.2 秒｜」或 `1s |`），合併時也按同一切點換算。不要在台詞原文裡加時間。後配只送可見動作，不以台詞時窗要求模型發聲。
 
 有卡字、尚未定秒數的同一鏡：
 
@@ -97,7 +99,7 @@
 - 表情、姿勢、服裝各有自己的欄位，不要寫進來。
 - **頭身比**（頭的高度佔身高幾分之一）寫在插畫與動畫裡每個人類角色的 `look`：寫實畫風是七到八頭身（`about seven heads tall`），日系動畫常見六到七頭身，Q 版是二到三頭身（`chibi proportions, about three heads tall`）。真人寫實不用寫，真人本來就是那個比例，寫體型（「肩寬，身形結實」）就好。`style_lock` 只寫「寫實比例」「Q 版比例」這類不帶數字的說法：它會加到道具圖和沒有人的背景圖，「約七頭身」出現在那裡沒有意義，還可能叫出人來。腳本看到 `style_lock` 寫了頭身比會警告。
 - **身高**寫在角色的 `stature`，只寫絕對身高：「身高約一百八十公分」。腳本會把它放進角色設定圖，以及兩人以上同框、看得到身體的鏡頭（中景以外；中全景以上的寬鏡頭裡，用 `partial` 寫的背影與配角也算，他們同樣全身入鏡），同框時每個人的身高並排出現，高矮自然看得出來；單人鏡頭不寫，免得佔字數。不要寫「比某某高一個頭」：設定圖和沒有那個人的鏡頭也會寫到他，工具可能多畫一個人，腳本會警告。同框的人沒寫身高時腳本會提示。
-- 不要用真人或既有作品角色的名字代替描述。不同工具對同一個名字的反應不一樣，有些會直接擋下；寫特徵才穩，也沒有肖像與著作權的問題。
+- 不要用真人或既有作品角色的名字代替描述。描述可見特徵有利於造型一致，但刪名、改寫或換風格都不代表已取得肖像、改編或著作權授權。使用前核對來源、用途和許可範圍，不明時先停用該素材，改提原創方案。
 
 ### `tag`：短稱
 
@@ -396,7 +398,7 @@ backlighting、side lighting、rim light、high-key、low-key、volumetric light
 
 ## 提示詞太長的時候
 
-未取得實際限制時不縮。工具定了、`prompt_limits` 填了上限，腳本說哪一鏡超過了，照這個順序縮，前面的做完還不夠才往下：
+未取得實際限制時不縮。`prompt_limits` 按各語言的逐鏡及合併送件詞分別核對，包含素材引用、台詞時窗與節拍標籤，不計末尾 `--` 工具參數。超過上限時保住卡字、先後與收勢，照這個順序縮，前面的做完還不夠才往下：
 
 1. `bg` 寫短，或改用機位的 `bg`，不要讓整段 `space` 進到近景裡。
 2. 填 `outfit_top`，中景以內就不會帶到下半身的服裝。
@@ -422,12 +424,14 @@ backlighting、side lighting、rim light、high-key、low-key、volumetric light
 
 LibTV 的提示詞用 `{{Node <nodeId>}}` 指向畫布上的素材節點，畫布連線和提示詞裡的節點引用要逐一對應。`<nodeId>` 要換成該畫布實際回傳的 ID。從目標畫布逐張讀回定稿圖的精確節點 ID，對到製作清單裡各自的任務 ID。參考模式要用編號：`ref_mode`、`video_ref_mode` 填 `混合` 或 `參考圖`。文字模式的提示詞沒有圖號，無法綁定節點。
 
-製作清單頂層的 `referenceTemplates` 以任務 ID 為鍵，`inputs` 依圖號列出該任務的編號素材，`prompts` 是同一段提示詞、圖號換成 `{{ref:N}}` 的版本。首幀、尾幀、資產改圖、機位背景圖、逐鏡影片與合併段，只要掛了編號素材就有一筆。圖片任務的每張附件都編號，編輯底圖是第 1 張；影片任務只有參考圖編號，專用首尾幀另走幀角色欄位。
+製作清單頂層的 `referenceTemplates` 以任務 ID 為鍵。`prompts` 與同語言送件詞只差素材指稱，逐鏡與合併的時間、引文和動作各自不變。`{{ref:N}}` 的 N 從 1 起算，指向該筆 `inputs` 第 N 個任務。圖片任務每份附件都編號，編輯底圖排第一。影片任務按普通參考全表編號，不按媒體種類重起，專用首尾幀不佔號。
 
-- **單一任務**：`node shared/scripts/prepare_libtv_prompt.mjs <plan.json> <任務ID或合併組號> <bindings.json> --lang zh` 在插件安裝目錄離線換好節點。`bindings.json` 的 `nodes` 把每個輸入任務 ID 對到圖片節點 ID。輸出 `prompt`（已換成 `{{Node}}`）、依圖號排列的 `referenceImageNodes`、影片的 `frameNodes`（`first_frame`、`last_frame`），以及負面詞、秒數與畫幅。請求的其他欄位，例如 `intent`、幀角色欄位名稱與 `params`，按該模型 `get_model` 回傳的契約填。輸出的 `optionalReferencesIgnored` 列出沒有綁定的可選參考。
-- **合併段的完整請求**：`node shared/scripts/prepare_libtv_merge.mjs <plan.json> <groupId> <bindings.json> --lang en` 另外核對全能參考契約，直接組出 `generate_video` 請求。`bindings.json` 再填 `projectId`、`idempotencyKey`、`inputContract`。`inputContract` 使用 `get_model` 回傳的完整模型契約。例如夜市 G01 有三張，提示詞介紹鞋子特寫、背影全景與終點時，分別用對應的 `{{Node <nodeId>}}` 指向該圖，節點依序傳給 `referenceImageNodes`，用 `intent: "reference"`。合併組的首圖、尾圖都走這份參考清單，`startFrameNode` 與 `endFrameNode` 留給單獨使用幀角色的請求。模型與參數按[目前影片模式的契約](../specifications/tool-capabilities.md#合併生成前的工具核對)選擇。
+`bindings.json` 的 `nodes` 把每個輸入任務 ID 對到實際的圖片、影片或聲音節點 ID。兩個腳本都按 `media` 分送 `referenceImageNodes`、`referenceVideoNodes`、`referenceAudioNodes`，各類保留原表的相對順序。例如圖、聲音、圖的第三項是 `{{ref:3}}`，綁定後是圖片清單的第二張。正文再次引用同一素材只重用節點，不重掛。
 
-兩個腳本都會拒絕越界的編號、沒被指到的素材、同一個節點綁到兩張圖，以及來源提示詞裡手填的 `{{Node}}`。先核對輸出的 `run: false` 請求或提示詞，再按本次製作授權送件。
+- **單一任務**：`node shared/scripts/prepare_libtv_prompt.mjs <plan.json> <任務ID或合併組號> <bindings.json> --lang zh` 在插件安裝目錄離線換好節點。輸出 `prompt`（已換成 `{{Node <nodeId>}}`）、分類後的參考節點、影片的 `frameNodes`（`first_frame`、`last_frame`），以及負面詞、秒數與畫幅。請求的 `intent`、幀角色欄位名稱與 `params` 按該模型 `get_model` 回傳的契約填。`optionalReferencesIgnored` 列出沒有綁定的可選參考。
+- **合併段的完整請求**：`node shared/scripts/prepare_libtv_merge.mjs <plan.json> <groupId> <bindings.json> --lang en` 另外核對全能參考契約，組出 `intent: "reference"` 的 `generate_video` 請求。`bindings.json` 再填 `projectId`、`idempotencyKey`、`inputContract`。`inputContract` 使用 `get_model` 回傳的完整模型契約。合併組的首圖、尾圖都走普通參考清單，`startFrameNode` 與 `endFrameNode` 留給單獨使用幀角色的請求。
+
+兩個腳本都會拒絕越界的編號、沒被指到的素材、同一個節點綁到兩份素材，以及來源提示詞裡手填的 `{{Node}}`。送出前人工對照 `get_model` 的[目前影片模式契約](../specifications/tool-capabilities.md#合併生成前的工具核對)，核對媒體類別、數量、時長限制和輸出的 `run: false` 請求或提示詞，再按本次製作授權送件。 合併段若要掛影音，請先核對該模式對應類別與上限。契約未給出時，另附有來源的同模型 `verifiedReferenceLimits`；沒有依據就停在素材規劃，不把影音改當圖片。
 
 ## 參考圖模式
 
@@ -473,7 +477,7 @@ LibTV 的提示詞用 `{{Node <nodeId>}}` 指向畫布上的素材節點，畫�
 
 - 年齡寫具體（「四十五歲左右」），年齡的痕跡也寫：法令紋、眼袋、白頭髮、髮際線。沒有任何痕跡的臉，看起來年紀模糊、像假人。
 - 膚質寫在角色的 `detail`：毛孔、細小的雀斑、嘴唇的紋路、手背的青筋。它進定妝照，臉在鏡頭裡才有真實的質感可以參照。
-- 不用真人演員或名人的名字當描述：工具會擋，也有肖像權的問題。要「像某一類人」就寫那一類人的特徵。
+- 真人素材要先確認肖像、聲音與衍生用途的授權。未獲許可時另做原創人物，不以刪名或拼湊辨識特徵繞過限制。
 - 服裝寫真實的布料與穿著痕跡（「洗到微微褪色的牛仔外套，袖口磨白」），不要寫「時尚的穿搭」。妝髮也是造型的一部分，寫在 `outfit` 或 `state`（「口紅暈開」「頭髮被雨打濕貼在額頭」）。
 
 **鏡頭寫成攝影。** 真人寫實的工具最認得攝影的說法：

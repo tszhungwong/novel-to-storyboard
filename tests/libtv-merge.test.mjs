@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const script = fileURLToPath(new URL('../plugin/shared/scripts/prepare_libtv_merge.mjs', import.meta.url));
 const example = fileURLToPath(new URL('../examples/novel-to-storyboard/en-action/', import.meta.url));
@@ -47,6 +48,26 @@ test('LibTV request uses the verified reference order and generation slot, and o
   assert.equal(negative.status, 0, negative.stderr);
   assert.deepEqual(JSON.parse(negative.stdout).params, { duration: 4, ratio: '16:9', negative_prompt: '殘影' });
 });
+test('同段混合參考按類別送件，正文重用不重掛，通用節點與合併請求同序', t => {
+  const result = run(t, ({task,bindings,controls}) => {
+    controls.referenceVideoNodes = { type: 'array', items: { type: 'string' }, maxItems: 2 };
+    bindings.verifiedReferenceLimits = { model: 'fixture-model', source: '測試帳戶的全能參考規格', referenceAudioNodes: 1 };
+    task.inputs[0].media='video';
+    task.inputs[2].media='audio';
+    task.inputs.push({ taskId:'turn', role:'reference', media:'video' });
+    bindings.nodes.turn='v-d';
+    task.referenceTemplates.zh='動勢 {{ref:1}}，構圖 {{ref:2}}，音色 {{ref:3}}，轉身 {{ref:4}}。回到 {{ref:2}}。';
+  });
+  assert.equal(result.status,0,result.stderr);
+  const request=JSON.parse(result.stdout);
+  assert.deepEqual(request.referenceVideoNodes,['i-a','v-d']);
+  assert.deepEqual(request.referenceImageNodes,['i-b']);
+  assert.deepEqual(request.referenceAudioNodes,['i-c']);
+  assert.equal(request.prompt,'動勢 {{Node i-a}}，構圖 {{Node i-b}}，音色 {{Node i-c}}，轉身 {{Node v-d}}。回到 {{Node i-b}}。');
+  assert.equal(request.run, false);
+  assert.ok(!('verifiedReferenceLimits' in request));
+});
+
 const invalid = [
   [({ plan }) => { plan.merges = []; }, /找不到合併段/],
   [({ task }) => { task.inputs[0].role = 'first_frame'; }, /reference/],
@@ -60,7 +81,34 @@ const invalid = [
   [({ bindings }) => { bindings.nodes.stop = 'i-b'; }, /相同節點/],
   [({ bindings }) => { bindings.nodes.stop = 'i-b}}'; }, /節點 ID/],
   [({ task }) => { task.referenceTemplates.zh += '{{Node i-extra}}'; }, /未經綁定/],
-  [({ task }) => { task.referenceTemplates.zh += '{{ref:2}}'; }, /標記重複/],
+  [({ task }) => { task.inputs[1].media = 'unknown'; }, /參考素材類型/],
+  [({ controls }) => { controls.referenceImageNodes = false; }, /不接受 referenceImageNodes/],
+  [({ controls }) => { controls.referenceImageNodes = { type: 'array', maxItems: 2 }; }, /referenceImageNodes.*maxItems=2/],
+  [({ controls }) => { controls.referenceImageNodes = { minItems: 4 }; }, /referenceImageNodes.*minItems=4/],
+  [({ bindings }) => { bindings.inputContract.parameterSchemas.reference.required = ['referenceAudioNodes']; }, /要求提供 referenceAudioNodes/],
+  [({ task }) => { task.inputs[1].media = 'video'; }, /尚未確認.*referenceVideoNodes/],
+  [({ task }) => { task.inputs[1].media = 'audio'; }, /尚未確認.*referenceAudioNodes/],
+  [({ task, controls }) => {
+    task.inputs[1].media = 'audio';
+    controls.referenceAudioNodes = { type: 'string' };
+  }, /不接受 referenceAudioNodes/],
+  [({ task, controls }) => {
+    task.inputs[1].media = 'video';
+    controls.referenceVideoNodes = {};
+  }, /不接受 referenceVideoNodes/],
+  [({ task, bindings }) => {
+    task.inputs[1].media = 'audio';
+    bindings.verifiedReferenceLimits = { model: 'another-model', source: '不同模型', referenceAudioNodes: 1 };
+  }, /尚未確認.*referenceAudioNodes/],
+  [({ task, bindings }) => {
+    task.inputs[1].media = 'video';
+    bindings.verifiedReferenceLimits = { model: 'fixture-model', source: ' ', referenceVideoNodes: 1 };
+  }, /尚未確認.*referenceVideoNodes/],
+  [({ task, bindings }) => {
+    task.inputs[1].media = 'audio';
+    bindings.verifiedReferenceLimits = { model: 'fixture-model', source: '測試帳戶', referenceAudioNodes: 0 };
+  }, /referenceAudioNodes.*核實上限 0/],
+  [({ plan, task }) => { plan.referenceTemplates = { [task.id]: { inputs: ['stop','shoe','wide'], prompts: task.referenceTemplates } }; }, /素材順序/],
   [({ task }) => { task.referenceTemplates.zh += '{{ref:5}}'; }, /越界/],
   [({ task }) => { task.referenceTemplates.zh = '{{ref:1}} {{ref:2}}'; }, /掛圖數量/],
   [({ task }) => { task.referenceTemplates.zh += '{{ref:unknown}}'; }, /標記不符/],
@@ -83,24 +131,32 @@ test('Invalid plans, model constraints and reference bindings never produce a pa
   assert.match(run(t, () => {}, ['--lang', 'de']).stderr, /用法/);
 });
 
-test('en-action compiles a production request with shot-specific compositions in both the provider edges and prompt', t => {
+function buildAction(t, edit) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'libtv-example-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const execute = (file, args) => {
-    const result = spawnSync(process.execPath, [file, ...args], { cwd: dir, encoding: 'utf8' });
-    assert.equal(result.status, 0, result.stdout + result.stderr);
-    return result.stdout;
-  };
-  execute(path.join(path.dirname(script), 'build_storyboard.mjs'),
-    [path.join(example, 'bible.json'), path.join(example, 'EP01.json'), '--out', dir, '--production-plan', 'plan.json']);
-  const plan = JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));
+  const read = file => JSON.parse(fs.readFileSync(path.join(example, file), 'utf8'));
+  const bible = read('bible.json'), episode = read('EP01.json');
+  edit?.(bible, episode);
+  copyExampleProductionDocuments(example, dir, bible.project);
+  fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
+  fs.writeFileSync(path.join(dir, 'EP01.json'), JSON.stringify(episode));
+  const build = spawnSync(process.execPath, [path.join(path.dirname(script), 'build_storyboard.mjs'),
+    'bible.json', 'EP01.json', '--production-plan', 'plan.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(build.status, 0, build.stdout + build.stderr);
+  return JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));
+}
+
+test('en-action compiles a production request with shot-specific compositions in both the provider edges and prompt', t => {
+  const plan = buildAction(t);
   const group = plan.merges.find(g => g.id === 'G01');
   const task = plan.tasks.find(v => v.id === group.video);
-  const { bindings } = fixture();
-  // Opaque fixture image IDs deliberately differ from both shot IDs and reference indices.
-  bindings.nodes = { 'EP01-003:tail': 'i-final-position', 'EP01-002:first': 'i-low-angle', 'EP01-003:first': 'i-chase' };
-  fs.writeFileSync(path.join(dir, 'bindings.json'), JSON.stringify(bindings));
-  const payload = JSON.parse(execute(script, ['plan.json', 'G01', 'bindings.json']));
+  const result = run(t, data => {
+    data.plan = plan;
+    // Opaque fixture image IDs deliberately differ from both shot IDs and reference indices.
+    data.bindings.nodes = { 'EP01-003:tail': 'i-final-position', 'EP01-002:first': 'i-low-angle', 'EP01-003:first': 'i-chase' };
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const payload = JSON.parse(result.stdout);
   assert.deepEqual(payload.referenceImageNodes, ['i-low-angle', 'i-chase', 'i-final-position']);
   assert.doesNotMatch(payload.prompt, /\bwith\s*\.|single continuous shot|no scene cuts/i);
   assert.doesNotMatch(payload.prompt, /round face|large dark eyes/i);
@@ -116,4 +172,67 @@ test('en-action compiles a production request with shot-specific compositions in
     assert.ok(plan.tasks.some(v => v.id === id + ':video'), 'missing individual fallback ' + id);
   }
   assert.deepEqual(task.inputs.map(r => r.role), ['reference', 'reference', 'reference']);
+});
+
+test('夜市 G01 從混合素材建到待送請求：回引機位不重掛，禁用影音時不輸出請求', t => {
+  const plan = buildAction(t, (bible, episode) => {
+    bible.project.video_tool = 'fixture-model';
+    bible.scenes[0].grid_views = ['lane entrance', 'side of cart', 'under cart', 'end wall', 'awning',
+      'lamp', 'puddle', 'cart wheel', 'high angle'];
+    episode.setups.forEach((setup, i) => { setup.grid_cell = i + 1; });
+    const refs = episode.merges[0].references;
+    refs.splice(1, 0, { file: 'splash.mp4', use: 'the timing of the splash', ignore: 'the street in the clip' });
+    refs.splice(3, 0, { file: 'rain.wav', use: 'the sound of rain on canvas' },
+      { file: 'stride.mov', use: 'the pace of the runner' });
+  });
+  const task = plan.tasks.find(item => item.id === 'G01:merged-video');
+  const nodes = {
+    'external:file:stride.mov': 'v-run', 'EP01-003:tail': 'i-end', 'external:file:rain.wav': 'a-rain',
+    'EP01-002:first': 'i-shoe', 'external:file:splash.mp4': 'v-water', 'EP01-003:first': 'i-chase',
+    'asset:S01-A 機位背景圖': 'i-lane',
+  };
+  assert.deepEqual(task.inputs.map(input => [nodes[input.taskId], input.media || 'image']), [
+    ['i-shoe', 'image'], ['v-water', 'video'], ['i-chase', 'image'], ['a-rain', 'audio'],
+    ['v-run', 'video'], ['i-end', 'image'], ['i-lane', 'image'],
+  ]);
+  const prepare = change => run(t, data => {
+    data.plan = plan;
+    data.bindings.nodes = nodes;
+    Object.assign(data.controls, {
+      referenceImageNodes: { type: 'array', maxItems: 4 },
+      referenceVideoNodes: { type: 'array', maxItems: 2 },
+      referenceAudioNodes: { type: 'array', maxItems: 1 },
+    });
+    change?.(data);
+  });
+  const result = prepare();
+  assert.equal(result.status, 0, result.stderr);
+  const request = JSON.parse(result.stdout);
+  assert.equal(request.run, false);
+  assert.deepEqual(request.referenceImageNodes, ['i-shoe', 'i-chase', 'i-end', 'i-lane']);
+  assert.deepEqual(request.referenceVideoNodes, ['v-water', 'v-run']);
+  assert.deepEqual(request.referenceAudioNodes, ['a-rain']);
+  assert.deepEqual([...request.prompt.matchAll(/\{\{Node ([^}]+)\}\}/g)].map(m => m[1]),
+    ['i-shoe', 'v-water', 'i-chase', 'a-rain', 'v-run', 'i-end', 'i-lane', 'i-lane']);
+  assert.match(request.prompt, /2\. Use \{\{Node v-water\}\} \(splash\.mp4\) for the timing of the splash only, ignoring the street in the clip/);
+  assert.match(request.prompt, /4\. Use \{\{Node a-rain\}\} \(rain\.wav\) for the sound of rain on canvas only/);
+  assert.match(request.prompt, /5\. Use \{\{Node v-run\}\} \(stride\.mov\) for the pace of the runner only/);
+  assert.match(request.prompt, /EP01-003[^\n]*Use \{\{Node i-lane\}\} for this shot’s background/);
+  for (const [change, expected] of [
+    [({ controls }) => { controls.referenceVideoNodes.maxItems = 1; }, /referenceVideoNodes.*maxItems=1/],
+    [({ controls, bindings }) => {
+      controls.referenceAudioNodes = false;
+      bindings.verifiedReferenceLimits = { model: 'fixture-model', source: '較早的規格', referenceAudioNodes: 1 };
+    }, /不接受 referenceAudioNodes/],
+    [({ controls, bindings }) => {
+      delete controls.referenceVideoNodes;
+      bindings.inputContract.parameterSchemas.reference.additionalProperties = false;
+      bindings.verifiedReferenceLimits = { model: 'fixture-model', source: '較早的規格', referenceVideoNodes: 2 };
+    }, /不接受 referenceVideoNodes/],
+  ]) {
+    const denied = prepare(change);
+    assert.equal(denied.status, 1);
+    assert.equal(denied.stdout, '');
+    assert.match(denied.stderr, expected);
+  }
 });

@@ -84,7 +84,7 @@
     {
       "id": "S01",
       "name": "夜市巷子",
-      "space": "a narrow night-market lane between two rows of wheeled food carts with canvas awnings, strings of bare bulbs hanging overhead along the lane, wet asphalt underfoot, a brick wall closing the far end of the lane",
+      "space": "a narrow night-market lane between two rows of wheeled food carts with canvas awnings, strings of bare bulbs hanging overhead along the lane, wet asphalt underfoot, a brick wall closing the far end of the lane. Just short of the wall, a gap between two carts opens onto a brighter cross aisle. A low cart on the wall side of the gap has a red-painted wheel rim chipped to bare steel",
       "light": "warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts",
       "time": "night, steady rain",
       "palette": "saturated red and blue neon accents against deep blue-grey shadows",
@@ -98,9 +98,9 @@
       "id": "P01",
       "name": "鐵盒",
       "desc": "a battered square pale-blue biscuit tin",
-      "detail": "about twenty centimetres across, dented at one corner, the paint worn through to bare metal along the edges, a little rust at the seams",
+      "detail": "about twenty centimetres across, flat closed lid, one old scuff on the lower corner, paint worn through to bare metal along the edges, a little rust at the seams",
       "states": {
-        "凹痕": "a freshly dented battered pale-blue biscuit tin"
+        "凹痕": "a freshly dented battered pale-blue biscuit tin, one short diagonal crease across the centre of the closed lid"
       }
     }
   ],
@@ -112,6 +112,6 @@
     "工具：使用者選定圖像用 FLUX 3、影片用 Gemini Omni 1.2 Flash，提示詞用英文、台詞說普通話。tool_limits 的 negative 照工具文件填；fast_motion 是 EP01 生成測試做壞之後才填的（見 EP01 的 changes）；text 與 complex_camera 還沒測過，先不填"
   ],
   "log": [
-    "EP01 結束時：小滿（C01-b，右袖從肩線裂開）跪在 S01 攤車旁的積水裡，雙手抱著鐵盒；鐵盒蓋上多了一道凹痕；雨衣男已離開；時間是雨夜"
+    "EP01 結束時：夜雨轉細，小滿（C01-b，右袖從肩線裂開）跪在 S01 缺漆紅輪旁的積水裡，雙手抱回鐵盒。盒角原有舊磨痕，盒蓋中間新添一道斜凹痕，蓋仍闔著。雨衣男從車間亮口退進隔壁走道，沒有交代哨聲來自誰"
   ]
 }

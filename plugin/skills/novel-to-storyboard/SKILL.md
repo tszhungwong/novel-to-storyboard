@@ -5,7 +5,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 # 從故事與素材製作分鏡或影片
 
-**分鏡與製作入口**　先按[電影創作流程](../../shared/workflow/film-workflow.md)界定範圍，依[製作前確認](../../shared/workflow/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../../shared/workflow/user-review.md)逐站等本版批准。文字委託不啟動媒體。
+**分鏡與製作入口**　先按[電影創作流程](../../shared/workflow/film-workflow.md)界定範圍。純故事、劇本與拍法討論不等模型；進入正式分鏡或製作提示詞前，依[製作前確認](../../shared/workflow/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../../shared/workflow/user-review.md)逐站等本版批准。文字委託不啟動媒體。
 
 把文字故事拆成「每鏡一個主要敘事目的、可以直接餵給 AI 生成工具」的分鏡。漫劇、短劇、動畫、真人寫實劇、MV 與廣告用的是同一套拆鏡方法，差在節奏、景別、聲音方案與資產圖的做法（形式怎麼判斷見 [intake.md](../../shared/workflow/intake.md) 的「形式」，拍法見 [shot-craft.md](references/shot-craft.md) 的「依形式調整」，資產圖見 [prompt-writing.md](../../shared/production/prompt-writing.md) 的「真人寫實」）。
 
@@ -34,7 +34,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 一句話或開放大綱先交[故事開發](../story-to-script/references/development.md)，已有定稿只讀回其約束。尊重使用者指定的審核順序。
 
-依使用者要收到的檔案選擇終點。只給故事或說「拆分鏡」時，預設交付分鏡。提到影片模型或影片提示詞可以只是要做分鏡。明說「把這集做成影片」則以整集成片為目標；指定「每鏡各一段」就交逐鏡影片。
+依使用者要收到的檔案選擇終點。只有點子或要發展故事就先交故事，不預設要製作。說「拆分鏡」時，預設交付正式分鏡。提到影片模型或影片提示詞可以只是要做分鏡。明說「把這集做成影片」則以整集成片為目標；指定「每鏡各一段」就交逐鏡影片。
 
 | 目標 | 完成條件 |
 |---|---|
@@ -86,7 +86,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ### 2. 問參數
 
-依[製作前確認](../../shared/workflow/intake.md)讀回模型與已定參數。缺模型時先問、存檔，再繼續。其餘缺項依交付目標決定。
+先完成不依賴工具的委託。改編或跨場接續先查[敘事接續](../story-to-script/references/episodes.md#跨集要記住的事)，只將此時可知的事交給表演與鏡頭。若原稿不支持預定的高點，按[創作取捨與退回](../../shared/workflow/film-workflow.md#創作取捨與退回)處理。進入以下製作步驟前依[製作前確認](../../shared/workflow/intake.md)讀回模型與已定參數；缺模型先問、存檔並核對。
 
 ### 3. 設定檔
 
@@ -109,7 +109,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 | 非人角色與特效 | 填 `kind`、`mouthless`；特效登記在 `effects` | [creatures-and-effects.md](references/creatures-and-effects.md) |
 | 負面詞 | 先寫成要什麼；`negative_global` 只給有負面詞欄位的工具 | [prompt-writing.md](../../shared/production/prompt-writing.md)「六條通則」；[fields-bible.md](../../shared/specifications/fields-bible.md)「project」 |
 
-**原文沒寫的外貌、聲線或場景**：補一個具體的暫定值寫進設定，並列入 `pending`（待確認）。留空的話生成工具會自己猜，而且每鏡猜得不一樣；暫定值至少前後一致。原文自相矛盾時也一樣：選一種處理，列入待確認。
+**原文沒寫的外貌、聲線或場景**：補一個具體的暫定值寫進設定，並列入 `pending`（待確認）。留空的話生成工具會自己猜，而且每鏡猜得不一樣；暫定值至少前後一致。原文自相矛盾且影響因果、已定狀態或人物所知時，先列原文位置與衝突，未裁決不以暫定值改戲。
 
 ### 表演稿後、拆鏡前的動作指導
 
@@ -195,7 +195,7 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 
 第二個參數也可以是 `series.json`（產出 `series.md`）或劇本 Markdown（逐集列出台詞估時與未計入的段落，結果印在畫面上）。分幕劇本可用 `--episode EP01` 只看一集。格式與估時口徑見 [分集劇本](../../shared/specifications/fields-bible.md#分集劇本epxx-scriptmd)。
 
-正式建置會從工作台的 `documents.script` 或同資料夾的 `EPxx-script.md` 對照逐鏡台詞的說話者、原文與順序，並串到導演表、製作清單與 SRT。請使用 UTF-8 劇本並標明集數、場次。已指定的原稿缺失或無法解析時會停止正式匯出。直接從小說製作且沒有劇本時，可省略此附件。場次對應見 [場次設計](../../shared/specifications/fields-shots.md)。
+正式建置會從工作台的 `documents.script` 或同資料夾的 `EPxx-script.md` 對照逐鏡台詞的說話者、原文與順序，並串到導演表、製作清單與 SRT。請使用 UTF-8 劇本；劇集標集數與場次，電影沿用全片場號，依[專案目錄](../../shared/workflow/project-layout.md)連結原幕與 `source_scene`。已指定的原稿缺失或無法解析時會停止正式匯出。直接從小說製作且沒有劇本時，可省略此附件。場次對應見 [場次設計](../../shared/specifications/fields-shots.md)。
 
 逐鏡及合併段的影片提示詞以「素材引用」列出這次影片輸入的順序、素材名稱與用途，方便整段複製。使用 LibTV 時，依[畫布節點綁定](../../shared/production/prompt-writing.md#在-libtv-綁定參考圖)核對實際掛載。`EPxx-merges.csv` 可留存生成來源、實測切點與採用的鏡號。逐鏡 CSV、動態分鏡與臨時字幕仍按分鏡時長排列，成片剪輯用驗收後的實測區間。
 
@@ -209,7 +209,7 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 
 裝成 plugin、而且工具支援 hook 時，改了 `bible.json`、`EPxx.json`、`series.json` 或分集劇本，腳本會自動跑一次，錯誤與警告直接回到對話裡；沒有錯誤和警告時不會出聲。hook 只檢查、不更新 `out/` 的產出：交給審查角色之前、交付之前，一定自己執行一次腳本。沒有 hook 的環境照樣自己執行；hook 只是保險，有沒有它都要看檢查結果。
 
-本輪建置成功後依[文字預演](../../shared/review/paper-edit.md)先做隔離初讀，無法隔離明記知情自查。收回答案後才做四次推演和[專業分審](../../shared/review/paper-edit.md#專業審查分工)。整集或核心揭示變更時看完全片，單鏡返修追受影響的理解及接點。
+本輪建置成功後依[文字預演](../../shared/review/paper-edit.md)先做隔離初讀，無法隔離明記知情自查。若要比較同片長的兩種剪法，先定判準，再做[雙版試剪](../../shared/directing/director-supervision.md#雙版試剪)。收回答案後才做四次推演和[專業分審](../../shared/review/paper-edit.md#專業審查分工)。整集或核心揭示變更時看完全片，單鏡返修追受影響的理解及接點。
 
 腳本檢查後，照 [prompt-writing.md](../../shared/production/prompt-writing.md) 的「生成前審稿」對照分鏡表指定的本集設定表、`out/EPxx-storyboard.md` 與掛圖清單。資產、首幀、尾幀及影片各按用途核對。這一輪和下列審查一起做，逐項找出要修的來源欄位。
 

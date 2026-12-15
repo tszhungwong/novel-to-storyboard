@@ -173,6 +173,46 @@ test('prepare_libtv_prompt 把圖號換成畫布節點，影片首尾幀另列�
   assert.match(bind('EP01-003:first', nodes).err, /未經綁定的 Node/);
 });
 
+test('逐鏡保留跨類別的參考位置，同時分開影片、圖片與聲音節點', t => {
+  const {bible,shot,build,bind}=project(t);
+  bible.project.video_ref_mode='混合';
+  shot('002').video_inputs={mode:'reference',references:[
+    {file:'refs/walk.mp4',use:'步伐'},
+    {asset:'C01 頭像',use:'臉型'},
+    {file:'voice/c01.wav',use:'音色'}
+  ]};
+  const r=build();
+  assert.equal(r.status,0,r.text);
+  const result=bind('EP01-002:video',fakeNodes(r.plan()));
+  assert.equal(result.status,0,result.err);
+  const {inputs,referenceImageNodes,referenceVideoNodes,referenceAudioNodes,prompt}=result.out;
+  assert.deepEqual(inputs.map(v=>v.ref),[1,2,3]);
+  assert.deepEqual(referenceVideoNodes,[inputs[0].node]);
+  assert.deepEqual(referenceImageNodes,[inputs[1].node]);
+  assert.deepEqual(referenceAudioNodes,[inputs[2].node]);
+  assert.ok(prompt.includes(`{{Node ${inputs[2].node}}}（c01.wav）只用於音色`));
+});
+
+test('創作鎖定檢查真正的英文逐鏡及合併詞，不以審稿備註替代，也不覆寫合格稿', t => {
+  const {ep,build}=project(t,'en-action');
+  const point={shot:'EP01-002',prompt:'settling into ripples',why:'hold until the last ring'};
+  ep.review_points=[point];
+  const good=build();
+  assert.equal(good.status,0,good.text);
+  const before=good.md();
+  const plan=good.plan();
+  assert.ok(!taskOf(plan,'G01:merged-video').prompts.en.includes(point.why));
+  point.prompt='heavier footsteps approaching';
+  const bad=build();
+  assert.equal(bad.status,1);
+  assert.match(bad.text,/G01:merged-video.*heavier footsteps approaching/);
+  assert.equal(bad.md(),before);
+  delete ep.merges;
+  const single=build();
+  assert.equal(single.status,1);
+  assert.match(single.text,/EP01-002:video.*heavier footsteps approaching/);
+});
+
 test('prepare_libtv_prompt 拒絕文字模式的掛圖任務，接受合併組號', (t) => {
   const text = project(t);
   text.bible.project.ref_mode = '文字';

@@ -14,7 +14,9 @@ node shared/scripts/export_director_review.mjs P --view continuous
 node shared/scripts/export_director_review.mjs P --view feasibility
 ```
 
-以上五種輸出只供內部。先以第一份對照鏡內文字和聲音，按照[逐鏡清理與核對](../directing/director-supervision.md#逐鏡清理與核對)將第一行最後的 `audience` 換成 `screen-check`，逐鏡清稿並重建，改用 `reader` 匯出給獨立初讀者。單軌另用 `reader-picture` 或 `reader-sound`。不得把內部原稿或清稿提示直接交給讀者。依[觀眾初讀](review-audience.md)隔離輸入，記下第一輪回答後才對照導演意圖、發出其他專業審查。不要把導演提示或答案塞回觀眾材料。已讀過原稿者只能列自查。返修改變了觀眾應得的資訊時，重新用未讀過答案的審閱者，否則標記限制。
+以上五種輸出只供內部。先以第一份對照鏡內文字和聲音，按照[逐鏡清理與核對](../directing/director-supervision.md#逐鏡清理與核對)將第一行最後的 `audience` 換成 `screen-check`，逐鏡清稿並重建，改用 `reader` 匯出給獨立初讀者。單軌另用 `reader-picture` 或 `reader-sound`。不得把內部原稿或清稿提示直接交給讀者。
+
+先依[觀眾初讀](review-audience.md)寫下預測。關鍵切點有兩種可行剪法而影響判斷時，先[選一個變因](review-editing.md#試一個變因)，再做[雙版試剪](../directing/director-supervision.md#雙版試剪)，不必每集另剪一版。隔離初讀並封存首輪回答後，才對照導演意圖、發出其他專業審查。已讀過原稿者只能列自查。返修改變了觀眾應得的資訊時，重新用未讀過答案的審閱者，否則標記限制。
 
 ## 四次推演
 

@@ -4,7 +4,7 @@
  *
  *   node check_performance.mjs <劇本檔> <表演稿檔> [--episode EP01] [--scene 1-3]
  *
- * 劇本檔支援分幕、單集或 EP001-SC003 場標。預設核對整集，單場可指定 --scene。
+ * 劇本檔支援電影、分幕、單集或 EP001-SC003 場標。預設核對整集或電影整份檔案，單場可指定 --scene。
  * 表演稿：每一場寫成「## 第 1-3 場　地點」，底下有「### 這場戲在演什麼」「### 光與聲音」「### 節拍」，
  * 節拍寫成「#### 1　節拍名（原文：……）」，高點在節拍標題後面加 ★；最後有「## 對劇本的補充」。
  *
@@ -50,25 +50,30 @@ const hint = (where, msg) => items.push({ level: '提示', where, msg });
 const rows = perfText.split(/\r?\n/);
 const title = rows.find(line => /^#\s+/.test(line)) || '';
 const filename = path.basename(perfPath);
+const film = script.format === 'film';
 const namedScope = [title, filename].map(value =>
   /\bEP\d+\b\s*[-－]?\s*第\s*(\d+(?:-\d+)?)\s*[場场]/i.exec(value)?.[1] ||
   /\b(EP\d+-SC\d+)(?=\s|[-_－｜|]|表演稿|$)/i.exec(value)?.[1]).find(Boolean);
 const fileScope = /^EP(\d+)-scene-(\d+)-performance\.md$/i.exec(filename);
-const sceneId = scope.scene || namedScope || (fileScope && `EP${fileScope[1]}-SC${fileScope[2]}`);
+const filmScope = film && /^#\s+第\s*([1-9]\d*)\s*[場场]\s*表演稿/.exec(title)?.[1];
+const sceneId = scope.scene || filmScope || namedScope || (fileScope && `EP${fileScope[1]}-SC${fileScope[2]}`);
 const hintedEpisode = /^(?:EP(\d+)-SC|(\d+)-)\d+$/i.exec(sceneId || '');
 const inferred = /\bEP(\d+)/i.exec(title)?.[1] || hintedEpisode?.[1] || hintedEpisode?.[2];
 const number = episodeNumber(scope.episode || inferred) ?? (script.episodes.length === 1 ? script.episodes[0].num : null);
 const matches = script.episodes.filter(ep => ep.num === number);
 const episode = matches.length === 1 ? matches[0] : null;
-const selectedScene = sceneId ? findEpisodeScene(episode, sceneId) : null;
+const sourceScene = id => film && !/^[1-9]\d*$/.test(id) ? null : findEpisodeScene(episode, id);
+const selectedScene = sceneId ? sourceScene(sceneId) : null;
 const expectedScenes = sceneId ? (selectedScene ? [selectedScene] : []) : episode?.scenes || [];
-if (!episode?.scenes.length) err('劇本', '讀不出可核對的集與場，請核對集標、場標與 --episode 的集數');
+if (film && (scope.episode || inferred)) err('劇本', '電影不指定集數，核對單場請用 --scene 12 這類全片場號');
+else if (!episode?.scenes.length) err('劇本', '讀不出可核對的集與場，請核對集標、場標與 --episode 的集數');
 else if (sceneId && !selectedScene) err('劇本', `劇本裡找不到這一場（場號 ${sceneId}）`);
 
 const speakers = new Set(script.episodes.flatMap(ep => ep.scenes).flatMap(scene =>
   scene.lines.filter(line => line.kind === 'dialogue').map(line => line.speaker)));
 for (const item of script.unclassified) {
-  if (item.episode === episode?.num &&
+  if (item.issue) err('劇本第 ' + item.lineNo + ' 行', item.issue);
+  else if (item.episode === episode?.num &&
       (!selectedScene || selectedScene.lines.some(line => line.lineNo === item.lineNo))) {
     err('劇本第 ' + item.lineNo + ' 行', '無法確認台詞或製作標記的格式，請確認「' + item.raw.slice(0, 40) + '」');
   }
@@ -88,13 +93,13 @@ rows.forEach((line, i) => {
   else if (tail) tails[tail].push(line);
 });
 
-if (!scenes.length) err('表演稿', '找不到「## 第 X 場」：每一場用「## 第 1-3 場　地點」（分幕劇本）或「## 第 2 場　地點」（單集劇本檔）開頭');
+if (!scenes.length) err('表演稿', '找不到「## 第 X 場」：每一場用「## 第 1-3 場　地點」（分幕劇本）或「## 第 2 場　地點」（電影、單集劇本檔）開頭');
 
 const covered = new Set();
 let lastScene = -1;
 for (const sc of scenes) {
   const where = `第 ${sc.id} 場`;
-  const src = findEpisodeScene(episode, sc.id);
+  const src = sourceScene(sc.id);
   if (!src) { err(where, `劇本裡找不到這一場（場號 ${sc.id}）；場號照劇本寫`); continue; }
   const index = expectedScenes.indexOf(src);
   if (index < 0) { err(where, `超出本次核對的第 ${sceneId} 場`); continue; }

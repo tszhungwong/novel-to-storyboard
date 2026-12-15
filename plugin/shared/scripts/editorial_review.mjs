@@ -27,12 +27,13 @@ export function reviewPoints(points, shots, { languages, partial, err }) {
   const byId = new Map(shots.map(s => [s.id,s]));
   for (const [i,p] of points.entries()) {
     const label = 'review_points[' + i + ']';
-    if (!p || !text(p.shot) || !text(p.why) || ![p.see,p.hear,p.frame,p.end].some(text) ||
-        [p.see,p.hear,p.frame,p.end].some(v => v !== undefined && !text(v)) ||
+    const phrases = p && [p.see,p.hear,p.frame,p.end,p.prompt];
+    if (!p || !text(p.shot) || !text(p.why) || !phrases.some(text) ||
+        phrases.some(v => v !== undefined && !text(v)) ||
         (p.lang !== undefined && !languages.includes(p.lang)) ||
         (p.at !== undefined && (!text(p.see) || !Number.isFinite(p.at) || p.at < 0)) ||
-        Object.keys(p).some(k => !['shot','why','see','hear','at','lang','frame','end'].includes(k))) {
-      err(label,'填 shot、why 和 frame、see、end、hear 至少一項原文。at 只搭配 see，lang 須為本次輸出語言');
+        Object.keys(p).some(k => !['shot','why','see','hear','at','lang','frame','end','prompt'].includes(k))) {
+      err(label,'填 shot、why 和 frame、see、end、hear、prompt 至少一項原文。at 只搭配 see，lang 須為本次輸出語言');
       continue;
     }
     const s = byId.get(p.shot);
@@ -59,6 +60,42 @@ export function reviewPoints(points, shots, { languages, partial, err }) {
     if (p.hear && !matches([s.sound,s.ambient_sound],p.hear)) {
       err(label, p.shot+' 聲音欄缺少「'+p.hear+'」：'+p.why);
     }
+  }
+}
+
+// A locked action must survive the individual fallback and its own part of the merge.
+// Shared introductions, neighboring shots and edit handles are not that shot.
+function segmentText(prompt, segment) {
+  if (!segment) return prompt;
+  const header = `\n${segment.start}–${segment.end}s | ${segment.id}`;
+  const start = prompt.indexOf(header);
+  if (start < 0) return '';
+  const body = prompt.slice(start + header.length);
+  const boundary = body.search(/\n\d+(?:\.\d+)?–\d+(?:\.\d+)?s \| /u);
+  return boundary < 0 ? body : body.slice(0,boundary);
+}
+
+export function reviewDelivery(points, plan, {partial, err}) {
+  if (!points?.some(p=>p.prompt)) return;
+  const shots = new Map(plan.shots.map(s=>[s.id,s]));
+  const tasks = new Map(plan.tasks.map(t=>[t.id,t]));
+  const merges = new Map();
+  for (const group of plan.merges || []) {
+    for (const segment of group.shots) merges.set(segment.id,{video:group.video,segment});
+  }
+  for (const [i,p] of points.entries()) {
+    if (!p.prompt || (partial && !shots.has(p.shot))) continue;
+    const lang = p.lang ?? plan.languages[0];
+    function check({video,segment}) {
+      const task = tasks.get(video);
+      const template = plan.referenceTemplates?.[video];
+      const present = str => text(str) && matchesPhrase(segmentText(str,segment),p.prompt);
+      if (!present(task?.prompts?.[lang]) || (template && !present(template.prompts[lang]))) {
+        err(`review_points[${i}]`,`${p.shot} ${video || '無逐鏡影片'} ${lang} 送件詞或參考模板缺少「${p.prompt}」：${p.why}`);
+      }
+    }
+    check(shots.get(p.shot));
+    if (merges.has(p.shot)) check(merges.get(p.shot));
   }
 }
 

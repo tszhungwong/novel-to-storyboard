@@ -2,6 +2,7 @@
 // 失敗時照 PROJECT_MAP.md「重建範例」那一節的指令重跑範例，再把 out/ 一起提交。
 // 執行：node --test（需要 Node 18 以上）
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -66,6 +67,20 @@ for (const [name, bible, seconds, committed, treatment] of EXAMPLES) {
   });
 }
 
+test('電影跨檔保留原場號與單場表演，劇集按故事及放映順序分開接戲', () => {
+  const check = (tool, ...args) => {
+    const r = spawnSync(process.execPath, [path.join(path.dirname(SCRIPT), tool), ...args], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout + r.stderr, /\[警告\]/);
+    return r.stdout;
+  };
+  const film = path.join(O, 'ferry-film');
+  assert.match(check('check_script.mjs', film), /已寫第 36–38 場（3 場）/);
+  assert.match(check('check_script.mjs', path.join(O, 'button-series')), /已寫第 1–3 集（3 集）/);
+  assert.match(check('check_performance.mjs', path.join(film, '02_crossing.md'),
+    path.join(ROOT, 'examples/script-to-performance/ferry-scene-38.md'), '--scene', '38'), /（1 場）/);
+});
+
 const pawnshop = path.join(N, 'pawnshop');
 const shared = 'storyboard/shared';
 const episodeDir = 'storyboard/episodes/EP01';
@@ -98,6 +113,19 @@ test('午夜當鋪：從標準目錄重建共用表、單集成品及含導演�
   const html = fs.readFileSync(path.join(sharedOut, 'workbench.html'), 'utf8');
   assert.match(html, /店一賣，債就清了。/);
   assert.match(html, /一片翹角的箱蓋/);
+  const plan = path.join(out, 'production/EP01.json');
+  const read = spawnSync(process.execPath, [path.join(path.dirname(SCRIPT), 'export_director_review.mjs'),
+    plan, '--view', 'reader'], { encoding: 'utf8' });
+  assert.equal(read.status, 0, read.stdout + read.stderr);
+  assert.match(read.stdout, /3–6\.3s[\s\S]*新掌櫃，開張了。[\s\S]*7\.6–12s[\s\S]*貓……貓說話了？/);
+  assert.doesNotMatch(read.stdout, /EP01|接班|雙人鏡|掌櫃是誰|待試片/);
+  const { cuts } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/story-craft/gaze.json'), 'utf8'));
+  const digest = text => createHash('sha256').update(text).digest('hex');
+  for (const cut of cuts) {
+    assert.equal(digest(cut.reader), cut.readerSHA256);
+    assert.equal(digest(cut.reply), cut.replySHA256);
+  }
+  assert.equal(norm(read.stdout).trim(), cuts[1].reader, '新版初讀不可沿用別版的回覆');
 });
 
 test('插件主示例的劇本、卡字及掉卷片段能共同產生對時的逐鏡詞、合併詞和字幕', t => {

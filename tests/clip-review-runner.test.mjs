@@ -181,7 +181,10 @@ test('沿著已受理任務保存實送影片請求，下一輪返修留存獨�
   assert.equal(first.status, 'needs_clip_review');
   assert.deepEqual(JSON.parse(fs.readFileSync(first.submissionFile, 'utf8')), expected);
   assert.equal(ok('finish', task.id, media, '--attempt', started.attemptId).submissionFile, first.submissionFile);
-  assert.equal(ok('status').tasks.find(item => item.id === task.id).model, 'real-model');
+  const logged = ok('status').tasks.find(item => item.id === task.id);
+  assert.equal(logged.plannedModel, 'planned-model');
+  assert.equal(logged.model, 'real-model');
+  assert.match(logged.reconciliation, /不要重送/);
 
   ok('review-clip', task.id, first.clipReviewSignature, 'reject', '換掛圖順序');
   const secondStart = ok('start', task.id, ok('next').next.signature);

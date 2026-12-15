@@ -2,6 +2,8 @@
 
 本集設定 `keyframe_review: true` 可啟用逐鏡審核，個別鏡頭可設 `keyframe_review: false`，或以 `{ "previousShot": null, "checks": ["畫左握傘的手是否仍低於桌面"] }` 指定切換和觀察項目。預設對照前一鏡，也能填入較早鏡號。製作清單的對應欄位是 `shots[].keyframeReview`。沒有啟用的舊清單沿用原有流程。
 
+[試製白名單](../workflow/user-review.md#在專案內記錄)只填清單內獲准的幀圖、試片及前置任務 ID，不填執行時才建立的 `:keyframe-review`。`next.keyframeReview.blocks` 列出等待這次人工比對的試製任務；只交幀圖時用 `--goal frames` 查。審核、退回或 `redo-frame` 重設都不擴大白名單或重試額度。缺少返修授權時先停下，不能因對照需要前鏡就自行生成前鏡。
+
 ## 看實圖並作決定
 
 1. 照常生成、抽幀或綁定影格。執行器保存檔案與 SHA-256。本鏡尾幀可從本鏡首幀候選派生，讓兩張圖能在同一次審核並排查看。每次更新後讀 `next`。當狀態是 `needs_keyframe_review`，記下該鏡審核任務 ID 和 `signature`。

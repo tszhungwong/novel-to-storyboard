@@ -52,13 +52,13 @@
 
 | 編號 | 名稱 | 空間 | 光線 | 時間／天氣 | 色彩 | 環境的動態 | 環境聲 |
 |---|---|---|---|---|---|---|---|
-| S01 | 夜市巷子 | a narrow night-market lane between two rows of wheeled food carts with canvas awnings, strings of bare bulbs hanging overhead along the lane, wet asphalt underfoot, a brick wall closing the far end of the lane | warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts | night, steady rain | saturated red and blue neon accents against deep blue-grey shadows | rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt | steady rain drumming on the canvas awnings |
+| S01 | 夜市巷子 | a narrow night-market lane between two rows of wheeled food carts with canvas awnings, strings of bare bulbs hanging overhead along the lane, wet asphalt underfoot, a brick wall closing the far end of the lane. Just short of the wall, a gap between two carts opens onto a brighter cross aisle. A low cart on the wall side of the gap has a red-painted wheel rim chipped to bare steel | warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts | night, steady rain | saturated red and blue neon accents against deep blue-grey shadows | rain falls steadily through the light of the bulbs, water drips from the edges of the canvas awnings, the neon reflections waver on the wet asphalt | steady rain drumming on the canvas awnings |
 
 ## 道具
 
 | 編號 | 名稱 | 固定描述 | 狀態 |
 |---|---|---|---|
-| P01 | 鐵盒 | a battered square pale-blue biscuit tin | 凹痕：a freshly dented battered pale-blue biscuit tin |
+| P01 | 鐵盒 | a battered square pale-blue biscuit tin | 凹痕：a freshly dented battered pale-blue biscuit tin, one short diagonal crease across the centre of the closed lid |
 
 ## 風格鎖定句
 
@@ -121,7 +121,7 @@ A man in his forties, square jaw, short grey-flecked stubble, heavy brows, a lon
 - 驗收重點：空間格局、材質與主光方向符合場景設定，畫面無人
 
 ```text
-A narrow night-market lane between two rows of wheeled food carts with canvas awnings, strings of bare bulbs hanging overhead along the lane, wet asphalt underfoot, a brick wall closing the far end of the lane, canvas awnings stained and patched, bulb wires taped to the poles, puddles collecting in the dips of the asphalt, the brick wall streaked with damp. Warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Scenery only, unoccupied, wide shot, eye level. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+A narrow night-market lane between two rows of wheeled food carts with canvas awnings, strings of bare bulbs hanging overhead along the lane, wet asphalt underfoot, a brick wall closing the far end of the lane. Just short of the wall, a gap between two carts opens onto a brighter cross aisle. A low cart on the wall side of the gap has a red-painted wheel rim chipped to bare steel, canvas awnings stained and patched, bulb wires taped to the poles, puddles collecting in the dips of the asphalt, the brick wall streaked with damp. Warm bulbs overhead, red and blue neon tubes reflected on the wet ground, deep shadows between the carts, night, steady rain, saturated red and blue neon accents against deep blue-grey shadows. Scenery only, unoccupied, wide shot, eye level. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### P01　道具圖（畫幅 1:1）
@@ -129,7 +129,7 @@ A narrow night-market lane between two rows of wheeled food carts with canvas aw
 - 驗收重點：形狀、材質、各部位比例與辨識細節符合道具設定
 
 ```text
-A battered square pale-blue biscuit tin, about twenty centimetres across, dented at one corner, the paint worn through to bare metal along the edges, a little rust at the seams. A single object centred in frame, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+A battered square pale-blue biscuit tin, about twenty centimetres across, flat closed lid, one old scuff on the lower corner, paint worn through to bare metal along the edges, a little rust at the seams. A single object centred in frame, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### P01　道具圖・凹痕（畫幅 1:1）
@@ -137,9 +137,9 @@ A battered square pale-blue biscuit tin, about twenty centimetres across, dented
 - 驗收重點：「凹痕」的狀態已到位，其餘部位的形狀、材質與 P01 道具底圖對得上
 
 ```text
-Edit image 1 (the P01 prop image): change only the parts this description mentions and keep everything else (size, shape, materials, colours and angle) unchanged. Result: a freshly dented battered pale-blue biscuit tin.
+Edit image 1 (the P01 prop image): change only the parts this description mentions and keep everything else (size, shape, materials, colours and angle) unchanged. Result: a freshly dented battered pale-blue biscuit tin, one short diagonal crease across the centre of the closed lid.
 ```
 
 ## 進度紀錄
 
-- EP01 結束時：小滿（C01-b，右袖從肩線裂開）跪在 S01 攤車旁的積水裡，雙手抱著鐵盒；鐵盒蓋上多了一道凹痕；雨衣男已離開；時間是雨夜
+- EP01 結束時：夜雨轉細，小滿（C01-b，右袖從肩線裂開）跪在 S01 缺漆紅輪旁的積水裡，雙手抱回鐵盒。盒角原有舊磨痕，盒蓋中間新添一道斜凹痕，蓋仍闔著。雨衣男從車間亮口退進隔壁走道，沒有交代哨聲來自誰

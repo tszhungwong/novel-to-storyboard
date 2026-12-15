@@ -560,6 +560,7 @@ const CASES = [
   {
     name: '分集表：幕的範圍與轉折、集數、每一集缺的欄位',
     series: (s) => {
+      s.episodes = s.episodes.slice(0, 4);
       s.total_episodes = 99;
       delete s.acts[0].turn;
       s.acts[1].range = [6, 9];

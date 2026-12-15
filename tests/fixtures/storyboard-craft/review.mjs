@@ -9,8 +9,8 @@ const sha = text => createHash('sha256').update(text).digest('hex');
 
 export function reviewSheet(name, answer) {
   if (typeof name !== 'string' || !/^[a-z0-9-]+$/.test(name)) throw new Error('題名無效');
-  const director = /^director-([a-z0-9-]+)$/.exec(name);
-  const dir = director ? path.join(suite, '../director-craft', director[1]) : path.join(suite, name);
+  const category = /^(director|story)-([a-z0-9-]+)$/.exec(name);
+  const dir = category ? path.join(suite, '..', category[1] + '-craft', category[2]) : path.join(suite, name);
   const prompt = read(path.join(dir, 'prompt.md'));
   const graders = path.join(dir, 'graders');
   const sources = fs.readdirSync(graders).filter(f => f.endsWith('.md')).sort()

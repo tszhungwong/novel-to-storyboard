@@ -5,7 +5,7 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 
 # 分鏡做好之後：換工具、修改、生成結果不對
 
-**返修入口**　先按[電影創作流程](../../shared/workflow/film-workflow.md)界定範圍，依[製作前確認](../../shared/workflow/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../../shared/workflow/user-review.md)逐站等本版批准。文字委託不啟動媒體。
+**返修入口**　先按[電影創作流程](../../shared/workflow/film-workflow.md)界定範圍。只問診斷、改戲建議或拍法時，讀已有材料直接答，不要求模型、不重建。要改正式分鏡、適配工具或重出素材時才依[製作前確認](../../shared/workflow/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../../shared/workflow/user-review.md)逐站等本版批准。文字委託不啟動媒體。
 
 若問題是轉向或持物跳接，按[空間交接](../../patterns/space.md)找出第一個不連續的畫面。若是反應重演，核對[跨鏡切點](../../patterns/motion.md)。
 
@@ -29,6 +29,8 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 
 
 ## 先讀現況
+
+先查[創作取捨與退回](../../shared/workflow/film-workflow.md#創作取捨與退回)。若人物在原稿就不可能得知消息，改眼神或提示詞不能補因果。依[敘事接續](../story-to-script/references/episodes.md#跨集要記住的事)指出漏掉的傳遞與受影響場次；未獲准改戲就停在診斷。以下步驟用於已委託的實際返修。
 
 1. 找到 `storyboard/shared/bible.json`（舊專案為 `storyboard/bible.json`）和要改的那幾集 `EPxx.json`。多集專案的分鏡檔在 `episodes/EPxx/source/`。找不到就問使用者放在哪裡。使用者只貼了提示詞時，照 [generation-qa.md](../../shared/production/generation-qa.md) 給改法，並說明有分鏡檔才能一起改、重跑。
 2. 先跑一次腳本，看現在的檢查結果，改完才分得出哪些是新出現的問題：
@@ -61,7 +63,7 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 1. 依[決定歸屬](../../shared/workflow/film-workflow.md#決定寫在哪裡)查最早受影響的來源。核對本場 `plan[].director_choice`、[調度](../../shared/directing/previsualization.md)和[全片意圖](../../shared/directing/directing-film.md)。未採用方案不覆寫設定。
 2. [因果反查](../../shared/review/editorial-review.md)　復查上游原因、相鄰畫面和完整合併詞。保留已確認的 review_points，有意改詞先核對戲意。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。從場景功能回查舊圖、背景、視線和遠景，改動後重建所有受影響的輸出。
 3. 追到人物弧線、觀眾知情、視聽母題、聲橋及後續回收。插刪、重排或改秒數時重核鏡號、拍點、取捨與待驗事項。改實際鏡頭、素材和聲音後，同步既有 `director_supervision` 摘要，重建正式表、最終稿、清單、相交合併段和工作台。從「项目概览 → 场次拍板」回跳高點。
-4. 新舊清單符合[版本比對](../../shared/directing/director-supervision.md#版本比對)條件時執行比對。查舊聲畫摘錄、[事件指紋及時間線](../../shared/review/film-review.md)、附件及實圖，列出影響和重審範圍。核心揭示變更要重新隔離材料做[初讀與全片預演](../../shared/review/paper-edit.md)。版本差異不授權重做。
+4. 新舊清單符合[版本比對](../../shared/directing/director-supervision.md#版本比對)條件時執行比對。查舊聲畫摘錄、[事件指紋及時間線](../../shared/review/film-review.md)、附件及實圖，列出影響和重審範圍。核心揭示變更要重新隔離材料做[初讀與全片預演](../../shared/review/paper-edit.md)。比較觀眾理解才用[雙版試剪](../../shared/directing/director-supervision.md#雙版試剪)，一般版本差異不等於創作效果，也不授權重做。
 
 - **改角色、場景、道具或風格**：改 `bible.json`，把每一集重跑一次。已經定稿的資產圖受影響時，提醒使用者重新生成那張資產圖，以及用到它的鏡頭。
   - 已有的描述只改使用者要改的那一處，其餘一個字都不要動：改寫舊描述，前後集的角色會長得不一樣。使用者沒有要改、是你或審查角色覺得該改的既有描述（外貌、造型、場景、光線、色彩、風格鎖定句），能在鏡頭層修就在鏡頭層修，否則先問使用者。

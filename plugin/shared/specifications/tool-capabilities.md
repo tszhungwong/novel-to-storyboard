@@ -23,11 +23,17 @@
 
 ### 合併生成前的工具核對
 
-針對實際帳戶、模型及參考輸入模式核對三件事：模型能否在一次生成內照指令切鏡、這個模式容許的參考圖片數、以及單次時長檔位。同一平台的首尾幀、素材參考與純文字生成可能有不同的檔位。先依組內剪輯時長加總，再選能容納它的檔位。拿不到適用檔位、參考數超額或內容需要嚴格首尾錨定時，減少參考、縮小組或按逐鏡提示詞製作。
+針對實際帳戶、模型及參考輸入模式核對三件事：模型能否在一次生成內照指令切鏡、這個模式容許的參考素材類別、數量及組合、以及單次時長檔位。同一平台的首尾幀、素材參考與純文字生成可能有不同的檔位。先依組內剪輯時長加總，再選能容納它的檔位。拿不到適用檔位、參考數超額或內容需要嚴格首尾錨定時，減少參考、縮小組或按逐鏡提示詞製作。
 
 確認這種組合可用後，在本集採用的工具設定明填 `tool_limits.multi_shot_reference: true`、`video_tool`、圖數上限及支援秒數。影片圖數可另填 `video_ref_max`，沒填就沿用 `ref_max`。多鏡頭模式的秒數和逐鏡不同時，擇一填 `merge_clip_range` 或 `merge_clip_lengths`；未另設時沿用 `clip_range` 或 `clip_lengths`。例如首幀模式支援 4、6、8 秒，多參考模式只支援 8 秒，請分別填 `"clip_lengths": [4, 6, 8]` 與 `"merge_clip_lengths": [8]`。逐鏡預設可繼續用 `i2v`。
 
 LibTV 用 `search_models` 查模型，`get_model` 讀取當前 `inputContract`。全能參考要有 `parameterSchemas.reference`，用該模式的時長、畫幅及其他可選規格填 `generate_video.params`。畫布連線與提示詞中的節點引用要逐一對應，首幀、尾幀、資產改圖與逐鏡影片也一樣，見[在 LibTV 綁定參考圖](../production/prompt-writing.md#在-libtv-綁定參考圖)。若確認需固定兩張不同的首尾幀，改獨立使用該模型支援的 `interpolate` 與幀角色。
+
+**LibTV 合併段送件前**　`prepare_libtv_merge.mjs` 只離線讀取你提供的資料，不查帳戶、不送件。請保留 `get_model` 的原始契約；有原生音訊輸出不代表能掛聲音參考。
+
+- 若 `parameterSchemas.reference.properties` 有列 `referenceImageNodes`、`referenceVideoNodes` 或 `referenceAudioNodes`，按該模式的 `required` 和每類節點的陣列規格（含 `minItems`、`maxItems`）核對。每個節點只掛一次，回切再引用不增加數量。空白規格不能證明支援。明示不接受、超額或已列節點且封閉的規格不容許該類時，即使 `run: false` 也不產生請求。
+- 有些規格只列生成參數，不能從中推定節點種類。舊案只掛圖可沿用原流程。要掛影片或聲音而規格未列該類時，先查**此帳戶、模型版本與全能參考模式**的實際介面或官方規格，確認可混掛和各類上限，再於 `bindings.json` 與 `inputContract` 同層填 `verifiedReferenceLimits`。例如若核實可掛兩段影片和一段聲音，填 `{"model":"所選模型 ID","source":"核對日期、帳戶方案及規格出處","referenceVideoNodes":2,"referenceAudioNodes":1}`。`model` 須與契約相同；數字是該類的非負整數上限，不能掛填 `0`，未核實不填，缺證據即停。這是本機核對記錄，不是 LibTV 欄位，不會送出，也不能放寬契約。
+- 送件前另核對實際節點內容、混掛總量、個別與合計秒數及其他條件。單一任務的 `prepare_libtv_prompt.mjs` 只換節點，不判斷模型支援；能換好提示詞不等於能送件。
 
 ## 影片工具
 

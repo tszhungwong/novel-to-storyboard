@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { getFfmpeg } from '../plugin/shared/scripts/check_media.mjs';
 
 const runner = fileURLToPath(new URL('../plugin/shared/scripts/run_production.mjs', import.meta.url));
+const reviewer = fileURLToPath(new URL('../plugin/shared/scripts/review_stages.mjs', import.meta.url));
 const still = fileURLToPath(new URL('./fixtures/one-frame.png', import.meta.url));
 const clip = fileURLToPath(new URL('./fixtures/one-frame.mp4', import.meta.url));
 const gateId = 'B:keyframe-review';
@@ -34,8 +35,8 @@ function setup(t, withTail = true) {
   const file = path.join(dir, 'plan.json');
   const save = () => fs.writeFileSync(file, JSON.stringify(plan));
   save();
-  function run(scope, args, pass = true) {
-    const proc = spawnSync(process.execPath, [runner, file, ...args, ...scope], { encoding: 'utf8' });
+  function run(scope, args, pass = true, script = runner) {
+    const proc = spawnSync(process.execPath, [script, file, ...args, ...scope], { encoding: 'utf8' });
     if (proc.error) throw proc.error;
     if (pass) {
       assert.equal(proc.status, 0, args.join(' ') + '\n' + proc.stderr);
@@ -51,7 +52,8 @@ function setup(t, withTail = true) {
     fs.writeFileSync(report, JSON.stringify({ frames: framesReport, ...extra }));
     return run(frames, ['review-keyframes', gateId, report, signature], pass);
   };
-  return { dir, ok, run, decision, plan, save };
+  const review = (...args) => run([], args, true, reviewer).current;
+  return { dir, file, ok, run, review, decision, plan, save };
 }
 
 function ffmpeg(program, args, data) {
@@ -153,6 +155,56 @@ test('the actual last video frame exposes a hand switch; revision releases consu
   assert.equal(run(clipScope, ['next']).next.id, 'B:video');
   assert.equal(run(derived, ['next']).next.id, 'C:first');
   assert.equal(run(optional, ['next']).complete, false, 'adopted optional reference must retain its review version');
+});
+
+test('試製只提示核准任務所需的人工對照，退修再審不會放行別鏡', t => {
+  const { dir, file, ok, run, review, decision, plan, save } = setup(t);
+  plan.shots[0].keyframeReview = {};
+  save();
+  const program = getFfmpeg();
+  const left = handImage(program, path.join(dir, 'left.png'), 'left');
+  const right = handImage(program, path.join(dir, 'right.png'), 'right');
+  const next = () => run([], ['next']).next;
+  const other = run(['--shots', 'D'], ['next']).next;
+  run([], ['bind', 'A:first', left]); // A also has a pending comparison, but is outside the trial.
+  ok('bind', 'A:review-end-evidence', left);
+  ok('bind', 'B:first', left);
+  ok('bind', 'B:tail', right);
+  review('init', 'board', 'trial', 'final');
+  const board = review('submit', 'board', 'plan=' + file, 'sample=B:first', 'sample=B:tail', 'sample=B:video');
+  assert.equal(next(), null);
+  review('approve', 'board', board.version, '只試 B，尾幀可返修一次', 'plan');
+
+  const check = next();
+  assert.equal(check.id, gateId);
+  assert.equal(check.status, 'needs_keyframe_review');
+  assert.deepEqual(check.keyframeReview.blocks, ['B:video']);
+  assert.equal(check.keyframeReview.previousTail.taskId, 'A:review-end-evidence');
+  assert.deepEqual(ok('next').next.keyframeReview.blocks, ['B:first', 'B:tail']);
+  ok('keyframe-board', check.id);
+  decision(check.signature, [firstOK, tailBad]);
+  const repair = next();
+  assert.equal(repair.status, 'needs_keyframe_repair');
+  assert.equal(repair.keyframeReview.decision.frames[1].observation, tailBad.observation);
+  ok('redo-frame', repair.id, 'B:tail', repair.signature);
+  const tail = next();
+  assert.equal(tail.id, 'B:tail');
+  const edit = ok('start', tail.id, tail.signature);
+  ok('finish', tail.id, left, '--attempt', edit.attemptId);
+  const revised = next();
+  assert.equal(revised.status, 'needs_keyframe_review');
+  assert.notEqual(revised.signature, check.signature);
+  ok('keyframe-board', revised.id);
+  decision(revised.signature, [firstOK, tailOK]);
+
+  const video = next();
+  assert.equal(video.id, 'B:video');
+  assert.equal(run(['--shots', 'C'], ['next']).next, null);
+  assert.match(run([], ['start', other.id, other.signature], false), /使用者審核/);
+  const take = run([], ['start', video.id, video.signature]);
+  run([], ['finish', video.id, clip, '--attempt', take.attemptId]);
+  assert.equal(next(), null);
+  assert.equal(run(['--shots', 'B'], ['next']).complete, true);
 });
 
 test('frame-only review records a missing previous endpoint and reopens when real evidence arrives', t => {

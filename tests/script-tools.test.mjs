@@ -108,7 +108,10 @@ for (const [name, edit, re] of [
   ['開場不是畫面', (e) => e(ACT, (s) => s.replace('1-1　日．內．沈記當鋪\n', '1-1　日．內．沈記當鋪\n**旁白**：先說一句。\n')), /開場不是畫面/],
   ['沒有卡點', (e) => e(ACT, (s) => s.replace('【卡點】沈小禾握著門把', '△ 沈小禾握著門把')), /沒有【卡點】/],
   ['場標沒有日夜內外', (e) => e(ACT, (s) => s.replace('1-3　夜．外．沈記當鋪門口', '1-3　沈記當鋪門口')), /場標沒有寫日夜或內外/],
-  ['場號跳號', (e) => e(ACT, (s) => s.replace('1-3　夜．外．沈記當鋪門口', '1-4　夜．外．沈記當鋪門口')), /場號跳號/],
+  ['場號跳號', (e) => {
+    e(ACT, (s) => s.replace('1-3　夜．外．沈記當鋪門口', '1-4　夜．外．沈記當鋪門口'));
+    e(GUIDE, (s) => s.replaceAll('| 1-3 |', '| 1-4 |'));
+  }, /場號跳號/],
   ['卡點後面還有畫面', (e) => e(ACT, (s) => `${s.trimEnd()}\n△ 銅鈴又響了一聲。\n`), /【卡點】後面還有 1 行/],
   ['一場沒有畫面', (e) => e(ACT, (s) => s.replace('△ 沈小禾拉開店門。紅燈籠下，石板街上排著一條看不到尾的長隊，人影都背著光。\n', '').replace('△ 門上的銅鈴響了一聲。\n', '').replace('△ 一個穿黃色快遞制服的寸頭青年走上石階，停在門口，喘著氣。\n', '').replace('△ 沈小禾回頭。墨墨蹲在櫃台上，瞇起眼睛，缺角的右耳抖了一下。\n', '')), /這一場沒有畫面/],
 ]) {
@@ -147,6 +150,97 @@ test('OS、V.O. 標記與太長的台詞只給提示', (t) => {
   assert.match(r.out, /\[提示\].*台詞有 \d+ 個字/);
 });
 
+// ---------- 電影與劇集 ----------
+
+const sequences = `## 序列表
+| 序列 | 在演什麼 | 結尾的轉折 | 大約頁數或分鐘 |
+|---|---|---|---|
+| 退票 | 車站最後一天營業 | 她留下末班車票 | 5 分鐘 |
+| 等車 | 她守著空月台 | 第一次沒替他留座 | 3 分鐘 |`;
+const season = `## 分幕
+| 幕 | 集數 | 在演什麼 | 結尾的轉折 |
+|---|---|---|---|
+| 一 | 1–2 | 兩人交接車站 | 她終於能走 |
+## 每集大綱
+| B 故事 | 集 | A 故事 |
+|---|---|---|
+| 兄妹還在分帳 | EP01 | 她留下車票 |
+| 單線，留在妹妹的視點 | 第 2 集 | 她獨自告別 |`;
+const station = '第 1 場　日．內．售票房\n**阿晴**：不退了。\n△ 阿晴收起車票。';
+const platform = '第 2 場　夜．外．月台\n△ 阿晴把行李放在旁邊的空位。';
+const tv1 = '## 第 1 集｜退票\n' + station.replace('第 1 場', '1-1');
+const tv2 = '## 第 2 集｜等車\n' + platform.replace('第 2 場', '2-1');
+
+function longForm(t, plan, ...acts) {
+  const dir = tmp(t);
+  fs.writeFileSync(path.join(dir, GUIDE), `## 規格
+橫式
+## 故事核心
+一句話劇情：阿晴送走末班車。主題問題：她還要等嗎？結局：她不再留座。
+${plan}
+## 劇本格式
+△ 畫面
+## 角色速查
+| 角色 | 一句話 |
+|---|---|
+| 阿晴 | 站員 |
+## 待確認
+無`);
+  acts.forEach((body, i) => fs.writeFileSync(path.join(dir, `0${i + 1}_act.md`), body));
+  return runNode('check_script.mjs', [dir]);
+}
+
+test('電影序列表取代分幕；無集標、以聲音開場仍跨幕接號，刪場只警告一次', t => {
+  const ok = longForm(t, sequences, station, platform);
+  assert.equal(ok.code, 0, ok.out);
+  assert.equal(ok.warnings, 0, ok.out);
+  assert.match(ok.out, /已寫第 1–2 場（2 場）/);
+  assert.doesNotMatch(ok.out, /分集表|鉤子|卡點|第 1 集/);
+  const gap = longForm(t, sequences, station, platform.replace('第 2 場', '第 12 場') + '\n第 13 場　晨．閃回．月台\n△ 長椅還在。');
+  assert.equal(gap.code, 0, gap.out);
+  assert.equal(gap.warnings, 1, gap.out);
+  assert.match(gap.out, /場號跳號：第 1 場之後是第 12 場/);
+  assert.match(gap.out, /已寫第 1–13 場（3 場）/);
+});
+
+test('劇集用全季每集大綱，不要求本幕鉤子表、開場畫面或卡點，可先排尚未寫的集', t => {
+  for (const acts of [[tv1], [tv1, tv2]]) {
+    const ok = longForm(t, season, ...acts);
+    assert.equal(ok.code, 0, ok.out);
+    assert.equal(ok.warnings, 0, ok.out);
+    assert.match(ok.out, /每集大綱排到第 2 集/);
+    assert.doesNotMatch(ok.out, /分集表|鉤子|卡點/);
+  }
+});
+
+for (const [name, plan, acts, re] of [
+  ['電影跨幕重號', sequences, [station, station], /場號重複.*01_act/],
+  ['電影場號倒序', sequences, [platform, station], /場號倒序/],
+  ['電影誤用集標', sequences, [tv1], /電影分幕檔/],
+  ['電影場標少地點', sequences, [station + '\n第 2 場　夜．內．'], /電影場標寫成/],
+  ['電影混入分集場標', sequences, [station + '\n1-2　夜．內．月台'], /電影不混用/],
+  ['序列表重號', sequences.replace('等車', '退票'), [station], /序列「退票」重複/],
+  ['序列表缺估時', sequences.replace('大約頁數或分鐘', '備註'), [station], /缺少或重複欄位：大約頁數或分鐘/],
+  ['僅範例有序列表', '## 序列表\n~~~md\n' + sequences + '\n~~~', [station], /要有一張完整表格/],
+  ['電影劇集大綱混用', sequences + '\n' + season, [station], /不能混用/],
+  ['重複敘事接續', sequences + '\n## 敘事接續\n## 敘事接續', [station], /重複的「## 敘事接續」/],
+  ['劇集缺 B 線', season.replace('B 故事', '備註'), [tv1], /缺少或重複欄位：B 故事/],
+  ['劇集空白 B 線', season.replace('兄妹還在分帳', ''), [tv1], /必填欄空白/],
+  ['大綱一列兩集', season.replace('EP01', 'EP01–02'), [tv1], /集號「EP01–02」無效/],
+  ['大綱同一集兩種寫法', season.replace('第 2 集', '1'), [tv1], /集「1」重複/],
+  ['寫了沒排的集', season.replace('第 2 集', 'EP03'), [tv1, tv2], /不在劇本說明的每集大綱/],
+  ['劇集錯用舊場標', season, ['# EP01\n## 第 1 場　月台'], /劇集要用/],
+  ['劇集同集場號重複', season, [tv1 + '\n1-1　夜．外．月台'], /場號重複/],
+  ['劇集場號不是正整數', season, [tv1.replace('1-1', '1-0')], /劇集場標用/],
+  ['劇集第二場場標損壞', season, [tv1 + '\n1-x　夜．內．候車室'], /分幕劇本照/],
+]) {
+  test(`長篇檢查抓得到：${name}`, t => {
+    const invalid = longForm(t, plan, ...acts);
+    assert.equal(invalid.code, 1, invalid.out);
+    assert.match(invalid.out, re);
+  });
+}
+
 // ---------- 表演稿 ----------
 
 function checkPerf(t, edit, scriptPath = LEGACY_SCRIPT, perfText = null, flags = []) {
@@ -156,6 +250,50 @@ function checkPerf(t, edit, scriptPath = LEGACY_SCRIPT, perfText = null, flags =
   fs.writeFileSync(p, edit ? edit(text) : text);
   return runNode('check_performance.mjs', [scriptPath, p, ...flags]);
 }
+
+test('電影表演交接用全片第 12 場，不造集號、不誤讀檔內第二場為第 2 場', t => {
+  const source = path.join(tmp(t), '02_act.md');
+  const text = platform.replace('第 2 場', '第 11 場') + '\n第 12 場　夜．內．車廂\n△ 阿晴靠窗坐下。\n**阿晴**：走吧。';
+  fs.writeFileSync(source, text);
+  const direct = runNode('check_script.mjs', [source]);
+  assert.equal(direct.code, 0, direct.out);
+  assert.match(direct.out, /電影、2 場、台詞 1 句/);
+  const perf = `# 第 12 場表演稿
+## 第 12 場　車廂
+### 這場戲在演什麼
+| 人物 | 想要什麼 | 怎麼表現 |
+|---|---|---|
+| 阿晴 | 出發 | 不看空位 |
+- 潛台詞：不等了
+- 誰知道得多：阿晴
+- 分寸：輕聲
+### 光與聲音
+月台燈，關門聲。
+### 節拍
+#### 1　出發（原文：阿晴靠窗坐下。**阿晴**：走吧。）★
+## 對劇本的補充
+- 不看空位`;
+  const whole = perf.replace('# 第 12 場表演稿', '# 第二幕表演稿');
+  const named = checkPerf(t, null, source, perf);
+  assert.equal(named.code, 0, named.out);
+  const scoped = checkPerf(t, null, source, whole, ['--scene', '12']);
+  assert.equal(scoped.code, 0, scoped.out);
+  for (const [content, flags, re] of [
+    [whole, [], /第 11 場.*表演稿缺少這一場/],
+    [whole, ['--scene', '2'], /找不到這一場（場號 2）/],
+    [perf, ['--episode', 'EP01'], /電影不指定集數/],
+    [perf.replace('## 第 12 場', '## 第 1-12 場'), [], /找不到這一場（場號 1-12）/],
+    [perf.replace('走吧。', '走了。'), [], /原文對不上劇本/],
+  ]) {
+    const invalid = checkPerf(t, null, source, content, flags);
+    assert.equal(invalid.code, 1, invalid.out);
+    assert.match(invalid.out, re);
+  }
+  fs.appendFileSync(source, '\n第 13 場　車廂');
+  const malformed = checkPerf(t, null, source, perf);
+  assert.equal(malformed.code, 1, malformed.out);
+  assert.match(malformed.out, /電影場標寫成/);
+});
 
 test('範例表演稿通過表演稿檢查', () => {
   const r = runNode('check_performance.mjs', [LEGACY_SCRIPT, PERF]);
@@ -199,7 +337,7 @@ for (const [name, edit, re] of [
   ['兩個 ★', (s) => s.replace(/(#### 5　外婆（原文：[^\n]*）)/, '$1★'), /★ 有 2 個/],
   ['沒有 ★', (s) => s.replace('）★', '）'), /★ 有 0 個/],
   ['節拍沒有原文', (s) => s.replace(/#### 1　十二點（原文：[^）]*）/, '#### 1　十二點'), /節拍沒有原文/],
-  ['多了一句台詞', (s) => s.replace('- 墨墨開口，語氣像在報時。說完繼續舔爪子。', '- 墨墨開口，語氣像在報時。說完繼續舔爪子。\n- **墨墨**：今晚客人很多。'), /多了一句劇本沒有的台詞/],
+  ['多了一句台詞', (s) => s.replace(/^- 墨墨開口，.*$/m, '$&\n- **墨墨**：今晚客人很多。'), /多了一句劇本沒有的台詞/],
   ['缺光與聲音', (s) => s.replace('### 光與聲音', '### 光'), /缺「### 光與聲音」/],
   ['缺補充清單', (s) => s.replace(/## 對劇本的補充[\s\S]*?(?=## 給劇本的建議)/, ''), /缺「## 對劇本的補充」/],
   ['場號在劇本裡找不到', (s) => s.replace('## 第 2 場　當鋪店內・午夜', '## 第 7 場　當鋪店內・午夜'), /劇本裡找不到這一場/],
@@ -214,7 +352,7 @@ for (const [name, edit, re] of [
 test('漏掉節拍中的劇本台詞會阻擋交接', (t) => {
   const r = checkPerf(t, (s) => s.replace('墨墨：我在這裡說了四十年話。', ''));
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /\[錯誤\].*原文對不上劇本.*墨墨：我在這裡說了四十年話/);
+  assert.match(r.out, /\[錯誤\].*說話者不符.*沈小禾.*墨墨：我在這裡說了四十年話/);
 });
 
 test('整集表演稿抓漏場；明確指定單場只核對指定場次', (t) => {

@@ -24,6 +24,23 @@ test('four offline craft cases expose all 16 review criteria', () => {
   }
 });
 
+test('劇本同題對照：保留首答與複測，原作、評分鍵或引文換版時不能沿用舊判讀', () => {
+  const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const {records} = JSON.parse(read('tests/fixtures/story-craft/results.json'));
+  const runs = new Set();
+  for (const record of records) {
+    const key = record.case + ':' + record.source;
+    assert.ok(!runs.has(key), key);
+    runs.add(key);
+    const answer = read(record.answer);
+    const result = scoreReview(answer, record);
+    assert.equal(result.pending, 0, key);
+    assert.throws(() => scoreReview(answer + '換稿', record), /原判讀不適用/);
+  }
+  assert.deepEqual(runs, new Set(['story-counter:archive','story-counter:first','story-counter:retest',
+    'story-debt:archive','story-debt:first','story-ferry:first','story-button:first']));
+});
+
 test('96 frames can keep both joins, the recorded line and both actions on either roll', () => {
   for (const segments of [
     ['0-71', '120-143'],

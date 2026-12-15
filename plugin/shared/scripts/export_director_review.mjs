@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Offline text projections only. Do not pass production manifests or notes to a blind reader.
 import fs from 'node:fs';
+import {createHash,randomBytes} from 'node:crypto';
+import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual as same} from 'node:util';
 import {screenFingerprint} from './director_supervision.mjs';
@@ -143,15 +145,85 @@ export function compareDirection(before, after){
     shots:[...shots],neighbors:[...neighbors],merges:[...merges],tasks:[...tasks]};
 }
 
+const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+const parse=bytes=>JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+
+function trialCut(file) {
+  const bytes=fs.readFileSync(file), plan=parse(bytes);
+  const reader=reviewText(plan,'reader')+'\n';
+  const {paper,version,storyHashes}=plan.directorSupervision;
+  return {reader,paper,episode:plan.episode,languages:plan.languages,aspect:plan.aspect,story:storyHashes?.[0],
+    duration:paper[paper.length-1].end,
+    key:{code:randomBytes(8).toString('hex'),version,planSHA256:sha256(bytes),readerSHA256:sha256(reader)}};
+}
+
+// A row only locates the excerpt within its shot. Split on either cut, not on matching shot IDs.
+function trialChanges(a,b) {
+  const changes=[];
+  for(let i=0,j=0;i<a.length;){
+    const x=a[i],y=b[j],end=Math.min(x.end,y.end);
+    if(x.picture!==y.picture || x.sound!==y.sound){
+      const interval={start:Math.max(x.start,y.start),end,shots:{A:x.shot,B:y.shot}};
+      for(const track of ['picture','sound']){
+        if(x[track]!==y[track]) interval[track]={A:x[track],B:y[track]};
+      }
+      changes.push(interval);
+    }
+    if(x.end===end) i++;
+    if(y.end===end) j++;
+  }
+  return changes;
+}
+
+function savePrivate(file,record) {
+  const text=JSON.stringify(record,null,2)+'\n';
+  fs.writeFileSync(file,text,{flag:'wx',mode:0o600});
+  console.error('內部留存 SHA-256：'+sha256(text));
+}
+
+function trial(first,second,dir) {
+  const a=trialCut(first),b=trialCut(second);
+  if(!a.episode || a.episode!==b.episode || a.duration!==b.duration ||
+      !same(a.languages,b.languages) || !same(a.aspect,b.aspect) || a.story!==b.story)
+    throw new Error('試剪需同一集、等長、同語言與畫幅，已連結的故事原文須相同');
+  const changes=trialChanges(a.paper,b.paper);
+  if(!changes.length || a.reader===b.reader) throw new Error('試剪需有可區分的聲畫摘錄，請重查兩版');
+  // Never mix the two readings or print the key alongside a reader projection.
+  fs.mkdirSync(dir,{mode:0o700});
+  for(const {key,reader} of [a,b]){
+    const folder=join(dir,key.code);
+    fs.mkdirSync(folder,{mode:0o700});
+    fs.writeFileSync(join(folder,'reader.txt'),reader,{flag:'wx',mode:0o600});
+  }
+  savePrivate(join(dir,'private.json'),{episode:a.episode,duration:a.duration,A:a.key,B:b.key,changes});
+}
+
+function freeze(dir,code,file) {
+  const bytes=fs.readFileSync(join(dir,'private.json')), {A,B}=parse(bytes);
+  const key=[A,B].find(k=>k.code===code);
+  if(!key || !/^[a-f0-9]{16}$/.test(code)) throw new Error('請使用本輪初讀代碼');
+  if(sha256(fs.readFileSync(join(dir,code,'reader.txt')))!==key.readerSHA256)
+    throw new Error('初讀正文已變動，不能沿用本輪回覆');
+  const raw=fs.readFileSync(file);
+  const answer=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
+  if(!answer.trim()) throw new Error('請提供非空的 UTF-8 初讀原答');
+  savePrivate(join(dir,code+'.json'),{code,privateSHA256:sha256(bytes),readerSHA256:key.readerSHA256,
+    answerSHA256:sha256(raw),answer});
+}
+
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   try {
-    const [file,flag,value,...extra]=process.argv.slice(2);
-    if(!file || !value || extra.length || !['--view','--compare'].includes(flag))
-      throw new Error('用法：node export_director_review.mjs <plan.json> --view audience|picture|sound|continuous|feasibility|screen-check|reader|reader-picture|reader-sound 或 --compare <old-plan.json>');
-    const read=f=>JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''));
-    const plan=read(file);
-    if(flag==='--view' && !readerViews.has(value))
-      console.error('內部預演，可能含未核對的內容或導演解釋。獨立初讀請用 reader。');
-    console.log(flag==='--compare'?JSON.stringify(compareDirection(read(value),plan),null,2):reviewText(plan,value));
+    const [file,flag,value,other,...extra]=process.argv.slice(2);
+    const paired=flag==='--trial' || flag==='--freeze';
+    if(!file || !value || extra.length || (paired ? !other : other!==undefined || !['--view','--compare'].includes(flag)))
+      throw new Error('用法：node export_director_review.mjs <plan.json> --view audience|picture|sound|continuous|feasibility|screen-check|reader|reader-picture|reader-sound 或 --compare <old-plan.json> 或 --trial <B.json> <新目錄>；收回答覆：<目錄> --freeze <代碼> <原答.txt>');
+    if(flag==='--trial') trial(file,value,other);
+    else if(flag==='--freeze') freeze(file,value,other);
+    else {
+      const plan=parse(fs.readFileSync(file));
+      if(flag==='--view' && !readerViews.has(value))
+        console.error('內部預演，可能含未核對的內容或導演解釋。獨立初讀請用 reader。');
+      console.log(flag==='--compare'?JSON.stringify(compareDirection(parse(fs.readFileSync(value)),plan),null,2):reviewText(plan,value));
+    }
   }catch(e){console.error(e.message);process.exitCode=1;}
 }

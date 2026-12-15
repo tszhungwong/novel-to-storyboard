@@ -2,10 +2,11 @@
   "episode": "EP01",
   "source_title": "第一章〈宴會〉節選",
   "changes": [
-    "新增：EP01-005 西裝酒漬的插入鏡頭，原文只有一句「酒順著翻領往下滴」，拉成獨立鏡頭",
+    "開場省去推門，從許曼攔住人開始。門邊兩名賓客的碰杯聲接在第一句底下，002 才看見他們停下來看誰",
+    "新增：EP01-005 西裝酒漬的插入鏡頭，原文只有一句「酒順著翻領往下滴」，拉成獨立鏡頭。006 一聲遠處碰杯襯出廳內已經沒人說話",
     "新增：EP01-009 最後一秒定格加人物字卡，短劇常用的出場手法；不要的話拿掉這一鏡的 speed 與 post",
     "第 004 鏡：原文是兩人面對面，改成越過沈知意的肩拍；9:16 放不下並排的兩個人",
-    "第 007 鏡：原文「許曼回頭」改成頭也不回、手在腰邊往身後一擺；後配口型的說話鏡頭要臉朝鏡頭，手也不抬高擋到嘴",
+    "第 007 鏡：原文「許曼回頭」改成頭也不回、手在腰邊往身後一擺；她聽到身後的腳步就揚聲叫經理，臉留給沈知意，手低於嘴部方便後配口型",
     "第 008 鏡：原文是彎腰時說「沈董，您到了」，改成站定說完再鞠躬；鞠躬時看不到嘴，對不上口型",
     "第 010 鏡：保留原文「空杯子停在半空」的卡點。004 潑完，她把空杯收回胸前；008 經理稱呼沈知意時杯緣還在原位。010 切近，笑意垮下來，端杯的右手卻忘了放。"
   ],
@@ -13,18 +14,26 @@
     {
       "id": "1",
       "scene": "S01",
-      "purpose": "許曼當眾羞辱沈知意，經理一句「沈董」讓局勢翻轉。觀眾等到了打臉，也知道沈知意的身分",
+      "purpose": "許曼叫眾人看沈知意被趕出去，親自給經理讓路。他卻從這條路上前叫了一聲「沈董」。最早看熱鬧的兩個人，現在看的是許曼",
       "pov": "C01",
       "beats": [
-        "許曼攔住沈知意，出言羞辱",
-        "許曼把香檳潑在沈知意身上",
-        "經理走來，許曼要他趕人",
-        "經理對沈知意鞠躬，叫她沈董",
-        "許曼的杯子停在半空"
+        "許曼攔人，門邊兩個人轉頭，沈知意沒有退",
+        "許曼潑完酒，沈知意又望回她的眼睛",
+        "經理已在走來，許曼叫他趕人，自己先讓了半步",
+        "經理向沈知意問候，稱她「沈董」，說完才鞠躬；她越過他看許曼",
+        "門邊兩人改看許曼，她的笑垮了，空杯還端著"
       ],
       "peak": 4,
       "blocking": "沈知意進門一步，右手邊是靠牆的簽到台。許曼從中央走道迎上，背對廳內，停在她面前一步遠。兩人連線是軸，兩個機位都在簽到台這側。周經理沿中央走道接近，許曼向簽到台那側讓開半步；經理從她遠離簽到台的一側走過，止步於沈知意面前。",
-      "mood": "表面熱鬧、底下緊繃；潑酒之後全場安靜，打臉的那一刻重拍落下"
+      "mood": "暖黃燈下，交談聲先在門邊斷，再斷到廳底。稱呼不加重拍，定格才落一次",
+      "director_choice": {
+        "decision": "「沈董」落下時保留三人同框。寧可晚兩鏡才看清許曼的笑，也要看見經理越過誰、在向誰行禮。",
+        "boundary": "雙門開著，沈知意身後是走廊，往廳裡走的一步卻被許曼擋住。",
+        "access": "經理已沿走道走來。許曼側讓，他才有空隙走到沈知意面前。",
+        "sightline": "從門邊看進去，白肩、經理的臉和空杯分佔左、中、右。彎腰後，沈知意的視線能從他上方回到許曼。",
+        "risk": "若空杯被經理的肩吞掉，切到許曼會像重新舉杯；若先見鞠躬才聽到稱呼，動作已洩底。",
+        "fallback": "仍從簽到台側拍，稍退開讓兩個輪廓分離。直身時間不足就先挪用鞠躬後的停留，保留句尾與彎腰落點。"
+      }
     }
   ],
   "setups": [
@@ -38,8 +47,8 @@
         "en": "the high-ceilinged banquet hall, crystal chandeliers and round tables in white cloth, softly out of focus"
       },
       "extras": {
-        "zh": "背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化",
-        "en": "guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus"
+        "zh": "背景裡三三兩兩站著穿晚禮服與西裝的賓客，手裡拿著酒杯，虛化。左後方最近一桌旁有兩人，一人穿深色西裝，一人穿晚禮服",
+        "en": "guests in evening wear standing in small groups in the background, glasses in hand, softly out of focus; a pair at the nearest table in the left background, one in a dark suit and one in evening dress"
       },
       "light": {
         "zh": "水晶吊燈的暖黃光從上方柔和地灑下，宴會廳深處稍暗",
@@ -83,7 +92,7 @@
       "lens": "中長焦",
       "camera": "緩慢推近",
       "link": "切",
-      "action": "許曼攔在沈知意面前，冷笑著開口",
+      "action": "許曼攔在沈知意面前，目光從白西裝移回她臉上，冷笑著等她讓路",
       "line": {
         "type": "對白",
         "who": "C02",
@@ -138,9 +147,10 @@
         "en": "the framing has pushed in to her face and shoulders; the young woman with long chestnut waves has her chin raised higher, the sneer more pronounced"
       },
       "motion": {
-        "zh": "栗色大波浪長髮的年輕女子把下巴再抬高一點，視線上下打量，手中的杯子輕輕晃了一下",
-        "en": "the young woman with long chestnut waves lifts her chin a little higher and looks the other woman up and down; the glass in her hand tilts slightly"
-      }
+        "zh": "栗色大波浪長髮的年輕女子垂眼打量前景的白西裝，再看回對方臉上。她的下巴再抬高一點，右手的杯子在胸前晃一下就穩住，視線留在對方臉上。",
+        "en": "The young woman with long chestnut waves looks down at the white suit in front of her and back up to the other woman's face. Her chin rises a fraction. The flute in her right hand tilts once and steadies at her chest as she holds the other woman's gaze."
+      },
+      "post": "讓「這種人」對著沈知意說，句尾微挑，像是留空等她自己走。靠門那桌一聲碰杯放在話尾下，接 002 還沒喝的兩個人"
     },
     {
       "id": "EP01-002",
@@ -154,8 +164,9 @@
       "lens": "廣角",
       "camera": "固定",
       "link": "切",
-      "action": "許曼說完，兩人相隔一步對峙，附近幾個賓客轉頭看過來",
+      "action": "許曼說完，兩人相隔一步對峙，門邊兩個賓客的杯子停在唇前，人轉向門口",
       "line": null,
+      "sound": "近桌的交談聲先停，廳裡較遠的談笑還在",
       "cast": [
         {
           "char": "C01-a",
@@ -195,12 +206,12 @@
         "en": "the foreground woman's back takes up the left side of the frame, the other woman head to toe in the right middle of the frame"
       },
       "end": {
-        "zh": "附近的幾個賓客轉頭看著她們，栗色大波浪長髮的年輕女子把重心換到了一隻腳上",
-        "en": "a few guests nearby have turned to watch the two women; the young woman with long chestnut waves has shifted her weight onto one hip"
+        "zh": "最近那桌的兩名賓客杯子停在唇下，臉轉向門口的白西裝。栗色大波浪長髮的年輕女子重心落在一隻腳上，兩人之間仍隔一步。",
+        "en": "The two guests at the nearest table hold their glasses just below their lips, faces turned toward the white suit at the door. The young woman with long chestnut waves has her weight on one foot. The two women are still a step apart."
       },
       "motion": {
-        "zh": "栗色大波浪長髮的年輕女子把重心放到一隻腳上，右手穩住胸前的杯子。最近的兩名賓客停下交談，轉頭望向門口。",
-        "en": "The young woman with long chestnut waves shifts her weight to one leg and steadies the flute at her chest. The two nearest guests break off their conversation and turn toward the door."
+        "zh": "最近一桌的兩名賓客舉杯到唇下便停，先後轉頭去看門邊的白西裝。栗色大波浪長髮的年輕女子右手穩住胸前的杯子，重心慢慢換到一隻腳上。前景的白色肩背留在原地。",
+        "en": "Two guests at the nearest table stop with their glasses just short of their lips and turn one after the other toward the white suit at the door. The young woman with long chestnut waves keeps the flute steady at her chest in her right hand and slowly settles onto one foot. The white shoulder in the foreground stays put."
       },
       "continuity": "接在 001 那句話之後：兩人已經相隔一步站定，這一鏡沒有走位，只有附近的賓客開始注意到門口；軸線同 001，沈知意在左前景、許曼在右側中景"
     },
@@ -216,7 +227,7 @@
       "lens": "中長焦",
       "camera": "固定",
       "link": "切",
-      "action": "沈知意不說話，平靜地看著許曼",
+      "action": "沈知意身後就是敞開的門。她不說話，眨過眼仍平靜地看著許曼",
       "line": null,
       "cast": [
         {
@@ -259,9 +270,10 @@
       ],
       "last_frame": false,
       "motion": {
-        "zh": "黑色及肩直髮的高瘦女子沒有說話，慢慢眨了一下眼，呼吸平穩",
-        "en": "the tall slim woman with straight shoulder-length black hair says nothing and blinks slowly, her breathing even"
-      }
+        "zh": "黑色及肩直髮的高瘦女子沒有說話，慢慢眨了一下眼，呼吸平穩。眨眼後仍望著右前景的女子，白西裝肩線一直停在敞開的門框前同一高度。",
+        "en": "The tall slim woman with straight shoulder-length black hair says nothing and blinks slowly, breathing evenly. Her gaze settles back on the woman in the right foreground. Her white shoulders hold level in the same place against the open doorway."
+      },
+      "post": "留到她眨完眼還望著許曼再切。餘下的談笑聲過切點，等酒潑中才斷"
     },
     {
       "id": "EP01-004",
@@ -326,8 +338,9 @@
         "zh": "栗色大波浪長髮的年輕女子嘴角一扯，右手朝前景女子右前襟甩出香檳。金色水線沒入近肩的輪廓後，幾點酒珠從肩側濺出；白西裝肩線輕輕一頓。栗髮女子屈右肘，把空杯收回自己胸前。",
         "en": "The young woman with long chestnut waves curls one corner of her mouth and flicks the champagne at the front right of the other woman’s jacket. The gold arc disappears beyond the near shoulder; droplets spray past its edge as the white shoulder gives a small jolt. The chestnut-haired woman bends her right elbow and draws the empty flute back to her chest."
       },
-      "risk": "液體潑出去、又要落在人身上，動作快。工具做不好時拆成兩鏡：拍杯子與手腕甩出，再留到許曼屈肘把空杯收回胸前，才切到 005 西裝上的濕痕",
-      "continuity": "從沈知意右肩後拍，機位只看得見香檳越過肩側和她肩膀微頓；真正落點在右前襟，切 005 從正面交代。許曼在本鏡內把空杯收回。"
+      "risk": "若液體落到肩背或回流杯裡，仍用同一個過肩動作，靠白肩遮住落點，另合成越過肩側的一道酒線。保留收回空杯的尾格，005 才見真正濕處",
+      "continuity": "從沈知意右肩後拍，機位只看得見香檳越過肩側和她肩膀微頓；真正落點在右前襟，切 005 從正面交代。許曼在本鏡內把空杯收回。",
+      "post": "升格只拉開酒線越肩到肩膀一頓的距離。嘩啦聲落在白肩那一下，廳底談笑與弦樂一齊斷；空杯回胸前仍聽不到人聲"
     },
     {
       "id": "EP01-005",
@@ -388,7 +401,7 @@
       "lens": "中長焦",
       "camera": "固定",
       "link": "切",
-      "action": "沈知意低頭看了一眼酒漬，再抬起頭",
+      "action": "沈知意低頭看了一眼酒漬，再抬起頭，重新對上許曼的眼睛",
       "line": null,
       "sound": "全場安靜，只剩遠處一聲杯子輕碰",
       "cast": [
@@ -420,7 +433,8 @@
       "motion": {
         "zh": "黑色及肩直髮的高瘦女子在胸前的濕痕上停一拍，抬眼望向畫外右側的栗髮女子，頭只隨視線抬起一點。",
         "en": "The tall slim woman with straight shoulder-length black hair holds her gaze on the wet patch on her chest for a beat, then lifts her eyes toward the chestnut-haired woman offscreen right. Her chin rises just enough to follow her gaze."
-      }
+      },
+      "post": "遠處那聲碰杯落在低頭的一拍，抬眼時已靜。讓她把 003 的視線還給許曼，再切去聽下一句"
     },
     {
       "id": "EP01-007",
@@ -438,6 +452,7 @@
       "camera": "固定",
       "link": "切",
       "action": "經理從廳內走來。許曼頭也不回，左手在腰邊一擺要他趕人，向簽到台那側讓半步。經理從畫面左邊讓出的走道穿過，在沈知意面前站定。",
+      "sound": "沿中央走道接近的皮鞋聲，步速不變，停在門邊",
       "line": {
         "type": "對白",
         "who": "C02",
@@ -514,8 +529,8 @@
         "zh": "栗色大波浪長髮的年輕女子朝門邊保持半側臉兩秒，嘴部清楚，左手貼著腰線往後一擺，右手穩住胸前的空杯。這時戴細框眼鏡的灰髮中年男子從後方接近。她向畫面右側讓半步後，他才穿過左邊的空隙，在門邊女子面前站定，雙手合到腰前。",
         "en": "The young woman with long chestnut waves holds a three-quarter angle toward the door for two seconds, mouth in clear view. Her left hand gestures back at waist level; her right steadies the empty flute at her chest. The grey-haired man in thin-framed glasses approaches behind her. Only when she steps half a pace to screen right does he pass through the opening on screen left and fold his hands at his waist as he stops in front of the woman at the door."
       },
-      "continuity": "004 末許曼已把右手的空杯收回胸前，用左手向後示意。008 她仍在經理右後方，010 切近同一隻杯子。",
-      "post": "用臨時配音量「經理，把她趕出去」的長度。從第一字到「去」嘴部全程可見，經理才從她身旁通過。若兩秒不足，延長前段並重算本鏡時長，保留站定交手的尾格。"
+      "continuity": "004 末右手的空杯已回胸前。此刻經理已在走道上，許曼左手才向後示意；她退到簽到台那側後，經理從空隙通過。008 她在他右後方，010 切近同一隻杯子。",
+      "post": "先聽見皮鞋，才聽見「經理」。用臨時配音量「經理，把她趕出去」的長度。前兩秒嘴部全程可見，經理在她身後走近；「去」收音才讓路。末秒只過身、合手站定，腳步在此收住。若時間擠，先把起步位移近，別讓他等到被叫才出發；台詞本身放不下才重估時長。"
     },
     {
       "id": "EP01-008",
@@ -604,7 +619,7 @@
         "en": "The grey-haired middle-aged man in thin-framed glasses faces the woman at the door. He stays upright for the first two seconds, head steady, lips gently closed and mouth fully visible. Then he bends from the waist and holds the bow. The white shoulder at the left foreground edge and the empty flute at chest height behind him on screen right stay in place."
       },
       "continuity": "接 007 經理站定的位置。讓觀眾同時看見他向誰行禮，以及許曼胸前停住的空杯",
-      "post": "先用臨時配音核對「沈董，您到了」能否完整放進直身的兩秒，較長就延長直身停留。正式對口型時逐格核對整段台詞都看得清嘴部，最後一個字音收完才開始鞠躬"
+      "post": "先用臨時配音核對「沈董，您到了」能否完整放進直身的兩秒，別拉長「董」等反應。正式對口型時逐格核對整段台詞都看得清嘴部，最後一個字音收完才開始鞠躬。先遮住 009 字卡，能從白肩、他的朝向和稱呼認出他在接待誰，才接反打"
     },
     {
       "id": "EP01-009",
@@ -652,11 +667,11 @@
         "en": "The tall slim woman with straight shoulder-length black hair holds her chin slightly raised, eyes fixed on the chestnut-haired woman with the empty glass offscreen right."
       },
       "motion": {
-        "zh": "黑色及肩直髮的高瘦女子慢慢抬起下巴，眼睛從畫外右下移到畫外右側的平視高度，視線定住，嘴角輕輕一動。畫面右側留著走廊失焦的暗色。",
-        "en": "The tall slim woman with straight shoulder-length black hair lifts her chin. Her gaze rises from low offscreen right to eye level on that side and settles. One corner of her mouth twitches. The right side of the frame stays a soft blur of dark corridor."
+        "zh": "黑色及肩直髮的高瘦女子先望著畫外右下方彎腰的人，隨後抬起下巴，視線越過他，停在畫外右側平視的高度。視線停穩，嘴角才輕輕一動。畫面右側留著走廊失焦的暗色。",
+        "en": "The tall slim woman with straight shoulder-length black hair first looks down to the right at the man bowing offscreen. She lifts her chin and looks past him to eye level offscreen right. Only once her gaze settles does one corner of her mouth twitch. The right side of the frame stays a soft blur of dark corridor."
       },
       "continuity": "008 的標準焦段同框交代行禮的對象與杯子，這裡反打改用中長焦，讀沈知意的眼睛如何從低處的經理移到他身後的許曼。視線定住才定格",
-      "post": "最後一秒定格，右側加人物字卡「沈知意｜沈董」，配一聲重音效",
+      "post": "前三秒看完從低處到平視的換人，最後一秒定格，右側加人物字卡「沈知意｜沈董」，配一聲重音效。切到許曼前收乾淨，不壓住下一鏡的靜",
       "bg": {
         "zh": "敞開木門的深棕色門框與暗處的走廊化作柔焦色塊",
         "en": "the dark brown frame of the open door and the dim corridor beyond it dissolve into soft shapes"
@@ -668,8 +683,8 @@
       "beat": "1.5",
       "setup": "S01-A",
       "extras": {
-        "zh": "背景裡三三兩兩站著穿晚禮服與西裝的賓客，都轉頭看著門口這邊，虛化",
-        "en": "guests in evening wear standing in small groups in the background, all turned toward the doorway, softly out of focus"
+        "zh": "近桌兩名賓客站在畫面左後方，一人穿深色西裝，一人穿晚禮服，側臉朝門口，輪廓略虛",
+        "en": "two guests by the nearest table in the left background, one in a dark suit and one in evening dress, their profiles turned toward the doorway, slightly soft"
       },
       "source": "許曼手上的空杯子停在半空",
       "duration": 3,
@@ -677,7 +692,7 @@
       "lens": "中長焦",
       "camera": "固定",
       "link": "切",
-      "action": "許曼的笑垮下來，杯子停在半空",
+      "action": "門邊兩個人把目光轉到許曼身上。許曼的笑垮下來，杯子停在半空",
       "line": null,
       "sound": "四周一片安靜",
       "cast": [
@@ -707,14 +722,15 @@
         "en": "The young woman with long chestnut waves holds her lips slightly parted, the corners turned down. Her right fingers stay frozen around the stem at her chest, the empty glass bowl and the corners of her mouth both in frame. The guests behind her are watching."
       },
       "motion": {
-        "zh": "栗色大波浪長髮的年輕女子臉上的笑一點一點垮下來，舉著杯子的手停在半空，忘了放下",
-        "en": "the smile slowly drains from the face of the young woman with long chestnut waves; the hand holding the glass stays frozen in mid-air"
+        "zh": "左後方兩名賓客從門口轉向栗色大波浪長髮的年輕女子。她仍望著畫外左側，臉上的笑一點一點垮下來，舉著杯子的手停在半空。最後一秒嘴角已垂下，右手的空杯仍直立在胸前。",
+        "en": "Two guests in the left background turn from the doorway toward the young woman with long chestnut waves. She keeps looking offscreen left as her smile slowly drains away, the hand holding the flute frozen in mid-air. For the final second the corners of her mouth are down, the empty flute still upright in her right hand at chest height."
       },
       "frame": {
         "zh": "臉在上半幅，下緣到胸下，嘴角、透明的空杯腹與右手扣住杯柄的指節都在畫內",
         "en": "her face in the upper half, the frame ending below her chest so that her mouth, the clear empty bowl and her right fingers around the stem are all visible"
       },
-      "continuity": "接 009 移向許曼的視線，從她僵住的笑切入，留到嘴角垮下來。臉色變了，拿空杯的右手仍停在 008 的胸前高度"
+      "continuity": "接 009 移向許曼的視線，從她僵住的笑切入。背景接 002 門邊那一對賓客，這回看的對象換了。拿空杯的右手仍停在 008 的胸前高度",
+      "post": "前三拍依次看賓客轉頭、嘴角落下、杯子仍不落。若背景搶眼，減小兩人轉頭的幅度並保持柔焦；別把最後一秒剪成反應一出就走，也別加摔杯聲"
     }
   ]
 }

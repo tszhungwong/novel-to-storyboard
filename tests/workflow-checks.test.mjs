@@ -230,6 +230,36 @@ test('來源劇本新場次須列入 plan，略過理由可交付且不能同時
   assert.match(result.stdout, /plan 第 outro 場：已標記 omit_reason，卻仍有鏡頭/);
 });
 
+test('電影分幕檔按全片場號交接到分鏡與字幕，不按單集目標估時或補鉤子', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'film-script-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const ep = readJson(path.join(EXAMPLES, 'EP01.json'));
+  const run = (...args) => spawnSync(process.execPath, [SCRIPT, 'bible.json', ...args], { cwd: dir, encoding: 'utf8' });
+  const source = '02_act.md';
+  fs.copyFileSync(path.join(EXAMPLES, 'bible.json'), path.join(dir, 'bible.json'));
+  fs.writeFileSync(path.join(dir, source), [
+    '# 第二幕', '第 12 場　夜．內．客廳', '△ 林晚看著桌上的信。',
+    '旁白：那封信，在桌上放了三天。她不敢拆。', '[OS] 陳嶼：你還沒拆？',
+    '林晚：我怕裡面寫的是真的。', '旁白：過了很久，她把信推了過去。',
+  ].join('\n'));
+  const estimate = run(source);
+  assert.equal(estimate.status, 0, estimate.stdout + estimate.stderr);
+  assert.match(estimate.stdout, /電影劇本　1 場，台詞 4 句/);
+  assert.doesNotMatch(estimate.stdout, /單集目標|單集長度|開頭沒有寫鉤子/);
+  fs.writeFileSync(path.join(dir, 'EP01-workbench.json'), JSON.stringify({ documents: { script: { file: source } } }));
+  const board = scene => {
+    ep.plan[0].source_scene = scene;
+    fs.writeFileSync(path.join(dir, 'EP01.json'), JSON.stringify(ep));
+    return run('EP01.json');
+  };
+  const valid = board('12');
+  assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+  assert.match(fs.readFileSync(path.join(dir, 'out/EP01.srt'), 'utf8'), /我怕裡面寫的是真的。/);
+  const wrong = board('1');
+  assert.equal(wrong.status, 1, wrong.stdout + wrong.stderr);
+  assert.match(wrong.stdout, /劇本第 12 場：正式分鏡的 plan 缺少這一場/);
+});
+
 test('正式台詞核對允許拆句入鏡，攔下改字、換人、錯場、換序及漏句', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-source-dialogue-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

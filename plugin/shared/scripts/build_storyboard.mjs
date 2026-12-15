@@ -51,7 +51,7 @@ import { renderStoryboardFinal } from './export_storyboard_final.mjs';
 import { connectStory } from './story_choices.mjs';
 import { filmReview, filmMarkdown } from './film_review.mjs';
 import { actionDirection, directionMarkdown } from './action_direction.mjs';
-import { reviewPoints, editorialHints } from './editorial_review.mjs';
+import { reviewPoints, reviewDelivery, editorialHints } from './editorial_review.mjs';
 import { sceneDirection, sceneMarkdown } from './scene_direction.mjs';
 import { directorSupervision, directorMarkdown, creativeReview } from './director_supervision.mjs';
 
@@ -220,7 +220,6 @@ function readText(p) {
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const bible = readJson(files[0]);
 // 第二個檔案可以是分鏡檔（有 shots）、分集表（有 episodes）或分集劇本（.md）
-let storyLink;
 const second = files[1] || null;
 const scriptText = second && /\.(md|markdown|txt)$/i.test(second) ? readText(second) : null;
 if (estimateEpisode != null && scriptText == null) usage(2);
@@ -2650,37 +2649,41 @@ function checkDialogueCues(shot) {
   }
 }
 
-function deliveryTone(shot,l) {
-  const t=storyLink?.speech.get(shot.id);
-  const tone=pick(shot.line?.tone,l);
-  if(!t) return tone;
-  return joinC([l==='zh'?'本鏡起算 '+t.at+'–'+t.until+' 秒':'shot-local '+t.at+'–'+t.until+'s',tone],l);
+// 合併段的第一鏡也用組內時鐘；時窗只管整句，卡字動作不另猜秒數。
+function deliveryTone(shot, l, segment) {
+  const t = storyLink?.speech.get(shot.id);
+  const tone = pick(shot.line?.tone, l);
+  if (!t) return tone;
+  const offset = segment?.start ?? 0;
+  const range = `${roundVideoSeconds(offset + t.at)}–${roundVideoSeconds(offset + t.until)}`;
+  const time = l === 'zh' ? `${segment ? '合併段' : '本鏡'}起算 ${range} 秒` : `${segment ? 'group' : 'shot'}-local ${range}s`;
+  return joinC([time, tone], l);
 }
-function dialogueParts(shot, l, tok = null) {
+function dialogueParts(shot, l, tok = null, segment) {
   const spk = onScreenSpeaker(shot);
   if (!spk) return [];
+  const cues = lineCues(shot);
+  if (!NATIVE_AUDIO) return cues.map(cue => [cueText(cueAction(cue), l, tok, segment)]);
   const line = shot.line;
   const { c, v } = chars.get(spk.char);
   const language = pick(P.speech_lang, l);
-  const overallTone = strip(deliveryTone(shot,l));
-  if (!lineCues(shot).length) {
-    if (!NATIVE_AUDIO) return [];
+  const overallTone = strip(deliveryTone(shot, l, segment));
+  if (!cues.length) {
     const who = tagOf(c, v, l) || c.name;
-    if (isObj(line.text) && line.text[langs[0]] == null) {
+    if (storyLink?.speech.has(shot.id) || (isObj(line.text) && line.text[langs[0]] == null)) {
       return [[{ quoted: T[l].says(who, spokenText(line), language, overallTone) }]];
     }
     return [[T[l].says(who, strip(pick(line.text, langs[0])), language, overallTone)]];
   }
   const { parts } = splitDialogue(line);
   if (!parts) return [];
-  if (!NATIVE_AUDIO) return parts.map((_, i) => [pick(cueAction(line.cues[i]), l, tok)]);
   const who = videoPersonLabel(shot, spk, l);
   let lead = '';
   return parts.flatMap(({ text, action, tone }, index) => {
     const localTone = strip(pick(tone, l));
     const quoted = index === 0 ? T[l].says(who, text, language, joinC([overallTone, localTone], l)) :
       T[l].continues(who, text, lead);
-    const motion = pick(action, l, tok);
+    const motion = cueText(action, l, tok, segment);
     // 既有卡字動作若已寫「她才接下一句」，直接接上引號，保留觸發動作和主語。
     const hasSpeechLead = l === 'zh' && index < parts.length - 1 && /才(?:接下一句[。.]?|說[：:])$/u.test(motion);
     lead = hasSpeechLead ? motion.replace(/(?:接下一句[。.]?|說[：:])$/u, '說：') : '';
@@ -2697,7 +2700,7 @@ function audibleEffects(shot, l) {
   // 混寫的舊稿須拆回 line 及 sound。音效模式保留環境底，避免要求念出台詞。
   return NATIVE_SFX && soundQuotesLine(shot, l) ? '' : pick(shot.sound, l);
 }
-function offscreenNativeLine(shot, l) {
+function offscreenNativeLine(shot, l, segment) {
   const line = shot.line;
   if (!NATIVE_AUDIO || !line?.native_audio || !line.text || line.type === '對白') return [];
   const role = chars.get(line.who);
@@ -2705,17 +2708,19 @@ function offscreenNativeLine(shot, l) {
   const internal = line.type === '內心獨白';
   const speaker = l === 'zh' ? internal ? `${label}的內心聲` : `畫外的${label}` :
     internal ? `${label}'s inner voice` : `${label} (off screen)`;
-  const entry = pick(line.native_audio.entry, l);
+  const entry = cueText(line.native_audio.entry, l, null, segment);
   const text = spokenText(line);
   const language = pick(P.speech_lang, l);
-  const tone = deliveryTone(shot,l);
+  const tone = deliveryTone(shot, l, segment);
   const spoken = joinC([speaker + (language ? `以${language}發聲` : '發聲'), tone], l);
   const quote = l === 'zh' ? `${spoken}：“${text}”` : T[l].says(speaker, text, language, tone);
   const voice = strip(role ? voiceOf(role.c, role.v, l) : pick(P.narrator_voice, l));
   return [entry, { quoted: quote }, voice && T[l].voiceNote(label, voice)];
 }
-function audioParts(shot, l, { sound = joinC([layered(shot, 'ambient_sound', l), audibleEffects(shot, l)], l), globals = true } = {}) {
+function audioParts(shot, l, segment) {
   if (!NATIVE_SOUND) return [];
+  const effects = audibleEffects(shot, l);
+  const sound = segment ? effects : joinC([layered(shot, 'ambient_sound', l), effects], l);
   const out = [];
   const spk = NATIVE_AUDIO ? onScreenSpeaker(shot) : null;
   if (spk) {
@@ -2725,10 +2730,10 @@ function audioParts(shot, l, { sound = joinC([layered(shot, 'ambient_sound', l),
     if (voice) out.push(T[l].voiceNote(who, voice));
   }
   if (sound) out.push(T[l].sound(sound));
-  out.push(...offscreenNativeLine(shot, l));
-  // 原生音效：工具只生成環境音與音效，台詞之後另外配
-  if (globals && NATIVE_SFX) out.push(T[l].noVoice);
-  if (globals && pick(AUDIO_SUFFIX, l)) out.push(pick(AUDIO_SUFFIX, l));
+  out.push(...offscreenNativeLine(shot, l, segment));
+  // 合併段在共用說明交代聲音方案與後綴，不在各鏡重複。
+  if (!segment && NATIVE_SFX) out.push(T[l].noVoice);
+  if (!segment && pick(AUDIO_SUFFIX, l)) out.push(pick(AUDIO_SUFFIX, l));
   return out;
 }
 /** 靜幀鏡頭不跑影片：剪接時怎麼處理那張首幀圖。 */
@@ -2790,10 +2795,19 @@ function asTextRefs(fn) {
   try { return fn(); } finally { [REF_MODE, REF_NUM] = keep; }
 }
 
-const videoTimeLabel = /^(\d+(?:\.\d+)?)\s*(?:[-–—]\s*(\d+(?:\.\d+)?)\s*)?(?:秒|s)\s*[｜|]/iu;
+const videoTimeLabel = /^[^\S\r\n]*(\d+(?:\.\d+)?)[^\S\r\n]*(?:[-–—][^\S\r\n]*(\d+(?:\.\d+)?)[^\S\r\n]*)?(?:秒|s)[^\S\r\n]*[｜|]/iu;
+const cueTimeLabels = new RegExp(videoTimeLabel, 'gimu');
 const videoSentences = new Map(langs.map(l => [l, new Intl.Segmenter(l, { granularity: 'sentence' })]));
 const openingQuotes = /[「『“‘（(【《]+$/u;
 const roundVideoSeconds = n => Math.round(n * 1e6) / 1e6;
+
+// 只換算段首的明示時間；台詞原文和動作中的停頓長度不改。
+function cueText(value, l, tok, segment) {
+  const text = pick(value, l, tok);
+  if (!segment?.start) return text;
+  return text.replace(cueTimeLabels, label =>
+    label.replace(/\d+(?:\.\d+)?/gu, n => roundVideoSeconds(segment.start + Number(n))));
+}
 
 function videoBeatParagraphs(shot, l, tok = null, offset = 0) {
   const paragraphs = [];
@@ -3782,6 +3796,7 @@ function sourceDialogueChecks(script) {
   }
   return problems;
 }
+let storyLink;
 if (ep) {
   if (!shots.length) err('shots', '分鏡檔裡沒有任何鏡頭');
   // line.who 要是角色編號：寫成名字或短稱時，名字會直接進提示詞，聲線、口型、說話的人背對鏡頭這些檢查也都對不到人。
@@ -3806,6 +3821,20 @@ if (ep) {
       err(id, `line.who「${w}」不是設定檔裡的角色編號；${kind}的 who 要填角色編號（C01），聲線、口型與「說話的人背對鏡頭」這些檢查才對得到人。只出聲音、沒有登記的角色也登記到 characters（寫 voice）；旁白的 type 填「旁白」`);
     }
   });
+  // 先對齊故事時鐘，再量逐鏡提示詞、組裝合併段和產生各自的參考模板。
+  if (!issues.some(x => x.level === '錯誤')) {
+    try {
+      if (ep.story_link !== undefined) {
+        storyLink = connectStory(ep.story_link, ep.film_review, path.dirname(second), shots, {
+          partial, words: spokenText,
+          speaker: s => pick(chars.get(s.line.who)?.c.name, langs[0]) || s.line.who || (s.line.type === '旁白' ? '旁白' : ''),
+        });
+        if (partial) hint('story_link', '分批建置保留局部時鐘，故事時間及人物狀態待整集核對');
+      } else if (Array.isArray(ep.film_review) && ep.film_review.some(r => r?.story_id)) {
+        throw new Error('使用 story_id 須先指定 story_link');
+      }
+    } catch (e) { err('story_link', e.message); }
+  }
   const seenIds = new Set();
   let slow = 0;
   let legacySize = 0;
@@ -4321,7 +4350,7 @@ if (ep) {
       // 工具參數（--ar 9:16）不是提示詞的文字，不算進長度
       if (generatesFirst(s)) checkLimit(id, 'image', IMAGE_SUFFIX ? imagePrompt(s, l).slice(0, -IMAGE_SUFFIX.length).trim() : imagePrompt(s, l), l);
       for (const f of namedKeyframes(s)) if (f.prompt) checkLimit(id + ' ' + f.id, 'image', pick(f.prompt, l), l, '關鍵幀圖像');
-      if (generatesVideo(s)) {
+      if (Number(LIMITS.video?.[l]) > 0 && generatesVideo(s)) {
         const vp = videoPrompt(s, l);
         const param = videoSuffixParts(s, l).param;
         checkLimit(id, 'video', param && vp.endsWith(param) ? vp.slice(0, -param.length).trim() : vp, l);
@@ -4873,17 +4902,18 @@ function mergedPrompt(group, l, template = false) {
     const structured = videoBeats(s).length > 0;
     const camera = [(!structured || isStatic(s)) && T[l].cam(camTerm(s, l)), speedTerm(s, l)];
     const fx = fxMotions(s, l);
-    const dialogue = dialogueParts(s, l);
-    const sound = [mouthNote(s, l), ...audioParts(s, l, { sound: audibleEffects(s, l), globals: false })];
+    const segment = segments[i];
+    const dialogue = dialogueParts(s, l, null, segment);
+    const sound = [mouthNote(s, l), ...audioParts(s, l, segment)];
     const ending = videoEnding(s, l, videoEndProse(s, l));
     const body = structured ? videoParagraphs([[...opening, ...camera],
-      ...videoBeatParagraphs(s, l, null, segments[i].start), fx, ...dialogue, [ending], sound], l).replaceAll('\n\n', '\n  ') :
+      ...videoBeatParagraphs(s, l, null, segment.start), fx, ...dialogue, [ending], sound], l).replaceAll('\n\n', '\n  ') :
       joinS([...opening, pick(s.motion, l), ...fx, ...dialogue.flat(), ...camera, ...sound, ending], l);
     const boundary = boundaries[i - 1];
     const cue = !boundary ? ' | ' : cn
       ? '｜' + boundary + (boundary === hardCut ? ' ' : '。')
       : ' | ' + boundary + '. ';
-    return segments[i].start + '–' + segments[i].end + 's | ' + s.id + cue + body;
+    return segment.start + '–' + segment.end + 's | ' + s.id + cue + body;
   });
   const tailSound = cn ? (structuredGroup ? '，延續最後一鏡的聲場，不再加台詞。' : '，延續環境聲，不再加台詞。') :
     (structuredGroup ? '. Continue the audio ambience of the last shot without further dialogue.' : '. Continue room tone without further dialogue.');
@@ -4892,7 +4922,9 @@ function mergedPrompt(group, l, template = false) {
       (NATIVE_SOUND ? tailSound : '。') :
       'Keep a settled pose or carry the existing movement through the edit handle, without starting another event or shot' +
       (NATIVE_SOUND ? tailSound : '.')));
-  return [videoAssetBlock(roles, l), withSuffix(mergeWording([shared, ...lines].join('\n')), suffix.param)].join('\n\n');
+  const prompt = [videoAssetBlock(roles, l), mergeWording([shared, ...lines].join('\n'))].join('\n\n');
+  if (!template) checkLimit(group.id, 'video', prompt, l);
+  return withSuffix(prompt, suffix.param);
 }
 
 function buildMergeGroups() {
@@ -4992,24 +5024,11 @@ function buildMergeGroups() {
       err(where, '提示詞中 {{ref:…}} 保留給執行器綁定參考圖，請移除自行填寫的佔位詞');
       continue;
     }
-    for (const l of langs) checkLimit(g.id, 'video', group.prompts[l], l);
     groups.push(group);
   }
   return groups;
 }
 const mergeGroups = buildMergeGroups();
-if (!issues.some(x=>x.level==='錯誤') && ep) {
-  try {
-    if(ep.story_link!==undefined){
-      storyLink=connectStory(ep.story_link,ep.film_review,path.dirname(second),shots,{
-        partial,words:spokenText,speaker:s=>pick(chars.get(s.line.who)?.c.name,langs[0])||s.line.who
-      });
-      if(partial) hint('story_link','分批建置保留局部時鐘，故事時間及人物狀態待整集核對');
-    }else if(Array.isArray(ep.film_review) && ep.film_review.some(r=>r?.story_id)){
-      throw new Error('使用 story_id 須先指定 story_link');
-    }
-  }catch(e){err('story_link',e.message);}
-}
 const supervision = !issues.some(x => x.level === '錯誤') && directorSupervision(ep?.director_supervision, shots, {
   groups:mergeGroups, partial, value:v=>displayText(v,langs[0]), audio:s=>soundOf(s,langs[0]), err, hint,
 });
@@ -5033,7 +5052,8 @@ if (second && EP_ID && ep && !checkOnly && !partial
 let preparedMergedPlan, checkedUsage;
 // productionPlan 核對每個任務的提示詞是否指到全部編號素材，缺漏收在這裡，每次建置都報
 const citationGaps = [];
-if ((mergeGroups.length || workbench || ep?.film_review !== undefined) && !issues.some((x) => x.level === '錯誤')) {
+if (!issues.some((x) => x.level === '錯誤') &&
+    (mergeGroups.length || workbench || ep?.film_review !== undefined || ep?.review_points?.some(p => p.prompt))) {
   try { preparedMergedPlan = productionPlan(EP_ID, () => [], () => ''); }
   catch (e) { err(mergeGroups.length ? 'merges' : EP_ID, e.message); }
 } else if (ep && shots.length && !issues.some((x) => x.level === '錯誤')) {
@@ -5042,6 +5062,7 @@ if ((mergeGroups.length || workbench || ep?.film_review !== undefined) && !issue
 }
 for (const g of new Map(citationGaps.map((x) => [x.id + x.msg, x])).values()) err(g.id, g.msg);
 citationGaps.length = 0;
+if (preparedMergedPlan) reviewDelivery(ep.review_points, preparedMergedPlan, { partial, err });
 if (ep?.film_review !== undefined && preparedMergedPlan && !issues.some(x => x.level === '錯誤')) {
   try {
     const config = readWorkbenchConfiguration(second, EP_ID);
@@ -5163,8 +5184,10 @@ if (series) {
 
 // ---------- 分集劇本檢查 ----------
 const scriptStats = [];
+let filmScript = false;
 if (scriptText != null) {
   const parsed = parseScript(scriptText, { speakers: scriptSpeakers, defaultEpisode: estimateEpisode ?? 1 });
+  filmScript = parsed.format === 'film';
   const names = new Set([...scriptSpeakers.map(speakerKey), '旁白']);
   const groups = estimateEpisode != null ? parsed.episodes.filter(e => e.num === estimateEpisode)
     : parsed.episodes.length ? parsed.episodes : [{ num: null, preamble: parsed.loose, scenes: [] }];
@@ -5174,7 +5197,7 @@ if (scriptText != null) {
     const firstGroup = e === groups[0];
     const unreadable = parsed.unclassified.filter(l => l.episode === e.num || (estimateEpisode == null && firstGroup && l.episode == null));
     const st = {
-      label: e.id || '劇本', scenes: e.scenes.length, visuals: 0, texts: 0, untimed: 0,
+      label: filmScript ? '電影劇本' : e.id || '劇本', scenes: e.scenes.length, visuals: 0, texts: 0, untimed: 0,
       speech: { dialogue: 0, vo: 0, os: 0 }, lines: 0, seconds: 0, bySpeaker: new Map(), legacyVoice: false,
     };
     for (const l of [...e.preamble, ...e.scenes.flatMap(sc => sc.lines)]) {
@@ -5204,7 +5227,7 @@ if (scriptText != null) {
     const unique = new Map(unreadable.map(l => [l.lineNo, l.raw]));
     for (const [lineNo, raw] of unique) warn(`第 ${lineNo} 行`, `估時不完整，未完整計入「${raw.slice(0, 72)}」。請核對場標、說話者、製作標記或語速口徑`);
     scriptStats.push(st);
-    if (!EP_LEN || unique.size) continue;
+    if (filmScript || !EP_LEN || unique.size) continue;
     const s = st.seconds;
     if (s > EP_LEN[1]) {
       warn(where, `台詞與旁白約需 ${Math.round(s)} 秒，已經超過單集長度上限 ${EP_LEN[1]} 秒；先刪句子`);
@@ -5214,10 +5237,10 @@ if (scriptText != null) {
       hint(where, `台詞與旁白約 ${Math.round(s)} 秒，單集至少 ${EP_LEN[0]} 秒；台詞大約要佔單集的四分之三的寫法可用於對白密集的集數。請另核對動作、反應與停頓是否足以支撐成片時長`);
     }
   }
-  const missingTop = parsed.format === 'short-drama' ? [] :
+  const missingTop = filmScript || parsed.format === 'short-drama' || !['短劇', '漫劇'].includes(FORMAT) ? [] :
     ['鉤子', '爽點', '卡點'].filter((k) => !new RegExp(`^\\s*[-*]\\s*${k}[：:]`, 'm').test(scriptText));
   if (missingTop.length) hint('劇本', `開頭沒有寫${missingTop.join('、')}；從分集表抄上來，寫的時候才不會偏`);
-  if (!EP_LEN) {
+  if (!filmScript && !EP_LEN) {
     hint('project.episode_length', '設定檔沒有 episode_length（單集長度）；填了才能比較台詞長度和單集長度');
   }
 }
@@ -6830,7 +6853,7 @@ if (ep && !epBlocked) {
 
 // ---------- 結果 ----------
 if (scriptText != null) {
-  console.log(`${path.basename(second)}${lenText ? `（單集目標 ${lenText}）` : ''}。語速以中日文字每秒 ${RATE} 字、拉丁字詞和數字每秒 2.8 詞、每句預留 0.3 秒估算。`);
+  console.log(`${path.basename(second)}${!filmScript && lenText ? `（單集目標 ${lenText}）` : ''}。語速以中日文字每秒 ${RATE} 字、拉丁字詞和數字每秒 2.8 詞、每句預留 0.3 秒估算。`);
   for (const st of scriptStats) {
     const { dialogue, vo, os } = st.speech;
     console.log(`${st.label}　${st.scenes} 場，台詞 ${st.lines} 句（對白 ${dialogue}、VO ${vo}、OS ${os}），${st.incomplete ? '估時不完整，已辨識的台詞約' : '台詞估時約'} ${st.seconds.toFixed(1)} 秒`);

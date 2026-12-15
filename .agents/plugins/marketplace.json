@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "novel-to-storyboard",
-      "version": "2.21.1",
+      "version": "2.24.0",
       "source": {
         "source": "local",
         "path": "./plugin"

@@ -1,10 +1,12 @@
 /**
- * 劇本共用解析、台詞口徑與估時。讀取分幕劇本、單集劇本及短劇場景 ID，
+ * 劇本共用解析、台詞口徑與估時。讀取電影、分幕劇本、單集劇本及短劇場景 ID，
  * 保留原文與行號供劇本、表演稿、分鏡和字幕核對。
  */
 const ACT_EP = /^##\s*第\s*(\d+)\s*集\s*(?:[｜|]\s*(.*))?$/;
 const SINGLE_EP = /^#\s*EP(\d+)\s*(.*)$/i;
 const ACT_SCENE = /^(\d+)-(\d+)[\s　]+(\S.*)$/;
+const FILM_SCENE = /^第\s*([1-9]\d*)\s*[場场]\s+(\S.*)$/;
+export const SCENE_HEADER = /^[^\s．·・.]+\s*[．·・.]\s*(?:內|外|內外|夢境|閃回|回憶|幻境|幻覺|想像)\s*[．·・.]\s*[^\s．·・.]/;
 const SINGLE_SCENE = /^##\s*第\s*(\d+)\s*[場场][\s　]*(.*)$/;
 const SCRIPT_SCENE = /^##\s+(EP(\d+)-SC(\d+))\s+(\S.*)$/i;
 const DIALOGUE = /^(?:\s*(?:\[(VO|OS)\]|【(VO|OS)】)\s*)?(?:\*\*([^*]+)\*\*|([^\s△#>*|：【\[（(:-][^：【\[（(:]{0,39}?))\s*(?:（([^）]*)）|\(([^)]*)\))?\s*([：:])\s*(\S.*)$/iu;
@@ -121,7 +123,7 @@ export function parseDialogueLine(raw, knownSpeakers = null, { legacy = false } 
 }
 
 // 略過 Markdown 範例與註解，保留行號。
-function visibleRows(text) {
+export function visibleRows(text) {
   const rows = String(text || '').replace(/^\uFEFF/, '')
     .replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => comment.replace(/[^\r\n]/g, ' '))
     .split(/\r?\n/);
@@ -183,6 +185,31 @@ export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
     if (!line) { continuing = false; return; }
     const item = { raw: line, lineNo, episode: ep?.num ?? null };
     const act = ACT_EP.exec(line), single = SINGLE_EP.exec(line);
+    const film = FILM_SCENE.exec(line);
+    if (film || /^第\s*(?:\d+\s*[場场]|\S+\s*[場场](?:\s|$))/.test(line)) {
+      if ((ep && format !== 'film') || !film || !Number.isSafeInteger(Number(film[1])) || !SCENE_HEADER.test(film[2])) {
+        unclassified.push({ ...item, issue: '電影場標寫成「第 12 場　夜．內．地點」，不混用集標' });
+        scene = null;
+        continuing = false;
+        return;
+      }
+      if (!ep) {
+        // 沿用單檔的場次容器供估時及分鏡定位，不把製作檔號編入電影場號。
+        format = 'film';
+        ep = { id: '電影', num: defaultEpisode, title: '', lineNo, scenes: [], preamble: [] };
+        episodes.push(ep);
+      }
+      scene = { id: film[1], epNum: ep.num, sceneNum: Number(film[1]), header: film[2], lineNo, lines: [], modern: false };
+      ep.scenes.push(scene);
+      continuing = false;
+      return;
+    }
+    if (format === 'film' && (act || single || /^##\s*(?:第\s*\S+\s*[集場场]|EP\d+)/i.test(line) || /^\d+-/.test(line))) {
+      unclassified.push({ ...item, issue: '電影不混用集標或分集場號' });
+      scene = null;
+      continuing = false;
+      return;
+    }
     if (act || single) {
       format = act ? 'acts' : 'legacy';
       const [, num, title] = act || single;
@@ -194,6 +221,12 @@ export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
     }
     const modern = SCRIPT_SCENE.exec(line), oldAct = ep && format === 'acts' && ACT_SCENE.exec(line);
     const oldSingle = format !== 'acts' && SINGLE_SCENE.exec(line);
+    if (format === 'acts' && !oldAct && (/^\d+-/.test(line) || /^##\s*第\s*\S+\s*[集場场]/.test(line))) {
+      unclassified.push({ ...item, issue: '分幕劇本照「## 第 1 集｜集名」「1-1　夜．內．地點」寫' });
+      scene = null;
+      continuing = false;
+      return;
+    }
     if (!ep && oldSingle) {
       format = 'legacy';
       ep = { id: 'EP' + String(defaultEpisode).padStart(2, '0'), num: defaultEpisode, title: '', lineNo, scenes: [], preamble: [] };
@@ -239,7 +272,7 @@ export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
     }
     const heading = /^\s*(?:[-*]\s*)?([^：:]+)[：:]/u.exec(line)?.[1]?.trim();
     if (heading && META.test(heading)) { continuing = false; return; }
-    if (scene && (scene.modern || format === 'acts') && DIALOGUE.test(line)) {
+    if (scene && (scene.modern || format === 'acts' || format === 'film') && DIALOGUE.test(line)) {
       unclassified.push(item);
       push({ ...item, kind: 'text', text: line });
       continuing = false;
@@ -254,7 +287,7 @@ export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
       continuing = false;
     }
   });
-  return { format, episodes, loose, unclassified };
+  return { format, episodes, loose, unclassified, rows };
 }
 
 /** 表演稿的一條原文可把數句台詞連同動作放在同一行。只辨識已知說話者、粗體名或明確聲道標記。 */

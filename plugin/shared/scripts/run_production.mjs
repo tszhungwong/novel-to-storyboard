@@ -30,7 +30,14 @@ const isVideo = (kind) => ['video_i2v', 'video_t2v', 'still_post'].includes(kind
 const mediaKind = (t) => t.media || (isVideo(t.kind) ? 'video' : 'image');
 // 生成紀錄：送件與完成（或登記、失敗）的時間，status 會一併列出供應商與模型
 const now = () => new Date().toISOString();
-const logOf = (r) => Object.fromEntries(['provider', 'model', 'startedAt', 'finishedAt', 'submissionFile'].filter(k => r?.[k]).map(k => [k, r[k]]));
+function logOf(r) {
+  const log = Object.fromEntries(['provider', 'model', 'plannedProvider', 'plannedModel', 'startedAt', 'finishedAt', 'submissionFile']
+    .filter(k => r?.[k]).map(k => [k, r[k]]));
+  if (log.plannedProvider || log.plannedModel) {
+    log.reconciliation = '實送與預送不符。先按原服務任務 ID 查詢、核對收據及費用，不要重送；超出核准範圍須停下重審。';
+  }
+  return log;
+}
 const mediaValidation = 1;
 
 function fingerprint(file) {
@@ -464,7 +471,28 @@ function main() {
       }
       if (command === 'next') {
         const inFlight = t => ['submitted', 'started', 'failed', 'changed_during_job', 'needs_validation'].includes(t.status);
-        const pending = tasks.filter(t => needed.has(t.id) && (!review || review.allowed(t.id) || inFlight(t)));
+        // A trial can require manual comparisons that do not exist in the submitted task list.
+        // Follow only review edges, never grant permission to generate a dependency.
+        if (review?.summary.stage === 'trial' && graph.keyframes.gates.size) {
+          function showReview(gateId, blockedId) {
+            if (!needed.has(gateId)) return;
+            const item = view.get(gateId);
+            const blocks = item.keyframeReview.blocks ||= [];
+            if (blocks.includes(blockedId)) return;
+            blocks.push(blockedId);
+            for (const prior of item.gateIds || []) showReview(prior, blockedId);
+          }
+          for (const id of needed) {
+            const item = view.get(id);
+            if (item.kind === 'keyframe_review' && graph.targets.has(id)) {
+              // In a frames-only delivery the comparison itself is a target.
+              for (const { taskId } of item.inputs) if (review.allowed(taskId)) showReview(id, taskId);
+            } else if (item.gateIds && review.allowed(id)) {
+              for (const gateId of item.gateIds) showReview(gateId, id);
+            }
+          }
+        }
+        const pending = tasks.filter(t => needed.has(t.id) && (!review || review.allowed(t.id) || t.keyframeReview?.blocks || inFlight(t)));
         const active = pending.find(inFlight);
         let next = active || pending.find(t => t.status === 'needs_keyframe_repair' ||
           (t.status === 'needs_keyframe_review' && !t.keyframeReview.missingPrevious)) ||
@@ -524,7 +552,8 @@ function main() {
         ...(origin === 'bound' && (graph.groups.has(id) || graph.clipReviews.has(id)) ? { takeId: crypto.randomUUID() } : {}),
         ...(origin === 'generated' ? { provider: old.provider, model: old.model, job: old.job, startedAt: old.startedAt,
           attemptId: old.attemptId, adoptedReferences: old.adoptedReferences || [],
-          ...(submissionFile ? { submissionFile, videoSubmission: old.videoSubmission } : {}),
+          ...(submissionFile ? { submissionFile, videoSubmission: old.videoSubmission,
+            plannedModel: old.plannedModel, plannedProvider: old.plannedProvider } : {}),
           ...(old.imageRequest ? { imageRequest: old.imageRequest } : {}) } : {}) });
     }
     if (current.kind === 'keyframe_review' && !['keyframe-board', 'review-keyframes', 'redo-frame'].includes(command)) {
@@ -586,8 +615,11 @@ function main() {
           const shotModel = current.task.model;
           if (shotModel != null && !concreteModel(shotModel)) fail(id + ' 需指定可辨識的模型名稱');
           if (model != null && !concreteModel(model)) fail('--model 需指定實際生成模型');
-          if (model && shotModel && model.trim() !== shotModel.trim()) fail('--model 與本鏡指定模型 ' + shotModel + ' 不符');
-          attemptModel = (shotModel ?? model ?? pair.models[imageTask ? 'image_tool' : 'video_tool']).trim();
+          const planned = shotModel?.trim() ?? pair.models[imageTask ? 'image_tool' : 'video_tool'];
+          if (model && (shotModel || review) && model.trim() !== planned) {
+            fail('--model ' + model + ' 與' + (shotModel ? '本鏡指定模型 ' : '已核准的清單模型 ') + planned + ' 不符，請先更新清單' + (review ? '並重新送審' : ''));
+          }
+          attemptModel = model?.trim() ?? planned;
         }
         const imageRequest = imageTask ? prepareImageRequest(current.task,
           [...current.inputs, ...adoptedReferences].map(input => ({ ...input, digest: view.get(input.taskId).digest })),
@@ -620,7 +652,9 @@ function main() {
         } else if (old.status !== 'started') fail(id + ' 已結束或已登記其他服務任務');
         // A recipe edit cannot undo a provider's acceptance of this exact attempt.
         records.set(id, { ...old, status: 'submitted', job,
-          ...(details ? { videoSubmission: details, provider: details.request.provider, model: details.request.model } : {}) });
+          ...(details ? { videoSubmission: details, provider: details.request.provider, model: details.request.model,
+            plannedProvider: old.provider !== details.request.provider ? old.provider : undefined,
+            plannedModel: old.model !== details.request.model ? old.model : undefined } : {}) });
         break;
       }
       case 'finish': {

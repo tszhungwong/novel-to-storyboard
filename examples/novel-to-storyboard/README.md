@@ -32,12 +32,12 @@
 
 ### 午夜當鋪十二秒短版
 
-將[長版第一集](../story-to-script/midnight-pawnshop-script/01_act-1-opening.md)第一場的賣店自語與還債旁白濃縮成一句，保留第二場兩句原話，另編成獨立的 [1-1](pawnshop/script/EP01-script.md)。不拍亮燈、當票與來客。看同一片蓋子翹起兩次，第二次少了一個動作。
+從[長版第一集](../story-to-script/midnight-pawnshop-script/01_act-1-opening.md)的 1-2 抽出三句原話，另編為獨立的 [1-1](pawnshop/script/EP01-script.md)。木格櫃改空，不拍亮燈、當票與來客。墨墨要等她抬眼才續句；同一片箱蓋翹起兩次，第二次少了一個動作。
 
 1. **故事**：看[人物選擇](pawnshop/script/choices.json)。墨墨為何不直接扒箱？小禾為何不低頭撿膠帶？
 2. **共用設定**：[全片方案](pawnshop/storyboard/shared/director-plan.md)和[設定](pawnshop/storyboard/shared/bible.json)定下櫃腳高度與手勢。對照[共用設定表](pawnshop/storyboard/shared/out/settings.md)。
 3. **單集來源**：[導演闡述](pawnshop/storyboard/episodes/EP01/out/EP01-director-treatment.md)由[八項決定](pawnshop/storyboard/episodes/EP01/source/EP01-director-treatment.json)匯出。對讀[表演](pawnshop/storyboard/episodes/EP01/source/EP01-performance.md)與[分鏡來源](pawnshop/storyboard/episodes/EP01/source/EP01.json)。`story_link` 與[工作台附件](pawnshop/storyboard/episodes/EP01/source/EP01-workbench.json)都從 `source/` 指回同一份劇本。`line.cues` 保護「櫃」後停手，003 接住正在下落的膠帶，手留在畫外。
-4. **交付**：打開[逐鏡與合併詞](pawnshop/storyboard/episodes/EP01/out/EP01-storyboard.md)、[粗剪表](pawnshop/storyboard/episodes/EP01/out/EP01-animatic.csv)和[字幕](pawnshop/storyboard/episodes/EP01/out/EP01.srt)。003 的 0.2 秒是 G01 的 6.5 秒；單鏡圖 1 的膠帶在組內變成圖 3。末句止於 11.2 秒，留 0.8 秒看她等回答。用[插件的送審問題](../../plugin/patterns/delivery.md)自查。未提供實片、盲讀結論或使用者簽核。
+4. **交付**：打開[逐鏡與合併詞](pawnshop/storyboard/episodes/EP01/out/EP01-storyboard.md)、[粗剪表](pawnshop/storyboard/episodes/EP01/out/EP01-animatic.csv)和[字幕](pawnshop/storyboard/episodes/EP01/out/EP01.srt)。003 的 0.2 秒是 G01 的 6.5 秒；單鏡圖 1 的膠帶在組內變成圖 3。末句止於 11.2 秒，留 0.8 秒看她等回答。用[插件的送審問題](../../plugin/patterns/delivery.md)自查。這是文字排演，沒有實片或使用者簽核。
 
 在倉庫根目錄用 Bash 重建。先匯出共用表和導演闡述，再建單集，否則少了工作台要讀的附件。
 
@@ -53,6 +53,21 @@ node "$S/build_storyboard.mjs" "$B/shared/bible.json" "$E/EP01.json" --workbench
 ```
 
 開啟 `pawnshop/storyboard/shared/out/workbench.html`，在「剧本」看原稿，切到「导演总览」和「影片复核」核對聲畫。工作台和 `episodes/EP01/out/production/EP01.json` 在本機重建，不隨範例保存。`media/` 留給實際生成的素材，文字示例沒有試片。
+
+### 兩種取景與新版初讀
+
+[第一輪封存](../../tests/fixtures/story-craft/cuts.json)含兩份十二秒的聲畫、事先的預測、相同問題、各一份隔離模型原答及校驗值。兩版只換 3–6.3 秒的取景。只見手的那位記得指甲停擦，直到 8.5 秒才想到貓；雙人鏡那位在 4.4 秒就猜到聲源，卻仍問「新掌櫃」在叫誰。首輪不代表真人，也沒有證明哪版更討喜。
+
+**這一版改的是黑貓在等誰。** 牠看著低頭的人叫職銜，等她抬眼才續句；沒加一句解釋。四鏡的聲畫清稿在分鏡來源的 `director_supervision.screen`。按上節重建後，只把下列第二行輸出交給未讀者，不附這一頁。先收自由復述和第一個改變理解的時刻，再對照舊版。若還分不清牠叫的是誰，先看兩人的眼線，不提前鬆手。
+
+[後續兩次初讀原答](../../tests/fixtures/story-craft/gaze.json)都保留了稱呼的疑問。第二次把貓先閉嘴再等她抬眼這一拍寫清楚，讀者記住了那一下。採用第二份清稿；不宣稱它消除了誤讀。若目標是看完就能確認誰接店，還需要另一版劇本。
+
+```sh
+P="$B/episodes/EP01/out/production/EP01.json"
+node "$S/export_director_review.mjs" "$P" --view reader
+```
+
+改拍後若初讀匯出被攔下，用 `--view screen-check` 逐鏡核對實際來源、時間與摘錄。只在看過後更新該鏡的 `reviewed` 再重建。文字核對不等於試映；若要比較新舊兩份完整清單，見[雙版預演](../../plugin/shared/directing/director-supervision.md)。
 
 ### 雨夜茶館參考生影片
 

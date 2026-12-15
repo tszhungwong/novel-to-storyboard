@@ -14,7 +14,7 @@
     "video_mode": "i2v",
     "use_last_frame": true,
     "audio_plan": "後配口型",
-    "music": "低沉的弦樂鋪底，打臉的那一刻重拍落下，之後抽空",
+    "music": "低沉的弦樂鋪底，潑酒時撤掉，讓稱呼落在安靜裡。沈知意定格才給一次重拍，切到許曼時收乾淨",
     "style_lock": {
       "zh": "寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒",
       "en": "photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain"
@@ -141,8 +141,8 @@
         }
       ],
       "expressions": {
-        "zh": "一邊嘴角上揚的冷笑、咬著下唇的狠勁、下巴揚起的得意、笑容僵住嘴唇微張",
-        "en": "a one-sided sneer, biting her lower lip in spite, chin raised in triumph, a frozen smile with lips parted"
+        "zh": "一邊嘴角上揚而眼睛微瞇、咬著下唇眼神發狠、下巴揚起同一邊嘴角翹高、笑容僵住嘴唇微張",
+        "en": "one corner of the mouth raised and eyes slightly narrowed, lower lip caught between the teeth and eyes hard, chin up with the same corner of the mouth lifted higher, a frozen smile with lips parted"
       }
     },
     {

@@ -17,6 +17,17 @@
 - [創作反查](plugin/shared/review/editorial-review.md) 由 [文字校驗](plugin/shared/scripts/editorial_review.mjs) 與 [白模距離](plugin/shared/scripts/landmark_distance.mjs) 輔助，合併尾量由建置器計算。
 - [場景功能與視線](plugin/skills/novel-to-storyboard/references/world-space.md)由場次拍板輸出，review_points 分開核對起幅、節拍、落幅與聲音。
 
+- [電影序列與劇集大綱](plugin/skills/story-to-script/references/forms.md)用 `check_script.mjs` 驗專案，場號沿 `script_parse.mjs` 交到表演、估時與正式分鏡。`script_continuity.mjs` 只核[敘事接續](plugin/skills/story-to-script/references/episodes.md#敘事接續的核對表)已登記的場與狀態。對應 `tests/script-tools.test.mjs`、`tests/script-continuity.test.mjs`、`tests/workflow-checks.test.mjs`。是否值得保留或退回仍看[創作取捨](plugin/shared/workflow/film-workflow.md#創作取捨與退回)。
+
+## 故事盲審與同題對照
+
+[開張短戲](tests/fixtures/story-craft/counter/prompt.md)、[十二集大綱](tests/fixtures/story-craft/debt/prompt.md)、[電影序列](tests/fixtures/story-craft/ferry/prompt.md)、[三集喜劇](tests/fixtures/story-craft/button/prompt.md)沿用[離線核對](tests/fixtures/storyboard-craft/README.md)，題名依次為 `story-counter`、`story-debt`、`story-ferry`、`story-button`。答題者只收一題和指定編劇規則，不讀示例、原作、判準及往次答案。凍結原答後才把一稿、原題與該題 `graders/` 交另一個乾淨上下文。以 `node --test tests/craft-eval.test.mjs` 核對[原答位置、規則版本、判讀與引文](tests/fixtures/story-craft/results.json)，不把及格率設成建置門檻。
+
+- 《午夜當鋪》以[原長綱](tests/fixtures/story-craft/debt/archive.md)和[原短戲](tests/fixtures/story-craft/counter/archive.md)作基準，非重跑舊版插件。封存的是實際送評文字（長綱不含導覽句）。[盲答提案](tests/fixtures/story-craft/debt/first.md)用外婆逐月失去的記憶交代延期代價；[現行教學稿](examples/story-to-script/outline.md)另處理代續權與到期後果。新稿不可沿用舊判讀。
+- 短戲[首答](tests/fixtures/story-craft/counter/first.md)少了被叫停的行為。補入「遮住末句」的創作自查後[單次複測](tests/fixtures/story-craft/counter/retest.md)，腳步停了，但抬眼時能否趕上說話仍需排演。複測不是未見題。渡輪題與開發指引有相近場地，不當作完全陌生的情境。
+- [等長取景對照](tests/fixtures/story-craft/cuts.json)是另一次文字初讀，兩份人工摘錄只改第二鏡取景。雙人版讀者從貓嘴開合推測聲源，手部版讀者到反問才聯想到貓；前者仍不確定誰被叫掌櫃。每稿一個隔離模型判讀，不代表真人觀眾分布、成片或整體版本優劣。
+- [稱呼與目光複讀](tests/fixtures/story-craft/gaze.json)另存兩次新摘錄與原答，第二份對應當鋪短版的 reader。停頓讀到了，稱呼仍有疑問。這是先後修訂，不將兩位隔離模型的回答當成觀眾投票。
+
 ## 分鏡盲審
 
 另見[導演統籌八組盲題](tests/fixtures/director-craft/README.md)。初讀者不會拿到評分條件。評審保留引文、理由與未決項，分開判斷創作效果和程式正確性。

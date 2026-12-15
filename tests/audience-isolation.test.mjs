@@ -1,13 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {existsSync,mkdtempSync,readFileSync,readdirSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {directorSupervision} from '../plugin/shared/scripts/director_supervision.mjs';
 import {reviewText,compareDirection} from '../plugin/shared/scripts/export_director_review.mjs';
 
+const cli=fileURLToPath(new URL('../plugin/shared/scripts/export_director_review.mjs',import.meta.url));
+const runCLI=(...args)=>spawnSync(process.execPath,[cli,...args],{encoding:'utf8'});
 const base={version:'測試',blueprint:{theme:'私下命題',priority:'私下次序'},
   beats:[{shot:'A',focus:'寄修單',purpose:'私下意圖'}],audience:'私下回饋'};
 const source=[
@@ -96,8 +99,7 @@ test('全片判讀依編號比較，保留新舊範圍及衝突、過期和受�
 test('命令列將內部警告置於 stderr，未通過時 stdout 不留下任何早先合格的鏡頭',t=>{
   const dir=mkdtempSync(join(tmpdir(),'reader-test-')),file=join(dir,'plan.json');
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  const cli=fileURLToPath(new URL('../plugin/shared/scripts/export_director_review.mjs',import.meta.url));
-  const run=view=>spawnSync(process.execPath,[cli,file,'--view',view],{encoding:'utf8'});
+  const run=view=>runCLI(file,'--view',view);
   writeFileSync(file,JSON.stringify(build(signed.slice(0,-1)).plan));
   assert.match(run('audience').stderr,/內部預演/);
   const failed=run('reader');
@@ -108,4 +110,91 @@ test('命令列將內部警告置於 stderr，未通過時 stdout 不留下任�
   assert.equal(ok.status,0,ok.stderr);
   assert.equal(ok.stderr,'');
   assert.doesNotMatch(ok.stdout,/私下|screen|fingerprint/);
+});
+
+function cut(rows) {
+  const shots=rows.map(([id,duration,action,sound])=>({id,duration,action,sound,frame:'私下起幅'}));
+  const excerpts=shots.map(({id,action,sound})=>({shot:id,picture:action,sound}));
+  const make=screen=>build(screen,shots,false,{...base,screen,beats:[{...base.beats[0],shot:shots[0].id}]}).plan;
+  const paper=audit(make(excerpts));
+  return make(excerpts.map((row,i)=>({...row,reviewed:paper[i].screen.fingerprint})));
+}
+const original=cut([['A',2,'櫃檯','叫號'],['B',2,'推開的手','叫號'],['C',2,'抬頭','靜默']]);
+const alternate=cut([['X',2.25,'櫃檯','叫號'],['Y',0.75,'推開的手','叫號'],
+  ['Z',1.5,'推開的手','鐘響'],['W',1.5,'抬頭','靜默']]);
+
+function trialFiles(t) {
+  const dir=mkdtempSync(join(tmpdir(),'trial-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const a=join(dir,'a.json'),b=join(dir,'b.json'),out=join(dir,'round');
+  writeFileSync(a,'\uFEFF'+JSON.stringify(original)+'\r\n');
+  const run=plan=>{
+    writeFileSync(b,JSON.stringify(plan));
+    return runCLI(a,'--trial',b,out);
+  };
+  return {dir,a,b,out,run};
+}
+
+test('雙版分開初讀，換號及移切仍只列實際相異的區間與軌道，原答綁定當輪資料',t=>{
+  const {dir,a,b,out,run}=trialFiles(t);
+  const result=run(alternate);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout,'');
+  const hash=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
+  const report=join(out,'private.json');
+  const {A,B,changes}=JSON.parse(readFileSync(report,'utf8'));
+  assert.ok(result.stderr.includes(hash(report)));
+  assert.notEqual(A.code,B.code);
+  assert.deepEqual(changes,[
+    {start:2,end:2.25,shots:{A:'B',B:'X'},picture:{A:'推開的手',B:'櫃檯'}},
+    {start:3,end:4,shots:{A:'B',B:'Z'},sound:{A:'叫號',B:'鐘響'}},
+    {start:4,end:4.5,shots:{A:'C',B:'Z'},picture:{A:'抬頭',B:'推開的手'},sound:{A:'靜默',B:'鐘響'}},
+  ]);
+  for(const [key,file,plan] of [[A,a,original],[B,b,alternate]]){
+    const folder=join(out,key.code),reader=join(folder,'reader.txt');
+    assert.deepEqual(readdirSync(folder),['reader.txt']);
+    assert.equal(readFileSync(reader,'utf8'),reviewText(plan,'reader')+'\n');
+    assert.equal(key.planSHA256,hash(file));
+    assert.equal(key.readerSHA256,hash(reader));
+  }
+  const input=join(dir,'answer.txt'),answer='\uFEFF我只記得有人抬頭。\r\n';
+  const freeze=code=>runCLI(out,'--freeze',code,input);
+  writeFileSync(input,answer);
+  const frozen=freeze(A.code),receipt=join(out,A.code+'.json');
+  assert.equal(frozen.status,0,frozen.stderr);
+  assert.equal(frozen.stdout,'');
+  assert.ok(frozen.stderr.includes(hash(receipt)));
+  assert.deepEqual(JSON.parse(readFileSync(receipt,'utf8')),{
+    code:A.code,privateSHA256:hash(report),readerSHA256:A.readerSHA256,answerSHA256:hash(input),answer,
+  });
+  writeFileSync(input,'聽到鐘響。');
+  assert.equal(freeze(A.code).status,1);
+  assert.equal(JSON.parse(readFileSync(receipt,'utf8')).answer,answer);
+  writeFileSync(join(out,B.code,'reader.txt'),'已換稿');
+  assert.match(freeze(B.code).stderr,/正文已變動/);
+  assert.equal(existsSync(join(out,B.code+'.json')),false);
+});
+
+test('盲讀對照拒絕不等長、不同底稿、失效和只有拆鏡或換號的版本，兩份正文均不落地',t=>{
+  const {run,out}=trialFiles(t);
+  const stale=structuredClone(alternate);
+  stale.directorSupervision.paper[3].sound='臨時改稿';
+  const partial=structuredClone(alternate);
+  partial.directorSupervision.partial=true;
+  const linked=structuredClone(alternate);
+  linked.directorSupervision.storyHashes=['不同故事','時序'];
+  for(const [plan,reason] of [
+    [stale,/初讀/],[partial,/初讀/],[linked,/故事原文/],
+    [{...alternate,episode:'EP02'},/同一集/],
+    [{...alternate,languages:['en']},/語言/],
+    [cut([['短',5.99,'櫃檯','鐘響']]),/等長/],
+    [original,/可區分/],
+    [cut([['甲',1,'櫃檯','叫號'],['乙',1,'櫃檯','叫號'],['丙',2,'推開的手','叫號'],['丁',2,'抬頭','靜默']]),/可區分/],
+  ]){
+    const result=run(plan);
+    assert.equal(result.status,1);
+    assert.match(result.stderr,reason);
+    assert.equal(result.stdout,'');
+    assert.equal(existsSync(out),false);
+  }
 });

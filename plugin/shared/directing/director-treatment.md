@@ -1,6 +1,6 @@
 # 導演闡述的欄位與匯出
 
-每集的闡述記錄從這版劇本做出的拍法決定。全片的製作基準與各階段共用要求見導演規則。[寫作與交接流程](../../skills/script-to-treatment/SKILL.md) · [AI 影片導演規則](director-rules.md)
+闡述記錄從這版劇本做出的拍法決定；電影沿用全片場號，劇集標明集數與場號。全片的製作基準與各階段共用要求見導演規則。[寫作與交接流程](../../skills/script-to-treatment/SKILL.md) · [AI 影片導演規則](director-rules.md)
 
 ## 八項決定
 
@@ -19,12 +19,12 @@
 
 ## 存檔與匯出
 
-在獨立的 `EP01-director-treatment.json` 填 `title` 和上述八個欄位，值均為文字。可在 `core` 的段末標明所用的劇本版本及專案設定的來源。改方案時修改這份來源再匯出。若使用者只要可讀的稿件，可以只交 Markdown。
+在獨立的 JSON（例如 `EP01-director-treatment.json` 或 `film-director-treatment.json`）填 `title` 和上述八個欄位，值均為文字。可在 `core` 的段末標明所用的劇本版本及專案設定的來源。改方案時修改這份來源再匯出。若使用者只要可讀的稿件，可以只交 Markdown。
 
 ```text
 node "<插件安裝目錄>/shared/scripts/write_director_treatment.mjs" storyboard/episodes/EP01/source/EP01-director-treatment.json
 ```
 
-省略 `--out` 時優先寫到分集目錄的 `out/`，平面目錄則寫到來源檔旁的 `out/`。輸出為 `EP01-director-treatment.md`。可在 `bible.json` 和逐鏡資料出現前執行。沒有 Node 時按同一順序直接交 Markdown。
+省略 `--out` 時優先寫到分集目錄的 `out/`，平面目錄則寫到來源檔旁的 `out/`。上述例子輸出為 `EP01-director-treatment.md`。電影可直接用 `script/film-director-treatment.json` 匯出 `film-director-treatment.md`，不必另建集數。可在 `bible.json` 和逐鏡資料出現前執行。沒有 Node 時按同一順序直接交 Markdown。
 
 八個決定改編自 Serge Shima 的 [video · Director treatment](https://github.com/smixs/visual-skills)（CC BY 4.0）。

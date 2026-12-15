@@ -96,9 +96,11 @@ test('M3：原生音訊說話的人，延續句拿掉嘴唇的子句，眉眼照
     example: 'en-action',
     editEp: (e) => {
       Object.assign(shot(e, 'EP01-005'), {
-        motion: 'the tall man in the green raincoat tilts his head down a little further and speaks, rain dripping steadily from the brim of his hood',
+        motion: 'the tall man in the green raincoat tilts his head down a little further, rain dripping steadily from the brim of his hood',
         end: 'the tall man in the green raincoat has finished speaking, head still tilted down',
       });
+      // 此案只測沒有表情動作時的延續句；原例收音時有 lips close。
+      delete shot(e, 'EP01-005').line.cues;
       shot(e, 'EP01-005').cast[0].face = 'lips pressed into a thin line, brows drawn low';
     },
   });
@@ -228,6 +230,9 @@ test('M7：原生音訊，畫面裡沒有人說話時寫「沒有說話」；有
 test('原生音訊的語氣跟著台詞，聲線集中在段末', (t) => {
   const en = promptOf(run(t, { example: 'en-action' }).file('EP01-storyboard.md'), 'EP01-005', '影片提示詞');
   assert.match(en, /says in Mandarin Chinese, flatly, barely above the rain: "東西給我。?"[\s\S]*\n\n.*speaks in a low, gravelly male voice/);
+  assert.equal(en.match(/東西給我/g)?.length, 1);
+  assert.doesNotMatch(en, /looks down and speaks/i);
+  assert.match(en, /東西給我[\s\S]*lips close[\s\S]*hood[\s\S]*taut/i);
   const zh = promptOf(run(t, { editBible: (b) => { b.project.audio_plan = '原生音訊'; } }).file('EP01-storyboard.md'), 'EP01-006', '影片提示詞');
   assert.match(zh, /黑髮及肩的年輕女子開口，很輕，句尾幾乎聽不見：“我怕裡面寫的是真的。?”[\s\S]*\n\n黑髮及肩的年輕女子的聲線是二十多歲的女聲，音色偏低，說話輕而慢/);
   const toneOnly = promptOf(run(t, { editBible: (b) => { b.project.audio_plan = '原生音訊'; delete char(b, 'C01').voice; } }).file('EP01-storyboard.md'), 'EP01-006', '影片提示詞');
