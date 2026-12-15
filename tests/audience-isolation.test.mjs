@@ -5,8 +5,8 @@ import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {directorSupervision} from '../plugin/skills/novel-to-storyboard/scripts/director_supervision.mjs';
-import {reviewText,compareDirection} from '../plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs';
+import {directorSupervision} from '../plugin/shared/scripts/director_supervision.mjs';
+import {reviewText,compareDirection} from '../plugin/shared/scripts/export_director_review.mjs';
 
 const base={version:'測試',blueprint:{theme:'私下命題',priority:'私下次序'},
   beats:[{shot:'A',focus:'寄修單',purpose:'私下意圖'}],audience:'私下回饋'};
@@ -96,7 +96,7 @@ test('全片判讀依編號比較，保留新舊範圍及衝突、過期和受�
 test('命令列將內部警告置於 stderr，未通過時 stdout 不留下任何早先合格的鏡頭',t=>{
   const dir=mkdtempSync(join(tmpdir(),'reader-test-')),file=join(dir,'plan.json');
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  const cli=fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs',import.meta.url));
+  const cli=fileURLToPath(new URL('../plugin/shared/scripts/export_director_review.mjs',import.meta.url));
   const run=view=>spawnSync(process.execPath,[cli,file,'--view',view],{encoding:'utf8'});
   writeFileSync(file,JSON.stringify(build(signed.slice(0,-1)).plan));
   assert.match(run('audience').stderr,/內部預演/);

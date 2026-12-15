@@ -1,5 +1,5 @@
 // 範例的產出要和 repo 裡的 out/ 一致：改了腳本卻忘了重跑範例，這裡會失敗。
-// 失敗時照 README「自己跑檢查腳本」那一節的指令重跑範例，再把 out/ 一起提交。
+// 失敗時照 PROJECT_MAP.md「重建範例」那一節的指令重跑範例，再把 out/ 一起提交。
 // 執行：node --test（需要 Node 18 以上）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPT = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+const SCRIPT = path.join(ROOT, 'plugin', 'shared', 'scripts', 'build_storyboard.mjs');
 const TREATMENT = path.join(path.dirname(SCRIPT), 'write_director_treatment.mjs');
 const N = path.join(ROOT, 'examples', 'novel-to-storyboard');
 const O = path.join(ROOT, 'examples', 'story-to-script');
@@ -29,6 +29,18 @@ const EXAMPLES = [
 ];
 // Windows 的 git 可能把 .md 取出成 CRLF；比的是內容，不比換行符號
 const norm = (buf) => buf.toString('utf8').replace(/\r\n/g, '\n');
+
+function compareOutputs(out, committed, generatedPage) {
+  const files = dir => fs.readdirSync(dir, { withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name !== generatedPage)
+    .map(entry => entry.name).sort();
+  const made = files(out);
+  assert.deepEqual(made, files(committed), `輸出清單不一致：${committed}`);
+  for (const file of made) {
+    assert.equal(norm(fs.readFileSync(path.join(out, file))), norm(fs.readFileSync(path.join(committed, file))),
+      `${path.join(committed, file)} 和腳本現在的產出不一樣；重跑這個範例，再把 out/ 一起提交`);
+  }
+}
 
 for (const [name, bible, seconds, committed, treatment] of EXAMPLES) {
   test(`範例 ${name} 的 out/ 和腳本現在的產出一致`, (t) => {
@@ -50,14 +62,79 @@ for (const [name, bible, seconds, committed, treatment] of EXAMPLES) {
       run(path.join(path.dirname(SCRIPT), 'production_preflight.mjs'), copy(bible), ...(episode ? [copy(second)] : []));
       run(SCRIPT, copy(bible), copy(second), '--out', out);
     }
-    const made = fs.readdirSync(out).filter((f) => fs.statSync(path.join(out, f)).isFile()).sort();
-    const kept = fs.readdirSync(committed).filter((f) => fs.statSync(path.join(committed, f)).isFile()).sort();
-    assert.deepEqual(kept, made, `out/ 裡的檔案和腳本產出的不一樣：${committed}`);
-    for (const f of made) {
-      assert.equal(norm(fs.readFileSync(path.join(committed, f))), norm(fs.readFileSync(path.join(out, f))), `${name}/out/${f} 和腳本現在的產出不一樣；重跑這個範例，再把 out/ 一起提交`);
-    }
+    compareOutputs(out, committed);
   });
 }
+
+const pawnshop = path.join(N, 'pawnshop');
+const shared = 'storyboard/shared';
+const episodeDir = 'storyboard/episodes/EP01';
+const source = `${episodeDir}/source`;
+const bible = `${shared}/bible.json`;
+const script = 'script/EP01-script.md';
+const shots = `${source}/EP01.json`;
+
+function copyPawnshop(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pawnshop-patterns-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(pawnshop, dir, { recursive: true, filter: f => path.basename(f) !== 'out' });
+  const run = (script, ...args) => {
+    const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  };
+  return { dir, run, sharedOut: path.join(dir, shared, 'out'), out: path.join(dir, episodeDir, 'out') };
+}
+
+test('午夜當鋪：從標準目錄重建共用表、單集成品及含導演闡述的工作台', t => {
+  const { run, sharedOut, out } = copyPawnshop(t);
+  const preflight = path.join(path.dirname(SCRIPT), 'production_preflight.mjs');
+  run(preflight, bible);
+  run(SCRIPT, bible);
+  run(TREATMENT, `${source}/EP01-director-treatment.json`);
+  run(preflight, bible, 'EP01');
+  run(SCRIPT, bible, shots, '--workbench');
+  compareOutputs(sharedOut, path.join(pawnshop, shared, 'out'), 'workbench.html');
+  compareOutputs(out, path.join(pawnshop, episodeDir, 'out'));
+  const html = fs.readFileSync(path.join(sharedOut, 'workbench.html'), 'utf8');
+  assert.match(html, /店一賣，債就清了。/);
+  assert.match(html, /一片翹角的箱蓋/);
+});
+
+test('插件主示例的劇本、卡字及掉卷片段能共同產生對時的逐鏡詞、合併詞和字幕', t => {
+  const { dir, run, out } = copyPawnshop(t);
+  const block = (name, language = 'json') => {
+    const doc = fs.readFileSync(path.join(ROOT, 'plugin', 'patterns', name + '.md'), 'utf8');
+    return doc.split('```' + language)[1].split('```')[0].trim();
+  };
+  const episode = JSON.parse(fs.readFileSync(path.join(dir, shots), 'utf8'));
+  const screenplay = block('master-example', 'markdown');
+  assert.equal(screenplay, norm(fs.readFileSync(path.join(dir, script))).trim());
+  fs.writeFileSync(path.join(dir, script), screenplay);
+  Object.assign(episode.shots[1], JSON.parse(block('acting')));
+  Object.assign(episode.shots[2], JSON.parse(block('delivery')));
+  fs.writeFileSync(path.join(dir, shots), JSON.stringify(episode));
+  run(TREATMENT, `${source}/EP01-director-treatment.json`);
+  run(path.join(path.dirname(SCRIPT), 'check_performance.mjs'), script, `${source}/EP01-performance.md`);
+  run(SCRIPT, bible, shots);
+  const plan = JSON.parse(fs.readFileSync(path.join(out, 'production/EP01.json'), 'utf8'));
+  const tasks = new Map(plan.tasks.map(task => [task.id, task]));
+  const call = tasks.get(plan.shots[1].video);
+  const drop = tasks.get(plan.shots[2].video);
+  const group = tasks.get(plan.merges[0].video);
+  for (const task of [call, group]) {
+    assert.match(task.prompts.zh, /新掌櫃，[\s\S]*右拇指停住[\s\S]*開張了。/);
+  }
+  assert.match(drop.prompts.zh, /^\s*0\.2s \| 膠帶下緣碰到木地板/m);
+  assert.match(group.prompts.zh, /^\s*6\.5s \| 膠帶下緣碰到木地板/m);
+  assert.equal(drop.inputs[0].taskId, 'asset:P01 道具圖');
+  assert.deepEqual(group.inputs.map(i => i.taskId), ['asset:C01-a 設定圖', 'asset:C02-a 設定圖', 'asset:P01 道具圖']);
+  assert.deepEqual(plan.filmReview.rows.flatMap(row => row.problems), []);
+  assert.deepEqual(plan.shots[1].subtitles, [{start:0.4, end:2.6, text:'新掌櫃，開張了。'}]);
+  const animatic = fs.readFileSync(path.join(out, 'EP01-animatic.csv'), 'utf8');
+  assert.match(animatic, /"EP01-003"[^\n]*輕叩一聲[^\n]*滾動聲/);
+  assert.match(fs.readFileSync(path.join(out, 'EP01.srt'), 'utf8'), /00:00:00,300 --> 00:00:02,600\r?\n店一賣，債就清了。/);
+  assert.match(fs.readFileSync(path.join(out, 'EP01.srt'), 'utf8'), /00:00:08,500 --> 00:00:11,200\r?\n貓……貓說話了？/);
+});
 
 test('茶館參考版的影片任務依序掛普通素材並在提示詞寫明用途', (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-example-plan-'));

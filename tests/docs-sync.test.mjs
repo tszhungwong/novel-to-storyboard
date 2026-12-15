@@ -1,5 +1,5 @@
 // 欄位與用詞文件和腳本要對得上：文件寫的欄位與用詞，腳本都認得；腳本認得的，文件都有寫。
-// 設定檔與分集表在 references/fields-bible.md，分鏡檔在 fields-shots.md，用詞在 vocab.md；每一節只在它該在的那一份裡找。
+// 設定檔與分集表在 shared/specifications/fields-bible.md，分鏡檔在 fields-shots.md，用詞在 vocab.md；每一節只在它該在的那一份裡找。
 // 只改了一邊（新增欄位卻沒寫文件、改了用詞卻沒改腳本），這裡會失敗。
 // 執行：node --test（需要 Node 18 以上）
 import { test } from 'node:test';
@@ -9,12 +9,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REF = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'references');
+const REF = path.join(ROOT, 'plugin', 'shared', 'specifications');
 const BIBLE = 'fields-bible.md';
 const SHOTS = 'fields-shots.md';
 const VOCAB = 'vocab.md';
 const DOCS = Object.fromEntries([BIBLE, SHOTS, VOCAB, 'fields.md'].map((f) => [f, fs.readFileSync(path.join(REF, f), 'utf8').replace(/\r\n/g, '\n')]));
-const JS = fs.readFileSync(path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs'), 'utf8').replace(/\r\n/g, '\n');
+const JS = fs.readFileSync(path.join(ROOT, 'plugin', 'shared', 'scripts', 'build_storyboard.mjs'), 'utf8').replace(/\r\n/g, '\n');
 
 // ---------- 讀文件 ----------
 const sections = (file) => DOCS[file].split(/\n(?=#{2,3} )/);

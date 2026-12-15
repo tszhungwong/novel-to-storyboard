@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
 const fixture = path.join(exampleRoot, 'stamp-counter');
 
 function build(t, episode, edit) {
@@ -22,7 +22,7 @@ function build(t, episode, edit) {
   }
   const plan = path.join(dir, 'plan.json');
   const result = spawnSync(process.execPath, [
-    path.join(skill, 'scripts', 'build_storyboard.mjs'), path.join(fixture, 'bible.json'), input,
+    path.join(sharedDir, 'scripts', 'build_storyboard.mjs'), path.join(fixture, 'bible.json'), input,
     '--out', dir, '--production-plan', plan
   ], { encoding: 'utf8' });
   if (!edit) assert.doesNotMatch(result.stdout, /頭三鏡沒有遠景或全景|補一個建立鏡頭/);

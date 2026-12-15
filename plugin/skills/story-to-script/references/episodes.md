@@ -108,7 +108,7 @@
 
 表的下面接兩行：本幕交代哪幾條規則（哪一集交代哪一條），以及本幕埋下、收回的伏筆（哪一集）。
 
-要做成影片時，同樣的內容寫成 `storyboard/series.json`（欄位見 `../novel-to-storyboard/references/fields-bible.md` 的「series.json」：`hook`、`payoff`、`cliff`、`cliff_type`、`thread`、`state`），`source_type` 填 `劇本`、`source` 指到分幕檔的那一集。
+要做成影片時，新案把同樣的內容寫成 `storyboard/shared/series.json`，平面舊案沿用 `storyboard/series.json`（欄位見 [fields-bible.md](../../../shared/specifications/fields-bible.md) 的「series.json」：`hook`、`payoff`、`cliff`、`cliff_type`、`thread`、`state`），`source_type` 填 `劇本`、`source` 指到分幕檔的那一集。
 
 ## 交付前自己對一遍
 
@@ -120,4 +120,4 @@
 
 ## 小說切成短集
 
-輸入是小說、要切成每集固定長度的短集時，只排分集表，不寫劇本：小說已經有對白和動作，拆鏡時直接用原文。照上面的方法切，每一集的 `source` 寫清楚從哪一句到哪一句，`source_type` 填 `小說`。分集表送審後依[使用者分階段審核](../../novel-to-storyboard/references/user-review.md)接續，逐集核對長度、節奏與聲音。
+輸入是小說、要切成每集固定長度的短集時，只排分集表，不寫劇本：小說已經有對白和動作，拆鏡時直接用原文。照上面的方法切，每一集的 `source` 寫清楚從哪一句到哪一句，`source_type` 填 `小說`。分集表送審後依[使用者分階段審核](../../../shared/workflow/user-review.md)接續，逐集核對長度、節奏與聲音。

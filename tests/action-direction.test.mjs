@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { actionDirection } from '../plugin/skills/novel-to-storyboard/scripts/action_direction.mjs';
+import { actionDirection } from '../plugin/shared/scripts/action_direction.mjs';
 
 const round = (from, to=from, pattern='轉身', result='抵達入口') => ({ from,to,lead:'C01',pattern,result });
 const styles = {C01:'短步急停'};
@@ -64,7 +64,7 @@ test('動勢、結果和切點重演只提示，呼應不豁免結構錯誤，�
   r.to='z';assert.equal(check(input).errors.length,1);
 });
 
-const skill=fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/',import.meta.url));
+const sharedDir=fileURLToPath(new URL('../plugin/shared/',import.meta.url));
 test('同一動作表貫穿分鏡、最終稿、製作清單與工作台，審稿文字不入合併提示詞', t=>{
   const dst=fs.mkdtempSync(path.join(os.tmpdir(),'action-direction-'));
   t.after(()=>fs.rmSync(dst,{recursive:true,force:true}));
@@ -77,7 +77,7 @@ test('同一動作表貫穿分鏡、最終稿、製作清單與工作台，審�
   fs.writeFileSync(path.join(dst,'bible.json'),JSON.stringify(bible));
   function run(...flags){
     fs.writeFileSync(path.join(dst,'EP01.json'),JSON.stringify(ep));
-    const job=spawnSync(process.execPath,[path.join(skill,'scripts/build_storyboard.mjs'),'bible.json','EP01.json',...flags],{cwd:dst,encoding:'utf8'});
+    const job=spawnSync(process.execPath,[path.join(sharedDir,'scripts/build_storyboard.mjs'),'bible.json','EP01.json',...flags],{cwd:dst,encoding:'utf8'});
     return {status:job.status,log:job.stdout+job.stderr};
   }
   const build=()=>{

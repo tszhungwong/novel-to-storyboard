@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKILL = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard');
-const BUILD = path.join(SKILL, 'scripts', 'build_storyboard.mjs');
-const BIND = path.join(SKILL, 'scripts', 'prepare_libtv_prompt.mjs');
+const SHARED = path.join(ROOT, 'plugin', 'shared');
+const BUILD = path.join(SHARED, 'scripts', 'build_storyboard.mjs');
+const BIND = path.join(SHARED, 'scripts', 'prepare_libtv_prompt.mjs');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 function project(t, example = '') {

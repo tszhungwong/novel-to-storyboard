@@ -117,12 +117,12 @@
 - 場標：`## 第 1 場　地點　時段　內外`，地點用 `bible.json` 裡的場景名稱。
 - 台詞：`角色名（語氣）：台詞`，不加粗；心裡的話寫 `沈小禾（內心獨白）：…`，畫外寫 `阿傑（畫外音）：…`，敘事者寫 `旁白：…`。
 - 後製文字以 `【字】` 開頭。
-- 見[劇本片段](../../novel-to-storyboard/patterns/story.md)。
+- 見[劇本片段](../../../patterns/story.md)。
 
 寫完執行：
 
 ```bash
-node <這個技能的資料夾>/../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/bible.json storyboard/EP01-script.md
+node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/bible.json storyboard/EP01-script.md
 ```
 
 腳本會算出台詞與旁白大約要講多久、和 `project.episode_length` 比較，列出一鏡講不完的長句，以及不是設定檔角色名的說話者。

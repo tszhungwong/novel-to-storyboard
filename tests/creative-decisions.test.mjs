@@ -6,9 +6,9 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {examples,readJson} from './fixtures/seed.mjs';
-import {storyChoices} from '../plugin/skills/novel-to-storyboard/scripts/story_choices.mjs';
-import {reviewCommand} from '../plugin/skills/novel-to-storyboard/scripts/review_stages.mjs';
-import {creativeReview} from '../plugin/skills/novel-to-storyboard/scripts/director_supervision.mjs';
+import {storyChoices} from '../plugin/shared/scripts/story_choices.mjs';
+import {reviewCommand} from '../plugin/shared/scripts/review_stages.mjs';
+import {creativeReview} from '../plugin/shared/scripts/director_supervision.mjs';
 
 const source='看見信封。陳嶼：你還沒拆？';
 const actor='陳嶼',shot='EP01-005';
@@ -41,7 +41,7 @@ test('人物對時、字幕和工作台同源，錯誤不覆寫，交付時重�
   const file=f=>path.join(dir,f);
   for(const f of ['bible.json','director-plan.md','EP01-director-treatment.md','EP01-performance.md'])
     fs.copyFileSync(path.join(examples,f),file(f));
-  const script=fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs',import.meta.url));
+  const script=fileURLToPath(new URL('../plugin/shared/scripts/build_storyboard.mjs',import.meta.url));
   fs.writeFileSync(file('story.md'),source);
   fs.writeFileSync(file('choices.json'),'\uFEFF'+JSON.stringify(data));
   const run=(doc=raw,partial=false)=>{

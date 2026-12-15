@@ -7,10 +7,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
-import { reviewCommand } from '../plugin/skills/novel-to-storyboard/scripts/review_stages.mjs';
+import { getFfmpeg } from '../plugin/shared/scripts/check_media.mjs';
+import { reviewCommand } from '../plugin/shared/scripts/review_stages.mjs';
 
-const runner = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/run_production.mjs', import.meta.url));
+const runner = fileURLToPath(new URL('../plugin/shared/scripts/run_production.mjs', import.meta.url));
 const png = fs.readFileSync(new URL('./fixtures/one-frame.png', import.meta.url));
 const alternatePng = fs.readFileSync(new URL('./fixtures/blue-frame.png', import.meta.url));
 const mp4Bytes = fs.readFileSync(fileURLToPath(new URL('./fixtures/one-frame.mp4', import.meta.url)));

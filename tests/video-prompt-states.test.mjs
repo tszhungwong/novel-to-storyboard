@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 function build(t, edit) {
@@ -20,7 +20,7 @@ function build(t, edit) {
   edit(bible, shot);
   fs.writeFileSync(path.join(dir, 'bible.json'), JSON.stringify(bible));
   fs.writeFileSync(path.join(dir, 'EP01.json'), JSON.stringify(episode));
-  const result = spawnSync(process.execPath, [path.join(skill, 'scripts/build_storyboard.mjs'),
+  const result = spawnSync(process.execPath, [path.join(sharedDir, 'scripts/build_storyboard.mjs'),
     'bible.json', 'EP01.json', '--production-plan', 'production.json'], { cwd: dir, encoding: 'utf8' });
   assert.ifError(result.error);
   const file = path.join(dir, 'production.json');

@@ -1,16 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { stages } from '../plugin/skills/novel-to-storyboard/scripts/review_stages.mjs';
-import { directorMarkdown } from '../plugin/skills/novel-to-storyboard/scripts/director_supervision.mjs';
+import { stages } from '../plugin/shared/scripts/review_stages.mjs';
+import { directorMarkdown } from '../plugin/shared/scripts/director_supervision.mjs';
 
 const root = new URL('../', import.meta.url);
 const skills = 'plugin/skills/';
-const core = skills + 'novel-to-storyboard/';
-const ref = core + 'references/';
+const shared = 'plugin/shared/';
 const read = name => fs.readFileSync(new URL(name, root), 'utf8').replace(/\r\n/g, '\n');
-const panel = read(core + 'scripts/workbench/workbench.js');
-const docs = Object.fromEntries(fs.readdirSync(new URL(ref, root)).filter(f => f.endsWith('.md')).map(f => [f, read(ref + f)]));
+const panel = read(shared + 'scripts/workbench/workbench.js');
+const docs = {};
+for (const dir of [skills + 'novel-to-storyboard/references/', ...['workflow', 'directing', 'production', 'review', 'specifications'].map(d => shared + d + '/')]) {
+  for (const file of fs.readdirSync(new URL(dir, root)).filter(f => f.endsWith('.md'))) {
+    assert.ok(!Object.hasOwn(docs, file), '重複規格：' + file);
+    docs[file] = read(dir + file);
+  }
+}
 const owners = re => Object.keys(docs).filter(k => re.test(docs[k]));
 
 test('倉庫與安裝版入門、停點、操作和驗證限制一致，工作台只顯示對應階段', () => {
@@ -21,7 +26,7 @@ test('倉庫與安裝版入門、停點、操作和驗證限制一致，工作�
     assert.doesNotMatch(text, /第.位審查角色/);
     const section = text.slice(text.indexOf('## 第一次用'), text.indexOf('### 需要自己查進度'));
     assert.ok(section.includes('知情自查') && section.includes('逐鏡表'));
-    return section.replaceAll('plugin/skills/', 'skills/');
+    return section.replaceAll('](plugin/', '](');
   });
   assert.equal(a, b);
   const approvals = [...docs['user-review.md'].matchAll(/^\| ([1-7]) (\S+) (\w+) \|/gm)];
@@ -36,7 +41,7 @@ test('倉庫與安裝版入門、停點、操作和驗證限制一致，工作�
 test('獨立入口保留必要限制，闡述、分審與命令各有唯一規格', () => {
   for (const name of ['novel-to-storyboard','script-to-performance','script-to-treatment','story-to-script','storyboard-fix']) {
     const s = read(skills + name + '/SKILL.md').split('---')[2];
-    for (const target of ['user-review.md','intake.md','film-workflow.md']) assert.ok(s.includes('references/' + target + ')'), name + target);
+    for (const target of ['user-review.md','intake.md','film-workflow.md']) assert.ok(s.includes('../../shared/workflow/' + target + ')'), name + target);
     assert.match(s,/全自動.*批准.*文字.*不啟動媒體/);
   }
   assert.deepEqual(owners(/^## 八項決定$|^\| 八項決定 \|/m), ['director-treatment.md']);

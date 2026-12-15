@@ -3,7 +3,7 @@
 //   node tests/reviewer-defects/build.mjs <輸出資料夾>            套上全部埋的錯
 //   node tests/reviewer-defects/build.mjs <輸出資料夾> --clean    不套，當對照組
 //   node tests/reviewer-defects/build.mjs <輸出資料夾> --only C1,A2
-// 輸出資料夾包括 bible.json、EP01.json、原文與製作稿，以及 out/。把路徑交給三個審查代理（見 README 的「審查代理的埋錯測試」）。
+// 輸出資料夾包括 bible.json、EP01.json、原文與製作稿，以及 out/。把路徑交給三個審查代理（見 PROJECT_MAP.md 的「審查代理的埋錯測試」）。
 // 不要把 defects.json 的路徑給審查代理，也不要用看得出有沒有埋錯的資料夾名稱。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { copyExampleProductionDocuments } from '../helpers/example-production-do
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..', '..');
-export const SCRIPT = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+export const SCRIPT = path.join(ROOT, 'plugin', 'shared', 'scripts', 'build_storyboard.mjs');
 export const DEFECTS = JSON.parse(fs.readFileSync(path.join(HERE, 'defects.json'), 'utf8'));
 const BASE = path.join(ROOT, DEFECTS.base);
 

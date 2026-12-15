@@ -62,10 +62,15 @@ jobs:
         shell: bash
         run: |
           set -e
-          S=plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs
+          S=plugin/shared/scripts/build_storyboard.mjs
           E=examples/novel-to-storyboard
           O=examples/story-to-script
           node "$S" "$E/bible.json" "$E/EP01.json" --out "$RUNNER_TEMP/main"
+          B="$E/pawnshop/storyboard"
+          P="$B/episodes/EP01/source"
+          node "$S" "$B/shared/bible.json"
+          node "${S%/*}/write_director_treatment.mjs" "$P/EP01-director-treatment.json"
+          node "$S" "$B/shared/bible.json" "$P/EP01.json" --workbench
           for x in creature-fx en-action live-action; do
             node "$S" "$E/$x/bible.json" "$E/$x/EP01.json" --out "$RUNNER_TEMP/$x"
           done

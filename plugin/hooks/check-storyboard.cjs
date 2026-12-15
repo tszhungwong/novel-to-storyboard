@@ -18,10 +18,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { Worker } = require('worker_threads');
-const { episodeLayout } = require('../skills/novel-to-storyboard/scripts/project_layout.cjs');
-const { classifyProjectFile } = require('../skills/novel-to-storyboard/scripts/episode_names.cjs');
+const { episodeLayout } = require('../shared/scripts/project_layout.cjs');
+const { classifyProjectFile } = require('../shared/scripts/episode_names.cjs');
 
-const SCRIPT = path.join(__dirname, '..', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+const SCRIPT = path.join(__dirname, '..', 'shared', 'scripts', 'build_storyboard.mjs');
 const MAX_LINES = 40; // 回給模型的錯誤與警告最多幾行
 const MAX_EPISODES = 20; // 改了 bible.json 時，最多連帶檢查幾集（最近改過的）
 // 整個 hook 最多跑多久（毫秒）：Codex 的 hook 設定沒有 timeout，集數多時不能讓工具一直等。

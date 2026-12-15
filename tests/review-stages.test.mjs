@@ -5,11 +5,11 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { reviewCommand, productionReview, stages } from '../plugin/skills/novel-to-storyboard/scripts/review_stages.mjs';
+import { reviewCommand, productionReview, stages } from '../plugin/shared/scripts/review_stages.mjs';
 
 test('五個技能共用審核規則，全自動無跳過條款',()=>{
   const dir=new URL('../plugin/skills/',import.meta.url);
-  const rules=fs.readFileSync(new URL('novel-to-storyboard/references/user-review.md',dir),'utf8');
+  const rules=fs.readFileSync(new URL('../shared/workflow/user-review.md',dir),'utf8');
   assert.deepEqual([...rules.matchAll(/^\| [1-7] \S+ (\w+) \|/gm)].map(m=>m[1]),stages);
   for(const name of ['story-to-script','script-to-treatment','script-to-performance','novel-to-storyboard','storyboard-fix']){
     const skill=new URL(name+'/SKILL.md',dir), text=fs.readFileSync(skill,'utf8');

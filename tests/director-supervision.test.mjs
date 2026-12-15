@@ -6,12 +6,12 @@ import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {examples,readJson} from './fixtures/seed.mjs';
-import {directorSupervision,directorMarkdown} from '../plugin/skills/novel-to-storyboard/scripts/director_supervision.mjs';
-import {reviewText,compareDirection} from '../plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs';
-import {reviewCommand} from '../plugin/skills/novel-to-storyboard/scripts/review_stages.mjs';
-import {reviewSnapshot} from '../plugin/skills/novel-to-storyboard/scripts/project_workbench.mjs';
+import {directorSupervision,directorMarkdown} from '../plugin/shared/scripts/director_supervision.mjs';
+import {reviewText,compareDirection} from '../plugin/shared/scripts/export_director_review.mjs';
+import {reviewCommand} from '../plugin/shared/scripts/review_stages.mjs';
+import {reviewSnapshot} from '../plugin/shared/scripts/project_workbench.mjs';
 
-const dir=fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/',import.meta.url));
+const dir=fileURLToPath(new URL('../plugin/shared/scripts/',import.meta.url));
 const base={version:'v1',blueprint:{theme:'保留未知',priority:'先見信封',_private:'note'},
   beats:[{shot:'EP01-001',focus:'信封',purpose:'建立不安',levels:[3,2,null,1]}]};
 const source=[{id:'EP01-001',duration:2,action:'窗外',video_beats:[{at:1,text:'轉身'}]},

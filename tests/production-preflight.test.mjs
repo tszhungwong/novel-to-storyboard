@@ -6,12 +6,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { productionPreflight } from '../plugin/skills/novel-to-storyboard/scripts/production_preflight.mjs';
+import { productionPreflight } from '../plugin/shared/scripts/production_preflight.mjs';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
-const cli = path.join(skill, 'scripts/production_preflight.mjs');
-const builder = path.join(skill, 'scripts/build_storyboard.mjs');
-const runner = path.join(skill, 'scripts/run_production.mjs');
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
+const cli = path.join(sharedDir, 'scripts/production_preflight.mjs');
+const builder = path.join(sharedDir, 'scripts/build_storyboard.mjs');
+const runner = path.join(sharedDir, 'scripts/run_production.mjs');
 const base = { title: '夜班巴士', image_tool: 'FLUX.1 dev', video_tool: 'Veo 3.1' };
 const busPlan = '# 夜班巴士｜影片導演方案\n整集從司機的後視鏡看末班乘客，車門聲標出她決定留下的瞬間。';
 

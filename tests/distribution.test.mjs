@@ -12,7 +12,6 @@ const read = file => fs.readFileSync(file, 'utf8');
 const market = JSON.parse(read(path.join(repo, '.agents/plugins/marketplace.json')));
 const entry = market.plugins.find(p => p.name === 'novel-to-storyboard');
 const plugin = path.resolve(repo, entry.source.path);
-const core = 'skills/novel-to-storyboard';
 
 function* files(dir) {
   for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -41,10 +40,10 @@ test('市場發佈目錄自足，五個入口均能離線找到創作片段，�
     }
     links.set(file, targets);
   }
-  const index = path.join(plugin, core, 'patterns/README.md');
+  const index = path.join(plugin, 'patterns/README.md');
   const patterns = links.get(index).filter(p => path.dirname(p) === path.dirname(index));
   assert.deepEqual(patterns.map(f => path.basename(f)).sort(),
-    ['acting.md', 'delivery.md', 'effects.md', 'motion.md', 'space.md', 'story.md']);
+    ['acting.md', 'delivery.md', 'effects.md', 'master-example.md', 'motion.md', 'space.md', 'story.md']);
   for (const name of ['story-to-script','script-to-treatment','script-to-performance','novel-to-storyboard','storyboard-fix']) {
     const file = path.join(plugin, 'skills', name, 'SKILL.md');
     assert.ok(links.get(file).some(f => f === index || patterns.includes(f)), name);
@@ -64,7 +63,7 @@ test('只複製市場實際安裝的目錄，也能從專案來源建置分鏡�
   for (const f of ['bible.json','EP01.json','director-plan.md','EP01-director-treatment.md','EP01-performance.md']) {
     fs.copyFileSync(path.join(examples, f), path.join(source, f));
   }
-  const script = path.join(installed, core, 'scripts/build_storyboard.mjs');
+  const script = path.join(installed, 'shared/scripts/build_storyboard.mjs');
   const r = spawnSync(process.execPath, [script, 'bible.json', 'EP01.json', '--workbench', '--production-plan', 'plan.json'], {cwd:source,encoding:'utf8'});
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const normalize = file => read(file).replaceAll('\r\n', '\n');

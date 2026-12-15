@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
+import { getFfmpeg } from '../plugin/shared/scripts/check_media.mjs';
 
-const runner = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/run_production.mjs', import.meta.url));
+const runner = fileURLToPath(new URL('../plugin/shared/scripts/run_production.mjs', import.meta.url));
 const still = fileURLToPath(new URL('./fixtures/one-frame.png', import.meta.url));
 const clip = fileURLToPath(new URL('./fixtures/one-frame.mp4', import.meta.url));
 const gateId = 'B:keyframe-review';

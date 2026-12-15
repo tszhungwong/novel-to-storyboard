@@ -2,10 +2,10 @@
 
 以 EP01 的单场剧本、导演方案、当集导演阐述和表演稿作为前置稿。样例用相对路径 `gpt-image-duel-reference.png` 指向同一张合景图，构建文本用例时只核对引用。
 
-从插件根目录执行，输出路径替换成临时目录。
+从原始码仓库根目录执行。将 `tmp/nantianmen` 换成自己的临时目录；安装包不含测试素材。
 
 ```sh
-node plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs tests/fixtures/nantianmen/bible.json tests/fixtures/nantianmen/EP01.json --out <临时目录> --production-plan <临时目录>/EP01-production.json
+node plugin/shared/scripts/build_storyboard.mjs tests/fixtures/nantianmen/bible.json tests/fixtures/nantianmen/EP01.json --out tmp/nantianmen --production-plan tmp/nantianmen/EP01-production.json
 ```
 
 ## 五项验收

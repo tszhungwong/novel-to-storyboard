@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPT = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts', 'build_storyboard.mjs');
+const SCRIPT = path.join(ROOT, 'plugin', 'shared', 'scripts', 'build_storyboard.mjs');
 const EXAMPLES = path.join(ROOT, 'examples', 'novel-to-storyboard');
 const OUTLINE = path.join(ROOT, 'examples', 'story-to-script');
 const HOOK = path.join(ROOT, 'plugin', 'hooks', 'check-storyboard.cjs');

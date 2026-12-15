@@ -8,10 +8,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
-import { loadWorkbench, workbenchData } from '../plugin/skills/novel-to-storyboard/scripts/project_workbench.mjs';
+import { loadWorkbench, workbenchData } from '../plugin/shared/scripts/project_workbench.mjs';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
-const cli = path.join(skill, 'scripts/build_storyboard.mjs');
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
+const cli = path.join(sharedDir, 'scripts/build_storyboard.mjs');
 const examples = exampleRoot;
 
 test('工作台只列實際的圖與提示詞，保留具名關鍵幀、九宮格來源及靜幀後製說明', t => {
@@ -187,7 +187,7 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.equal(data.shots[0].takes[0].status, '試片');
   assert.equal(data.shots[0].takes[0].audit.events[0].observed, .3);
 
-  const code = fs.readFileSync(path.join(skill, 'scripts/workbench/workbench.js'), 'utf8');
+  const code = fs.readFileSync(path.join(sharedDir, 'scripts/workbench/workbench.js'), 'utf8');
   const labels = /const reviewLabels = \{[\s\S]*?\};/.exec(code)[0];
   const view = code.slice(code.indexOf('function showReview()'), code.indexOf('function showDetail()'));
   const renderStatus = (status, eventStatus) => {

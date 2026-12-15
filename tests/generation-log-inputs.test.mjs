@@ -8,11 +8,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkMedia } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
+import { checkMedia } from '../plugin/shared/scripts/check_media.mjs';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
-const builder = path.join(skill, 'scripts', 'build_storyboard.mjs');
-const runner = path.join(skill, 'scripts', 'run_production.mjs');
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
+const builder = path.join(sharedDir, 'scripts', 'build_storyboard.mjs');
+const runner = path.join(sharedDir, 'scripts', 'run_production.mjs');
 const fixture = (example, name) => JSON.parse(fs.readFileSync(path.join(exampleRoot, example, name), 'utf8'));
 
 function scratch(t, prefix) {

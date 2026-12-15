@@ -6,9 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { solidFrameSize } from '../plugin/skills/novel-to-storyboard/scripts/aspect_ratio.mjs';
+import { solidFrameSize } from '../plugin/shared/scripts/aspect_ratio.mjs';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
 const bilingual = (zh, en) => ({ zh, en });
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-continuity-cli-'));
@@ -61,7 +61,7 @@ function fixture(t) {
     const b = path.join(dir, 'bible.json'), e = path.join(dir, 'EP98.json');
     fs.writeFileSync(b, JSON.stringify(bible));
     fs.writeFileSync(e, JSON.stringify(ep));
-    const r = spawnSync(process.execPath, [path.join(skill, 'scripts', 'build_storyboard.mjs'), b, e,
+    const r = spawnSync(process.execPath, [path.join(sharedDir, 'scripts', 'build_storyboard.mjs'), b, e,
       '--out', out, '--production-plan', plan], { encoding: 'utf8' });
     return { status: r.status, output: r.stdout + r.stderr };
   }
@@ -306,7 +306,7 @@ test('a pure-color still bypasses image generation and renders locally', t => {
   const result = run();
   assert.equal(result.status, 0, result.output);
   const id = shot.id + ':first';
-  const call = (...args) => spawnSync(process.execPath, [path.join(skill, 'scripts', 'run_production.mjs'),
+  const call = (...args) => spawnSync(process.execPath, [path.join(sharedDir, 'scripts', 'run_production.mjs'),
     plan, ...args, '--goal', 'frames', '--shots', shot.id], { encoding: 'utf8' });
   const next = JSON.parse(call('next').stdout).next;
   assert.equal(next.id, id);

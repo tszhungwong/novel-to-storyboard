@@ -6,9 +6,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { examples, readJson } from './fixtures/seed.mjs';
-import { sceneDirection, sceneMarkdown } from '../plugin/skills/novel-to-storyboard/scripts/scene_direction.mjs';
+import { sceneDirection, sceneMarkdown } from '../plugin/shared/scripts/scene_direction.mjs';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/',import.meta.url));
+const sharedDir = fileURLToPath(new URL('../plugin/shared/',import.meta.url));
 const read = f => fs.readFileSync(f, 'utf8');
 const choice = {decision:'保住信封滑過桌面的那一拍。',camera:'先留雙人景',cut:'手離開後才切',
   risk:'前景遮住信封',fallback:'退開半步',_internal:'私注'};
@@ -62,7 +62,7 @@ test('拍板與高點同源，返修重建四處更新，舊專案和實際任�
   fs.copyFileSync(path.join(examples,'bible.json'),path.join(dir,'bible.json'));
   function run(...args){
     fs.writeFileSync(path.join(dir,'EP01.json'),JSON.stringify(ep));
-    return spawnSync(process.execPath,[path.join(skill,'scripts/build_storyboard.mjs'),'bible.json','EP01.json',...args],{cwd:dir,encoding:'utf8'});
+    return spawnSync(process.execPath,[path.join(sharedDir,'scripts/build_storyboard.mjs'),'bible.json','EP01.json',...args],{cwd:dir,encoding:'utf8'});
   }
   function build(){
     const r=run('--workbench','--production-plan','plan.json');
@@ -115,12 +115,12 @@ test('拍板與高點同源，返修重建四處更新，舊專案和實際任�
 });
 
 test('五個技能都能找到完整交接規則，故事開發保留四種推演',()=>{
-  const doc=read(path.join(skill,'references/film-workflow.md'));
+  const doc=read(path.join(sharedDir,'workflow/film-workflow.md'));
   for(const step of ['故事開發','劇本創作','導演與前期','分鏡與跨專業審稿','圖片、影片與後期'])assert.ok(doc.includes(step));
-  for(const name of fs.readdirSync(path.dirname(path.resolve(skill)))){
-    const file=path.resolve(skill,'..',name,'SKILL.md');
-    if(fs.existsSync(file))assert.match(read(file),/references\/film-workflow\.md/);
+  for(const name of fs.readdirSync(path.resolve(sharedDir, '../skills'))){
+    const file=path.resolve(sharedDir,'../skills',name,'SKILL.md');
+    if(fs.existsSync(file))assert.match(read(file),/shared\/workflow\/film-workflow\.md/);
   }
-  const development=read(path.resolve(skill,'../story-to-script/references/development.md'));
+  const development=read(path.resolve(sharedDir,'../skills/story-to-script/references/development.md'));
   for(const check of ['刪除','替代','無解說','倒推'])assert.ok(development.includes(check));
 });

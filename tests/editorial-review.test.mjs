@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {editorialHints, reviewPoints} from '../plugin/skills/novel-to-storyboard/scripts/editorial_review.mjs';
-import {landmarkDistance} from '../plugin/skills/novel-to-storyboard/scripts/landmark_distance.mjs';
+import {editorialHints, reviewPoints} from '../plugin/shared/scripts/editorial_review.mjs';
+import {landmarkDistance} from '../plugin/shared/scripts/landmark_distance.mjs';
 
 test('簽定畫面與聲音不可只寫在摘要，鏡內時點及語言各自核對',()=>{
   const s={id:'a',action:'望向車窗',motion:'望向車窗',sound:{zh:'鐘聲',en:'bell'},video_beats:[{at:1,text:{zh:'抬眼',en:'looks up'}}]};

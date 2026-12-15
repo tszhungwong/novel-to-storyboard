@@ -8,11 +8,11 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { evaluateTake, takeReviewError } from '../plugin/skills/novel-to-storyboard/scripts/take_review.mjs';
-import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
+import { evaluateTake, takeReviewError } from '../plugin/shared/scripts/take_review.mjs';
+import { getFfmpeg } from '../plugin/shared/scripts/check_media.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skill=path.join(root, 'plugin', 'skills','novel-to-storyboard');
+const sharedDir=path.join(root, 'plugin', 'shared');
 const spec={
   events:[{id:'word',at:0.2,audio:'字尾落下'},{id:'lift',at:0.5,frame:'右手離腰'},{id:'rest',at:0.85,frame:'手回腰側'}],
   before:[['word','lift',0.05],['lift','rest']]
@@ -25,7 +25,7 @@ const scratch=t=>{
 const read=(dir,file)=>JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
 const save=(dir,file,value)=>fs.writeFileSync(path.join(dir,file),JSON.stringify(value));
 function node(name,args,cwd) {
-  const r=spawnSync(process.execPath,[path.join(skill,'scripts',name),...args],{cwd,encoding:'utf8'});
+  const r=spawnSync(process.execPath,[path.join(sharedDir,'scripts',name),...args],{cwd,encoding:'utf8'});
   assert.ifError(r.error);
   return r;
 }

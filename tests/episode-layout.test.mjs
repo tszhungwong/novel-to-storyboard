@@ -8,8 +8,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skill = path.join(root, 'plugin/skills/novel-to-storyboard');
-const cli = path.join(skill, 'scripts/build_storyboard.mjs');
+const sharedDir = path.join(root, 'plugin/shared');
+const cli = path.join(sharedDir, 'scripts/build_storyboard.mjs');
 const hook = path.join(root, 'plugin/hooks/check-storyboard.cjs');
 const fixture = path.join(exampleRoot, 'multi-scene');
 const bible = 'shared/bible.json';

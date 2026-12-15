@@ -6,8 +6,8 @@ import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {examples,readJson} from './fixtures/seed.mjs';
-import {filmReview,filmMarkdown} from '../plugin/skills/novel-to-storyboard/scripts/film_review.mjs';
-import {compareDirection} from '../plugin/skills/novel-to-storyboard/scripts/export_director_review.mjs';
+import {filmReview,filmMarkdown} from '../plugin/shared/scripts/film_review.mjs';
+import {compareDirection} from '../plugin/shared/scripts/export_director_review.mjs';
 
 const event={id:'look',shot:'a',cue:'抬眼',purpose:'認出來客',track:'performance'};
 const shots=[{id:'a',duration:3,take_review:{events:[{id:'eyes',at:1,frame:'抬眼'}]}},{id:'b',duration:2}];
@@ -94,7 +94,7 @@ test('同源輸出且提示詞不含內部批註，資料錯誤不覆蓋已建�
   const raw=readJson(path.join(examples,'EP01.json'));
   for(const f of ['bible.json','director-plan.md','EP01-director-treatment.md','EP01-performance.md'])
     fs.copyFileSync(path.join(examples,f),file(f));
-  const script=fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs',import.meta.url));
+  const script=fileURLToPath(new URL('../plugin/shared/scripts/build_storyboard.mjs',import.meta.url));
   const shot=raw.shots[0].id;
   const run=(rows,success=true)=>{
     const data={...raw,director_supervision:{version:'1',blueprint:{theme:'信任',priority:'反應'},beats:[{shot,focus:'手',purpose:'選擇'}]},film_review:rows};

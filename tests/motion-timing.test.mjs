@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { actionDirection } from '../plugin/skills/novel-to-storyboard/scripts/action_direction.mjs';
-import { editorialHints, reviewPoints } from '../plugin/skills/novel-to-storyboard/scripts/editorial_review.mjs';
-import { evaluateTake, takeReviewError } from '../plugin/skills/novel-to-storyboard/scripts/take_review.mjs';
+import { actionDirection } from '../plugin/shared/scripts/action_direction.mjs';
+import { editorialHints, reviewPoints } from '../plugin/shared/scripts/editorial_review.mjs';
+import { evaluateTake, takeReviewError } from '../plugin/shared/scripts/take_review.mjs';
 
 test('改寫回合名、微移秒數仍比較逐拍原文，呼應只提醒，不跨場', () => {
   const shots = ['a','b','c'].map((id,i) => ({
@@ -99,7 +99,7 @@ test('驗收單和執行器都以採用長度重算，不能靠樣片尾量湊�
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'motion-cut-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const fixture = fileURLToPath(new URL('./fixtures/one-frame.mp4',import.meta.url));
-  const scripts = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/',import.meta.url));
+  const scripts = fileURLToPath(new URL('../plugin/shared/scripts/',import.meta.url));
   const save = (file,data) => fs.writeFileSync(path.join(dir,file),JSON.stringify(data));
   const read = file => JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
   const run = (name,...args) => spawnSync(process.execPath,[path.join(scripts,name+'.mjs'),...args],{cwd:dir,encoding:'utf8'});

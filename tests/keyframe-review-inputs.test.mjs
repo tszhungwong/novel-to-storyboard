@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { examples, readJson } from './fixtures/seed.mjs';
 
-const builder = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/build_storyboard.mjs', import.meta.url));
+const builder = fileURLToPath(new URL('../plugin/shared/scripts/build_storyboard.mjs', import.meta.url));
 
 test('keyframe_review diagnostics name the bad opt-in setting, prior shot and visible checks', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keyframe-inputs-'));

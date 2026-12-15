@@ -7,9 +7,9 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { sceneGridPng } from '../plugin/skills/novel-to-storyboard/scripts/scene_grid.mjs';
+import { sceneGridPng } from '../plugin/shared/scripts/scene_grid.mjs';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const example = name => read(path.join(exampleRoot, name));
 const sceneGridId = 'asset:S01 場景九宮格';
@@ -31,7 +31,7 @@ function project(t) {
   episode.setups.forEach((camera, i) => { camera.grid_cell = [6, 9, 6][i]; });
   function build() {
     for (const [file, data] of [['bible.json', bible], ['EP01.json', episode]]) fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
-    const result = spawnSync(process.execPath, [path.join(skill, 'scripts/build_storyboard.mjs'), 'bible.json', 'EP01.json',
+    const result = spawnSync(process.execPath, [path.join(sharedDir, 'scripts/build_storyboard.mjs'), 'bible.json', 'EP01.json',
       '--production-plan', 'plan.json'], { cwd: dir, encoding: 'utf8' });
     return { status: result.status, text: result.stdout + result.stderr };
   }
@@ -140,7 +140,7 @@ test('scene grid requires each reviewed plate and composes it in numerical order
   const built = p.build();
   assert.equal(built.status, 0, built.text);
   function run(...args) {
-    return spawnSync(process.execPath, [path.join(skill, 'scripts/run_production.mjs'), 'plan.json', ...args, '--goal', 'scene-assets'],
+    return spawnSync(process.execPath, [path.join(sharedDir, 'scripts/run_production.mjs'), 'plan.json', ...args, '--goal', 'scene-assets'],
       { cwd: p.dir, encoding: 'utf8' });
   }
   function ok(...args) {
@@ -244,7 +244,7 @@ test('registered crops bind the correct camera in each shot and merge segment', 
 });
 
 import { createHash } from 'node:crypto';
-import { renderBlockout, verifyBlockout, checkObservations } from '../plugin/skills/novel-to-storyboard/scripts/scene_blockout.mjs';
+import { renderBlockout, verifyBlockout, checkObservations } from '../plugin/shared/scripts/scene_blockout.mjs';
 
 function blockoutFixture(t) {
   const p = project(t);
@@ -304,7 +304,7 @@ test('blockout plans use geometry as source, reject substitutions and require me
   assert.deepEqual(view.inputs.slice(1).map(i => i.taskId), [sceneMasterId,sceneLayoutId]);
   assert.equal(view.sceneView.blockout.guideDigest, p.manifest.views[0].guideDigest);
   function run(...args) {
-    return spawnSync(process.execPath, [path.join(skill,'scripts/run_production.mjs'), 'plan.json', ...args, '--goal', 'scene-assets'],
+    return spawnSync(process.execPath, [path.join(sharedDir,'scripts/run_production.mjs'), 'plan.json', ...args, '--goal', 'scene-assets'],
       { cwd: p.dir, encoding: 'utf8' });
   }
   function ok(...args) {

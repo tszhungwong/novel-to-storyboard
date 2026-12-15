@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkMedia, getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
+import { checkMedia, getFfmpeg } from '../plugin/shared/scripts/check_media.mjs';
 
 const fixture = (name) => fileURLToPath(new URL('./fixtures/' + name, import.meta.url));
 const png = fixture('one-frame.png');

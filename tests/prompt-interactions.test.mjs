@@ -14,11 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { copyExampleProductionDocuments } from './helpers/example-production-documents.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKILL = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard');
-const SCRIPT = path.join(SKILL, 'scripts', 'build_storyboard.mjs');
+const SHARED = path.join(ROOT, 'plugin', 'shared');
+const SCRIPT = path.join(SHARED, 'scripts', 'build_storyboard.mjs');
 const EXAMPLES = exampleRoot;
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
-const doc = (name) => fs.readFileSync(path.join(SKILL, 'references', name), 'utf8').replace(/\r\n/g, '\n');
+const doc = (name) => fs.readFileSync(path.join(SHARED, name), 'utf8').replace(/\r\n/g, '\n');
 
 /** 複製範例（'' 是主範例）到暫存資料夾，改完再跑。 */
 function run(t, { example = '', editBible, editEp } = {}) {
@@ -256,7 +256,7 @@ test('10：背對鏡頭只拿掉臉上的記號，後頸的記號照寫', (t) =>
 // ---------- 11：首幀的組合順序寫齊 ----------
 
 test('11：prompt-writing.md「腳本怎麼組合」的首幀順序寫到過肩鏡頭、前一鏡的畫面參照與 refs 的其他圖', () => {
-  const line = doc('prompt-writing.md').split('\n').find((l) => l.startsWith('- **首幀圖像**'));
+  const line = doc('production/prompt-writing.md').split('\n').find((l) => l.startsWith('- **首幀圖像**'));
   assert.match(line, /構圖與光線參照圖N/);
   assert.match(line, /背景與光線參照圖N/);
   assert.match(line, /另外參照圖N/);
@@ -321,12 +321,12 @@ test('14：拉遠露出 cast 裡沒有的人：他的設定圖列在尾幀參考
 // ---------- 15、16：文件 ----------
 
 test('15：fields-shots.md 的 partial 說明只露肩背時填片段', () => {
-  const row = doc('fields-shots.md').split('\n').find((l) => l.startsWith('| `partial` |'));
+  const row = doc('specifications/fields-shots.md').split('\n').find((l) => l.startsWith('| `partial` |'));
   assert.match(row, /只露肩背時改填片段（「只露出肩背的…」）/);
 });
 
 test('16：prompt-writing.md 的 palette 範例不重複 light 已經寫的顏色', () => {
-  const rows = doc('prompt-writing.md').split('\n').filter((l) => /^\| (陰天的當鋪|雨夜的夜市) \|/.test(l));
+  const rows = doc('production/prompt-writing.md').split('\n').filter((l) => /^\| (陰天的當鋪|雨夜的夜市) \|/.test(l));
   assert.equal(rows.length, 2);
   for (const r of rows) {
     const [, , light, palette] = r.split('|').map((x) => x.trim());

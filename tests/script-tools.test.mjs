@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPTS = path.join(ROOT, 'plugin', 'skills', 'novel-to-storyboard', 'scripts');
+const SCRIPTS = path.join(ROOT, 'plugin', 'shared', 'scripts');
 const PROJECT = path.join(ROOT, 'examples', 'story-to-script', 'midnight-pawnshop-script');
 const LEGACY_SCRIPT = path.join(ROOT, 'examples', 'story-to-script', 'EP01-script.md');
 const PERF = path.join(ROOT, 'examples', 'script-to-performance', 'EP01-scene-2-performance.md');

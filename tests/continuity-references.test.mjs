@@ -6,11 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { selectReferences } from '../plugin/skills/novel-to-storyboard/scripts/reference_selection.mjs';
-import { gridPrompt } from '../plugin/skills/novel-to-storyboard/scripts/scene_grid.mjs';
+import { selectReferences } from '../plugin/shared/scripts/reference_selection.mjs';
+import { gridPrompt } from '../plugin/shared/scripts/scene_grid.mjs';
 
 test('the builder numbers the adopted tail first and trims optional guides from both prompt and plan', t => {
-  const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
+  const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-reference-cut-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -29,7 +29,7 @@ test('the builder numbers the adopted tail first and trims optional guides from 
   fs.writeFileSync(source, JSON.stringify(episode));
   const build = () => {
     fs.writeFileSync(config, JSON.stringify(bible));
-    const result = spawnSync(process.execPath, [path.join(skill, 'scripts/build_storyboard.mjs'), config, source,
+    const result = spawnSync(process.execPath, [path.join(sharedDir, 'scripts/build_storyboard.mjs'), config, source,
       '--out', path.join(dir, 'out'), '--production-plan', plan], {encoding: 'utf8'});
     assert.equal(result.status, 0, result.stdout + result.stderr);
     return read(plan).tasks.find(task => task.id === shot.id + ':first');

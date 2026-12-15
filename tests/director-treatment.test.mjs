@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/write_director_treatment.mjs', import.meta.url));
+const script = fileURLToPath(new URL('../plugin/shared/scripts/write_director_treatment.mjs', import.meta.url));
 const data = {
   title: 'EP01 會眨眼的簡歷',
   core: '小滿以為紅門是出口，卻走進另一場交易。',

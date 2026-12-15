@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import * as aspectRatio from '../plugin/skills/novel-to-storyboard/scripts/aspect_ratio.mjs';
-import episodeNames from '../plugin/skills/novel-to-storyboard/scripts/episode_names.cjs';
+import * as aspectRatio from '../plugin/shared/scripts/aspect_ratio.mjs';
+import episodeNames from '../plugin/shared/scripts/episode_names.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const scripts = path.join(root, 'plugin', 'skills', 'novel-to-storyboard', 'scripts');
+const scripts = path.join(root, 'plugin', 'shared', 'scripts');
 const parsers = new Map([['episode_names.cjs', episodeNames], ['aspect_ratio.mjs', aspectRatio]]);
 // 引用缺漏是組合程式的內部防呆，無法從分鏡資料觸發。reference-citations.test.mjs 另驗證這條規則。
 const allowed = { file: 'build_storyboard.mjs', call: 'err(g.id, g.msg)' };

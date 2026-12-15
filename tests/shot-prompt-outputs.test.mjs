@@ -7,8 +7,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
-const builder = path.join(skill, 'scripts', 'build_storyboard.mjs');
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
+const builder = path.join(sharedDir, 'scripts', 'build_storyboard.mjs');
 const fixture = name => JSON.parse(fs.readFileSync(path.join(exampleRoot, name), 'utf8'));
 const gesture = { zh: '她將信封懸在桌沿上方。', en: 'She holds the envelope over the edge.' };
 const pose = { zh: '信封斜懸在指尖，右手尚未放開。', en: 'The tilted envelope balances on the fingertips.' };

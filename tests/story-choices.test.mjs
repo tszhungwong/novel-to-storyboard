@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {storyChoices} from '../plugin/skills/novel-to-storyboard/scripts/story_choices.mjs';
-import {reviewCommand} from '../plugin/skills/novel-to-storyboard/scripts/review_stages.mjs';
+import {storyChoices} from '../plugin/shared/scripts/story_choices.mjs';
+import {reviewCommand} from '../plugin/shared/scripts/review_stages.mjs';
 
 const text='車長打開車門。旅客抱起孩子。旅客跨進車廂。車長說「抓緊」。警鈴響。旅客回頭。';
 const doc=fs.readFileSync(new URL('../plugin/skills/story-to-script/references/development.md',import.meta.url),'utf8');

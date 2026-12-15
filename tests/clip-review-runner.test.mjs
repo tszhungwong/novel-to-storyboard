@@ -6,9 +6,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
+import { getFfmpeg } from '../plugin/shared/scripts/check_media.mjs';
 
-const runner = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/run_production.mjs', import.meta.url));
+const runner = fileURLToPath(new URL('../plugin/shared/scripts/run_production.mjs', import.meta.url));
 const still = fileURLToPath(new URL('./fixtures/one-frame.mp4', import.meta.url));
 const frame = fileURLToPath(new URL('./fixtures/one-frame.png', import.meta.url));
 const shots = fileURLToPath(new URL('./fixtures/signal.mp4', import.meta.url));

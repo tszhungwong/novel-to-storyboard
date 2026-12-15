@@ -5,7 +5,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 # 從故事到劇本
 
-**故事與劇本入口**　先按[電影創作流程](../novel-to-storyboard/references/film-workflow.md)界定範圍，依[製作前確認](../novel-to-storyboard/references/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../novel-to-storyboard/references/user-review.md)逐站等本版批准。文字委託不啟動媒體。
+**故事與劇本入口**　先按[電影創作流程](../../shared/workflow/film-workflow.md)界定範圍，依[製作前確認](../../shared/workflow/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../../shared/workflow/user-review.md)逐站等本版批准。文字委託不啟動媒體。
 
 從一句話、一段梗概或一份大綱，寫出一整套可以直接拍、也可以交給拆鏡的劇本：一份**劇本說明**（整部戲的架構），加上**一幕一個檔的分幕劇本**。
 
@@ -18,16 +18,16 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 **只問一般問題時**（「付費卡點通常放第幾集」「三幕結構的中點要放什麼」），直接回答，不問參數、不建檔。
 
-**檔案在哪裡。** 這個技能和 `novel-to-storyboard`、`script-to-performance` 裝在同一個 plugin 裡。下面寫的 `../novel-to-storyboard/` 是相對於這個技能資料夾的路徑；找不到時改從那個技能自己的資料夾讀。
+**檔案在哪裡。** 以下連結相對於本文件。插件安裝目錄下的 `skills/` 放各技能，`shared/` 放共用規則和腳本，`patterns/` 放教學。
 
 | 要讀的 | 什麼時候 |
 |---|---|
 | `references/architecture.md` | 故事核心、角色、世界規則、分幕、進度節點、劇本說明的範本。寫劇本說明之前 |
 | `references/episodes.md` | 分集：一集裝得下多少、怎麼切、鉤子、爽點、卡點、跨集狀態。排分集表之前 |
 | `references/script-format.md` | 劇本的格式、場戲與台詞的寫法、每集的自查。寫第一集之前 |
-| `references/forms.md` | 短劇、漫劇、劇集、電影各自的結構與長度。確定形式之後 |
-| `../novel-to-storyboard/references/intake.md` | 要做成影片時一起問的參數（形式、媒材、工具、聲音） |
-| [故事到場次](../novel-to-storyboard/patterns/story.md) | 需要對照劇本與分集表時，讀《午夜當鋪》片段 |
+| [作品形式](references/forms.md) | 短劇、漫劇、劇集、電影各自的結構與長度。確定形式之後 |
+| [intake.md](../../shared/workflow/intake.md) | 要做成影片時一起問的參數（形式、媒材、工具、聲音） |
+| [故事到場次](../../patterns/story.md) | 需要對照劇本與分集表時，讀[《午夜當鋪》短版劇本](../../patterns/master-example.md#二可直接演的短版劇本)與取捨 |
 
 ## 什麼時候用
 
@@ -61,7 +61,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 3. **題材與調性**：類型（爽劇、懸疑、甜寵、喜劇、溫情）、喜劇或沉重的程度、目標觀眾。
 4. **結局方向**：圓滿、苦樂參半、悲劇或開放。結局決定整部戲往哪裡走，一定要先有一個方向。
 5. **使用者已經想好的**：主角、世界設定、必須出現的情節或畫面。沒有就說會先暫定。
-6. 要做成影片時，再加 `../novel-to-storyboard/references/intake.md` 的媒材、工具、聲音；只要劇本時只核對兩個模型，其他未影響交付的媒體參數可略過。
+6. 要做成影片時，再加 [intake.md](../../shared/workflow/intake.md) 的媒材、工具、聲音；只要劇本時只核對兩個模型，其他未影響交付的媒體參數可略過。
 
 使用者說「你決定」「不用問」「直接寫」時，先讀回兩個已確認的模型；缺哪個就問哪個。一般創作選項可用建議值，交付時列出代決的項目。付費或留存卡點例外：那是平台與商業上的決定，「你決定」不包括它，沒指定就不標，列進待確認。
 
@@ -69,11 +69,11 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 ### 1. 故事核心
 
-先用[全片導演統籌](../novel-to-storyboard/references/directing-film.md)的觀看問題試寫主題、第一個期待與最後的記憶，在第 1 點故事審核說清楚。劇本再按角色知情與伏筆回收核對，將採用的意圖交給導演。單項劇本委託不提前寫分鏡。
+先用[全片導演統籌](../../shared/directing/directing-film.md)的觀看問題試寫主題、第一個期待與最後的記憶，在第 1 點故事審核說清楚。劇本再按角色知情與伏筆回收核對，將採用的意圖交給導演。單項劇本委託不提前寫分鏡。
 
 依[故事開發與壓力測試](references/development.md)先界定可改範圍。開放題在內部比較創意，選一案再推演。保留使用者指定的時間上限與必要事件。有原作只補授權範圍。短片可把開發結論併入現有的故事核心，略過不適用的季集規劃。
 
-[因果反查](../novel-to-storyboard/references/editorial-review.md)　有交錯目標、搶時或轉向時，按[各人先走一遍](references/development.md#各人先走一遍)分別找出最早機會，再把對方的行動接回來。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。先推演兩側空間和替代路線，讓劇情理由能從畫面讀出。
+[因果反查](../../shared/review/editorial-review.md)　有交錯目標、搶時或轉向時，按[各人先走一遍](references/development.md#各人先走一遍)分別找出最早機會，再把對方的行動接回來。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。先推演兩側空間和替代路線，讓劇情理由能從畫面讀出。
 
 照 `references/architecture.md` 的「故事核心」，從一句話推出：前提（如果……會怎樣）、一句話劇情（logline）、主題問題、主角（想要、需要、缺陷）、對手、世界的核心規則與代價、每集重複的引擎、結局。先在故事停點交付可審核的概要。通過後沿用到劇本說明開頭。
 
@@ -108,7 +108,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 1. 執行檢查腳本：
 
    ```bash
-   node <這個技能的資料夾>/../novel-to-storyboard/scripts/check_script.mjs <專案資料夾>
+   node "<插件安裝目錄>/shared/scripts/check_script.mjs" <專案資料夾>
    ```
 
    只檢查一份 Markdown 劇本時可直接傳檔案路徑。分幕、單集及帶 `EP001-SC001` 場號的劇本都用相同的台詞與場次解析。
@@ -139,7 +139,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 劇本定稿後按以下次序交接。
 
 1. 每集用 [script-to-treatment](../script-to-treatment/SKILL.md) 定下導演闡述，將它與定稿劇本交給 `script-to-performance` 寫表演稿，再由 `novel-to-storyboard` 拆鏡。動作密集段在表演稿後先做[動作指導](../novel-to-storyboard/references/action-direction.md)。
-2. 要一路做成分鏡的專案，先沿用現有的分鏡設定檔，或依[多集製作目錄](../novel-to-storyboard/references/project-layout.md)初始化全能參考專案，再於 `storyboard/shared/series.json` 寫分集表。舊平面專案沿用既有的分集表位置。`source_type` 填 `劇本`，每一集的 `source` 註明實際檔案與集數，例如「`script/01_act-1-opening.md` 第 1 集」，鉤子、爽點、卡點照分集表。欄位見 `../novel-to-storyboard/references/fields-bible.md` 的「series.json」。寫完執行 `node ../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/shared/bible.json storyboard/shared/series.json` 檢查。
+2. 要一路做成分鏡的專案，先沿用現有的分鏡設定檔，或依[多集製作目錄](../../shared/workflow/project-layout.md)初始化全能參考專案，再於 `storyboard/shared/series.json` 寫分集表。舊平面專案沿用既有的分集表位置。`source_type` 填 `劇本`，每一集的 `source` 註明實際檔案與集數，例如「`script/01_act-1-opening.md` 第 1 集」，鉤子、爽點、卡點照分集表。欄位見 [fields-bible.md](../../shared/specifications/fields-bible.md) 的「series.json」。寫完執行 `node ../novel-to-storyboard/scripts/build_storyboard.mjs storyboard/shared/bible.json storyboard/shared/series.json` 檢查。
 3. 角色外貌、聲線、場景在 `bible.json` 由 `novel-to-storyboard` 寫；劇本說明的角色速查與固定視覺提示是它的來源，外貌寫得越具體，設定檔越少暫定。
 
 ## 接著寫、修改

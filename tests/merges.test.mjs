@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
 const fixture = (name, variant) => JSON.parse(fs.readFileSync(path.join(exampleRoot, variant, name), 'utf8'));
 const group = () => ({ id: 'G01', from: 'EP01-002', to: 'EP01-003', why: '跟隨她往下看的視線' });
 const external = () => ({ file: 'frames/confirmed.png', use: { zh: '信的位置', en: 'position of the envelope' } });
@@ -26,7 +26,7 @@ function project(t, variant = '') {
   function build(check = false) {
     write('bible.json', bible);
     write('EP01.json', ep);
-    const proc = spawnSync(process.execPath, [path.join(skill, 'scripts', 'build_storyboard.mjs'),
+    const proc = spawnSync(process.execPath, [path.join(sharedDir, 'scripts', 'build_storyboard.mjs'),
       path.join(dir, 'bible.json'), path.join(dir, 'EP01.json'), ...(check ? ['--check-only'] : ['--production-plan', path.join(dir, 'plan.json')])], { encoding: 'utf8' });
     return { status: proc.status, text: proc.stdout + proc.stderr };
   }
@@ -357,7 +357,7 @@ test('同場景且時間連續時，疊化和畫面接續可合併並沿用各�
   assert.doesNotMatch(video.prompts.en, /hard cuts only/i);
 });
 
-import { assetUsageIndex } from '../plugin/skills/novel-to-storyboard/scripts/reference_selection.mjs';
+import { assetUsageIndex } from '../plugin/shared/scripts/reference_selection.mjs';
 
 function fxProject(t) {
   const p = project(t);

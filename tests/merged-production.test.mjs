@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
+import { getFfmpeg } from '../plugin/shared/scripts/check_media.mjs';
 
-const runner = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/run_production.mjs', import.meta.url));
+const runner = fileURLToPath(new URL('../plugin/shared/scripts/run_production.mjs', import.meta.url));
 const image = fileURLToPath(new URL('./fixtures/one-frame.png', import.meta.url));
 const alternate = fileURLToPath(new URL('./fixtures/blue-frame.png', import.meta.url));
 const stillClip = fileURLToPath(new URL('./fixtures/one-frame.mp4', import.meta.url));

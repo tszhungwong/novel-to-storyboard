@@ -2,7 +2,7 @@
 
 在 Codex 對話中把故事、劇本或既有素材做成分鏡。可只要文字，也能按核准範圍製作媒體。
 
-**v2.20.0**　[故事與分鏡對時](skills/novel-to-storyboard/references/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](skills/novel-to-storyboard/references/film-workflow.md) · [送審與返修](skills/novel-to-storyboard/references/user-review.md) · [預演與專業審查](skills/novel-to-storyboard/references/paper-edit.md) · [工作台](skills/novel-to-storyboard/references/project-workbench.md)
+**v2.20.0**　[故事與分鏡對時](shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](shared/workflow/film-workflow.md) · [送審與返修](shared/workflow/user-review.md) · [預演與專業審查](shared/review/paper-edit.md) · [工作台](shared/production/project-workbench.md)
 
 **人物為什麼現在行動？** 有人搶時間、改變目標或看似在等對方時，先各自推演，再合到同一條時間線。故事審核會指出誰最先知道、空檔從哪裡來、台詞想改變誰，以及哪件事結束後還剩什麼。可要求「先替每個人試一次更直接的選擇，把不合理的等待列給我」。[檢查方式與限制](skills/story-to-script/references/development.md#各人先走一遍)
 
@@ -69,37 +69,41 @@
 
 ### 需要自己查進度時
 
-[事件與依據](skills/novel-to-storyboard/references/film-review.md) · [清理聲畫](skills/novel-to-storyboard/references/director-supervision.md#逐鏡清理與核對) · [樣片驗收](skills/novel-to-storyboard/references/media-production.md#關鍵姿勢預演與樣片聲畫驗收)
+[事件與依據](shared/review/film-review.md) · [清理聲畫](shared/directing/director-supervision.md#逐鏡清理與核對) · [樣片驗收](shared/production/media-production.md#關鍵姿勢預演與樣片聲畫驗收)
 
 在專案內可直接問「目前等我審哪一版？把所有未通過項目貼出來」。若要用命令列查詢，在**插件安裝目錄**執行下列唯讀命令，把引號內換成該集實際製作清單的完整路徑。
 
 ```sh
-node skills/novel-to-storyboard/scripts/review_stages.mjs "/path/to/storyboard/episodes/EP01/out/production/EP01.json" status
+node shared/scripts/review_stages.mjs "/path/to/storyboard/episodes/EP01/out/production/EP01.json" status
 ```
 
 `current` 是目前階段與狀態，`batches` 列分項和版本，`history` 保留歷次決定。出現 `changed` 時先核對哪些檔案有異動。記錄在清單旁的 `EP01.json.review.json`。純對話未建檔時直接回看對話。舊案若沒有記錄，請先在對話說「按本次範圍建立審核進度，先列出沿用的定稿」，不要把缺少記錄當成已通過。
 
-進一步了解[劇情與分鏡反查](skills/novel-to-storyboard/references/editorial-review.md)、[電影創作流程](skills/novel-to-storyboard/references/film-workflow.md)、[版本與分項審核命令](skills/novel-to-storyboard/references/user-review.md)和[實際媒體製作](skills/novel-to-storyboard/references/media-production.md)。
+進一步了解[劇情與分鏡反查](shared/review/editorial-review.md)、[電影創作流程](shared/workflow/film-workflow.md)、[版本與分項審核命令](shared/workflow/user-review.md)和[實際媒體製作](shared/production/media-production.md)。
 
 ## 本機技能與檢查
 
-[導演統籌](skills/novel-to-storyboard/references/director-supervision.md)列出選填欄位與最小範例。[全片文字預演](skills/novel-to-storyboard/references/paper-edit.md)說明觀眾、畫面、聲音、連續動作與製作可行性的讀法。以下範例把 P 和 OLD 分別換成同集新版與舊版的完整製作清單，兩版均須含導演統籌資料。只讀輸出，不啟動媒體。
+以下命令從插件安裝目錄執行。五個技能共用 `shared/scripts/`，教學在 `patterns/`。如果在製作專案內執行，請改用插件腳本的完整路徑。
+
+[導演統籌](shared/directing/director-supervision.md)列出選填欄位與最小範例。[全片文字預演](shared/review/paper-edit.md)說明觀眾、畫面、聲音、連續動作與製作可行性的讀法。以下範例把 P 和 OLD 分別換成同集新版與舊版的完整製作清單，兩版均須含導演統籌資料。只讀輸出，不啟動媒體。
 
 ```sh
-node skills/novel-to-storyboard/scripts/export_director_review.mjs P --view audience
-node skills/novel-to-storyboard/scripts/export_director_review.mjs P --compare OLD
+node shared/scripts/export_director_review.mjs P --view audience
+node shared/scripts/export_director_review.mjs P --compare OLD
 ```
 
 從已有材料接續製作。已有劇本可進入導演闡述，分鏡完成後可單獨返修。以下入口、規則、短片段與腳本都在本機。
 
 [劇本](skills/story-to-script/SKILL.md) → [導演闡述](skills/script-to-treatment/SKILL.md) → [表演](skills/script-to-performance/SKILL.md) → [分鏡與工作台](skills/novel-to-storyboard/SKILL.md) → [返修](skills/storyboard-fix/SKILL.md)
 
-在[創作片段索引](skills/novel-to-storyboard/patterns/README.md)按問題選讀。要查精確欄位，回到[欄位規格](skills/novel-to-storyboard/references/fields.md)。片段用來對照局部決策，完整建置請傳入自己的專案。分鏡與自動檢查使用 Node.js 16 以上。
+在[創作片段索引](patterns/README.md)按問題選讀。要查精確欄位，回到[欄位規格](shared/specifications/fields.md)。片段用來對照局部決策，完整建置請傳入自己的專案。分鏡與自動檢查使用 Node.js 16 以上。
 
 從插件安裝目錄檢查一集，將兩個路徑換成自己的檔案。
 
 ```sh
-node skills/novel-to-storyboard/scripts/build_storyboard.mjs "<bible.json>" "<EP01.json>" --check-only
+node shared/scripts/build_storyboard.mjs "<bible.json>" "<EP01.json>" --check-only
 ```
+
+第一次看完整交付，先讀[創作主示例《午夜當鋪》](patterns/master-example.md)。從賣店自語、導演取捨、四鏡聲畫到整段生成和單鏡返修，都能離線查閱。要追欄位寫法，再比對[卡字動作](patterns/acting.md)和[落地聲的兩個時間原點](patterns/delivery.md)。這是文字示範，不是試片或固定模板。
 
 完整教學專案、預期輸出和開發測試由[原始碼倉庫](https://github.com/tszhungwong/novel-to-storyboard)管理。查閱時請核對版本。

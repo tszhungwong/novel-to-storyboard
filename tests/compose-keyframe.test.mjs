@@ -5,12 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getFfmpeg } from '../plugin/skills/novel-to-storyboard/scripts/check_media.mjs';
+import { getFfmpeg } from '../plugin/shared/scripts/check_media.mjs';
 
 test('fixed-camera repair changes only the chosen patch and preserves the left/right placement', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storyboard-pixel-lock-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  const script = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/scripts/compose_keyframe.mjs', import.meta.url));
+  const script = fileURLToPath(new URL('../plugin/shared/scripts/compose_keyframe.mjs', import.meta.url));
   const fixture = name => fileURLToPath(new URL('./fixtures/' + name, import.meta.url));
   const plate = fixture('one-frame.png'), blue = fixture('blue-frame.png');
   const patch = path.join(dir, 'patch.png'), frame = path.join(dir, 'frame.png');

@@ -7,13 +7,13 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const skill = fileURLToPath(new URL('../plugin/skills/novel-to-storyboard/', import.meta.url));
+const sharedDir = fileURLToPath(new URL('../plugin/shared/', import.meta.url));
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const nantianmen = path.join(fixtures, 'nantianmen');
 const asset = 'gpt-image-duel-reference.png';
 
 function command(script, args, cwd) {
-  const result = spawnSync(process.execPath, [path.join(skill, 'scripts', script), ...args], { cwd, encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [path.join(sharedDir, 'scripts', script), ...args], { cwd, encoding: 'utf8' });
   assert.ifError(result.error);
   return { ...result, output: result.stdout + result.stderr };
 }
