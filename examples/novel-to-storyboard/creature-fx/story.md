@@ -1,6 +1,6 @@
 # 〈雨夜〉（範例原文）
 
-這是 skill 的範例原文，示範 `references/creatures-and-effects.md`：設定檔在 `bible.json`，分鏡在 `EP01.json`，腳本的產出在 `out/`。
+這篇原文示範[非人角色與特效](../../../plugin/skills/novel-to-storyboard/references/creatures-and-effects.md)。對照[設定](bible.json)、[分鏡來源](EP01.json)與[正式分鏡表](out/EP01-storyboard.md)。
 
 ---
 
