@@ -16,5 +16,9 @@ backups/
 備份/
 *-已移除.csv
 
+# 標準目錄範例只保存可比對的交付檔，工作台與本機製作清單由來源重建。
+/examples/novel-to-storyboard/pawnshop/storyboard/shared/out/workbench.html
+/examples/novel-to-storyboard/pawnshop/storyboard/episodes/*/out/production/
+
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/

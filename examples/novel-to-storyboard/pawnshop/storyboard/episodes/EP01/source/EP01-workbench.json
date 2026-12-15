@@ -1,0 +1,21 @@
+{
+  "documents": {
+    "script": "../../../../script/EP01-script.md",
+    "treatment": "../out/EP01-director-treatment.md",
+    "performance": "EP01-performance.md"
+  },
+  "shots": {
+    "EP01-001": {
+      "title": "壓箱算帳"
+    },
+    "EP01-002": {
+      "title": "認出聲源"
+    },
+    "EP01-003": {
+      "title": "膠帶落地"
+    },
+    "EP01-004": {
+      "title": "懸著的手"
+    }
+  }
+}

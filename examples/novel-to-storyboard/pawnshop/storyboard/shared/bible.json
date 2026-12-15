@@ -1,0 +1,35 @@
+{
+  "project": {
+    "title":"午夜當鋪・開張短版", "director_plan":"director-plan.md", "format":"漫劇", "medium":"漫畫", "aspect":"9:16",
+    "image_tool":"可靈圖像 4.0", "video_tool":"可靈 4.0", "prompt_langs":["zh"], "video_mode":"t2v",
+    "ref_mode":"混合", "video_ref_mode":"參考圖", "video_ref_syntax":"@Image{n}", "video_ref_max":10,
+    "tool_limits":{"multi_shot_reference":true,"negative":false},
+    "audio_plan":"原生音訊", "speech_lang":"普通話", "speech_rate":4.5, "clip_range":[3,30],
+    "style_lock":"國潮插畫風，俐落墨線，分層上色，低飽和、中等對比，淺紙紋", "negative_global":""
+  },
+  "characters": [
+    {
+      "id":"C01", "name":"沈小禾", "tag":"綁低馬尾的年輕女子", "look":"二十四歲的女子，黑髮綁低馬尾，鵝蛋臉，細長單眼皮，身形纖瘦",
+      "stature":"身高約一百六十公分", "marks":"左手腕繫褪色紅繩", "voice":"二十出頭的女聲，音色偏低，稍慢",
+      "expressions":"眉心微皺雙唇抿緊；眉梢抬起嘴唇微分；眼睛睜大下巴稍收",
+      "variants":[{"id":"C01-a","label":"守喪","outfit":"黑色長袖棉質連身裙，長及小腿，黑布鞋","outfit_top":"黑色長袖棉質連身裙","state":"","detail":"小圓領，袖口一排黑扣，裙襬有坐出的折痕"}]
+    },
+    {
+      "id":"C02", "name":"墨墨", "kind":"動物", "tag":"金眼胖黑貓", "look":"一隻成年黑貓，短毛油亮，金黃圓眼，體型圓胖",
+      "expressions":"雙耳放鬆眼皮低垂；前爪貼近鼻尖伸舌舔爪；雙耳朝前眼睛半瞇",
+      "stature":"體長約五十公分", "marks":"右耳尖缺一小角", "voice":"低沉沙啞的中年男聲，語速慢",
+      "variants":[{"id":"C02-a","label":"平常","outfit":"脖子繫褪色紅布領巾","state":"","detail":"領巾為粗棉布，邊緣有脫線，布結在後頸","sheet_views":"正面、側面、背面與四分之三側面全身，平靜蹲坐"}]
+    }
+  ],
+  "scenes":[{
+    "id":"S01", "name":"沈記當鋪", "space":"當代老街的小當鋪，木格櫃沿後牆，木櫃台架在四根短腳上，櫃底離木地板十五公分，櫃前窄桌靠窗端與櫃腳相隔半步，店門正對櫃台",
+    "detail":"木櫃腳底磨圓，木格底留一圈圈淺色積塵印，地板有淺色刮痕，靠窗牆面掛老式擺鐘",
+    "light":"櫃台綠罩燈的暖光斜照窄桌和櫃腳，門邊冷暗", "time":"午夜，晴", "palette":"深褐木色，暗部偏青", "ambient_sound":"老掛鐘規律的滴答聲"
+  }],
+  "props":[
+    {"id":"P01","name":"封箱膠帶","desc":"一卷白紙芯的琥珀色封箱膠帶","detail":"外徑十公分，膠帶頭平貼外圈"},
+    {"id":"P02","name":"紙箱","desc":"一個淺褐色瓦楞紙箱","detail":"靠人一側的短蓋有一道斜摺，蓋角微捲"}
+  ],
+  "pending":["短版採用的模型、參考張數與秒數供文字排演，送件前核實實際模式、動物口型及原生音訊。"],
+  "log":["EP01 午夜，沈小禾穿黑裙退半步，右手空著，左手懸在翹起的箱蓋上方。墨墨仍繫紅領巾坐在亮燈的櫃台上。膠帶在櫃底，箱子未封，開店一事還沒答應。"]
+}

@@ -2,3 +2,5 @@
 *.csv -text
 # Markdown 一律用 LF：腳本產出的是 LF，Windows 取出時也不要轉成 CRLF
 *.md text eol=lf
+# 故事選擇的原文參與影片複核指紋，跨平台重建需保留換行。
+examples/novel-to-storyboard/*/script/choices.json text eol=lf
