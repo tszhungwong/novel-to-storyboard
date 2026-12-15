@@ -16,8 +16,8 @@ function ffmpeg(program, args) {
 
 // Decode timestamped frames. Container duration may include an audio-only tail.
 function videoFrames(program, file) {
-  const log = ffmpeg(program, ['-i', file, '-map', '0:V:0', '-an', '-vsync', '0',
-    '-enc_time_base', '-1', '-c:v', 'wrapped_avframe', '-f', 'framecrc', '-']);
+  const log = ffmpeg(program, ['-i', file, '-map', '0:V:0', '-an', '-fps_mode', 'passthrough',
+    '-enc_time_base:v', 'demux', '-c:v', 'wrapped_avframe', '-f', 'framecrc', '-']);
   const timeBase = /^#tb 0: (\d+)\/(\d+)\s*$/m.exec(log);
   const frames = log.split(/\r?\n/).filter(line => /^0,/.test(line)).map(line => line.split(',').map(Number));
   if (!timeBase || !frames.length) throw new Error('無法讀取來源影片的影格時間');
@@ -104,7 +104,7 @@ export function reviewCuts(runDir, merge, source, cuts, fingerprint, checkCut = 
       const audio = 'atrim=start=' + range.start + ':end=' + range.end;
       ffmpeg(program, ['-i', source.file, '-map', '0:V:0', '-map', '0:a:0?',
         '-vf', frames, '-af', audio, '-output_ts_offset', String(-range.start),
-        '-c:v', 'libx264', '-crf', '16', '-fps_mode', 'passthrough', '-enc_time_base:v', '-1',
+        '-c:v', 'libx264', '-crf', '16', '-fps_mode', 'passthrough', '-enc_time_base:v', 'demux',
         '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-n', file]);
       checkCut(file, range.id);
       return { ...range, file, digest: fingerprint(file) };

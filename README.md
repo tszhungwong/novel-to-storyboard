@@ -4,7 +4,7 @@
 
 此插件適用於 Codex。尚未安裝可先看[安裝](#安裝)。
 
-**v2.21.0**　[故事與分鏡對時](plugin/shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](plugin/shared/workflow/film-workflow.md) · [送審與返修](plugin/shared/workflow/user-review.md) · [預演與專業審查](plugin/shared/review/paper-edit.md) · [工作台](plugin/shared/production/project-workbench.md)
+**v2.21.1**　[故事與分鏡對時](plugin/shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](plugin/shared/workflow/film-workflow.md) · [送審與返修](plugin/shared/workflow/user-review.md) · [預演與專業審查](plugin/shared/review/paper-edit.md) · [工作台](plugin/shared/production/project-workbench.md)
 
 **人物為什麼現在行動？** 有人搶時間、改變目標或看似在等對方時，先各自推演，再合到同一條時間線。故事審核會指出誰最先知道、空檔從哪裡來、台詞想改變誰，以及哪件事結束後還剩什麼。可要求「先替每個人試一次更直接的選擇，把不合理的等待列給我」。[檢查方式與限制](plugin/skills/story-to-script/references/development.md#各人先走一遍)
 

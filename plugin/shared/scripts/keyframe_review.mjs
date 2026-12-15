@@ -170,7 +170,7 @@ export function keyframeBoard(dir, item, fingerprint) {
     try {
       const result = spawnSync(program, ['-nostdin', '-v', 'error', '-xerror', '-i', frame.file,
         '-map', '0:V:0', '-an', '-vf', 'scale=min(1280\\,iw):-1,setsar=1',
-        ...(isClip ? ['-vsync', '0', '-update', '1'] : ['-frames:v', '1']), '-y', temp],
+        ...(isClip ? ['-fps_mode', 'passthrough', '-update', '1'] : ['-frames:v', '1']), '-y', temp],
         { windowsHide: true, encoding: 'utf8' });
       if (result.status !== 0 || !fs.existsSync(temp)) throw new Error(result.error?.message || result.stderr || '無法解碼對照圖');
       if (fingerprint(frame.file) !== frame.digest) throw new Error('產生對照圖期間來源已更新');

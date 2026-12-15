@@ -720,7 +720,7 @@ function main() {
         const source = current.inputs[0].file;
         const out = path.join(runDir, hash(id + signature) + '.png');
         const result = spawnSync(getFfmpeg(), ['-nostdin', '-v','error','-y','-i',source,
-          '-map','0:V:0','-an','-vsync','0','-update','1',out], { encoding:'utf8' });
+          '-map','0:V:0','-an','-fps_mode','passthrough','-update','1',out], { encoding:'utf8' });
         if (result.status !== 0) fail(result.error?.message || result.stderr || 'ffmpeg 抽幀失敗');
         saveFile(out, 'extracted');
         break;

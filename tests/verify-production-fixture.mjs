@@ -56,7 +56,7 @@ function verifyFrame(dir) {
   assert.deepEqual(fs.readFileSync(path.join(dir, 'EP01-001.mp4')), fs.readFileSync(source), '已核准的片段被更換');
   const ffmpeg = getFfmpeg();
   const decode = (p) => {
-    const result = spawnSync(ffmpeg, ['-nostdin','-v','error','-i',p,'-map','0:v:0','-vsync','0','-f','rawvideo','-pix_fmt','rgb24','-'], { maxBuffer: 1024 * 1024 });
+    const result = spawnSync(ffmpeg, ['-nostdin','-v','error','-i',p,'-map','0:v:0','-fps_mode','passthrough','-f','rawvideo','-pix_fmt','rgb24','-'], { maxBuffer: 1024 * 1024 });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, String(result.stderr));
     return result.stdout;
