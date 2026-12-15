@@ -16,4 +16,8 @@ EP03 第一刀落在左袖遮住原章印面之時，第二刀落在右手拇指
 
 EP02 定稿時，先用 P01 的章底視角核對一個掌墊和四個趾墊，再按這張圖製作 P03「已蓋章」狀態。首幀紙面空白，印章朝下。壓印時只有沾墨凸紋接觸紙面。提章後，核對印跡的掌趾數量、輪廓、大小和方向，確認它留在原接觸點，紙上沒有圓外圈留下的紅邊。這些文字規格適用於下一次製作，既有樣片保留原始結果。
 
-以 Node 執行 `scripts/build_storyboard.mjs`，傳入本資料夾的 `bible.json` 和所選的 `EPxx.json`。加上 `--out` 指定輸出資料夾，再用 `--production-plan` 存一份清單。回歸測試會核對三種拍法的提示詞和生成依賴。
+在原始碼倉庫根目錄執行。將 `EP01` 換成 `EP02` 或 `EP03` 可分別重建另外兩種拍法。回歸測試會核對提示詞和生成依賴。
+
+```sh
+node plugin/shared/scripts/build_storyboard.mjs examples/novel-to-storyboard/stamp-counter/bible.json examples/novel-to-storyboard/stamp-counter/EP01.json --out review/stamp-counter/EP01 --production-plan review/stamp-counter/EP01/plan.json
+```
