@@ -2,7 +2,7 @@
 
 在 Codex 對話中把故事、劇本或既有素材做成分鏡。可只要文字，也能按核准範圍製作媒體。
 
-**v2.27.0**　[全流程與六個獨立專項](patterns/README.md) · [條件與動機回放](skills/story-to-script/references/development.md#條件與動機回放) · [核對初讀落差](shared/review/review-audience.md#核對初讀落差) ·　[卡字與反應順序](shared/review/film-review.md) · [原速雙版試剪](shared/production/animatic.md) · [實剪時碼](shared/production/media-production.md#實剪時碼) · [剪輯回連與後期交接](shared/production/editorial-handoff.md)
+**v2.27.1**　[全流程與六個獨立專項](patterns/README.md) · [條件與動機回放](skills/story-to-script/references/development.md#條件與動機回放) · [核對初讀落差](shared/review/review-audience.md#核對初讀落差) ·　[卡字與反應順序](shared/review/film-review.md) · [原速雙版試剪](shared/production/animatic.md) · [實剪時碼](shared/production/media-production.md#實剪時碼) · [剪輯回連與後期交接](shared/production/editorial-handoff.md)
 
 **流程索引**　[故事與分鏡對時](shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](shared/workflow/film-workflow.md) · [送審與返修](shared/workflow/user-review.md) · [預演與專業審查](shared/review/paper-edit.md) · [工作台](shared/production/project-workbench.md)
 

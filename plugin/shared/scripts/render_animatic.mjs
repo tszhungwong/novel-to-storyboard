@@ -114,7 +114,7 @@ export function renderAnimatic(planFile, editFile, output) {
       const args = proxies.flatMap(p => input(p.file));
       const filters = rows.map(({ start, end, inFrame }, i) => {
         const source = proxies[i].kind === 'image'
-          ? 'trim=end_frame=1,loop=loop=-1:size=1:start=0'
+          ? 'trim=end_frame=1,loop=loop=-1:size=1:start=0,fps=' + fps
           : 'setpts=PTS-STARTPTS,fps=' + fps;
         return '[' + i + ':V:0]' + source + ',trim=start_frame=' + inFrame + ':end_frame=' + (inFrame + end - start) +
           ',settb=1/' + fps + ',setpts=N,scale=' + width + ':' + height + ':force_original_aspect_ratio=decrease,' +
@@ -123,8 +123,10 @@ export function renderAnimatic(planFile, editFile, output) {
       filters.push(rows.map((_, i) => '[v' + i + ']').join('') + 'concat=n=' + rows.length +
         ':v=1:a=0,settb=1/' + fps + ',setpts=N[out]');
       if (audio) args.push('-f', 's16le', '-ar', '48000', '-ac', '2', '-i', pcm, '-map', proxies.length + ':a:0', '-c:a', 'aac');
-      run([...args, '-filter_complex', filters.join(';'), '-map', '[out]', '-fps_mode', 'cfr',
-        '-r', String(fps), '-c:v', 'libx264', '-preset', 'veryfast', dest]);
+      // setpts=N already assigns each output frame one tick. A second CFR pass
+      // can duplicate a frame when the still and video have different rates.
+      run([...args, '-filter_complex', filters.join(';'), '-map', '[out]', '-fps_mode', 'passthrough',
+        '-enc_time_base:v', '1:' + fps, '-c:v', 'libx264', '-preset', 'veryfast', dest]);
       const { frameEdges } = checkDeliveryClip(dest, { audio: !!audio, includeFrameEdges: true });
       if (frameEdges.length !== frames + 1 || frameEdges.some((v, i) => Math.abs(v - i / fps) > 1e-6)) {
         throw new Error(name + ' 版幀數或時碼不符，請核對影片餘量');

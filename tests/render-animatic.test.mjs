@@ -60,4 +60,11 @@ test('原速試剪實測逐幀切換、相同聲軌、版本和素材不足', t 
   const flash = render('flash',{ fps:60, audio:undefined, compare:{after:'b',shiftFrames:29} });
   assert.equal(flash.cuts.B.rows[1].start,59);
   assert.equal(flash.cuts.B.rows[1].end,60);
+  for (const [name, boundary] of [['A',30],['B',59]]) {
+    const pixels = ff('-i',file('flash/' + flash.cuts[name].file),'-vf','scale=1:1',
+      '-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-');
+    assert.equal(pixels.length,60 * 3);
+    for (let i=0;i<60;i++) assert.equal(pixels[i*3] > pixels[i*3+2], i < boundary);
+  }
+  assert.equal(render('still60',{fps:60, audio:undefined, compare:undefined, shots:edit.shots.slice(0,1)}).frames,30);
 });
