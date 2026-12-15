@@ -19,20 +19,26 @@
 
 - [電影序列與劇集大綱](plugin/skills/story-to-script/references/forms.md)用 `check_script.mjs` 驗專案，場號沿 `script_parse.mjs` 交到表演、估時與正式分鏡。`script_continuity.mjs` 只核[敘事接續](plugin/skills/story-to-script/references/episodes.md#敘事接續的核對表)已登記的場與狀態。對應 `tests/script-tools.test.mjs`、`tests/script-continuity.test.mjs`、`tests/workflow-checks.test.mjs`。是否值得保留或退回仍看[創作取捨](plugin/shared/workflow/film-workflow.md#創作取捨與退回)。
 
+- [狀態與動機](plugin/skills/story-to-script/references/development.md#條件與動機回放)由 story_choices.mjs 依事件順序重播，沿用導演總覽與工作台。[初讀落差](plugin/shared/review/review-audience.md#核對初讀落差)用 [audience_check.mjs](plugin/shared/scripts/audience_check.mjs) 封存及比對，review_stages.mjs 可在 board 送審時複查。三份原例與改錯回歸見 tests/story-understanding.test.mjs。
+
 ## 故事盲審與同題對照
 
 [開張短戲](tests/fixtures/story-craft/counter/prompt.md)、[十二集大綱](tests/fixtures/story-craft/debt/prompt.md)、[電影序列](tests/fixtures/story-craft/ferry/prompt.md)、[三集喜劇](tests/fixtures/story-craft/button/prompt.md)沿用[離線核對](tests/fixtures/storyboard-craft/README.md)，題名依次為 `story-counter`、`story-debt`、`story-ferry`、`story-button`。答題者只收一題和指定編劇規則，不讀示例、原作、判準及往次答案。凍結原答後才把一稿、原題與該題 `graders/` 交另一個乾淨上下文。以 `node --test tests/craft-eval.test.mjs` 核對[原答位置、規則版本、判讀與引文](tests/fixtures/story-craft/results.json)，不把及格率設成建置門檻。
 
-- 《午夜當鋪》以[原長綱](tests/fixtures/story-craft/debt/archive.md)和[原短戲](tests/fixtures/story-craft/counter/archive.md)作基準，非重跑舊版插件。封存的是實際送評文字（長綱不含導覽句）。[盲答提案](tests/fixtures/story-craft/debt/first.md)用外婆逐月失去的記憶交代延期代價；[現行教學稿](examples/story-to-script/outline.md)另處理代續權與到期後果。新稿不可沿用舊判讀。
+- 《午夜當鋪》現稿直接讀[大綱](examples/story-to-script/outline.md)及[短戲](examples/novel-to-storyboard/pawnshop/script/EP01-script.md)，各自隔離評審。測試題的盲答與複測用來驗證判讀，不作教學稿。改稿後須重評。
 - 短戲[首答](tests/fixtures/story-craft/counter/first.md)少了被叫停的行為。補入「遮住末句」的創作自查後[單次複測](tests/fixtures/story-craft/counter/retest.md)，腳步停了，但抬眼時能否趕上說話仍需排演。複測不是未見題。渡輪題與開發指引有相近場地，不當作完全陌生的情境。
-- [等長取景對照](tests/fixtures/story-craft/cuts.json)是另一次文字初讀，兩份人工摘錄只改第二鏡取景。雙人版讀者從貓嘴開合推測聲源，手部版讀者到反問才聯想到貓；前者仍不確定誰被叫掌櫃。每稿一個隔離模型判讀，不代表真人觀眾分布、成片或整體版本優劣。
-- [稱呼與目光複讀](tests/fixtures/story-craft/gaze.json)另存兩次新摘錄與原答，第二份對應當鋪短版的 reader。停頓讀到了，稱呼仍有疑問。這是先後修訂，不將兩位隔離模型的回答當成觀眾投票。
+- [當鋪同稿兩份初讀](tests/fixtures/story-craft/gaze.json)與[專項原答](tests/fixtures/lessons/)由 audience_check 核對發稿、預測與判讀。見[專項重建](examples/lessons/README.md)與 tests/lessons.test.mjs。
 
 ## 分鏡盲審
 
 另見[導演統籌八組盲題](tests/fixtures/director-craft/README.md)。初讀者不會拿到評分條件。評審保留引文、理由與未決項，分開判斷創作效果和程式正確性。
 
 [四道分鏡盲審題](tests/fixtures/storyboard-craft/README.md) 用來校準剪接、聲畫、走位及首尾構圖的判斷。可用 Codex 作答，由另一位審閱者按同一套判準離線評分。
+
+## 實剪與交接
+
+- 卡字由 film_review.mjs 的 lockCue 綁定台詞片段，建置器傳入實際分句。tests/examples.test.mjs 重建當鋪並移動動作驗退。
+- [原速試剪](plugin/shared/production/animatic.md)由 render_animatic.mjs 產出 A/B 同長預演。run_production.mjs 與 merged_media.mjs 依逐鏡時碼審核實剪並保留來源，editorial_handoff.mjs 產生[回連檔](plugin/shared/production/editorial-handoff.md)。對應 tests/render-animatic.test.mjs、merged-production.test.mjs 及 editorial-handoff.test.mjs。
 
 ## 重建範例
 

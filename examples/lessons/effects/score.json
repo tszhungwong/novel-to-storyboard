@@ -1,0 +1,35 @@
+{
+  "distanceLy": 10,
+  "period": 0.75,
+  "end": 36,
+  "cues": [
+    {
+      "year": 2100,
+      "start": 0,
+      "receive": null,
+      "send": 4.5,
+      "notes": "哆"
+    },
+    {
+      "year": 2120,
+      "start": 6,
+      "receive": 6.5,
+      "send": 9,
+      "notes": "哆咪嗦"
+    },
+    {
+      "year": 2140,
+      "start": 13,
+      "receive": 13.5,
+      "send": 17.5,
+      "notes": "哆咪嗦來發"
+    },
+    {
+      "year": 2160,
+      "start": 23,
+      "receive": 23.5,
+      "send": 29,
+      "notes": "哆咪嗦來發啦哆"
+    }
+  ]
+}

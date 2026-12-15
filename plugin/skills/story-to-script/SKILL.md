@@ -70,7 +70,7 @@ description: 從一句話的點子、題材或故事大綱，做出一整套專�
 
 依[故事開發與壓力測試](references/development.md)先界定可改範圍。開放題在內部比較創意，選一案再推演。保留使用者指定的時間上限與必要事件。有原作只補授權範圍。短片可把開發結論併入現有的故事核心，略過不適用的季集規劃。
 
-[因果反查](../../shared/review/editorial-review.md)　有交錯目標、搶時或轉向時，按[各人先走一遍](references/development.md#各人先走一遍)分別找出最早機會，再把對方的行動接回來。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。先推演兩側空間和替代路線，讓劇情理由能從畫面讀出。
+[因果反查](../../shared/review/editorial-review.md#從分歧倒查第一拍)　把事實、各人最後得知的狀態、誤信、代價與後果分開。先試最容易的替代做法，再決定保留哪一拍。　有交錯目標、搶時或轉向時，按[各人先走一遍](references/development.md#各人先走一遍)分別找出最早機會，再把對方的行動接回來。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。先推演兩側空間和替代路線，讓劇情理由能從畫面讀出。
 
 照[故事架構](references/architecture.md)把前提、人物各自的立場與主題問題落到一次選擇。找出最能利用規則的人，試他當下最有利的做法；再把主角抽走，追到下一場和結局。將真正改變結果的行動、代價與回收寫進故事核心。系列才補每集如何帶出不同困境。
 

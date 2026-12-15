@@ -48,6 +48,67 @@ function setup(t) {
   return {ok, reject, source, review, plan, save, scope, dir};
 }
 
+test('合併實剪保護對時事件，改剪要說明、重測字幕並能回連原片', t => {
+  const {ok,reject,source,scope,review,plan,save}=setup(t);
+  plan.clipAcceptance=1;
+  plan.shots[0].duration=plan.shots[1].duration=2;
+  plan.merges[0].duration=4;
+  plan.merges[0].shots[0].end=plan.merges[0].shots[1].start=2;
+  plan.merges[0].shots[1].end=4;
+  plan.filmReview={rows:[{shot:'A',end_shot:'B',status:'review'}]};
+  save();
+  ok('bind',group,source,...scope);
+  const pending=ok('next',...scope).next;
+  assert.ok(pending.cutRequirements.every(c=>c.protectedTiming));
+  const a={id:'A',start:0,end:.1}, b={id:'B',start:.1,end:4};
+  assert.match(reject(...review([a,b],pending.reviewSignature)),/複核事件/);
+  plan.filmReview.rows=[];
+  save();
+  const token=ok('next',...scope).next.reviewSignature;
+  assert.notEqual(token,pending.reviewSignature);
+  assert.match(reject(...review([a,b],token)),/retimeReason/);
+  a.end=b.start=1.2;
+  a.retimeReason='縮短前段沉默'; b.retimeReason='多留聽者反應';
+  assert.match(reject(...review([a,b],token)),/measuredSubtitles/);
+  a.measuredSubtitles=[{start:.1,end:1.3}];
+  assert.match(reject(...review([a,b],token)),/字幕超界/);
+  assert.equal(ok('next',...scope).complete,false);
+  a.measuredSubtitles=[{start:.1,end:1.1}];
+  b.measuredSubtitles=[{start:.4,end:1.4}];
+  ok(...review([a,b],token));
+  const edit=ok('timeline',...scope);
+  assert.equal(edit.shots[0].sourceFile,source);
+  assert.match(edit.shots[0].sourceDigest,/^[a-f0-9]{64}$/);
+  assert.equal(edit.shots[1].retimeReason,b.retimeReason);
+  assert.deepEqual(edit.subtitles.map(c=>[c.start,c.end,c.estimated]),[[.1,1.1,false],[1.6,2.6,false]]);
+  plan.shots[0].subtitles[0].text='換一句話';
+  save();
+  assert.equal(ok('next',...scope).next.status,'needs_review');
+});
+
+test('同源畫面晚半秒，逐鏡登記和時間線都取有效 48 幀', t => {
+  const {ok,plan,save,dir}=setup(t);
+  plan.clipAcceptance=1;
+  plan.merges=[];
+  plan.shots=[plan.shots[0]];
+  plan.shots[0].duration=2;
+  save();
+  const source=path.join(dir,'late.mp4');
+  const r=spawnSync(getFfmpeg(),['-v','error','-itsoffset','0.5','-f','lavfi','-i',
+    'testsrc2=size=96x54:rate=24:duration=2','-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=2',
+    '-c:v','libx264','-fps_mode','passthrough','-c:a','aac',source],{encoding:'utf8'});
+  assert.equal(r.status,0,r.stderr);
+  ok('bind','Avideo',source);
+  const take=ok('next').next;
+  assert.equal(take.technical.duration,2);
+  assert.equal(take.technical.videoOffset,.5);
+  ok('review-clip','Avideo',take.clipReviewSignature,'accept');
+  const timeline=ok('timeline');
+  assert.equal(timeline.duration,2);
+  assert.equal(timeline.shots[0].videoOffset,.5);
+  assert.equal(timeline.subtitles[0].estimated,true);
+});
+
 test('全段一次送件、中斷續接、實測切點留聲、逐鏡抽幀與字幕重排', t => {
   const {ok, reject, source, scope, review} = setup(t);
   assert.equal(ok('next',...scope).next.id,'char');

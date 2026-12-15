@@ -87,4 +87,4 @@
 | 生成時長與餘量 | 按實際生成的單鏡或合併段記檔位、切點及可裁處。 |
 | 難度、備案與改動 | `risk` 記實際風險及高難度鏡的備案。對原稿的改動列入本集 `changes`。 |
 
-[分鏡欄位](../specifications/fields-shots.md) · [《雨夜茶館》參考圖分工](../../patterns/effects.md)
+[分鏡欄位](../specifications/fields-shots.md) · [參考圖的使用範圍](../production/prompt-writing.md)

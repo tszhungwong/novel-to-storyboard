@@ -244,7 +244,15 @@ export function directorMarkdown(d,language='zh') {
     for(const [key,title] of Object.entries(fields)) if(b[key]) lines.push('  - '+line(title,b[key]));
   }
   for(const c of d.choices) lines.push('- '+line(label('取捨','Decision'),c.shot,c.conflict,c.decision,c.reason,c.cost,c.check));
-  for(const p of d.people||[]) lines.push('- '+line(p.id,p.shot,p.start+'–'+p.end+'s',p.actor,p.goal+' → '+p.outcome,p.cue,p.emotion,p.position,p.state));
+  for(const p of d.people||[]) {
+    lines.push('- '+line(p.id,p.shot,p.start+'–'+p.end+'s',p.actor,p.goal+' → '+p.outcome,p.cue,p.emotion,p.position,p.state));
+    const m=p.motive;
+    if(!m) continue;
+    for(const b of m.beliefs) lines.push('  - '+line(b.shot,b.event,b.key,b.observed,
+      b.why?'→ '+b.belief+' ('+b.why+')':'',b.unseen?label('未見變化 ','Unseen ')+b.unseen:''));
+    lines.push('  - '+line(label('放棄 ','Forgone ')+m.alternative,m.reason,label('代價 ','Cost ')+m.cost,label('預期 ','Expected ')+m.expect,
+      m.result?label('結果 ','Outcome ')+m.resultShot+' '+m.result:label('未決 ','Open ')+m.open));
+  }
   if(d.quality?.length){
     const states=en?{}:{conflict:'衝突',risk:'高風險',pending:'待驗證',verified:'已驗證',unrated:'未評估',kept:'創作保留'};
     lines.push('',label('創作複核（按證據範圍）','Creative checks by scope'));

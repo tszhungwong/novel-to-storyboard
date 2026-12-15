@@ -1,0 +1,5 @@
+[
+  {"id":"M1","kind":"fact","claim":"白舟鼓手先搶拍，隨後兩槳才分開。","by":2,"evidence":[{"part":1,"quote":"下一聲咚提早落了"},{"part":2,"quote":"後槳啪地拍扁一朵水花，前頭纏白布的槳才扎進去"}]},
+  {"id":"M2","kind":"fact","claim":"少年先跟上老人，兩槳齊了，鼓手下一輪才跟回來。","by":5,"evidence":[{"part":4,"quote":"少年貼著他的肩勢往前送"},{"part":4,"quote":"槌頭還懸著"},{"part":5,"quote":"咚！兩片白同時炸開"}]},
+  {"id":"M3","kind":"open","claim":"哪條船先過終點？","by":5,"evidence":[{"part":5,"quote":"畫外那面脆鼓還在敲"}]}
+]

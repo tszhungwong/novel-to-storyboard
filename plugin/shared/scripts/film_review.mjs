@@ -8,7 +8,7 @@ const owns = (v,k) => Object.prototype.hasOwnProperty.call(v,k);
 const audio = ['dialogue','breath','foley','effect','ambience','special','music'];
 const tracks = ['performance','movement','camera','read','light','vfx','edit',...audio];
 const fields = ['id','shot','end_shot','track','cue','purpose','after','anchor','take','subject','from','to',
-  'alternate','cost','check','source','audience','mask','result','proof','basis','story_id'];
+  'alternate','cost','check','source','audience','mask','result','proof','basis','story_id','cue_after'];
 const numbers = ['obscured','at','until','minimum','distance','speed','level'];
 const statuses = ['verified','review','trial','conflict','na'];
 const levels = ['劇本及表演','文字預演','空間走位','動態試剪','實片'];
@@ -31,7 +31,32 @@ function trace(plan, ids, tasks, mergedByVideo) {
   return {groups,dependencies,tasks:[...touched].map(id=>tasks.get(id))};
 }
 
-export function filmReview(input, shots, plan, {partial=false, documents=[], issue}) {
+// Only an explicit cue_after turns a text reminder into a delivery constraint.
+function lockCue(row, context, prompts, requireRule) {
+  const {id,shot,anchor,cue_after} = row;
+  const check = (ok,reason) => requireRule(ok,id,shot+' line.cues · '+reason);
+  check(anchor && (!row.end_shot || row.end_shot===shot) && context,'cue_after 需單鏡事件和 anchor');
+  const {parts,speech} = context;
+  const index = parts.findIndex(p=>p.after===cue_after);
+  const action = parts[index]?.action;
+  const pos = action?.indexOf(anchor);
+  check(pos>=0 && pos===action.lastIndexOf(anchor) && parts.every((p,i)=>i===index || !p.action.includes(anchor)),
+    '「'+anchor+'」須唯一出現在「'+cue_after+'」的動作中');
+  const quote = parts[index].quote, next = parts[index+1];
+  if (speech) check(next ? row.start>=speech.start && row.end<=speech.end : row.start>=speech.end,
+    '卡字動作與整句台詞的時窗不符');
+  check(prompts.size,'缺少影片任務');
+  for (const [video,prompt] of prompts) {
+    const at=prompt.indexOf(anchor);
+    const left=prompt.lastIndexOf(quote,at);
+    check(at>=0 && at===prompt.lastIndexOf(anchor) && (!quote || left>=0 && left+quote.length<=at &&
+      (!next || prompt.indexOf(next.quote,left+quote.length)>=at+anchor.length)),
+      video+' 送件詞須在「'+cue_after+'」後、下一句前保留唯一的「'+anchor+'」');
+  }
+  return {index,pos};
+}
+
+export function filmReview(input, shots, plan, {partial=false, documents=[], issue, cueContext}) {
   if (input === undefined) return;
   if (!plan.directorSupervision || !Array.isArray(input) || !input.length)
     throw new Error('film_review 需搭配 director_supervision 和非空事件陣列');
@@ -41,6 +66,7 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
   const mergedByVideo = new Map(plan.shots.filter(s=>s.video && memberGroup.has(s.id)).map(s=>[s.video,memberGroup.get(s.id)]));
   const index = new Map(shots.map((s,i)=>[s.id,i]));
   const entries = new Map();
+  const locks = new Map();
   const rows = [];
   const common=digest([documents,plan.models,plan.aspect,ds.blueprint,ds.arcs]);
   const flag = (row, message) => {
@@ -73,7 +99,10 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
     const linked = trace(plan,ids,tasks,mergedByVideo);
     const videos = [...span.map((s,j)=>plan.shots[a+j].video),...linked.groups.map(g=>g.video)];
     row.videos = videos.filter(Boolean);
-    if (raw.anchor) {
+    if (raw.cue_after) {
+      const prompts=new Map(row.videos.map(v=>[v,tasks.get(v)?.prompts?.[plan.languages[0]] || '']));
+      locks.set(id,lockCue(row,cueContext?.(shots[a]),prompts,requireRule));
+    } else if (raw.anchor) {
       const missing = row.videos.filter(v=>!(tasks.get(v)?.prompts?.[plan.languages[0]] || '').includes(raw.anchor));
       if (missing.length || !row.videos.length) flag(row,'送件詞缺原文「'+raw.anchor+'」 '+missing.join('、'));
     }
@@ -105,6 +134,13 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
     if (r.after) {
       const prev=entries.get(r.after);
       requireRule(entries.has(r.after) && prev!==r,r.id,'前置事件不存在或引用自己');
+      const first=locks.get(r.after), second=locks.get(r.id);
+      if (prev && (first || second)) {
+        requireRule(prev.end<=r.start,r.id,'卡字時序衝突，前置 '+r.after+' 尚未完成');
+        if (first && second && prev.shot===r.shot)
+          requireRule(first.index<second.index || first.index===second.index && first.pos<second.pos,
+            r.id,'line.cues 動作須排在 '+r.after+' 之後');
+      }
       if (!prev || prev.end>r.start) flag(r,'前置 '+r.after+' 未完成，請調整先後或明示同步');
     }
     if (r.from) {
@@ -156,7 +192,9 @@ export function filmMarkdown(review,lang='zh') {
     out.push('',clean('### '+r.id+' · '+range+' · '+r.start+'–'+r.end+'s · '+r.track+' · '+names[statuses.indexOf(r.status)]),
       ...[r.cue+' ／ '+r.purpose,r.source,r.from && r.subject+' · '+r.from+' → '+r.to,
         r.after && (en?'After ':'接續 ')+r.after,r.mask,r.alternate && r.alternate+' ／ '+r.cost,r.check,
-        r.story_id, r.visibleSeconds!=null && (en?'Visible ':'可辨 ')+r.visibleSeconds+'s',r.anchor,r.take,r.audience,...r.problems,r.proof && [r.stale?(en?'Previous':'舊記錄'):'',level,r.proof].filter(Boolean).join(' · '),
+        r.story_id, r.visibleSeconds!=null && (en?'Visible ':'可辨 ')+r.visibleSeconds+'s',
+        r.cue_after ? (en?'Cue after ':'卡字 ')+r.cue_after+' → '+r.anchor : r.anchor,
+        r.take,r.audience,...r.problems,r.proof && [r.stale?(en?'Previous':'舊記錄'):'',level,r.proof].filter(Boolean).join(' · '),
         r.fingerprint].filter(Boolean).map(t=>'- '+clean(t)));
   }
   return out.join('\n');

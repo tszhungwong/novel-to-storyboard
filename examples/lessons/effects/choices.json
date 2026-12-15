@@ -1,0 +1,199 @@
+{
+  "duration": 36,
+  "goals": {
+    "琴師": "讓兩站的曲子繼續",
+    "接班人": "接上沒有落下的那一拍"
+  },
+  "events": [
+    {
+      "id": "wait",
+      "actor": "琴師",
+      "at": 0,
+      "until": 4.5,
+      "anchor": "聽完，照奏，多給一音",
+      "changes": [
+        {
+          "key": "約定",
+          "to": "覆奏後加一音"
+        }
+      ]
+    },
+    {
+      "id": "chair",
+      "actor": "琴師",
+      "at": 0,
+      "until": 4.5,
+      "anchor": "青年把空椅拉到高音端"
+    },
+    {
+      "id": "first",
+      "actor": "琴師",
+      "at": 4.5,
+      "until": 5.25,
+      "anchor": "敲一聲哆"
+    },
+    {
+      "id": "echo",
+      "actor": "琴師",
+      "at": 6.5,
+      "until": 8,
+      "anchor": "玻璃燈閃兩下，傳來哆、咪"
+    },
+    {
+      "id": "six",
+      "actor": "琴師",
+      "at": 27.25,
+      "until": 28,
+      "anchor": "最後一聲啦",
+      "seenBy": [
+        "接班人"
+      ],
+      "changes": [
+        {
+          "key": "收訊",
+          "to": "六音已齊"
+        }
+      ]
+    },
+    {
+      "id": "repeat",
+      "actor": "琴師",
+      "at": 29,
+      "until": 33,
+      "anchor": "老人照奏到第六音"
+    },
+    {
+      "id": "raised",
+      "actor": "接班人",
+      "at": 32.75,
+      "until": 33,
+      "anchor": "年輕女子抬起白槌，停在半空",
+      "seenBy": [
+        "琴師"
+      ],
+      "changes": [
+        {
+          "key": "白槌",
+          "to": "舉起"
+        }
+      ]
+    },
+    {
+      "id": "hold",
+      "actor": "接班人",
+      "at": 32.75,
+      "until": 33.5,
+      "anchor": "白槌，停在半空"
+    },
+    {
+      "id": "pass",
+      "actor": "琴師",
+      "at": 33,
+      "until": 33.5,
+      "anchor": "老人把深色木槌收進掌心，向旁邊退開",
+      "seenBy": [
+        "接班人"
+      ],
+      "requires": {
+        "收訊": "六音已齊"
+      },
+      "changes": [
+        {
+          "key": "深色槌",
+          "to": "收起"
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "actor": "接班人",
+      "at": 33.5,
+      "until": 34.25,
+      "anchor": "白槌落在高音哆",
+      "requires": {
+        "收訊": "六音已齊",
+        "深色槌": "收起"
+      }
+    },
+    {
+      "id": "watch",
+      "actor": "接班人",
+      "at": 34.25,
+      "until": 36,
+      "anchor": "女子望著熄掉的接收燈"
+    }
+  ],
+  "decisions": [
+    {
+      "act": "first",
+      "cue": "wait",
+      "during": [
+        "chair"
+      ],
+      "reason": "兩端都等，便沒有人能加第二音",
+      "alternative": "等對站先奏",
+      "motive": {
+        "goal": "讓兩站的曲子繼續",
+        "basis": [
+          {
+            "event": "wait",
+            "key": "約定"
+          }
+        ],
+        "cost": "要等二十年才知道有沒有人接",
+        "expect": "遠端回奏並添音",
+        "result": "echo"
+      }
+    },
+    {
+      "act": "pass",
+      "cue": "raised",
+      "alternative": "自己打完第七音",
+      "reason": "白槌已舉起，再敲便搶走她的拍子",
+      "motive": {
+        "goal": "讓兩站的曲子繼續",
+        "basis": [
+          {
+            "event": "raised",
+            "key": "白槌"
+          },
+          {
+            "event": "six",
+            "key": "收訊"
+          }
+        ],
+        "cost": "放棄親手寫下下一音",
+        "expect": "把下一輪交給她",
+        "result": "join"
+      },
+      "during": [
+        "repeat"
+      ]
+    },
+    {
+      "act": "join",
+      "cue": "pass",
+      "during": [
+        "hold"
+      ],
+      "alternative": "等老人敲完",
+      "reason": "深色槌收回去了，空下的正是她能接的一音",
+      "motive": {
+        "goal": "接上沒有落下的那一拍",
+        "basis": [
+          {
+            "event": "pass",
+            "key": "深色槌"
+          },
+          {
+            "event": "six",
+            "key": "收訊"
+          }
+        ],
+        "cost": "從此輪到自己守著電台等",
+        "expect": "讓遠端收到完整七音",
+        "open": "二十年後會傳來哪一音"
+      }
+    }
+  ]
+}

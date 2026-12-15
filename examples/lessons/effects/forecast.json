@@ -1,0 +1,38 @@
+[
+  {
+    "id": "delay",
+    "kind": "fact",
+    "claim": "近站第一次送出到收到回音相隔二十年",
+    "by": 2,
+    "evidence": [
+      {
+        "part": 1,
+        "quote": "十光年"
+      },
+      {
+        "part": 2,
+        "quote": "2120"
+      },
+      {
+        "part": 1,
+        "quote": "2100"
+      },
+      {
+        "part": 2,
+        "quote": "遠站回奏　原訊 2100"
+      }
+    ]
+  },
+  {
+    "id": "handoff",
+    "kind": "fact",
+    "claim": "最後一音交給坐上空椅的年輕女子敲",
+    "by": 4,
+    "evidence": [
+      {
+        "part": 4,
+        "quote": "她的白槌敲下第七音"
+      }
+    ]
+  }
+]

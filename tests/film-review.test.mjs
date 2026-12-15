@@ -115,6 +115,26 @@ test('同源輸出且提示詞不含內部批註，資料錯誤不覆蓋已建�
   assert.deepEqual(run([{...rec,until:999}],false),result);
 });
 
+test('卡字鎖核對合併詞，保留後配及聽完才停步的選擇',()=>{
+  const stop={...event,cue:'鞋尖收回門內',anchor:'鞋尖收回門內',cue_after:'等我。',at:2};
+  const context={speech:{start:0,end:2},parts:[
+    {after:'別走，',quote:'“別走，”',action:'她繼續走'},
+    {after:'等我。',quote:'“等我。”',action:stop.anchor}
+  ]};
+  const options={cueContext:()=>context};
+  const p=JSON.parse(JSON.stringify(plan));
+  const text='“別走，”她繼續走。“等我。”';
+  for (const t of p.tasks) t.prompts.zh=text+stop.anchor;
+  assert.equal(build([stop],p,options).rows[0].status,'review');
+  assert.throws(()=>build([{...stop,at:1}],p,options),/整句台詞/);
+  assert.throws(()=>build([{...stop,cue_after:'等我'}],p,options),/line.cues/);
+  p.tasks[2].prompts.zh=stop.anchor+text;
+  assert.throws(()=>build([stop],p,options),/g 送件詞/);
+  for (const part of context.parts) part.quote='';
+  for (const t of p.tasks) t.prompts.zh='她繼續走。'+stop.anchor;
+  assert.equal(build([stop],p,options).rows[0].status,'review');
+});
+
 test('可辨秒數扣掉遮蔽時間，不把整鏡當成閱讀時間',()=>{
   const x={...event,at:1,until:3,obscured:1.5,mask:'背影',minimum:1};
   const r=build([x]).rows[0];

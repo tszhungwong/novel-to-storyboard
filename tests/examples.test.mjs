@@ -2,7 +2,7 @@
 // 失敗時照 PROJECT_MAP.md「重建範例」那一節的指令重跑範例，再把 out/ 一起提交。
 // 執行：node --test（需要 Node 18 以上）
 import { test } from 'node:test';
-import { createHash } from 'node:crypto';
+import { verifyReading } from './fixtures/verify-reading.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -119,27 +119,56 @@ test('午夜當鋪：從標準目錄重建共用表、單集成品及含導演�
   assert.equal(read.status, 0, read.stdout + read.stderr);
   assert.match(read.stdout, /3–6\.3s[\s\S]*新掌櫃，開張了。[\s\S]*7\.6–12s[\s\S]*貓……貓說話了？/);
   assert.doesNotMatch(read.stdout, /EP01|接班|雙人鏡|掌櫃是誰|待試片/);
-  const { cuts } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/story-craft/gaze.json'), 'utf8'));
-  const digest = text => createHash('sha256').update(text).digest('hex');
-  for (const cut of cuts) {
-    assert.equal(digest(cut.reader), cut.readerSHA256);
-    assert.equal(digest(cut.reply), cut.replySHA256);
+  const readings = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/story-craft/gaze.json'), 'utf8'));
+  assert.equal(new Set(readings.map(r => r.response.hash)).size, 2);
+  for (const reading of readings) {
+    verifyReading(t, plan, path.join(pawnshop, 'script/forecast.json'), reading, norm(read.stdout));
   }
-  assert.equal(norm(read.stdout).trim(), cuts[1].reader, '新版初讀不可沿用別版的回覆');
+});
+
+test('午夜當鋪：保留短語仍禁止遲看、重演及掉換卡字次序，失敗不改送件檔', t => {
+  const {dir, run, out} = copyPawnshop(t);
+  run(TREATMENT, `${source}/EP01-director-treatment.json`);
+  run(SCRIPT, bible, shots);
+  const file = path.join(dir, shots);
+  const src = fs.readFileSync(file, 'utf8');
+  const plan = path.join(out, 'production/EP01.json');
+  const good = fs.readFileSync(plan, 'utf8');
+  const rows = JSON.parse(good).filmReview.rows;
+  assert.deepEqual(rows.filter(r=>r.cue_after).map(r=>[r.id,r.start,r.end]), [
+    ['look',4.4,4.8], ['resume',4.8,5.6], ['closed',5.6,6.1], ['release',6.1,6.3]
+  ]);
+  const gaze='抬眼望向黑貓的嘴';
+  for (const [edit, expected] of [
+    [([a,b])=>{ a.action=a.action.replace(gaze,'等待'); b.action+=gaze; }, /line.cues.*抬眼望向黑貓的嘴/],
+    [([a])=>{ a.action+=gaze; }, /line.cues.*唯一/],
+    [([a])=>{ a.action=a.action.replace(gaze,'等待'); }, /抬眼望向黑貓的嘴/],
+    [([a])=>{ a.action='黑貓等她看定才接下半句，她'+gaze; }, /line.cues.*look/],
+    [(_,events)=>{ events.find(r=>r.id==='look').until=2; }, /卡字時序衝突/],
+    [(_,events)=>{ events.find(r=>r.id==='look').until=3.1; }, /整句台詞的時窗/]
+  ]) {
+    const ep=JSON.parse(src);
+    edit(ep.shots[1].line.cues,ep.film_review);
+    fs.writeFileSync(file,JSON.stringify(ep));
+    const r=spawnSync(process.execPath,[SCRIPT,bible,shots],{cwd:dir,encoding:'utf8'});
+    assert.equal(r.status,1,r.stdout+r.stderr);
+    assert.match(r.stdout+r.stderr,expected);
+    assert.equal(fs.readFileSync(plan,'utf8'),good);
+  }
 });
 
 test('插件主示例的劇本、卡字及掉卷片段能共同產生對時的逐鏡詞、合併詞和字幕', t => {
   const { dir, run, out } = copyPawnshop(t);
-  const block = (name, language = 'json') => {
+  const block = (name, language = 'json', occurrence = 1) => {
     const doc = fs.readFileSync(path.join(ROOT, 'plugin', 'patterns', name + '.md'), 'utf8');
-    return doc.split('```' + language)[1].split('```')[0].trim();
+    return doc.split('```' + language)[occurrence].split('```')[0].trim();
   };
   const episode = JSON.parse(fs.readFileSync(path.join(dir, shots), 'utf8'));
   const screenplay = block('master-example', 'markdown');
   assert.equal(screenplay, norm(fs.readFileSync(path.join(dir, script))).trim());
   fs.writeFileSync(path.join(dir, script), screenplay);
-  Object.assign(episode.shots[1], JSON.parse(block('acting')));
-  Object.assign(episode.shots[2], JSON.parse(block('delivery')));
+  Object.assign(episode.shots[1], JSON.parse(block('master-example')));
+  Object.assign(episode.shots[2], JSON.parse(block('master-example','json',2)));
   fs.writeFileSync(path.join(dir, shots), JSON.stringify(episode));
   run(TREATMENT, `${source}/EP01-director-treatment.json`);
   run(path.join(path.dirname(SCRIPT), 'check_performance.mjs'), script, `${source}/EP01-performance.md`);
@@ -149,6 +178,8 @@ test('插件主示例的劇本、卡字及掉卷片段能共同產生對時的�
   const call = tasks.get(plan.shots[1].video);
   const drop = tasks.get(plan.shots[2].video);
   const group = tasks.get(plan.merges[0].video);
+  assert.equal(block('master-example', 'text'), norm(group.prompts.zh).trim());
+  assert.equal(block('master-example', 'text', 2), norm(drop.prompts.zh).trim());
   for (const task of [call, group]) {
     assert.match(task.prompts.zh, /新掌櫃，[\s\S]*右拇指停住[\s\S]*開張了。/);
   }

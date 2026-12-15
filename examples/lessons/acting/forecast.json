@@ -1,0 +1,5 @@
+[
+  {"id":"wrap","kind":"fact","claim":"第一遍是錄台詞，阿斌已經說了收工。","by":2,"evidence":[{"part":1,"quote":"眼睛順著台本最後一行走。"},{"part":1,"quote":"耳機裡嘀、嘀、嘀。"},{"part":2,"quote":"收工。"}]},
+  {"id":"ask","kind":"motive","claim":"江晴借用剛錄過的台詞，這次想私下邀阿斌吃飯。","by":3,"evidence":[{"part":3,"quote":"她放低台本，望向麥克風旁的隔音窗。沒有提示音。"},{"part":3,"quote":"來我家吃飯吧。"}]},
+  {"id":"reply","kind":"fact","claim":"阿斌問起阿福，沒有明說去不去。","by":4,"evidence":[{"part":4,"quote":"阿福還咬人嗎？"}]}
+]

@@ -817,7 +817,15 @@ function showDirector(article) {
       tools.append(btn);
     }
     for(const p of plan.people){
+      const m=p.motive;
+      const detail=m?[
+        ...m.beliefs.map(b=>['当时所知',b.shot+' · '+b.key+'：'+b.observed+
+          (b.why?' → 以为'+b.belief+'（'+b.why+'）':'')+(b.unseen?' · 未见变化 '+b.unseen:'')]),
+        ['放弃',m.alternative],['理由',m.reason],['代价',m.cost],['预期',m.expect],
+        m.result?['结果',m.resultShot+' · '+m.result]:['未决',m.open]
+      ]:[];
       const card=row(group,openShotButton(p.shot),[['人物',p.actor],['事件',p.id],['目标',p.goal],
+        ...detail,
         ['触发',p.cue],['转向',p.outcome===p.goal?'目标延续':p.outcome],
         ['情绪',p.emotion],['位置',p.position],['身体与状态',p.state]],clock(p.start)+' – '+clock(p.end));
       list.push([card,p.actor]);

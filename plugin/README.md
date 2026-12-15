@@ -2,7 +2,9 @@
 
 在 Codex 對話中把故事、劇本或既有素材做成分鏡。可只要文字，也能按核准範圍製作媒體。
 
-**v2.24.0**　[故事與分鏡對時](shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](shared/workflow/film-workflow.md) · [送審與返修](shared/workflow/user-review.md) · [預演與專業審查](shared/review/paper-edit.md) · [工作台](shared/production/project-workbench.md)
+**v2.27.0**　[全流程與六個獨立專項](patterns/README.md) · [條件與動機回放](skills/story-to-script/references/development.md#條件與動機回放) · [核對初讀落差](shared/review/review-audience.md#核對初讀落差) ·　[卡字與反應順序](shared/review/film-review.md) · [原速雙版試剪](shared/production/animatic.md) · [實剪時碼](shared/production/media-production.md#實剪時碼) · [剪輯回連與後期交接](shared/production/editorial-handoff.md)
+
+**流程索引**　[故事與分鏡對時](shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](shared/workflow/film-workflow.md) · [送審與返修](shared/workflow/user-review.md) · [預演與專業審查](shared/review/paper-edit.md) · [工作台](shared/production/project-workbench.md)
 
 [從一次誤讀看導演如何改拍](patterns/master-example.md#七交片前先找可能誤讀的地方) · [六份創作專項](patterns/README.md)
 
@@ -116,6 +118,6 @@ node shared/scripts/export_director_review.mjs P --compare OLD
 node shared/scripts/build_storyboard.mjs "<bible.json>" "<EP01.json>" --check-only
 ```
 
-第一次看完整交付，先讀[創作主示例《午夜當鋪》](patterns/master-example.md)。從賣店自語、導演取捨、四鏡聲畫到整段生成和單鏡返修，都能離線查閱。要追欄位寫法，再比對[卡字動作](patterns/acting.md)和[落地聲的兩個時間原點](patterns/delivery.md)。這是文字示範，不是試片或固定模板。
+第一次看完整交付，先讀[創作主示例《午夜當鋪》](patterns/master-example.md)。從賣店自語、導演取捨、四鏡聲畫到整段生成和單鏡返修，都能離線查閱。主示例附上卡字動作、合併詞和單鏡落地聲。另讀[六個專項](patterns/README.md)，各自從新故事練習一項製作決定。文字初讀仍須配合實際試片。
 
 完整教學專案、預期輸出和開發測試由[原始碼倉庫](https://github.com/tszhungwong/novel-to-storyboard)管理。查閱時請核對版本。

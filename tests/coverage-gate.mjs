@@ -94,7 +94,7 @@ try {
     process.stderr.write(result.stdout + result.stderr);
     process.exitCode = 1;
   } else {
-    console.log(result.stdout.split('\n').filter(line => /^# (tests|pass|fail|skipped) /.test(line)).join('\n'));
+    console.log(result.stdout.split('\n').filter(line => /^(?:#|ℹ) (tests|pass|fail|skipped|cancelled|todo|duration_ms) /.test(line)).join('\n'));
     if (!verify(dir)) process.exitCode = 1;
   }
 } finally {

@@ -1,0 +1,17 @@
+{
+  "duration": 18,
+  "goals": {"江晴":"親口請阿斌週六來家裡","阿斌":"接住私話，先不把週六說定"},
+  "events": [
+    {"id":"wrap","actor":"阿斌","at":6,"until":7,"anchor":"**阿斌**（耳機裡）：收工。","seenBy":["江晴"],"changes":[{"key":"錄音工作","to":"宣布收工"}]},
+    {"id":"page","actor":"江晴","at":7,"until":9,"anchor":"江晴翻過末頁，背面一片白。她的右手碰到耳罩，停住。","changes":[{"key":"手上台本","to":"翻完"}]},
+    {"id":"look","actor":"江晴","at":9,"until":10,"anchor":"江晴放低台本，望向麥克風旁的隔音窗","seenBy":["阿斌"],"changes":[{"key":"視線","to":"望向控制室"}]},
+    {"id":"ask","actor":"江晴","at":10,"until":14,"anchor":"**江晴**（說完日期換氣）：星期六，來我家吃飯吧。","line":"星期六，來我家吃飯吧。","seenBy":["阿斌"]},
+    {"id":"heard","actor":"阿斌","at":14,"until":14.6,"anchor":"耳機裡先有一口吸氣聲","seenBy":["江晴"],"changes":[{"key":"對講","to":"重新接通"}]},
+    {"id":"dog","actor":"阿斌","at":14.6,"until":16.8,"anchor":"**阿斌**（耳機裡）：阿福還咬人嗎？","line":"阿福還咬人嗎？","seenBy":["江晴"],"requires":{"對講":"重新接通"}},
+    {"id":"laugh","actor":"江晴","at":16.8,"until":18,"anchor":"江晴漏出一聲笑","seenBy":["阿斌"]}
+  ],
+  "decisions": [
+    {"cue":"page","act":"ask","alternative":"摘下耳機走人","reason":"台本已經翻完，照念一次他便有機會聽出不同","during":["page","look"],"intent":"沿用電影裡的邀請，等他答週六能不能來。","motive":{"goal":"親口請阿斌週六來家裡","basis":[{"event":"wrap","key":"錄音工作"},{"event":"page","key":"手上台本"}],"cost":"被當作多錄一條，或被他當面回絕","expect":"聽他用兩人私下的口氣回話","result":"dog"}},
+    {"cue":"heard","act":"dog","alternative":"直接答應去吃飯","reason":"他肯重新按鍵接話，還拿不準這頓飯意味著什麼","during":["heard"],"intent":"問起阿福，試她還肯不肯像從前那樣跟自己說笑。","motive":{"goal":"接住私話，先不把週六說定","basis":[{"event":"wrap","key":"錄音工作"},{"event":"look","key":"視線"},{"event":"heard","key":"對講"}],"cost":"她可能把反問聽成婉拒","expect":"讓她知道自己還記得那個家","result":"laugh"}}
+  ]
+}

@@ -1,6 +1,7 @@
 /** An editorial record. Explicit human decisions come from the conversation, never from QA. */
 import fs from 'node:fs';
 import {checkChoiceFiles} from './story_choices.mjs';
+import {checkReading} from './audience_check.mjs';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
@@ -69,7 +70,11 @@ function submit(plan,state,stage,args) {
   requireThat(index>=0 && (!active.stage || index<=state.scope.indexOf(active.stage)),'不可越過待審階段');
   const previous=state.batches[stage];
   const requested=args[0]==='--check-choices';
-  if(requested)args=args.slice(1);
+  const audience=args[0]==='--check-audience';
+  if(requested || audience)args=args.slice(1);
+  const checkAudience=audience || (stage==='board' && state.history.some(h=>h.stage==='board' && h.checkAudience));
+  if(checkAudience) requireThat(stage==='board','--check-audience 僅限分鏡送審');
+  let motives=previous?.motives;
   const checkChoices=requested || previous?.checkChoices;
   if(checkChoices)requireThat(stage==='story','--check-choices 僅限故事送審');
   const items=[], sample=[];
@@ -90,10 +95,28 @@ function submit(plan,state,stage,args) {
     const locate=id=>items.find(i=>i.id===id)?.file;
     requireThat(locate('story') && locate('choices'),'故事檢查需同時提交 story 及 choices');
     const absolute=id=>path.resolve(path.dirname(plan),locate(id));
-    checkChoiceFiles(absolute('story'),absolute('choices'));
+    const report=checkChoiceFiles(absolute('story'),absolute('choices'));
+    const traced=report.timeline.some(t=>t.motive);
+    requireThat(!motives || traced,'重送不可省略原有動機核對');
+    motives=traced;
   }
   const bound=stage==='board' && items.some(i=>path.resolve(path.dirname(plan),i.file)===plan);
   const built=bound && read(plan);
+  if(checkAudience) {
+    requireThat(bound && !/\.txt$/i.test(plan),'初讀須對應實際製作清單');
+    const files=['forecast','receipt','response','reading'].map(id=>{
+      const item=items.find(i=>i.id===id);
+      requireThat(item,'初讀缺少 '+id);
+      return path.resolve(path.dirname(plan),item.file);
+    });
+    const report=checkReading(plan,...files);
+    requireThat(report.status==='compared','初讀待複核 '+(report.first??'原答未足或知情自查'));
+    requireThat(report.results.some(r=>r.by===built.shots.length),'局部初讀不能代替整集');
+    for (const p of built.directorSupervision.people??[]) if(p.motive)
+      requireThat(report.results.some(r=>r.act===p.id),'未判讀人物選擇 '+p.id);
+    // A different answer or prediction invalidates the earlier editorial decision.
+    if(items.some(i=>i.state==='pending')) for(const item of items)item.state='pending';
+  }
   if(built?.directorSupervision?.storyHashes) {
     const sources=[...items,...(state.batches.story?.items??[])];
     for(const hash of built.directorSupervision.storyHashes)
@@ -108,7 +131,8 @@ function submit(plan,state,stage,args) {
   requireThat(items.some(i=>i.state==='pending'),'同版已通過，請勿重複提交');
   const invalidated=state.scope.slice(index+1).filter(s=>state.batches[s]);
   for(const s of invalidated)delete state.batches[s];
-  const batch={version:version(),items,sample,...(checkChoices?{checkChoices:true}:{})};
+  const batch={version:version(),items,sample,...(checkChoices?{checkChoices:true}:{}),
+    ...(motives?{motives:true}:{}),...(checkAudience?{checkAudience:true}:{})};
   state.batches[stage]=batch;
   state.history.push({action:'submit',stage,at:stamp(),...batch,items:items.map(i=>({...i})),invalidated});
 }

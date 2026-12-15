@@ -33,3 +33,32 @@
 逐份封存首輪原答，註明真人或模型、文字或實際播放、版本與範圍。兩版都收齊前不要提示、交換答案或解盲。需要回看定位、追問或討論的內容另記；未提及不等於沒看懂，不把追問答案或導演推斷倒填為首次複述。第一輪已透露答案就不算獨立初讀。
 
 用原句和時點對照預測，區分「刻意保留的問題」「可接受的另一種解讀」「缺少理解後果的必要資訊」。第三類從最早誤讀的時點修，優先挪動或保留一個可見反應。雙版交回[剪輯審查](review-editing.md#試一個變因)比較，不用一名讀者的反應推論所有觀眾。
+
+## 核對初讀落差
+
+新稿關鍵轉折與返修先按[分歧倒查](editorial-review.md#從分歧倒查第一拍)預測並收原答。已有正式聲畫稿或核對過的純文字摘錄時，可用下列離線工具保留依據。舊案不強制補檔。雙版配對仍依原試剪程序，不混用封存檔。下列命令從插件目錄執行，P.json 是整集製作清單。
+
+```sh
+node shared/scripts/audience_check.mjs prepare P.json forecast.json take
+node shared/scripts/audience_check.mjs freeze take reply.txt model
+node shared/scripts/audience_check.mjs check P.json forecast.json take/private.json take/response.json reading.json
+```
+
+1. **先定預測**　forecast.json 用陣列。每個命題一個 id。fact 必須確認，motive 可由行為推知，guess 只應暫信，open 仍可猜但不能認定。motive 或 guess 可事先列 alternative。by 是最晚要讀到的鏡次，從 1 開始。evidence 列截止前不可少的聲畫原句，留白列最後可見的界線。有故事連結可加 act 指向人物選擇。分開登記「看清他離開」和「是否知道他為何離開」。
+2. **隔離**　prepare 對正式清單沿用逐鏡核對。無清單可換成已人工過濾的 UTF-8 正文 .txt，以空行分段，段號代替鏡次，不能直接交劇本。只輸出到最末 by，若要精確量某一拍，單獨截到該拍給新讀者。只交 take/reader.txt 正文與上面的中性任務。private.json 留給主持人。freeze 原答只寫一次，真人用 human，隔離模型用 model，知情自查用 self。不得把身分、預測、檔名或答題格式洩給讀者。
+3. **導演判讀**　reading.json 的 items 逐項引原答，at 為讀到這個意思的段號，無法定位填 null。certain 明確認定，inferred 推測，unclear 明說不明白，contrary 讀反，alternative 符合事先保留的另一解。完全沒提填 absent 並省略 quote 和 at。reason 記錄判讀理由。surprises 另列原答主動提到的疑問，沒有才填空陣列。domain 可填 world、motive、attention、open。區分讀者記得的時間和主持人回查的時間。逐字引文由程式核對，分類與是否接受仍由人判斷。
+
+例如正文第一段是「他把傘留在門邊。」，第二段是「他走出門。」。預測如下。
+
+```json
+[{"id":"exit","kind":"fact","claim":"他已經離開","by":2,"evidence":[{"part":2,"quote":"他走出門"}]}]
+```
+
+若原答是「他走了。我以為有人還會來拿傘。」可這樣記下疑問。
+
+```json
+{"items":[{"id":"exit","reading":"certain","at":2,"quote":"他走了","reason":"能複述離開"}],"surprises":[{"at":1,"domain":"attention","quote":"我以為有人還會來拿傘","reason":"回看第一段，傘可能引出額外期待"}]}
+```
+
+4. **回查與重讀**　check 回傳 first 指向最早需查項，逐項保留理由。退出碼 1 表示檔案或證據錯誤，2 表示需要複核或證據不足，0 只表示所列判讀已比對。沒有提及不能推定理解或誤讀。自查不算獨立。檔案雜湊用於發現換版，無法認證真人、隔離條件或判讀誠實性。修訂後重建，用新目錄與新讀者。多位讀者逐份比對，保留不同看法。
+5. **選用送審檢查**　已初始化 board 且希望以指定的整集初讀作送審條件時，執行 `node shared/scripts/review_stages.mjs P.json submit board --check-audience plan=P.json forecast=forecast.json receipt=take/private.json response=take/response.json reading=reading.json`，另照原流程附必要的故事來源與試製任務。最後 by 須到片尾，啟用動機的每個選擇都要有 act 對照。只核對這份原答，無法代替其餘審稿。缺漏或待查先退回，成功仍待使用者審核。已啟用者重送沿用。

@@ -1,0 +1,54 @@
+[
+  {
+    "id": "sell",
+    "act": "sell",
+    "kind": "fact",
+    "claim": "她想賣店還債",
+    "by": 1,
+    "evidence": [
+      {
+        "part": 1,
+        "quote": "店一賣，債就清了。"
+      }
+    ]
+  },
+  {
+    "id": "call",
+    "act": "call",
+    "kind": "motive",
+    "claim": "黑貓有意招呼正在收拾的女子",
+    "by": 2,
+    "evidence": [
+      {
+        "part": 2,
+        "quote": "她一抬眼，貓才又對著她張嘴"
+      }
+    ]
+  },
+  {
+    "id": "stop",
+    "act": "stop",
+    "kind": "fact",
+    "claim": "貓收聲時她還握著膠帶，稍後才鬆手",
+    "by": 2,
+    "evidence": [
+      {
+        "part": 2,
+        "quote": "右拇指仍壓著膠帶，指腹壓扁"
+      }
+    ]
+  },
+  {
+    "id": "ask",
+    "act": "ask",
+    "kind": "motive",
+    "claim": "她問話要確認貓會說話",
+    "by": 4,
+    "evidence": [
+      {
+        "part": 4,
+        "quote": "貓……貓說話了？"
+      }
+    ]
+  }
+]

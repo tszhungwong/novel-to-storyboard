@@ -21,11 +21,13 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 遞物、倒吊翻正、落地、人物或道具需對尺時，把可見的手、承重點及比例記入[跨鏡身體與持物狀態](references/physical-continuity.md)。生成提示詞寫出肢體來源、接觸點和入畫方向。軸線改變可改畫面左右，持物仍跟隨角色自身那隻手。
 
+關鍵反應若前移或延後會改變戲意，在[影片複核](../../shared/review/film-review.md)用 cue_after 和 anchor 鎖定台詞段落，並把前後反應列入時序。獲准試製才做[原速試剪](../../shared/production/animatic.md)。交剪時按[實剪時碼](../../shared/production/media-production.md#實剪時碼)核對字幕和反應，再按需輸出[後期交接](../../shared/production/editorial-handoff.md)。
+
 說到指定字詞才動時，用 `line.cues` 把可見動作放在該處台詞之後。拍交接時寫出接觸、接方握穩、交方才鬆手的次序，同時用場記核對前後的持物手。審稿時核對[首尾幀、影片動作與保留條件](../../shared/production/prompt-writing.md#生成前審稿)。
 
 寫影片提示詞時，依實際發生的順序分段。已定時點標秒數，其餘用動作或台詞接續。寫法見[按時間分段的模板](../../shared/production/prompt-writing.md#按時間分段的模板)。
 
-動作會發聲時，先用一句話還原「誰持什麼、哪兩個物件接觸、何時響或止」。遇到持物關係有兩種讀法，從下個動作倒推，優先採用能一氣完成、無須臨時添取物或換手的一種，必要時說明假設。原稿明示的動作優先。同一段換錄音方案時沿用相同的物件動作，各版分別交代[現場聲和後製聲](../../patterns/effects.md)。
+動作會發聲時，先用一句話還原「誰持什麼、哪兩個物件接觸、何時響或止」。遇到持物關係有兩種讀法，從下個動作倒推，優先採用能一氣完成、無須臨時添取物或換手的一種，必要時說明假設。原稿明示的動作優先。同一段換錄音方案時沿用相同的物件動作，各版分別交代[後配對時](../../patterns/delivery.md)。
 
 以問題選[參考圖與局部返修方式](../../shared/production/continuity-references.md)。需要採用圖片作後鏡依據時，啟用[相鄰幀實圖審核](../../shared/production/keyframe-review.md)，並排前鏡尾、本鏡首與本鏡尾，保留每張的判定。
 
@@ -117,7 +119,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ### 拆鏡前的場面調度與導演拍板
 
-[因果反查](../../shared/review/editorial-review.md)　開工前列關鍵選擇，交付前核對實際掛圖、時間、動作與聲音，回報仍未驗證的部分。場地影響選擇時查[空間與視線](references/world-space.md)，填場次拍板，將證據放進起幅、節拍與落幅。
+[因果反查](../../shared/review/editorial-review.md#從分歧倒查第一拍)　把人物的判斷依據和實際結果落到鏡頭。按[初讀落差](../../shared/review/review-audience.md#核對初讀落差)保留預測、未提示原答與首次分歧，未讀到的項目不可宣稱通過。　開工前列關鍵選擇，交付前核對實際掛圖、時間、動作與聲音，回報仍未驗證的部分。場地影響選擇時查[空間與視線](references/world-space.md)，填場次拍板，將證據放進起幅、節拍與落幅。
 
 依[全片導演統籌](../../shared/directing/directing-film.md)先排觀眾的知情順序與全片視聽演變，確認高潮與最後反應要留給誰。鏡號確定後依委託深度把重要決定、節奏及返修追蹤寫入[導演統籌欄位](../../shared/directing/director-supervision.md)的 `director_supervision`。已有定稿人物選擇與成片時碼，依[故事對時](../../shared/review/film-review.md#故事與分鏡對時)連回分鏡，核對角色目標、逐字台詞和字幕。複雜走位、聲畫先後、關鍵反應和備選剪法依[影片複核](../../shared/review/film-review.md)追到工作台及實際驗收。簡單作品可只在原稿交代，既有專案不強制新增。
 
@@ -167,7 +169,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 **相鄰鏡頭預設合併生成**　每场拆完后逐一检查相邻切点。同一场景、时间连续，就登记为合并组，同时核对模型时长和参考素材限制。合併提示詞沿用各鏡原定的轉場或接續方式。依[合併欄位](../../shared/specifications/fields-shots.md#merges)核對專用畫格與後製依賴。使用者要求逐鏡生成時照做。
 
-保留原有鏡號、剪輯時長及逐鏡提示詞。按組內時間寫清楚何時切、切後看什麼、每張參考圖從何時起生效。製作時優先用合併段，單鏡返修時用逐鏡版本。見[追逐戲切點](../../patterns/motion.md)。
+保留原有鏡號、剪輯時長及逐鏡提示詞。按組內時間寫清楚何時切、切後看什麼、每張參考圖從何時起生效。製作時優先用合併段，單鏡返修時用逐鏡版本。見[合併生成與單鏡補拍](../../patterns/master-example.md)。
 
 **出圖前核對用途。** 先按分鏡核對角色、場景、道具、特效各圖的使用鏡號、合併段或製圖用途。故事裡的特效即使在動作中改用別稱，也要對應設定檔的編號，逐鏡填 `fx`，狀態和時點依劇情。依[素材用途](../../shared/specifications/fields-shots.md#asset_usage)區分圖片、文字、後製與備用。先看製作清單的 `assetUsage`，未分配的圖先判斷是否需要；只用文字的圖不必生成。交付前重新核對每組實際附件、圖號與漏掛警告，勿為消除警告把所有圖標備用。
 
@@ -185,7 +187,7 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 **一集有兩場以上時，一場一場寫。** 一次寫幾十鏡，後段容易變敷衍、漏欄位，甚至被輸出長度截斷。做法（見[空間交接](../../patterns/space.md)）：
 
 1. 先寫第一場的鏡頭，執行腳本，修到沒有錯誤。
-2. 寫下一場前，從上一場最後可見的門、手、持物與光線狀態接戲。關鍵改變要能從前鏡動作、已開始的動勢或 `continuity` 說明的合理省略追回。同場切去別人再切回時也要核對。見[跨場連戲](../../patterns/space.md)。
+2. 寫下一場前，從上一場最後可見的門、手、持物與光線狀態接戲。關鍵改變要能從前鏡動作、已開始的動勢或 `continuity` 說明的合理省略追回。同場切去別人再切回時也要核對。見[門內外的道具連戲](../../patterns/space.md)。
 3. 用編輯檔案的工具把下一場的鏡頭接到同一個檔案的 `shots` 尾端，不要整檔重寫。再執行腳本。
 4. 全部寫完後最後跑一次，看整集的片長和節奏。
 
@@ -235,7 +237,7 @@ node shared/scripts/export_storyboard_final.mjs plan.json --out storyboard_final
 
 回覆附上本集分鏡、稿件與使用者委託的成品。只列需要決定的問題、影響製作的風險或未完成項。逐鏡操作詞留在可複製的檔案中，有要求再貼到對話。
 
-做完一集，在 `bible.json` 的 `log` 加一行收尾狀態（誰在哪裡、穿什麼、道具狀態、時間），下一集從這裡接戲，見[集末記錄](../../patterns/space.md)。
+做完一集，在 `bible.json` 的 `log` 加一行收尾狀態（誰在哪裡、穿什麼、道具狀態、時間），下一集從這裡接戲，見[設定欄位](../../shared/specifications/fields-bible.md)。
 
 ## 換工具、修改、生成結果不對
 
@@ -275,4 +277,4 @@ node shared/scripts/export_storyboard_final.mjs plan.json --out storyboard_final
 | [media-production.md](../../shared/production/media-production.md) | 媒體製作計畫、生成、登記、續跑與輸出 | 要做關鍵幀、逐鏡影片或整集時 |
 | [creatures-and-effects.md](references/creatures-and-effects.md) | 非人角色與特效 | 有妖怪、會說話的非人角色或特效時 |
 
-首次做完整交付或不確定如何把導演取捨落到成片時，讀[《午夜當鋪》創作主示例](../../patterns/master-example.md)。對照本案的關鍵動作，從原文追到逐鏡、合併詞與剪點，不套用示例的情節或秒數。局部問題直接選[六份專項](../../patterns/README.md)。用普通參考圖控制角色或特效時，核對[素材用途與排除條件](../../patterns/effects.md)。
+首次做完整交付或不確定如何把導演取捨落到成片時，讀[《午夜當鋪》創作主示例](../../patterns/master-example.md)。對照本案的關鍵動作，從原文追到逐鏡、合併詞與剪點，不套用示例的情節或秒數。局部問題直接選[六份專項](../../patterns/README.md)。用普通參考圖控制角色或特效時，核對[素材用途與排除條件](../../shared/production/prompt-writing.md)。

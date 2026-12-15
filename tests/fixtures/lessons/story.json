@@ -1,0 +1,40 @@
+{
+  "receipt": {
+    "mode": "manual",
+    "source": "b53ee0836c3078053f5a25ba64372b20fd557781e20010a4b0be0ef14646deb3",
+    "forecast": "276bd21aea3126a0dd823fd6c7cbbfd3696bbf5ef8994a123892fa9845c937bf",
+    "reader": "b53ee0836c3078053f5a25ba64372b20fd557781e20010a4b0be0ef14646deb3"
+  },
+  "response": {
+    "receipt": "18beb38f193898e471a28d8b43fd856662378dadbc2f312d5de3ba5ca99a9d2b",
+    "method": "model",
+    "answer": "我跟著側幕的女人。梆子兩響，她指著「我跟大哥走」的「我」，吸氣準備開口。我猜她在等台上的人接詞。約五秒，台下咳了兩聲，台上還靜著，她卻吐氣合上本子，我開始納悶她怎麼不出聲。年輕女人叫大哥先下，我以為她會跟去。約十三秒，只聽見一雙靴子咚咚下樓。她還在高處，跟娘說要留下。側幕女人把戲本墊在屁股下，坐直湊到幕縫看。她是不是提詞的、娘在等什麼，我都不確定。",
+    "hash": "424f9ef52684ae9b23df2f2fc2a549f7c0c92514f143770cf838d1edc828da33"
+  },
+  "reading": {
+    "items": [
+      {
+        "id": "hold",
+        "reading": "certain",
+        "at": 2,
+        "quote": "她卻吐氣合上本子，我開始納悶她怎麼不出聲",
+        "reason": "先吸氣指詞，後合本未提示。"
+      },
+      {
+        "id": "stay",
+        "reading": "certain",
+        "at": 5,
+        "quote": "她還在高處，跟娘說要留下",
+        "reason": "一雙靴子下樓推翻原先猜測。"
+      },
+      {
+        "id": "look",
+        "reading": "certain",
+        "at": 6,
+        "quote": "側幕女人把戲本墊在屁股下，坐直湊到幕縫看",
+        "reason": "說出戲本用途的轉變。"
+      }
+    ],
+    "surprises": []
+  }
+}

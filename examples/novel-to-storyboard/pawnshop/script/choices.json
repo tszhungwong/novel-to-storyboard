@@ -1,24 +1,243 @@
 {
-  "duration":12,
-  "goals":{"沈小禾":"封箱賣店還債","墨墨":"讓小禾留下當班"},
-  "events":[
-    {"id":"flap","actor":"沈小禾","at":0,"until":0.3,"anchor":"紙箱翹起一片蓋"},
-    {"id":"press","actor":"沈小禾","at":0,"until":0.3,"anchor":"左手把它壓平"},
-    {"id":"sell","actor":"沈小禾","at":0.3,"until":2.6,"anchor":"**沈小禾**（自語）：店一賣，債就清了。","line":"店一賣，債就清了。","seenBy":["墨墨"]},
-    {"id":"saleHeard","actor":"墨墨","at":1.1,"until":2.6,"anchor":"聽見「賣」"},
-    {"id":"ready","actor":"墨墨","at":1.1,"until":3.4,"anchor":"抬起一隻耳朵，坐直看她"},
-    {"id":"call","actor":"墨墨","at":3.4,"until":5.6,"anchor":"**墨墨**：新掌櫃，開張了。","line":"新掌櫃，開張了。","seenBy":["沈小禾"]},
-    {"id":"heard","actor":"沈小禾","at":4.4,"until":5.6,"anchor":"「櫃」字一落"},
-    {"id":"stop","actor":"沈小禾","at":4.4,"until":6.1,"anchor":"小禾的右拇指停住。她抬眼。黑貓等她看過來，才對著她說完後半句","turn":true,"state":"仍捏著膠帶","position":"俯身在桌沿","emotion":"從盤算轉為查證"},
-    {"id":"release","actor":"沈小禾","at":6.1,"until":6.5,"anchor":"右手一鬆。","state":"右手空了"},
-    {"id":"watch","actor":"沈小禾","at":6.5,"until":7.6,"anchor":"小禾沒去撿","state":"視線留在貓嘴"},
-    {"id":"lift","actor":"沈小禾","at":7.6,"until":8.5,"anchor":"她左手一離開，箱蓋又翹起來"},
-    {"id":"ask","actor":"沈小禾","at":8.5,"until":11.2,"anchor":"**沈小禾**（往後退）：貓……貓說話了？","line":"貓……貓說話了？","seenBy":["墨墨"]}
+  "duration": 12,
+  "goals": {
+    "沈小禾": "封箱賣店還債",
+    "墨墨": "讓小禾留下當班"
+  },
+  "events": [
+    {
+      "id": "flap",
+      "actor": "沈小禾",
+      "at": 0,
+      "until": 0.3,
+      "anchor": "紙箱翹起一片蓋"
+    },
+    {
+      "id": "press",
+      "actor": "沈小禾",
+      "at": 0,
+      "until": 0.3,
+      "anchor": "左手把它壓平",
+      "changes": [
+        {
+          "key": "箱蓋",
+          "to": "按住"
+        }
+      ]
+    },
+    {
+      "id": "sell",
+      "actor": "沈小禾",
+      "at": 0.3,
+      "until": 2.6,
+      "anchor": "**沈小禾**（自語）：店一賣，債就清了。",
+      "line": "店一賣，債就清了。",
+      "seenBy": [
+        "墨墨"
+      ]
+    },
+    {
+      "id": "saleHeard",
+      "actor": "墨墨",
+      "at": 1.1,
+      "until": 2.6,
+      "anchor": "聽見「賣」",
+      "changes": [
+        {
+          "key": "聽見的打算",
+          "to": "賣店"
+        }
+      ]
+    },
+    {
+      "id": "ready",
+      "actor": "墨墨",
+      "at": 1.1,
+      "until": 3.4,
+      "anchor": "抬起一隻耳朵，坐直看她"
+    },
+    {
+      "id": "call",
+      "actor": "墨墨",
+      "at": 3.4,
+      "until": 5.6,
+      "anchor": "**墨墨**：新掌櫃，開張了。",
+      "line": "新掌櫃，開張了。",
+      "seenBy": [
+        "沈小禾"
+      ]
+    },
+    {
+      "id": "heard",
+      "actor": "沈小禾",
+      "at": 4.4,
+      "until": 5.6,
+      "anchor": "「櫃」字一落",
+      "changes": [
+        {
+          "key": "稱呼",
+          "to": "新掌櫃"
+        }
+      ]
+    },
+    {
+      "id": "stop",
+      "actor": "沈小禾",
+      "at": 4.4,
+      "until": 6.1,
+      "anchor": "小禾的右拇指停住。她抬眼。黑貓等她看過來，才對著她說完後半句",
+      "turn": true,
+      "state": "仍捏著膠帶",
+      "position": "俯身在桌沿",
+      "emotion": "從盤算轉為查證",
+      "changes": [
+        {
+          "key": "視線",
+          "to": "轉向貓嘴"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "actor": "沈小禾",
+      "at": 6.1,
+      "until": 6.5,
+      "anchor": "右手一鬆。",
+      "state": "右手空了"
+    },
+    {
+      "id": "watch",
+      "actor": "沈小禾",
+      "at": 6.5,
+      "until": 7.6,
+      "anchor": "小禾沒去撿",
+      "state": "視線留在貓嘴"
+    },
+    {
+      "id": "lift",
+      "actor": "沈小禾",
+      "at": 7.6,
+      "until": 8.5,
+      "anchor": "她左手一離開，箱蓋又翹起來",
+      "changes": [
+        {
+          "key": "箱蓋",
+          "to": "翹起",
+          "from": "按住"
+        }
+      ],
+      "requires": {
+        "箱蓋": "按住"
+      }
+    },
+    {
+      "id": "ask",
+      "actor": "沈小禾",
+      "at": 8.5,
+      "until": 11.2,
+      "anchor": "**沈小禾**（往後退）：貓……貓說話了？",
+      "line": "貓……貓說話了？",
+      "seenBy": [
+        "墨墨"
+      ]
+    }
   ],
-  "decisions":[
-    {"cue":"flap","act":"sell","during":["press"],"alternative":"放下手上的箱子","reason":"空櫃已清，翹起的紙蓋又要她多按一次","intent":"說服自己把店收掉，卻讓墨墨聽見了打算"},
-    {"cue":"saleHeard","act":"call","during":["ready"],"alternative":"用爪子扒箱蓋","reason":"扒箱只會讓她趕貓，牠連名字都不叫，等她抬眼才把班交過去","intent":"叫她停下封箱來當班，她卻只注意到貓在說話"},
-    {"cue":"heard","act":"stop","alternative":"繼續找膠帶頭","reason":"店裡沒有別的掌櫃，聲音卻從櫃台傳來","newGoal":"確認說話的是不是貓"},
-    {"cue":"heard","act":"ask","during":["stop","release","watch","lift"],"alternative":"低頭去撿膠帶，重新壓箱","reason":"低頭便會錯過第二次開口。第一次她還說給自己聽，這一次要聽對方回話","intent":"要墨墨再出一次聲，片尾還沒等到回答"}
+  "decisions": [
+    {
+      "cue": "flap",
+      "act": "sell",
+      "during": [
+        "press"
+      ],
+      "alternative": "放下手上的箱子",
+      "reason": "手裡的箱蓋又翹起來，她得拿清債的好處勸自己繼續收",
+      "intent": "說服自己把店收掉，卻讓墨墨聽見了打算",
+      "motive": {
+        "goal": "封箱賣店還債",
+        "basis": [
+          {
+            "event": "press",
+            "key": "箱蓋"
+          }
+        ],
+        "cost": "收掉店，往後不能在這裡做生意",
+        "expect": "給自己繼續收拾的理由",
+        "result": "call"
+      }
+    },
+    {
+      "cue": "saleHeard",
+      "act": "call",
+      "during": [
+        "ready"
+      ],
+      "alternative": "用爪子扒箱蓋",
+      "reason": "牠若伸爪，她騰出一隻手就能把牠抱走。叫她掌櫃，逼她先聽是誰在叫她",
+      "intent": "叫她停下封箱來當班，她卻只注意到貓在說話",
+      "motive": {
+        "goal": "讓小禾留下當班",
+        "basis": [
+          {
+            "event": "saleHeard",
+            "key": "聽見的打算"
+          }
+        ],
+        "cost": "讓她發現自己能說話",
+        "expect": "叫她接班",
+        "result": "stop"
+      }
+    },
+    {
+      "cue": "heard",
+      "act": "stop",
+      "alternative": "繼續找膠帶頭",
+      "reason": "店裡沒有別的掌櫃，聲音卻從櫃台傳來",
+      "newGoal": "確認說話的是不是貓",
+      "motive": {
+        "goal": "封箱賣店還債",
+        "basis": [
+          {
+            "event": "heard",
+            "key": "稱呼",
+            "as": "可能在叫自己",
+            "why": "櫃前只有她一個人在收拾"
+          }
+        ],
+        "cost": "中斷封箱",
+        "expect": "看清聲音從哪裡來",
+        "result": "ask"
+      }
+    },
+    {
+      "cue": "heard",
+      "act": "ask",
+      "during": [
+        "stop",
+        "release",
+        "watch",
+        "lift"
+      ],
+      "alternative": "低頭去撿膠帶，重新壓箱",
+      "reason": "她已聽到一遍，撿起膠帶只能接著封箱。朝牠問，才有機會看牠再開口",
+      "intent": "要墨墨再出一次聲，片尾還沒等到回答",
+      "motive": {
+        "goal": "確認說話的是不是貓",
+        "basis": [
+          {
+            "event": "stop",
+            "key": "視線"
+          },
+          {
+            "event": "heard",
+            "key": "稱呼",
+            "as": "剛才的話可能出自貓口",
+            "why": "她看見後半句跟著貓嘴開合，又沒聽見別人回話"
+          }
+        ],
+        "cost": "手上的箱子仍沒封好",
+        "expect": "再聽貓說一次",
+        "open": "貓會不會再開口"
+      }
+    }
   ]
 }

@@ -37,8 +37,8 @@ test('劇本同題對照：保留首答與複測，原作、評分鍵或引文�
     assert.equal(result.pending, 0, key);
     assert.throws(() => scoreReview(answer + '換稿', record), /原判讀不適用/);
   }
-  assert.deepEqual(runs, new Set(['story-counter:archive','story-counter:first','story-counter:retest',
-    'story-debt:archive','story-debt:first','story-ferry:first','story-button:first']));
+  assert.deepEqual(runs, new Set(['story-counter:current','story-counter:first','story-counter:retest',
+    'story-debt:current','story-debt:first','story-ferry:first','story-button:first']));
 });
 
 test('96 frames can keep both joins, the recorded line and both actions on either roll', () => {

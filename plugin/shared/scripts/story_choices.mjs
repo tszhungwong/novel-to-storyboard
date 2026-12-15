@@ -20,6 +20,76 @@ function names(values, where) {
   return values;
 }
 
+// A change is effective at the first legible signal. A claim is not proof of its content.
+// Replay only declared evidence. Never copy the omniscient state into a character's mind.
+function traceMotives(events, choices, timeline) {
+  if (![...events.values()].some(e=>'changes' in e || 'requires' in e) &&
+      ![...choices.values()].some(d=>'motive' in d)) return;
+  const actual=new Map(), known=new Map(), turns=new Map(timeline.map(t=>[t.act,t]));
+  const occurred=new Set();
+  for (const e of events.values()) {
+    const id=e.id, d=choices.get(id), t=turns.get(id);
+    if ('requires' in e) {
+      check(object(e.requires) && Object.keys(e.requires).length,id+' 請列實際必要條件');
+      for (const [key,value] of Object.entries(e.requires)) {
+        const state=actual.get(key);
+        check(meaningful(value) && state?.value===value,
+          id+' 缺實際條件 '+key+'='+value+'，'+(state?state.id+' 後為 '+state.value:'還沒有依據'));
+      }
+    }
+    if (d) {
+      const m=d.motive;
+      fields(m,['goal','basis','cost','expect','result','open'],id+' 行動動機');
+      check(occurred.has(d.cue),id+' 同拍請先列線索 '+d.cue);
+      check(meaningful(m.goal) && m.goal===t.goal,id+' 當前目標應為「'+t.goal+'」，回查上次轉向');
+      check(list(m.basis) && meaningful(m.cost) && meaningful(m.expect) &&
+        new Set([m.cost,m.expect,d.reason,d.alternative].map(s=>s.trim())).size===4,
+        id+' 需區分判斷依據、代價、預期、選擇理由及替代行動');
+      const used=new Set();
+      const beliefs=m.basis.map(b=>{
+        fields(b,['key','event','as','why'],id+' 判斷依據');
+        const source=events.get(b.event);
+        check(source && source!==e && source.at<=e.at,id+' 判斷引用未發生或自身事件 '+b.event);
+        const fact=known.get(e.actor)?.get(b.key);
+        check(fact && fact.id===b.event,id+' '+e.actor+' 對「'+b.key+'」'+
+          (fact?'最後得知於 '+fact.id+'，不能沿用 '+b.event:'尚未得知 '+b.event+'，回查知情者與先後'));
+        check(!used.has(b.key),id+' 重複判斷 '+b.key);
+        used.add(b.key);
+        const current=actual.get(b.key);
+        if ('as' in b || 'why' in b) {
+          check(meaningful(b.as) && b.as!==fact.value && meaningful(b.why),id+' 另作解讀須交代信念與依據');
+        }
+        return {key:b.key,event:b.event,observed:fact.value,belief:b.as??fact.value,
+          ...(b.why?{why:b.why}:{}),...(current.id===fact.id?{}:{unseen:current.id})};
+      });
+      check(('result' in m)!==('open' in m),id+' 結果與留白擇一');
+      if ('result' in m) {
+        const result=events.get(m.result);
+        check(result && result.at>e.at,id+' 結果須落在後續事件 '+m.result);
+      } else check(meaningful(m.open),id+' 須交代尚未落定的問題');
+      t.motive={beliefs,alternative:d.alternative,reason:d.reason,cost:m.cost,expect:m.expect,
+        ...('result' in m?{result:m.result}:{open:m.open})};
+    }
+    occurred.add(id);
+    if (!('changes' in e)) continue;
+    check(list(e.changes),id+' 缺狀態變化');
+    for (const c of e.changes) {
+      fields(c,['key','from','to'],id+' 狀態');
+      check(meaningful(c.key) && c.key===c.key.trim() && meaningful(c.to) && c.to===c.to.trim(),id+' 狀態名稱或值不明');
+      const prev=actual.get(c.key);
+      check(!prev || prev.at<e.at,id+' 同拍狀態衝突 '+c.key);
+      check(prev ? c.from===prev.value && c.from!==c.to : !('from' in c),
+        id+' 「'+c.key+'」接續錯誤，'+(prev?'前值為 '+prev.value+'（'+prev.id+'）':'先建立初值'));
+      const change={id,at:e.at,value:c.to};
+      actual.set(c.key,change);
+      for (const actor of [e.actor,...(e.seenBy??[])]) {
+        if (!known.has(actor)) known.set(actor,new Map());
+        known.get(actor).set(c.key,change);
+      }
+    }
+  }
+}
+
 // The start of a cue is the earliest perceptible instant, not the beginning of a scene.
 export function storyChoices(data, source) {
   fields(data,['duration','goals','events','decisions'],'storyChoices');
@@ -30,7 +100,7 @@ export function storyChoices(data, source) {
   const goals=new Map(Object.entries(data.goals)), events=new Map(), choices=new Map();
   let last=0;
   for (const e of data.events) {
-    fields(e,['id','actor','at','until','anchor','seenBy','line','turn','emotion','position','state'],'event');
+    fields(e,['id','actor','at','until','anchor','seenBy','line','turn','emotion','position','state','changes','requires'],'event');
     check(word(e.id) && !events.has(e.id),'事件編號缺失或重複 '+e.id);
     check(goals.has(e.actor),e.id+' 人物未定義');
     check(Number.isFinite(e.at) && Number.isFinite(e.until) && e.at>=last &&
@@ -53,7 +123,7 @@ export function storyChoices(data, source) {
     events.set(e.id,e);
   }
   for (const d of data.decisions) {
-    fields(d,['cue','act','during','window','alternative','reason','newGoal','intent'],'decision');
+    fields(d,['cue','act','during','window','alternative','reason','newGoal','intent','motive'],'decision');
     check(events.has(d.act) && !choices.has(d.act),'行動缺失或重複 '+d.act);
     choices.set(d.act,d);
   }
@@ -103,6 +173,7 @@ export function storyChoices(data, source) {
       outcome:d.newGoal??goals.get(e.actor)});
     if (d.newGoal) goals.set(e.actor,d.newGoal);
   }
+  traceMotives(events,choices,timeline);
   return {duration:data.duration,events:events.size,timeline,goals:Object.fromEntries(goals)};
 }
 
@@ -152,11 +223,23 @@ export function connectStory(link, rows, base, shots, {partial, speaker, words})
     const latest=report.timeline.filter(t=>t.actor===e.actor && t.at<e.at).at(-1);
     const goal=decision?.goal??latest?.outcome??data.goals[e.actor];
     people.push({id,shot:row.shot,actor:e.actor,start:e.at,end:e.until,goal,
-      outcome:decision?.outcome??goal,cue:decision?.cue,emotion:e.emotion,position:e.position,state:e.state});
+      outcome:decision?.outcome??goal,cue:decision?.cue,emotion:e.emotion,position:e.position,state:e.state,
+      ...(decision?.motive?{motive:decision.motive}:{})});
     return {...row,at,until,subject:e.actor};
   });
   if(!partial) {
     for(const d of data.decisions) check(used.has(d.act),'未關聯故事選擇 '+d.act);
+    for(const d of report.timeline) if(d.motive) {
+      for(const b of d.motive.beliefs) {
+        const at=events.get(b.event).at;
+        b.shot=[...byShot.values()].find(x=>x.start<=at && at<sec(x.start+Number(x.s.duration)))?.s.id;
+        check(b.shot,d.act+' 缺判斷依據所在鏡頭 '+b.event);
+      }
+      if (d.motive.result) {
+        check(used.has(d.motive.result),d.act+' 缺結果鏡頭 '+d.motive.result);
+        d.motive.resultShot=people.find(p=>p.id===d.motive.result).shot;
+      }
+    }
     check(people.length,'請在 film_review 填 story_id');
   }
   return {rows:linked,speech,people:people.sort((a,b)=>a.start-b.start),inputs:[source,raw]};

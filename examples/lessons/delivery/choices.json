@@ -1,0 +1,43 @@
+{
+  "duration": 8,
+  "goals": {"董事長":"配合棚拍，一遍拍好", "訓犬師":"讓狗照口令擺姿勢", "狗":"回應訓犬師"},
+  "events": [
+    {"id":"sit", "actor":"訓犬師", "at":0, "until":0.4, "anchor":"坐。", "seenBy":["董事長","狗"], "changes":[{"key":"口令","to":"坐"}]},
+    {"id":"seated", "actor":"董事長", "at":0.4, "until":2, "anchor":"董事長坐下，兩手擱膝。", "changes":[{"key":"右手","to":"擱膝"}]},
+    {"id":"look", "actor":"訓犬師", "at":2, "until":2.5, "anchor":"看我。", "seenBy":["董事長","狗"], "changes":[{"key":"口令","from":"坐","to":"看我"}]},
+    {"id":"gaze", "actor":"董事長", "at":2, "until":3.5, "anchor":"他抬眼，笑，", "changes":[{"key":"視線","to":"左前方"}]},
+    {"id":"command", "actor":"訓犬師", "at":3, "until":3.5, "anchor":"握手。", "seenBy":["董事長","狗"], "changes":[{"key":"口令","from":"看我","to":"握手"}]},
+    {"id":"offer", "actor":"董事長", "at":3.5, "until":4.6, "anchor":"鄭重遞出右手。", "seenBy":["訓犬師"], "requires":{"右手":"擱膝"}, "changes":[{"key":"右手","from":"擱膝","to":"已遞出"}]},
+    {"id":"hold", "actor":"董事長", "at":4.6, "until":6, "anchor":"手沒收回膝上。", "state":"手懸在原處"},
+    {"id":"bark", "actor":"狗", "at":4.8, "until":5, "anchor":"狗叫一聲。", "seenBy":["訓犬師","董事長"], "changes":[{"key":"下方聲音","to":"狗叫"}]},
+    {"id":"correct", "actor":"訓犬師", "at":5.1, "until":5.9, "anchor":"訓犬師**（畫外）：您不用。", "seenBy":["董事長"], "changes":[{"key":"口令","from":"握手","to":"您不用"}]},
+    {"id":"turn", "actor":"董事長", "at":6, "until":7.3, "turn":true, "anchor":"他就著那個姿勢翻腕看錶。", "requires":{"右手":"已遞出"}, "changes":[{"key":"右手","from":"已遞出","to":"手背向上懸在胸前"}]},
+    {"id":"empty", "actor":"董事長", "at":7.3, "until":8, "anchor":"腕上什麼也沒戴。他又看了一眼。", "changes":[{"key":"露出的右腕","to":"空無一物"}]}
+  ],
+  "decisions": [
+    {
+      "cue":"command", "act":"offer", "during":["gaze"],
+      "alternative":"把兩手留在膝上，等攝影師示範",
+      "reason":"前兩句都像在教他擺姿勢，跟著做最自然。",
+      "motive":{
+        "goal":"配合棚拍，一遍拍好",
+        "basis":[{"key":"口令","event":"command","as":"輪到我伸手了","why":"剛才坐下、抬眼都沒人糾正，這次聲音和方向也一樣。"}],
+        "cost":"手一伸直，全棚都能看見他在等人接。",
+        "expect":"有人接住手，完成合照姿勢。",
+        "result":"correct"
+      }
+    },
+    {
+      "cue":"correct", "act":"turn", "during":["hold"], "newGoal":"把伸手掩飾成看時間",
+      "alternative":"立即把右手放回膝上",
+      "reason":"直接縮手等於承認聽錯，屈肘翻腕還能把伸手接成自己的動作。",
+      "motive":{
+        "goal":"配合棚拍，一遍拍好",
+        "basis":[{"key":"下方聲音","event":"bark"},{"key":"口令","event":"correct"},{"key":"右手","event":"offer"}],
+        "cost":"把光裸的手腕翻到誰都看得見的地方。",
+        "expect":"讓人以為剛巧要看時間。",
+        "result":"empty"
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+[
+  {"id":"hold","kind":"fact","claim":"素琴對準舊詞，已準備開口，卻一個字也沒說就合了本。","by":2,"evidence":[{"part":1,"quote":"她吸氣，嘴已撮圓。"},{"part":2,"quote":"她從鼻子裡慢慢放掉那口氣，合上戲本。"}]},
+  {"id":"stay","kind":"fact","claim":"小滿讓大哥先走，自己留在樓上陪娘，與戲本上的去向相反。","by":5,"evidence":[{"part":1,"quote":"我跟大哥走"},{"part":3,"quote":"你先下。"},{"part":4,"quote":"沒有第二雙。"},{"part":5,"quote":"娘，我留下。"}]},
+  {"id":"look","kind":"fact","claim":"素琴拿戲本墊高自己，從幕縫看戲。","by":6,"evidence":[{"part":6,"quote":"把合起來的戲本墊到身下。"},{"part":6,"quote":"一隻眼睛剛好湊上幕縫。"}]}
+]

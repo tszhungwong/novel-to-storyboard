@@ -1,0 +1,18 @@
+{
+  "duration":10, "goals":{"鼓手":"甩開紅舟","少年":"追上鼓點","老人":"每槳送足"},
+  "events":[
+    {"id":"base","actor":"鼓手","at":0,"until":2.1,"anchor":"咚，咚，咚。每一下，右舷老人的白布槳和後座少年的木槳一齊扎進黑水","changes":[{"key":"兩槳","to":"齊"}]},
+    {"id":"red","actor":"鼓手","at":2.1,"until":2.8,"anchor":"紅舟的脆鼓逼到耳邊，紅龍鬚探到腕邊。鼓手扭頭","changes":[{"key":"對手","to":"追到腕邊"}]},
+    {"id":"rush","actor":"鼓手","at":2.8,"until":3,"anchor":"右腕折下，低鼓搶先響了","seenBy":["少年","老人"],"changes":[{"key":"低鼓","to":"搶拍"}]},
+    {"id":"split","actor":"少年","at":3,"until":4.5,"anchor":"少年短短一送，先拍出一朵扁花。老人送足才入水","seenBy":["鼓手"],"changes":[{"key":"兩槳","from":"齊","to":"後槳先到"}]},
+    {"id":"miss","actor":"鼓手","at":3.75,"until":4.7,"anchor":"低鼓再響，水面沒添新白。兩槳又先後落水，啪，嘩","changes":[{"key":"鼓聲回應","to":"無新入水"}]},
+    {"id":"hold","actor":"鼓手","at":4.7,"until":7.8,"anchor":"差一指停住。鼓手盯著錯開的槳柄","turn":true,"changes":[{"key":"低鼓","from":"搶拍","to":"停敲"}]},
+    {"id":"wait","actor":"少年","at":6.5,"until":7.25,"anchor":"少年把出水的槳多懸了一下。老人探肩，他跟著送","changes":[{"key":"跟隨","to":"老人探肩"}]},
+    {"id":"join","actor":"老人","at":7.25,"until":7.8,"anchor":"兩槳扎出一聲厚水響，槌頭還懸著","seenBy":["鼓手"],"requires":{"低鼓":"停敲","跟隨":"老人探肩"},"changes":[{"key":"兩槳","from":"後槳先到","to":"齊"}]},
+    {"id":"back","actor":"鼓手","at":7.8,"until":10,"anchor":"兩槳拔出，鼓手才揚高右手。下一槌，咚，水花齊開","requires":{"兩槳":"齊"},"changes":[{"key":"低鼓","from":"停敲","to":"隨槳"}]}
+  ],
+  "decisions":[
+    {"cue":"red","during":["red"],"act":"rush","alternative":"維持原速","reason":"搶在紅舟探過來之前催槳","motive":{"goal":"甩開紅舟","basis":[{"key":"對手","event":"red"}],"cost":"縮短回槳時間","expect":"兩人一起加快","result":"split"}},
+    {"cue":"miss","during":["miss"],"act":"hold","newGoal":"讓鼓跟上兩槳","alternative":"再敲一次催少年","reason":"上一記已經等不到新的水響","motive":{"goal":"甩開紅舟","basis":[{"key":"兩槳","event":"split"},{"key":"鼓聲回應","event":"miss"}],"cost":"看著紅舟越過手肘也不能催","expect":"讓少年自己找回落點","result":"join"}}
+  ]
+}

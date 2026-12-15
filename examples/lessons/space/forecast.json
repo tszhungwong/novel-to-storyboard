@@ -1,0 +1,5 @@
+[
+  {"id":"S1","kind":"motive","claim":"女子認出自己的照片，以為追兵走遠，冒險去取。","by":3,"evidence":[{"part":1,"quote":"一張照片從她衣袋滑落"},{"part":2,"quote":"白摺痕露了出來"},{"part":3,"quote":"她等了兩步"}]},
+  {"id":"S2","kind":"guess","claim":"門外還有人拿著照片試探房內有沒有人。","by":4,"evidence":[{"part":4,"quote":"指尖和紙面間透出光來"},{"part":4,"quote":"白摺痕沒入門底，近角還在"}],"alternative":"門外的人只想把照片收回去。"},
+  {"id":"S3","kind":"fact","claim":"說話的人就在門外，走遠的是另一個人。","by":5,"evidence":[{"part":1,"quote":"兩個男人追上來"},{"part":5,"quote":"門板另一面，近得聽得見氣聲"},{"part":5,"quote":"遠處鞋聲停了"}]}
+]

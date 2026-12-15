@@ -2624,6 +2624,21 @@ function splitDialogue(line) {
   return { parts };
 }
 
+// Reuse the actual line split and the selected audio mode for editorial locks.
+function cueContext(shot) {
+  const cues = lineCues(shot);
+  const parts = cues.length ? splitDialogue(shot.line).parts : [];
+  const lang = langs[0];
+  return {
+    speech: storyLink?.speech.get(shot.id),
+    parts: parts.map(({text}, i) => ({
+      after: cues[i]?.after.trim(),
+      action: pick(cueAction(cues[i]), lang),
+      quote: NATIVE_AUDIO ? (lang === 'zh' ? `“${text}”` : `"${text}"`) : ''
+    }))
+  };
+}
+
 function checkDialogueCues(shot) {
   const line = shot.line;
   if (line?.cues === undefined) return;
@@ -3829,6 +3844,8 @@ if (ep) {
           partial, words: spokenText,
           speaker: s => pick(chars.get(s.line.who)?.c.name, langs[0]) || s.line.who || (s.line.type === '旁白' ? '旁白' : ''),
         });
+        if (!partial && !ep.director_supervision && storyLink.people.some(p=>p.motive))
+          throw new Error('動機追蹤需要 director_supervision 才能回查聲畫與結果鏡頭');
         if (partial) hint('story_link', '分批建置保留局部時鐘，故事時間及人物狀態待整集核對');
       } else if (Array.isArray(ep.film_review) && ep.film_review.some(r => r?.story_id)) {
         throw new Error('使用 story_id 須先指定 story_link');
@@ -5073,7 +5090,7 @@ if (ep?.film_review !== undefined && preparedMergedPlan && !issues.some(x => x.l
         return [id,entry.heading,createHash('sha256').update(body).digest('hex')];
       });
     if(supervision?.storyHashes) documents.push(['story_link',...supervision.storyHashes]);
-    preparedMergedPlan.filmReview = filmReview(storyLink?.rows??ep.film_review, shots, preparedMergedPlan, {partial,documents,issue:hint});
+    preparedMergedPlan.filmReview = filmReview(storyLink?.rows??ep.film_review, shots, preparedMergedPlan, {partial,documents,issue:hint,cueContext});
   } catch (e) { err('film_review', e.message); }
 }
 if(supervision) supervision.quality=creativeReview(supervision,preparedMergedPlan?.filmReview,direction);

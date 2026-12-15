@@ -1,0 +1,46 @@
+{
+  "project": {
+    "title": "握手",
+    "format": "短劇",
+    "medium": "真人寫實",
+    "aspect": "9:16",
+    "director_plan": "director-plan.md",
+    "image_tool": "可靈圖像 4.0",
+    "video_tool": "可靈 4.0",
+    "video_mode": "t2v",
+    "prompt_langs": ["zh"],
+    "audio_plan": "後配口型",
+    "clip_range": [3, 30],
+    "style_lock": "寫實攝影，中性白平衡，低飽和，輪廓清楚",
+    "video_suffix": "單一連續鏡頭，固定不切換，男子全程閉嘴，無聲畫面",
+    "tool_limits": {"negative": false},
+    "negative_global": ""
+  },
+  "characters": [
+    {
+      "id": "C01", "name": "董事長", "tag": "戴方框眼鏡的灰髮男子",
+      "look": "五十多歲的男子，灰色短髮，方臉，中等身材",
+      "marks": "深色細邊方框眼鏡", "stature": "身高約一百七十五公分",
+      "expressions": "雙唇閉合平視；眼睛抬起嘴角微揚；嘴角放平垂眼",
+      "variants": [
+        {"id": "C01-a", "label": "棚拍", "outfit": "白襯衫袖子捲至肘下，雙腕裸露，炭灰長褲，黑皮鞋", "outfit_top": "白襯衫袖子捲至肘下，雙腕裸露", "detail": "白色棉布，袖口向外平整反摺兩道"}
+      ]
+    },
+    {
+      "id": "C02", "name": "訓犬師", "voice": "三十多歲的男聲，中音，吐字清楚，短句平穩",
+      "tag": "短髮青年", "look": "三十多歲的男子，短黑髮，瘦長臉", "outfit": "深藍短袖上衣，黑長褲，灰色球鞋",
+      "expressions": "平視嘴角放鬆；垂眼輕聲開口；抬眉微張嘴"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "S01", "name": "廣告攝影棚", "space": "淺灰無縫背景，中央一張黑色圓凳",
+      "light": "左上方大面柔光，陰影輕淡", "time": "白天",
+      "palette": "中性淺灰與黑色", "ambient_sound": false,
+      "detail": "地面與背牆圓弧相接，霧面黑凳面，四根細凳腳"
+    }
+  ],
+  "props": [],
+  "pending": ["兩個模型沿用離線範例，未試生成。後配均在畫外，畫內人物不開口。"],
+  "log": ["EP01 日內，董事長穿捲袖白襯衫坐在黑凳上，左手擱膝，右腕懸在胸前，眼睛第二次看向空腕。"]
+}

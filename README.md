@@ -4,7 +4,9 @@
 
 此插件適用於 Codex。尚未安裝可先看[安裝](#安裝)。
 
-**v2.24.0**　[故事與分鏡對時](plugin/shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](plugin/shared/workflow/film-workflow.md) · [送審與返修](plugin/shared/workflow/user-review.md) · [預演與專業審查](plugin/shared/review/paper-edit.md) · [工作台](plugin/shared/production/project-workbench.md)
+**v2.27.0**　[全流程與六個獨立專項](plugin/patterns/README.md) · [條件與動機回放](plugin/skills/story-to-script/references/development.md#條件與動機回放) · [核對初讀落差](plugin/shared/review/review-audience.md#核對初讀落差) ·　[卡字與反應順序](plugin/shared/review/film-review.md) · [原速雙版試剪](plugin/shared/production/animatic.md) · [實剪時碼](plugin/shared/production/media-production.md#實剪時碼) · [剪輯回連與後期交接](plugin/shared/production/editorial-handoff.md)
+
+**流程索引**　[故事與分鏡對時](plugin/shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](plugin/shared/workflow/film-workflow.md) · [送審與返修](plugin/shared/workflow/user-review.md) · [預演與專業審查](plugin/shared/review/paper-edit.md) · [工作台](plugin/shared/production/project-workbench.md)
 
 [從一次誤讀看導演如何改拍](plugin/patterns/master-example.md#七交片前先找可能誤讀的地方) · [電影、劇集與分鏡完整來源](examples/README.md)
 

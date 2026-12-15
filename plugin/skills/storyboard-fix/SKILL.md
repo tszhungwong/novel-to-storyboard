@@ -61,7 +61,7 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 ## 修改既有分鏡
 
 1. 依[決定歸屬](../../shared/workflow/film-workflow.md#決定寫在哪裡)查最早受影響的來源。核對本場 `plan[].director_choice`、[調度](../../shared/directing/previsualization.md)和[全片意圖](../../shared/directing/directing-film.md)。未採用方案不覆寫設定。
-2. [因果反查](../../shared/review/editorial-review.md)　復查上游原因、相鄰畫面和完整合併詞。保留已確認的 review_points，有意改詞先核對戲意。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。從場景功能回查舊圖、背景、視線和遠景，改動後重建所有受影響的輸出。
+2. [因果反查](../../shared/review/editorial-review.md#從分歧倒查第一拍)　從原答第一處分歧回到最後可靠的證據，分清事實、動機或注意力問題。一次試改一個原因，再用新讀者檢驗。　復查上游原因、相鄰畫面和完整合併詞。保留已確認的 review_points，有意改詞先核對戲意。場地影響選擇時再查[空間與視線](../novel-to-storyboard/references/world-space.md)。從場景功能回查舊圖、背景、視線和遠景，改動後重建所有受影響的輸出。
 3. 追到人物弧線、觀眾知情、視聽母題、聲橋及後續回收。插刪、重排或改秒數時重核鏡號、拍點、取捨與待驗事項。改實際鏡頭、素材和聲音後，同步既有 `director_supervision` 摘要，重建正式表、最終稿、清單、相交合併段和工作台。從「项目概览 → 场次拍板」回跳高點。
 4. 新舊清單符合[版本比對](../../shared/directing/director-supervision.md#版本比對)條件時執行比對。查舊聲畫摘錄、[事件指紋及時間線](../../shared/review/film-review.md)、附件及實圖，列出影響和重審範圍。核心揭示變更要重新隔離材料做[初讀與全片預演](../../shared/review/paper-edit.md)。比較觀眾理解才用[雙版試剪](../../shared/directing/director-supervision.md#雙版試剪)，一般版本差異不等於創作效果，也不授權重做。
 
@@ -77,6 +77,8 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 換工具、修單鏡或重拆時，先從表演稿對照[動作指導](../novel-to-storyboard/references/action-direction.md)和本集 `action_direction`。舊稿缺索引就從實際鏡頭辨認回合，一般文戲跳過。確認問題出在角色風格、回合重複、重心、持物、遮擋、切點還是特效。從 `shots` 修正起幅、`video_beats` 或 `motion`、可見末態與聲音。插刪或調序後核對回合首尾、主導者、結果、呼應與合併組。保留無關鏡號。
 
 重建後依[動作審查](../../shared/review/review-action.md)重審逐鏡、相交的完整合併段與工作台，連同前後鏡確認動勢和聲響。仍待返修的意見留在該回合的 `note`，已驗證解決的才移除並重新匯出。
+
+改台詞、分句或剪點時回查[卡字和事件時序](../../shared/review/film-review.md)，逐鏡補拍與整段都要保住對應動作。換條後重驗[原片與後期交接](../../shared/production/editorial-handoff.md)，舊版看片紀錄不可沿用。
 
 ## 生成結果不對
 

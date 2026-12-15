@@ -40,7 +40,7 @@ description: 把電影、分集劇本或指定場次寫成表演稿：情節與�
 
 沿[全片導演統籌](../../shared/directing/directing-film.md)找出人物在這一場想保住什麼。讀前後場、角色速查、世界規則、固定視覺提示及已有的表演稿和設定集，依[跨場接續](../story-to-script/references/episodes.md#跨集要記住的事)接回當時的誤解、未完的動作、身體狀態與關係。重逢時，同一聲稱呼現在還叫得出口嗎？沒有轉變就保留穩定表演，不替角色新增身世或心理事實。
 
-[因果反查](../../shared/review/editorial-review.md)　區分角色先察覺和只有觀眾察覺。場地影響選擇時查[空間與視線](../novel-to-storyboard/references/world-space.md)，核對視線、能聽到的聲音及畫外移動所需時間。
+[因果反查](../../shared/review/editorial-review.md#從分歧倒查第一拍)　按人物當時的判斷演一次，再按最有力的另一選擇演一次。保留能看出他為何改變、聽進去或仍然不信的差別。　區分角色先察覺和只有觀眾察覺。場地影響選擇時查[空間與視線](../novel-to-storyboard/references/world-space.md)，核對視線、能聽到的聲音及畫外移動所需時間。
 
 ### 2. 每場戲的設計
 

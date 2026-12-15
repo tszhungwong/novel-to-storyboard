@@ -1,0 +1,21 @@
+{
+  "duration": 22,
+  "goals": {"素琴":"保住女兒上台這一場","小滿":"把自己寫的結尾演完","阿樹":"按妹妹給的話口走戲"},
+  "events": [
+    {"id":"ready","actor":"素琴","at":0,"until":2,"anchor":"素琴的指甲停在舊戲本上「我跟大哥走」的「我」","changes":[{"key":"戲本","to":"翻到老詞"}]},
+    {"id":"wait","actor":"小滿","at":2,"until":7,"anchor":"小滿在台上等足五秒，沒接老詞","seenBy":["素琴"],"changes":[{"key":"台上","to":"等詞"}]},
+    {"id":"hold","actor":"素琴","at":2,"until":5,"anchor":"素琴的指甲還抵著那個字"},
+    {"id":"close","actor":"素琴","at":5,"until":7,"anchor":"她從鼻子裡慢慢放掉那口氣，合上戲本","changes":[{"key":"戲本","from":"翻到老詞","to":"合攏"}]},
+    {"id":"send","actor":"小滿","at":7,"until":11,"anchor":"**小滿**（畫外，台上）：大哥，樓梯窄。你先下。","line":"大哥，樓梯窄。你先下。","seenBy":["素琴","阿樹"],"changes":[{"key":"台上","from":"等詞","to":"新詞"}]},
+    {"id":"steps","actor":"阿樹","at":11,"until":14.5,"anchor":"一雙靴子咚、咚、咚地下了木梯","seenBy":["小滿","素琴"],"changes":[{"key":"下樓的人","to":"大哥一人"}]},
+    {"id":"listen","actor":"小滿","at":11,"until":15,"anchor":"小滿在梯頂等到腳步停了，又等了半拍"},
+    {"id":"stay","actor":"小滿","at":15,"until":17,"anchor":"**小滿**（畫外，梯頂）：娘，我留下。","line":"娘，我留下。","seenBy":["素琴"],"changes":[{"key":"妹妹","to":"決定留下"}]},
+    {"id":"seat","actor":"素琴","at":17,"until":20,"anchor":"把合起來的戲本墊到身下","requires":{"戲本":"合攏"},"changes":[{"key":"戲本","from":"合攏","to":"坐墊"}]},
+    {"id":"look","actor":"素琴","at":20,"until":22,"anchor":"一隻眼睛剛好湊上幕縫"}
+  ],
+  "decisions": [
+    {"cue":"wait","act":"close","alternative":"趁咳聲提老詞","reason":"咳過兩聲女兒還能守住空拍，值得讓她試完","during":["hold"],"window":"wait","motive":{"goal":"保住女兒上台這一場","basis":[{"event":"ready","key":"戲本"},{"event":"wait","key":"台上"}],"cost":"倘若真忘了詞就晚了救場","expect":"讓女兒自己起頭","result":"send"}},
+    {"cue":"wait","act":"send","alternative":"接回我跟大哥走","reason":"五秒內沒聽到老詞，哥哥還在等她給話口","during":["wait"],"intent":"拿梯窄作理由，好讓大哥照常起步。","motive":{"goal":"把自己寫的結尾演完","basis":[{"event":"wait","key":"台上"}],"cost":"得在滿場觀眾前獨自接下半場","expect":"讓哥哥先下梯","result":"steps"}},
+    {"cue":"steps","act":"stay","alternative":"跟著哥哥下樓","reason":"腳步已停，留在梯頂的聲音能讓人聽出她沒走","during":["listen"],"intent":"叫樓上的娘知道還有人陪她。","motive":{"goal":"把自己寫的結尾演完","basis":[{"event":"steps","key":"下樓的人"}],"cost":"放掉兄妹一起退場的老收尾","expect":"讓守著舊本的人也聽懂她的改寫","result":"seat"}}
+  ]
+}

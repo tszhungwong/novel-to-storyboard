@@ -1,0 +1,35 @@
+[
+  {
+    "id": "invite",
+    "kind": "guess",
+    "by": 3,
+    "claim": "男子在配合棚裡的指示，等左前方的人來握手。",
+    "alternative": "這是替鏡頭擺的握手姿勢，未必真有人來接。",
+    "evidence": [
+      {"part": 2, "quote": "他抬眼望向鏡頭左旁"},
+      {"part": 3, "quote": "右手朝畫面左前方鄭重遞出"}
+    ]
+  },
+  {
+    "id": "wrong-recipient",
+    "kind": "fact",
+    "by": 5,
+    "claim": "握手的口令另有對象，男子伸錯了手。",
+    "evidence": [
+      {"part": 4, "quote": "鏡頭下方傳來一聲短促的狗吠"},
+      {"part": 5, "quote": "您不用。"}
+    ]
+  },
+  {
+    "id": "cover",
+    "kind": "motive",
+    "by": 7,
+    "claim": "他拿看錶的動作掩飾尷尬，連沒戴錶也硬看第二眼。",
+    "alternative": "他想裝作看錶，第二眼才意識到忘了戴錶。",
+    "evidence": [
+      {"part": 5, "quote": "右手仍懸在半空"},
+      {"part": 6, "quote": "手背翻朝上，低頭端詳右腕"},
+      {"part": 7, "quote": "眼睛又往那截空手腕瞄了一次"}
+    ]
+  }
+]

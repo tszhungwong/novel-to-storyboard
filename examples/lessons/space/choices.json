@@ -1,0 +1,22 @@
+{
+  "duration":18, "goals":{"阿岑":"保住合照又不被發現","老梁":"查出阿岑藏在哪間","同伴":"沿走廊找人"},
+  "events":[
+    {"id":"loss","actor":"阿岑","at":1.5,"until":2.7,"anchor":"父女合照滑出衣袋","changes":[{"key":"合照","to":"落在走廊"}]},
+    {"id":"hide","actor":"阿岑","at":2.7,"until":5,"anchor":"鞋聲逼近，她閃進一間房，輕輕帶上門","changes":[{"key":"房門","to":"關閉"}]},
+    {"id":"paper","actor":"老梁","at":7,"until":8.5,"anchor":"半張照片滑進來，露出白摺痕","seenBy":["阿岑"],"changes":[{"key":"合照","from":"落在走廊","to":"橫跨門底"}]},
+    {"id":"steps","actor":"同伴","at":9,"until":10,"anchor":"沿走廊遠去","seenBy":["阿岑"],"changes":[{"key":"鞋聲","to":"遠去"}]},
+    {"id":"listen","actor":"阿岑","at":9,"until":10,"anchor":"她等了兩步"},
+    {"id":"reach","actor":"阿岑","at":10,"until":13,"anchor":"左手撐地，跪著挪到門邊。右手食指按住照片近角","requires":{"合照":"橫跨門底"}},
+    {"id":"drag","actor":"阿岑","at":13,"until":14,"anchor":"指腹往裡拖，白摺痕挪了一小截","seenBy":["老梁"],"changes":[{"key":"紙邊","to":"往房內移"}]},
+    {"id":"feel","actor":"老梁","at":13,"until":15.3,"anchor":"白摺痕挪了一小截。再拖，指腹滑過紙面，照片沒動","state":"指腹搭住紙尾，先讓它滑，再壓住"},
+    {"id":"slip","actor":"阿岑","at":14,"until":15,"anchor":"指腹滑過紙面，照片沒動"},
+    {"id":"pull","actor":"老梁","at":15.3,"until":16,"anchor":"照片往外退，白摺痕沒入門底","seenBy":["阿岑"],"changes":[{"key":"回收","to":"向外收回"}]},
+    {"id":"breath","actor":"老梁","at":16,"until":16.4,"anchor":"門外一口氣貼著門板"},
+    {"id":"call","actor":"老梁","at":16.4,"until":17.5,"anchor":"**老梁**（畫外，低聲）：在這間。","line":"在這間。","seenBy":["同伴"]},
+    {"id":"stop","actor":"同伴","at":17.5,"until":18,"anchor":"遠處鞋聲停了"}
+  ],
+  "decisions":[
+    {"cue":"steps","during":["listen"],"act":"reach","alternative":"留在床腳，任人拿走照片","reason":"合照還有一角夠得著，等得越久越可能被抽走","motive":{"goal":"保住合照又不被發現","basis":[{"key":"合照","event":"paper"},{"key":"鞋聲","event":"steps","as":"門口暫時沒人","why":"她把一路聽見的那雙鞋當作兩人的位置"}],"cost":"帶動門外的半張紙","expect":"趁鞋聲遠去取回失物","result":"drag"}},
+    {"cue":"drag","during":["feel","pull","breath"],"act":"call","alternative":"守著門再等一次","reason":"另一端已主動把照片帶進去","intent":"叫同伴留步，遠處鞋聲停下","motive":{"goal":"查出阿岑藏在哪間","basis":[{"key":"紙邊","event":"drag"},{"key":"合照","event":"paper"}],"cost":"出聲暴露自己還在門邊","expect":"同伴停下來","result":"stop"}}
+  ]
+}

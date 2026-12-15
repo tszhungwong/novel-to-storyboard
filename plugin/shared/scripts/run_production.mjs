@@ -101,6 +101,16 @@ function loadGraph(plan, goal, selected, records, single) {
     });
   }
   const alternatives = new Map(), groups = new Map(), blockedMergeJobs = new Set();
+  const protectedIds = new Set();
+  if (plan.clipAcceptance && plan.filmReview?.rows) {
+    const shotIndex = new Map(plan.shots.map((shot, index) => [shot.id, index]));
+    for (const event of plan.filmReview.rows) {
+      if (event.status === 'na') continue;
+      const from = shotIndex.get(event.shot), to = shotIndex.get(event.end_shot || event.shot);
+      if (from == null || to == null || from > to) fail('影片複核事件鏡號無效：' + event.id);
+      for (let n = from; n <= to; n++) protectedIds.add(plan.shots[n].id);
+    }
+  }
   for (const merge of plan.merges || []) {
     if (!Array.isArray(merge.shots) || merge.shots.length < 2 || !tasks.has(merge.video) || groups.has(merge.video)) fail('無效的合併段：' + merge.id);
     const members = merge.shots.map(({ id }) => plan.shots.find(s => s.id === id) || fail('合併段找不到鏡號：' + id));
@@ -109,7 +119,7 @@ function loadGraph(plan, goal, selected, records, single) {
     const awaitingSolo = records.get(merge.video)?.status === 'retry_requested' &&
       members.some(s => ['started', 'submitted'].includes(records.get(s.video)?.status));
     const automatic = covered && !single && !awaitingSolo && (records.has(merge.video) || members.every(s => !records.has(s.video)));
-    groups.set(merge.video, { merge, covered, members });
+    groups.set(merge.video, { merge, covered, members, protectedIds });
     if (keyframes.individual.has(merge.video) || members.some(s => s.takeReview)) {
       if (!['started', 'submitted'].includes(records.get(merge.video)?.status)) continue;
       blockedMergeJobs.add(merge.video);
@@ -361,7 +371,8 @@ function getView(graph, records, goal, candidateLog) {
     if (group && status === 'done') {
       const cutPolicy = group.members.map(s => graph.clipChecks.get(s.video));
       const parts = [group.merge, signature, digest, record.attemptId || record.takeId || file];
-      if (requirements) parts.push(technicalSignature, cutPolicy);
+      if (requirements) parts.push(technicalSignature, cutPolicy, 'cut-timing-v1',
+        group.members.map(s => [s.id, s.duration, s.acceptance, s.subtitles, group.protectedIds.has(s.id)]));
       item.reviewSignature = hash(JSON.stringify(parts));
       item.review = record.review?.signature === item.reviewSignature ? record.review.cuts : null;
     }
@@ -371,6 +382,7 @@ function getView(graph, records, goal, candidateLog) {
       const cut = source.review?.find(c => c.id === alt.shot.id);
       if (cleared && !alt.individualTake && cut?.file && exists(cut.file) && fingerprint(cut.file) === cut.digest) {
         Object.assign(item, { status: 'done', file: cut.file, digest: cut.digest, cut, mergeId: alt.merge.id,
+          sourceFile: source.file, sourceDigest: source.digest,
           attemptId: undefined, job: undefined, reason: undefined, registeredFile: undefined, adoptedReferences: undefined,
           clipReviewSignature: undefined, clipReview: undefined,
           signature: hash(JSON.stringify([source.reviewSignature, cut])) });
@@ -501,7 +513,12 @@ function main() {
           pending.find(t => t.status === 'needs_keyframe_review') || pending.find(t => t.status === 'needs_file');
         if (next?.status === 'needs_review') {
           const source = view.get(next.reviewTaskId);
-          next = { ...source, status: 'needs_review', expectedCuts: graph.groups.get(source.id).merge.shots };
+          const group = graph.groups.get(source.id);
+          next = { ...source, status: 'needs_review', expectedCuts: group.merge.shots,
+            ...(plan.clipAcceptance ? { cutRequirements: group.members.map(s => ({
+              id:s.id, plannedDuration:s.duration, protectedTiming:group.protectedIds.has(s.id),
+              subtitles:s.subtitles || [], acceptance:s.acceptance || [],
+            })) } : {}) };
         }
         return { ...gate, complete, next: complete ? null : next ?? (review ? null : undefined), outputs: complete ? [...graph.targets].map(id => view.get(id).file).filter(Boolean) : [] };
       }
@@ -730,7 +747,8 @@ function main() {
           const rules = graph.clipChecks.get(member.video);
           checkDeliveryClip(file, { aspect: rules?.aspect || plan.aspect, audio: rules?.audio });
         } : undefined;
-        const review = reviewCuts(runDir, group.merge, current, cuts, fingerprint, validateCut);
+        const review = reviewCuts(runDir, group.merge, current, cuts, fingerprint, validateCut,
+          plan.clipAcceptance ? group : undefined);
         if (fingerprint(current.file) !== current.digest) fail('驗收期間合併來源已改動');
         records.set(id, { ...old, review: { signature: current.reviewSignature, cuts: review } });
         break;
