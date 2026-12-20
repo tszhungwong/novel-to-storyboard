@@ -82,6 +82,31 @@ test('相同比例的節奏提示按實際相鄰場次、呼應和計時重設',
   shots[2].sound='呼气';shots[1].end='特寫停住';shots[0].size='全景';
   assert.deepEqual(check(),[]);
 });
+test('一般戲的膝上取景核對起幅、實際節拍與落幅，不把提到鞋腳都當成落點',()=>{
+  const hints = (shot,lang='zh')=>{
+    const hits=[];
+    editorialHints([{id:'a',size:'中全景',camera:'固定',...shot}],[],null,{lang,hint:(id,m)=>hits.push(id+' '+m)});
+    return hits;
+  };
+  for (const s of [
+    {frame:'右鞋尖抵住門檻',camera:'下搖'},
+    {motion:'右腳尖把球向前推，抬起左腳'},
+    {video_beats:[{at:0,text:'望向門外'},{at:1,text:'鞋底踩上紅線'}]},
+    {motion:'推門出去',end:'她赤腳踏過石階'},
+    {motion:'畫外有人敲門，左腳踩住紙條'},
+  ]) assert.match(hints(s).join(),/^a 膝上取景.*落點/u);
+  assert.match(hints({motion:{en:'Her boot lands on the line.'}},'en').join(),/膝上取景/u);
+  const motion='右腳踩住紙條';
+  for (const s of [
+    {size:'全景',motion},{type:'插入',motion},{camera:'緩慢下搖',motion},
+    {motion:'鏡頭移到腳尖，右腳踩住紙條'},{motion,end:'腳底入畫'},
+    {motion:'右腳踩住紙條，腳部留在畫外'},{motion:'她手裡的鞋落在桌上'},
+    {motion:'畫外右腳踩住紙條'},{motion:'只聽鞋底踩地的聲音'},
+    {motion:'倒退一步，鞋盒從椅背落地，椅腳停穩，低頭看鞋'},
+    {motion:'穿著皮鞋走兩步',frame:'左腳後方露出一袋書'},
+    {motion,video_beats:[{at:0,text:'抬眼'}]},{action:motion,sound:'鞋底踩地',motion:'她呼氣'},
+  ]) assert.deepEqual(hints(s),[],JSON.stringify(s));
+});
 test('白模按平面外接矩形取距離下限，未知地標不推測',()=>{
   const face=(tag,x,y)=>[[[x,y,0],[x+1,y,0],[x,y+1,10]],[],tag];
   const m={faces:[face('stage',0,0),face('lamp',4,5),face('floor',0,0)]};

@@ -535,8 +535,34 @@ const CASES = [
     expect: [/EP01-004：從這一鏡起連續 4 鏡都是近景/],
   },
   { name: '超過一分鐘卻沒有建議切點', ep: (e) => { shot(e, '002').duration = 45; }, expect: [/整體：整集約 \d+ 秒，沒有標任何建議切點/] },
-  { name: '整集超過單集長度上限', bible: (b) => { b.project.episode_length = [10, 15]; }, expect: [/\[警告\] 整體：整集約 \d+ 秒，超過單集長度上限 15 秒/] },
-  { name: '整集不到單集長度下限', bible: (b) => { b.project.episode_length = [60, 90]; }, expect: [/\[警告\] 整體：整集約 \d+ 秒，不到單集長度下限 60 秒/] },
+  { name: '整集超過單集長度上限', bible: (b) => { b.project.episode_length = [10, 15]; }, expect: [/\[警告\] 整體：整集約 [\d.]+ 秒，超過單集長度上限 15 秒.*定稿不改字/] },
+  { name: '整集不到單集長度下限', bible: (b) => { b.project.episode_length = [60, 90]; }, expect: [/\[警告\] 整體：整集約 [\d.]+ 秒，不到單集長度下限 60 秒/] },
+  ...[[962,0], [961,0], [962,1], [961,-1]].map(([frames,extra]) => ({
+    name: `24fps 累加 ${frames} 幀七次後補足整集，偏差 ${extra} 幀`,
+    bible: b => { b.project.episode_length = [360,360]; },
+    ep: e => {
+      for (const s of e.shots) s.duration = frames / 24;
+      e.shots.at(-1).duration = (360 * 24 - frames * (e.shots.length - 1) + extra) / 24;
+    },
+    expect: extra > 0 ? [/超過單集長度上限 360 秒/] : extra < 0 ? [/不到單集長度下限 360 秒/] : [],
+    absent: extra ? [] : [/超過單集長度上限|不到單集長度下限/],
+    files: extra ? {} : { 'EP01-storyboard.md': [/成片 360 秒（單集長度 360 秒）/] },
+  })),
+  {
+    name: '接續只提醒同一人的整段手勢，不把身後方位、維持姿勢或切鏡當成沿用動作',
+    ep: e => {
+      for (const id of ['005','006']) {
+        const s = shot(e,id);
+        s.cast[1].hands = '雙手托包裹，放下後右手拿筆';
+        s.cast[0].hands = '雙手伸向衣領後方';
+      }
+      shot(e,'007').cast[0].hands = shot(e,'008').cast[0].hands = shot(e,'006').cast[1].hands;
+      shot(e,'006').duration = 1;
+      Object.assign(shot(e,'004'), { size:'中遠景', end:'左鞋尖踩上門檻' });
+    },
+    expect: [/EP01-006：C01-a 的 hands 沿用 EP01-005.*上一鏡尾態/, /EP01-004：膝上取景/, /EP01-006：對白／旁白約需.*還原接話.*跨鏡續句.*定稿不改字/],
+    absent: [/C02-a 的 hands 沿用|EP01-008：.*hands 沿用/],
+  },
   { name: '旁邊的分集表沒有這一集', extra: { 'series.json': JSON.stringify({ episodes: [{ episode: 'EP02' }] }) }, expect: [/分集表：bible\.json 旁邊的 series\.json 裡沒有 EP01/] },
   { name: '所有鏡頭一樣長', ep: (e) => { for (const s of e.shots) s.duration = 3; }, expect: [/整體：所有鏡頭都是 3 秒/] },
   {
@@ -606,7 +632,7 @@ const CASES = [
   {
     name: '分集劇本：台詞超過單集長度上限',
     script: ['## 第 1 場　當鋪　夜　內', ...Array.from({ length: 30 }, () => '沈小禾：這一句台詞大約要講三秒多一點點。')].join('\n'),
-    expect: [/\[警告\] 劇本：台詞與旁白約需 \d+ 秒，已經超過單集長度上限 90 秒/],
+    expect: [/\[警告\] 劇本：台詞與旁白約需 \d+ 秒，已經超過單集長度上限 90 秒.*還原接話.*定稿不改字/],
   },
   {
     name: '分集劇本：台詞超過單集上限的四分之三',

@@ -1026,6 +1026,7 @@ function solidColor(s) {
 const hasFullCast = (shot) => (shot.cast || []).some((e) => !e.partial);
 /** 有完整入鏡、而且是人的身體（人或半人）的角色。 */
 const hasBodyCast = (shot) => (shot.cast || []).some((e) => !e.partial && isPerson(e));
+const bodySize = (shot, sp = spec(shot)) => sp.type !== '插入' && hasBodyCast(shot) ? sp.size : '';
 /** 「平視」配上眼睛高度以外的機位高度：提示詞裡的 eye-level 會被讀成眼睛的高度，和「貼近地面」打架，所以不寫。 */
 const levelWithHeight = (angle, height) => angle === '平視' && !!height && height !== '眼睛高度';
 /** 景別＋取景範圍＋鏡頭類型＋角度＋構圖，組成提示詞裡的「怎麼拍」那一段。 */
@@ -1036,7 +1037,7 @@ function framing(shot, l, withFrame = true) {
   if (def) {
     parts.push(l === 'en' ? def.en : sp.size);
     // 「腰部以上入鏡」這類範圍是照人的身體說的：畫面裡只有器物、動物或異獸時不寫
-    if (hasBodyCast(shot) && sp.type !== '插入' && def[`${l}Body`]) parts.push(def[`${l}Body`]);
+    if (def[`${l}Body`] && bodySize(shot, sp)) parts.push(def[`${l}Body`]);
   } else if (sp.size) parts.push(pick(shot.size, l)); // 用詞表以外的寫法原樣放
   if (TYPES[sp.type]) parts.push(TYPES[sp.type][l]);
   else parts.push(pick(shot.type, l));
@@ -1185,6 +1186,8 @@ const TURNED_RE = /回頭|轉頭|轉身|低頭|垂下頭|鞠躬|彎腰|背對|�
 const END_SAME_RE = /仍然|仍舊|依舊|依然|保持不變|又放回|放回原處|回到原位|\b(remains?|unchanged|stays the same)\b/i;
 // 43：首幀的欄位寫了先後兩個動作，靜態的一張圖畫不出來
 const SEQ_RE = /先[^。；;]{1,16}再|然後|接著|隨後|動了一下|\b(then|before|twitch(es|ing)?)\b/i;
+// 相鄰接續鏡逐字沿用時才查省寫的先後動作；「身後」「後方」不是時序。
+const HAND_SEQUENCE_RE = /(?<![身背向往前頸颈腦脑])(?:[後后]|再)(?:[左右雙双兩两]手|伸手|伸向|收回|改[為为]|放下|放開|拿起|握住|交出|落在|搭在|提|抽|攤|接)/u;
 // 44：光源的名詞。機位看不到它，光卻寫成從它照過來，工具會把它畫進背景
 const LIGHT_SOURCES = ['窗', '門', '吊燈', '檯燈', '壁燈', '路燈', '燈籠', '燭', '爐', '螢幕', '電視', '招牌', '霓虹', '天窗', 'window', 'door', 'lamp', 'chandelier', 'candle', 'fireplace', 'screen', 'neon', 'streetlight', 'lantern'];
 const sourcesIn = (text) => LIGHT_SOURCES.filter((w) => (/^[a-z]/.test(w) ? new RegExp(`\\b${w}`, 'i').test(text) : text.includes(w)));
@@ -2815,6 +2818,8 @@ const cueTimeLabels = new RegExp(videoTimeLabel, 'gimu');
 const videoSentences = new Map(langs.map(l => [l, new Intl.Segmenter(l, { granularity: 'sentence' })]));
 const openingQuotes = /[「『“‘（(【《]+$/u;
 const roundVideoSeconds = n => Math.round(n * 1e6) / 1e6;
+// 只在比較時排除累計秒數的浮點尾差，不逐鏡捨入或放寬到一幀。
+const longerThan = (seconds, limit) => seconds > limit + 1e-9;
 
 // 只換算段首的明示時間；台詞原文和動作中的停頓長度不改。
 function cueText(value, l, tok, segment) {
@@ -4098,8 +4103,20 @@ if (ep) {
       });
     }
     // 43：首幀的欄位只能寫一個瞬間
+    const prior = s.link === '接續' && shots[i - 1];
+    const sameScene = prior && prior.scene === s.scene && beatOf(prior)?.pid === b?.pid;
     cast.forEach((e) => {
       for (const k of ['pos', 'gaze', 'hands', 'face']) {
+        if (k === 'hands' && sameScene && e.hands && !isPartialText(e)) {
+          const last = prior.cast?.find(x => x.char === e.char && !isPartialText(x));
+          if (last && langs.some(l => {
+            const hands = rawPick(e.hands, l);
+            return hands === rawPick(last.hands, l) && (SEQ_RE.test(hands) || HAND_SEQUENCE_RE.test(hands));
+          })) {
+            hint(id, `${e.char} 的 hands 沿用 ${prior.id} 的整段先後動作。請核對上一鏡尾態，起始畫面只寫此刻的手位與持物，後續變化寫進 video_beats 或 motion 與 end`);
+            continue;
+          }
+        }
         const m = langs.map((l) => SEQ_RE.exec(pick(e[k], l))?.[0]).find(Boolean);
         if (m) hint(id, `${e.char} 的 ${k} 寫了先後兩個動作（「${m}」）；${generatesFirst(s) ? '首幀' : '起始畫面'}只是一個瞬間，工具會挑一個或混在一起。這裡寫動作開始前的那一刻，後面的變化寫在 motion 與 end`);
       }
@@ -4338,7 +4355,7 @@ if (ep) {
     }
     if (s.line && s.line.text) {
       const need = speakSeconds(s.line.text) + 0.3;
-      if (need > d) warn(id, `對白／旁白約需 ${need.toFixed(1)} 秒（字數 ÷ ${RATE} + 0.3），但這一鏡只有 ${d} 秒；請拆成兩鏡、縮短句子，或把句子分到相鄰兩鏡的 line`);
+      if (longerThan(need, d)) warn(id, `對白／旁白約需 ${need.toFixed(1)} 秒（字數 ÷ ${RATE} + 0.3），但這一鏡只有 ${d} 秒；先還原接話與停頓，再調整鏡長或按原文分到相鄰兩鏡的 line 跨鏡續句，定稿不改字`);
       if (!LINE_TYPES.includes(s.line.type)) hint(id, 'line.type 請用「對白」（說話的人在畫面裡）、「畫外音」（人在現場但這一鏡沒拍到他說話）、「旁白」或「內心獨白」');
       if (s.line.type === '對白' && chars.has(s.line.who) && chars.get(s.line.who).c.mouthless) {
         const sp = chars.get(s.line.who).c;
@@ -4627,16 +4644,15 @@ if (ep) {
   }
   const totalSec = shots.reduce((n, s) => n + (Number(s.duration) || 0), 0);
   // 建議切點是給之後可能切成短片的形式（漫劇、短劇）；動畫、真人劇、MV 這類完整的一集不用
-  if (totalSec > 60 && !SHORT_EP && (!FORMAT || ['漫劇', '短劇'].includes(FORMAT)) && !shots.slice(0, -1).some((s) => s.cut)) {
+  if (longerThan(totalSec, 60) && !SHORT_EP && (!FORMAT || ['漫劇', '短劇'].includes(FORMAT)) && !shots.slice(0, -1).some((s) => s.cut)) {
     hint('整體', `整集約 ${Math.round(totalSec)} 秒，沒有標任何建議切點；在場景結束或懸念處加上 cut，使用者想切短時才有地方下刀`);
   }
   if (EP_LEN && shots.length) {
-    if (totalSec > EP_LEN[1]) {
-      warn('整體', `整集約 ${Math.round(totalSec)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒；先刪台詞、合併過場鏡頭，還是太長就把一個節拍移到下一集，並同時改分集表`);
-    } else if (totalSec < EP_LEN[0] && partial) {
-      hint('整體', `分批草稿目前 ${Math.round(totalSec)} 秒；全部節拍拍完再核對單集下限。`);
-    } else if (totalSec < EP_LEN[0]) {
-      warn('整體', `整集約 ${Math.round(totalSec)} 秒，不到單集長度下限 ${EP_LEN[0]} 秒；不要用放慢的鏡頭撐，補反應鏡頭、插入鏡頭，或把下一集開頭的內容提前`);
+    if (longerThan(totalSec, EP_LEN[1])) {
+      warn('整體', `整集約 ${roundVideoSeconds(totalSec)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒；先還原接話與停頓，再調整鏡長或跨鏡續句，定稿不改字。仍超長請列出取捨，交由使用者決定`);
+    } else if (longerThan(EP_LEN[0], totalSec)) {
+      if (partial) hint('整體', `分批草稿目前 ${Math.round(totalSec)} 秒；全部節拍拍完再核對單集下限。`);
+      else warn('整體', `整集約 ${roundVideoSeconds(totalSec)} 秒，不到單集長度下限 ${EP_LEN[0]} 秒；不要用放慢的鏡頭撐，補反應鏡頭、插入鏡頭，或把下一集開頭的內容提前`);
     }
   }
   if (seriesForEp && !epPlan) hint('分集表', `bible.json 旁邊的 series.json 裡沒有 ${epKey || '這一集'}；分集表要先排到這一集，拆鏡才有鉤子與卡點可以對照`);
@@ -4990,13 +5006,14 @@ function buildMergeGroups() {
         err(where, s.id + ' 含靜幀、回用、後製特效／變速或需讀清的畫面文字，請保留逐鏡製作');
       }
     }
-    let duration = 0;
+    let elapsed = 0, duration = 0;
     const segments = members.map((s) => {
       const start = duration;
-      duration = roundVideoSeconds(start + Number(s.duration));
+      elapsed += Number(s.duration);
+      duration = roundVideoSeconds(elapsed);
       return { id: s.id, start, end: duration };
     });
-    const required = roundVideoSeconds(duration + (g.tail_seconds ?? 0));
+    const required = roundVideoSeconds(elapsed + (g.tail_seconds ?? 0));
     const generatedDuration = validMergeClips && fittingClip(required, mergeRange, orderedMergeLengths);
     if (!Number.isFinite(duration) || duration <= 0 || !generatedDuration) {
       err(where, '合併成片 ' + duration + ' 秒' + (g.tail_seconds ? ' 加尾部餘量 '+g.tail_seconds+' 秒' : '') + '，沒有可容納的 ' + (customMergeClips ? 'merge_clip_range／merge_clip_lengths' : 'clip_range／clip_lengths') + '；確認選定模式的秒數或縮短此組');
@@ -5061,7 +5078,7 @@ const direction = !issues.some(x => x.level === '錯誤') && actionDirection(ep?
 });
 if (!issues.some(x => x.level === '錯誤')) {
   reviewPoints(ep?.review_points, shots, {languages:langs, partial, err});
-  editorialHints(shots, mergeGroups, direction, {sceneId: shot => beatOf(shot)?.pid, lang:langs[0], hint});
+  editorialHints(shots, mergeGroups, direction, {sceneId: shot => beatOf(shot)?.pid, lang:langs[0], bodySize, hint});
 }
 if (second && EP_ID && ep && !checkOnly && !partial
     && (projectWorkbench || fs.existsSync(workbenchManifest(second, EP_ID)))) workbench = true;
@@ -5246,8 +5263,8 @@ if (scriptText != null) {
     scriptStats.push(st);
     if (filmScript || !EP_LEN || unique.size) continue;
     const s = st.seconds;
-    if (s > EP_LEN[1]) {
-      warn(where, `台詞與旁白約需 ${Math.round(s)} 秒，已經超過單集長度上限 ${EP_LEN[1]} 秒；先刪句子`);
+    if (longerThan(s, EP_LEN[1])) {
+      warn(where, `台詞與旁白約需 ${Math.round(s)} 秒，已經超過單集長度上限 ${EP_LEN[1]} 秒；先按原文試讀，還原接話與停頓，定稿不改字。仍超長請列出取捨，交由使用者決定`);
     } else if (s > EP_LEN[1] * 0.75) {
       warn(where, `台詞與旁白約需 ${Math.round(s)} 秒，超過單集長度上限 ${EP_LEN[1]} 秒的四分之三；請核對是否留足動作與反應時間`);
     } else if (s < EP_LEN[0] * 0.6) {

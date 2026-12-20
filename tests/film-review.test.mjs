@@ -40,6 +40,28 @@ test('同一成片時鐘保留並行、聲橋、剪點、場外距離及前置�
     assert.match(row(id).problems.join(' '),re);
 });
 
+test('24 格跨切點不借格：畫外移動連續計時，末段只剩本段的可用時間',()=>{
+  const f=1/24;
+  const cuts=['leave','insert','arrive','answer'].map((id,i)=>({id,duration:(i===1?4:1)*f}));
+  const paper=cuts.map((s,i)=>({shot:s.id,start:[0,.041667,.208333,.25][i],end:[.041667,.208333,.25,.291667][i]}));
+  const p={shots:cuts,tasks:[],directorSupervision:{paper,beats:[],choices:[]}};
+  const route={...event,id:'walk',shot:'leave',end_shot:'insert',track:'movement',subject:'車長',distance:5*f,speed:1};
+  const arrive={...event,id:'there',shot:'arrive',after:'walk',until:.041667,minimum:f};
+  const answer={...event,id:'reply',shot:'answer',after:'there',minimum:2*f};
+  const visible={...event,id:'sign',shot:'insert',at:f,until:3*f,mask:'門框',obscured:f,minimum:f};
+  const flagged=[];
+  const review=filmReview([route,arrive,answer,visible],cuts,p,{issue:id=>flagged.push(id)});
+  assert.deepEqual(flagged,['answer']);
+  const row=id=>review.rows.find(r=>r.id===id);
+  assert.equal(row('walk').end,row('there').start);
+  assert.equal(row('there').end,row('reply').start);
+  assert.deepEqual([row('sign').start,row('sign').end,row('sign').visibleSeconds],[.083333,.166667,.041667]);
+  for (const id of ['walk','there','sign']) assert.deepEqual(row(id).problems,[]);
+  assert.match(row('reply').problems.join(),/至少需 0.083333s，僅有 0.041667s/);
+  assert.throws(()=>filmReview([{...arrive,at:f}],cuts,p,{}),/超出成片/);
+  assert.throws(()=>filmReview([{...arrive,until:2*f}],cuts,p,{}),/超出成片/);
+});
+
 test('逐鏡與合併原文、時限、指紋及證據不能代簽或跨版沿用',()=>{
   const [r]=build([{...event,take:'eyes',anchor:'抬眼'}]).rows;
   assert.match(r.problems.join(),/缺原文.*g/);
@@ -128,6 +150,9 @@ test('卡字鎖核對合併詞，保留後配及聽完才停步的選擇',()=>{
   assert.equal(build([stop],p,options).rows[0].status,'review');
   assert.throws(()=>build([{...stop,at:1}],p,options),/整句台詞/);
   assert.throws(()=>build([{...stop,cue_after:'等我'}],p,options),/line.cues/);
+  context.speech.end=26/24;
+  assert.equal(build([{...stop,at:26/24}],p,options).rows[0].start,1.083333);
+  assert.throws(()=>build([{...stop,at:25/24}],p,options),/整句台詞/);
   p.tasks[2].prompts.zh=stop.anchor+text;
   assert.throws(()=>build([stop],p,options),/g 送件詞/);
   for (const part of context.parts) part.quote='';

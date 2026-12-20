@@ -43,7 +43,7 @@ function lockCue(row, context, prompts, requireRule) {
   check(pos>=0 && pos===action.lastIndexOf(anchor) && parts.every((p,i)=>i===index || !p.action.includes(anchor)),
     '「'+anchor+'」須唯一出現在「'+cue_after+'」的動作中');
   const quote = parts[index].quote, next = parts[index+1];
-  if (speech) check(next ? row.start>=speech.start && row.end<=speech.end : row.start>=speech.end,
+  if (speech) check(next ? row.start>=sec(speech.start) && row.end<=sec(speech.end) : row.start>=sec(speech.end),
     '卡字動作與整句台詞的時窗不符');
   check(prompts.size,'缺少影片任務');
   for (const [video,prompt] of prompts) {
@@ -64,7 +64,13 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
   const tasks = new Map(plan.tasks.map(t=>[t.id,t]));
   const memberGroup = new Map((plan.merges||[]).flatMap(g=>g.shots.map(s=>[s.id,g.video])));
   const mergedByVideo = new Map(plan.shots.filter(s=>s.video && memberGroup.has(s.id)).map(s=>[s.video,memberGroup.get(s.id)]));
-  const index = new Map(shots.map((s,i)=>[s.id,i]));
+  // Add the local offset before rounding, not to an already rounded paper time.
+  let clock=0;
+  const index = new Map(shots.map((s,i)=>{
+    const start=clock;
+    clock+=Number(s.duration);
+    return [s.id,{i,start}];
+  }));
   const entries = new Map();
   const locks = new Map();
   const rows = [];
@@ -87,13 +93,20 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
     requireRule(!!raw.alternate===!!raw.cost && !!raw.from===!!raw.to && (!raw.from || raw.subject),id,'備選和代價需成對，起訖狀態需主體');
     requireRule((!owns(raw,'distance') && !owns(raw,'speed') || positive(raw.distance) && positive(raw.speed)) &&
       (!owns(raw,'minimum') || positive(raw.minimum)),id,'路程與速度須成對，時間下限、路程及速度須為正');
-    const a=index.get(shot), b=index.get(end_shot);
-    if (partial && (a===undefined || b===undefined)) continue;
-    requireRule(a!==undefined && b!==undefined && b>=a,id,'找不到鏡頭或鏡序倒置');
-    const until=raw.until ?? shots[b].duration;
-    const start=sec(ds.paper[a].start+at), end=sec(ds.paper[b].start+until);
-    requireRule(at>=0 && at<shots[a].duration && positive(until) && until<=shots[b].duration && end>start,id,'事件超出成片鏡長或沒有可用時間');
-    const row={...raw,start,end,seconds:sec(end-start),sound:audio.includes(raw.track),problems:[]};
+    const first=index.get(shot), last=index.get(end_shot);
+    if (partial && (!first || !last)) continue;
+    requireRule(first && last && last.i>=first.i,id,'找不到鏡頭或鏡序倒置');
+    const a=first.i, b=last.i, duration=Number(shots[b].duration);
+    const until=raw.until===undefined || sec(raw.until)===sec(duration) ? duration : raw.until;
+    const begin=first.start+at, finish=last.start+until;
+    const start=sec(begin), end=sec(finish), elapsed=finish-begin;
+    requireRule(at>=0 && sec(at)<sec(shots[a].duration) && positive(until) && until<=duration && end>start,id,'事件超出成片鏡長或沒有可用時間');
+    const {proof,basis,result,level,...decision}=raw;
+    const row={...raw,start,end,seconds:sec(elapsed),sound:audio.includes(raw.track),problems:[]};
+    if (raw.story_id && !partial) {
+      row.at=decision.at=sec(at);
+      row.until=decision.until=sec(until);
+    }
     const span = shots.slice(a,b+1);
     const ids = new Set(span.map(s=>s.id));
     const linked = trace(plan,ids,tasks,mergedByVideo);
@@ -108,17 +121,16 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
     }
     if (raw.take) {
       const event=shots[a].take_review?.events.find(e=>e.id===raw.take);
-      if (!event || event.at<at || event.at>=sec(end-ds.paper[a].start)) flag(row,'起鏡缺對應的樣片驗收事件或秒數不符');
+      if (!event || sec(event.at)<sec(at) || sec(event.at)>=sec(a===b?until:shots[a].duration)) flag(row,'起鏡缺對應的樣片驗收事件或秒數不符');
       else row.event=event;
     }
     const obscured=raw.obscured??0;
-    requireRule(obscured>=0 && obscured<=row.seconds && (!obscured || raw.mask),id,'遮擋秒數須有 mask 且在事件內');
-    if (obscured) row.visibleSeconds=sec(row.seconds-obscured);
-    if (obscured && (!raw.minimum || row.visibleSeconds<raw.minimum))
+    requireRule(obscured>=0 && sec(obscured)<=row.seconds && (!obscured || raw.mask),id,'遮擋秒數須有 mask 且在事件內');
+    if (obscured) row.visibleSeconds=sec(Math.max(0,elapsed-obscured));
+    if (obscured && (!raw.minimum || row.visibleSeconds<sec(raw.minimum)))
       flag(row,'扣除遮擋後可辨 '+row.visibleSeconds+'s，請核對最短辨認時間');
     const needed=Math.max(raw.minimum||0,raw.speed?raw.distance/raw.speed:0);
     if (needed>row.seconds+1e-6) flag(row,'至少需 '+sec(needed)+'s，僅有 '+row.seconds+'s');
-    const {proof,basis,result,level,...decision}=raw;
     const upstream = [common,
       ...[ds.beats,ds.choices,ds.paper].map(list=>list.filter(x=>ids.has(x.shot))),
       plan.actionDirection?.styles,plan.actionDirection?.rounds.filter(r=>r.shots.some(s=>ids.has(s.id))),

@@ -147,7 +147,7 @@ test('OS、V.O. 標記與太長的台詞只給提示', (t) => {
     .replace('**阿傑**：我排了三個鐘頭……拜託。', '**阿傑**：我排了三個鐘頭又二十分鐘，腳都站麻了，老闆還在等我回去交差，拜託拜託。')));
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /\[提示\].*（OS）」容易混/);
-  assert.match(r.out, /\[提示\].*台詞有 \d+ 個字/);
+  assert.match(r.out, /\[提示\].*光說話估計約 \d+\.\d 秒/);
 });
 
 // ---------- 電影與劇集 ----------
@@ -171,7 +171,7 @@ const platform = '第 2 場　夜．外．月台\n△ 阿晴把行李放在旁�
 const tv1 = '## 第 1 集｜退票\n' + station.replace('第 1 場', '1-1');
 const tv2 = '## 第 2 集｜等車\n' + platform.replace('第 2 場', '2-1');
 
-function longForm(t, plan, ...acts) {
+function writeLongForm(t, plan, ...acts) {
   const dir = tmp(t);
   fs.writeFileSync(path.join(dir, GUIDE), `## 規格
 橫式
@@ -187,8 +187,59 @@ ${plan}
 ## 待確認
 無`);
   acts.forEach((body, i) => fs.writeFileSync(path.join(dir, `0${i + 1}_act.md`), body));
-  return runNode('check_script.mjs', [dir]);
+  return dir;
 }
+
+function longForm(t, plan, ...acts) {
+  return runNode('check_script.mjs', [writeLongForm(t, plan, ...acts)]);
+}
+
+test('連讀只取現場台詞，保留畫外和重問，跨幕不洩漏身分或作者資料', t => {
+  const file = path.join(tmp(t), '01_act.md');
+  const opening = `${station}
+**阿晴**（內心）：他還沒走。
+**旁白**：三年前的事。
+【字幕】秘密
+**阿晴**（畫外）：不退了。
+**阿晴**：我（清喉嚨）沒說不要。`;
+  const ending = `${platform}\n**阿晴**：這裡有人嗎？`;
+  const read = p => spawnSync(process.execPath, [path.join(SCRIPTS, 'check_script.mjs'), p, '--view', 'dialogue'], {encoding:'utf8'});
+  fs.writeFileSync(file, opening + '\n' + ending);
+  const expected = '不退了。\n不退了。\n我沒說不要。\n\n這裡有人嗎？\n';
+  assert.equal(read(file).stdout, expected);
+  assert.equal(read(writeLongForm(t, sequences, opening, ending)).stdout, expected);
+  fs.writeFileSync(file, platform);
+  const silent = read(file);
+  assert.equal(silent.status, 0);
+  assert.equal(silent.stdout, '');
+  fs.writeFileSync(file, `**阿晴**：已經開始了？\n${opening}`);
+  assert.match(read(file).stderr, /場次外/);
+  fs.writeFileSync(file, opening + '\n[OS] 這句沒有說話人');
+  const bad = read(file);
+  assert.equal(bad.status, 1);
+  assert.equal(bad.stdout, '');
+  assert.match(bad.stderr, /無法確定格式/);
+});
+
+test('排時含旁白、畫外與無聲尾場，不把語音估時計成全場片長', t => {
+  const file = path.join(tmp(t), '01_act.md');
+  const text = `第 1 場　日．內．車站
+**旁白**：他們離開已經三年了。
+**阿晴**（畫外）：等一下。
+第 2 場　夜．內．車站
+△ 站員收起最後一張椅子。`;
+  const timing = () => spawnSync(process.execPath, [path.join(SCRIPTS, 'check_script.mjs'), file, '--view', 'timing'], { encoding:'utf8' });
+  fs.writeFileSync(file, text);
+  const res = timing();
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /第 1 場.*2\.7 秒.*第 3 行.*等一下/);
+  assert.match(res.stdout, /第 2 場.*0\.0 秒.*第 5 行.*收起最後一張椅子/);
+  fs.writeFileSync(file, `△ 車子進站。\n${text}`);
+  const stray = timing();
+  assert.equal(stray.status, 1);
+  assert.equal(stray.stdout, '');
+  assert.match(stray.stderr, /場次外/);
+});
 
 test('電影序列表取代分幕；無集標、以聲音開場仍跨幕接號，刪場只警告一次', t => {
   const ok = longForm(t, sequences, station, platform);

@@ -99,13 +99,11 @@ export function reviewDelivery(points, plan, {partial, err}) {
   }
 }
 
-export function editorialHints(shots, groups, direction, { sceneId, lang, hint }) {
-  if (!direction) return;
+function roundHints(shots, direction, sceneId, hint) {
   const echoes = new Set(direction.rounds.filter(r => r.echo).flatMap(r => r.shots.map(s => s.id)));
   for (const pair of direction.comparisons ?? []) {
     if (echoes.has(pair.to)) hint(pair.from+' → '+pair.to,pair.reason);
   }
-  const read = v => pick(v,lang);
   const byId = new Map(shots.map(s => [s.id,s]));
   let streak = [];
   const flush = () => {
@@ -127,9 +125,44 @@ export function editorialHints(shots, groups, direction, { sceneId, lang, hint }
   }
   flush();
 
-  const actionIds = new Set(direction.rounds.flatMap(r => r.shots.map(s => s.id)));
+  return new Set(direction.rounds.flatMap(r => r.shots.map(s => s.id)));
+}
+
+// 一般戲只看明寫的腳部動作；走了幾步、穿著什麼、低頭看鞋都不要求拍到腳。
+const footContact = /[腳脚鞋靴][尖底跟掌]?[輕轻重慢穩稳先再]{0,2}[踩踏]|(?:[左右赤光雙双][腳脚]|[腳脚鞋靴][尖底跟掌])(?:落地|落在|[著着觸触]地|[離离]地|抵住|停在|越[過过])|\b(?:foot|feet|shoe|boot|heel|toe)s? (?:lands?|steps?|touch(?:es)? down|press(?:es)? on)\b/iu;
+const footAction = /[腳脚鞋]尖[^，。；,;]{0,9}[推撥拨踢]|(?:抬起?|提起|伸出)[左右雙双]?[腳脚](?!步)|穿(?:上|妥)?[左右][鞋靴]/u;
+const actionStep = /追出一步|跨步|踩[實实]|[腳脚]步(?![聲声])|落[腳脚]|[靴腳脚]底|step(?:s|ped)? forward|footwork/iu;
+const feetAccountedFor = /[腳脚鞋靴][尖底跟掌部]?(?:[未不]?入[畫画鏡镜]|(?:留在|在)?(?:[畫画]面?|[鏡镜])外|不在[畫画]面)|全身入[畫画鏡镜]|(?:下[搖摇移]|拉[遠远]|移[鏡镜]|[鏡镜][頭头](?:移|跟|[搖摇])|移到|移至)[^，。；,;]{0,8}(?:[腳脚鞋靴]|全身|全景)|\b(?:feet|full body) in frame\b/iu;
+const offscreen = /[畫画]面?外(?!音)|[鏡镜]外|不入[畫画鏡镜]|不拍|看不[到見见]|只[聽听]|以[聲声]音|肩[線线]|off[- ]?screen|out of frame/iu;
+
+function footVisible(source) {
+  if (!footContact.test(source) && !footAction.test(source)) return false;
+  // 畫外的是另一件事時，不應把整鏡略過。
+  return !offscreen.test(source) || source.split(/[，。；,;\n]/u).some(clause =>
+    (footContact.test(clause) || footAction.test(clause)) && !offscreen.test(clause));
+}
+
+function kneeUpRisk(s, motion, read, action) {
+  const frame = read(s.frame), end = read(s.end), camera = read(s.camera);
+  if (feetAccountedFor.test(frame)) return false;
+  // 後續運鏡不能補救起幅本身的矛盾。
+  if (footVisible(frame)) return true;
+  if (/下[搖摇移]|拉[遠远]|tilt down|pull[- ]out|zoom out/iu.test(camera) ||
+      feetAccountedFor.test(camera) || feetAccountedFor.test(motion) || feetAccountedFor.test(end)) return false;
+  return footVisible(motion) || footVisible(end) || (action && actionStep.test(motion) && !offscreen.test(motion));
+}
+
+export function editorialHints(shots, groups, direction, { sceneId, lang, hint, bodySize }) {
+  const read = v => pick(v,lang);
+  const actionIds = direction && roundHints(shots,direction,sceneId,hint);
   for (const s of shots) {
-    const motion = s.video_beats?.length ? s.video_beats.map(b => read(b.text)).join(' ') : read(s.motion);
+    const kneeUp = bodySize ? bodySize(s) === '中全景' : read(s.size) === '中全景' && read(s.type) !== '插入';
+    if (!kneeUp && !direction) continue;
+    const motion = s.video_beats?.length ? s.video_beats.map(b => read(b.text)).join('；') : read(s.motion);
+    if (kneeUp && kneeUpRisk(s,motion,read,actionIds?.has(s.id))) {
+      hint(s.id,'膝上取景含關鍵步伐。確認能從肩線、聲音或相鄰全景讀出落點');
+    }
+    if (!direction) continue;
     const sound = [read(s.sound),read(s.ambient_sound)].join(' ');
     if (/(?:呼出|呼[氣气]|吐[氣气]|嘆[氣气]|叹气|exhal\w*|sigh\b)/iu.test(motion) &&
         !/(?:呼|吐|喘|氣|气|息|無聲|无声|靜音|静音|breath|exhal|sigh|silent|mute)/iu.test(sound)) {
@@ -138,12 +171,8 @@ export function editorialHints(shots, groups, direction, { sceneId, lang, hint }
     if (read(s.size) === '特寫' && read(s.camera) === '推近' && /^(?:近景|中景|全景)/u.test(read(s.end).trim())) {
       hint(s.id,'特寫推近卻以更寬景別收尾，請核對運鏡與末幅');
     }
-    if (actionIds.has(s.id) && read(s.size) === '中全景' &&
-        /(?:追出一步|跨步|踩[實实]|[腳脚]步|落[腳脚]|[靴腳脚]底|step(?:s|ped)? forward|footwork)/iu.test(motion) &&
-        !/(?:[腳脚靴]底入[畫画]|全身入[畫画]|[畫画]外|以聲音|以声音|肩[線线]|[腳脚]步聲|[脚腳]步声)/u.test(motion)) {
-      hint(s.id,'膝上取景含關鍵步伐。確認能從肩線、聲音或相鄰全景讀出落點');
-    }
   }
+  if (!direction) return;
   for (const g of groups) {
     if (g.generatedDuration === g.duration && g.members.length >= 3 && g.members.some(s => actionIds.has(s.id))) {
       hint(g.id,'多鏡動作合併段沒有尾部剪輯餘量。核對尾拍與返修方案，可按工具範圍設定 tail_seconds');

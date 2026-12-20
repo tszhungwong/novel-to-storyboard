@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {storyChoices} from '../plugin/shared/scripts/story_choices.mjs';
+import {storyChoices,connectStory} from '../plugin/shared/scripts/story_choices.mjs';
+import {filmReview} from '../plugin/shared/scripts/film_review.mjs';
 import {prepare,freeze,checkReading} from '../plugin/shared/scripts/audience_check.mjs';
 import {reviewCommand} from '../plugin/shared/scripts/review_stages.mjs';
 import {examples,readJson} from './fixtures/seed.mjs';
@@ -135,6 +136,43 @@ test('暫信、允許另一解、留白、提前揭示和過遲才明白分流',
   assert.equal(item('p2').status,'allowed');
   assert.match(item('p0').repair,/提前/);
   assert.match(item('p4').repair,/偏晚/);
+});
+
+test('分段後逐次對回同一句話；未登記的原有台詞不借用別鏡時窗',t=>{
+  const f=workspace(t), actor='站長', line='等等。';
+  const signal={id:'signal',actor,anchor:'紅旗升起',at:1/24,until:2/24,changes:[{key:'旗',to:'升起'}]};
+  const say={id:'say',actor,anchor:'站長：等等。',line,at:1/24,until:2/24,turn:true};
+  const action={id:'arm',actor,anchor:'舉手',at:1/24,until:2/24};
+  const replay={id:'replay',actor,anchor:'站長：等等。',line,at:3/24,until:5/24};
+  const cue={id:'recall',actor,anchor:'另一邊望去',at:3/24,until:5/24};
+  const motive={basis:[{event:'signal',key:'旗'}],cost:'延誤發車',expect:'司機停車',open:'是否聽見'};
+  const decision={alternative:'讓車先走',reason:'有人還沒上車',intent:'叫司機等'};
+  const data={duration:5/24,goals:{站長:'發車'},events:[signal,say,action,cue,replay],
+    decisions:[{...decision,cue:'signal',act:'say',newGoal:'攔車',motive:{...motive,goal:'發車'}},
+      {...decision,cue:'recall',act:'replay',motive:{...motive,goal:'攔車'}}]};
+  fs.writeFileSync(f('story'),'紅旗升起。站長：等等。舉手。另一邊望去，站長：等等。');
+  save(f('choices'),data);
+  const shots=['old','first','again'].map((id,i)=>({id,duration:(i===2?3:1)/24,line:{who:actor,text:line}}));
+  const row=(story_id,shot,track='dialogue')=>({id:story_id,story_id,shot,track,cue:line,purpose:'攔車'});
+  const rows=[row('replay','again'),row('arm','first','performance'),{...row('say','first'),at:0,until:.041667}];
+  const link=rs=>connectStory({story:'story',choices:'choices'},rs,path.dirname(f('story')),shots,
+    {speaker:s=>s.line.who,words:l=>l.text});
+  const linked=link(rows);
+  assert.equal(linked.speech.has('old'),false);
+  assert.equal(linked.speech.get('first').until,.041667);
+  assert.equal(linked.speech.get('again').at,.041667);
+  assert.deepEqual(linked.people.map(p=>[p.id,p.goal]),[['say','發車'],['arm','攔車'],['replay','攔車']]);
+  assert.equal(linked.people[0].motive.beliefs[0].shot,'first');
+  const paper=shots.map((s,i)=>({shot:s.id,start:[0,.041667,.083333][i],end:[.041667,.083333,.208333][i]}));
+  const review=filmReview(linked.rows,shots,{shots,tasks:[],directorSupervision:{paper,beats:[],choices:[]}},
+    {issue:(id,message)=>assert.fail(id+message)});
+  assert.deepEqual(review.rows.filter(r=>r.track==='dialogue').map(r=>[r.shot,r.start,r.end,r.at,r.until]),
+    [['first',.041667,.083333,0,.041667],['again',.125,.208333,.041667,.125]]);
+  assert.throws(()=>link(rows.slice(0,2)),/未關聯故事選擇 say/);
+  assert.throws(()=>link([row('replay','first'),...rows.slice(1)]),/事件時間/);
+  assert.throws(()=>link([{...rows[0],until:2/24},...rows.slice(1)]),/事件時間/);
+  shots[1].line.text='等。';
+  assert.throws(()=>link(rows),/台詞原文/);
 });
 
 test('標準目錄重建後選擇可回到結果鏡，預測不進正文與生成詞；送審不能繞過重讀',t=>{

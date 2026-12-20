@@ -2,7 +2,7 @@
 /**
  * 檢查 story-to-script 寫出來的劇本專案：劇本說明加上一幕一個檔的分幕劇本。
  *
- *   node check_script.mjs <專案資料夾或劇本檔>
+ *   node check_script.mjs <專案資料夾或劇本檔> [--view dialogue|timing]
  *
  * 劇本資料夾包含 00_script-guide.md 和 01_act-1-opening.md 這類分幕檔（以兩位數字加底線開頭）。
  *
@@ -11,22 +11,61 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { episodeNumber, parseScript, norm, report, SCENE_HEADER, visibleRows } from './script_parse.mjs';
+import { episodeNumber, parseScript, measureSpeech, report, SCENE_HEADER, visibleRows } from './script_parse.mjs';
 import { checkContinuity } from './script_continuity.mjs';
 
-const dir = process.argv[2];
-if (!dir) { console.error('用法：node check_script.mjs <專案資料夾或劇本檔>'); process.exit(2); }
+const [dir, flag, view, ...extra] = process.argv.slice(2);
+if (!dir || (flag !== undefined && (flag !== '--view' || !['dialogue', 'timing'].includes(view) || extra.length))) {
+  console.error('用法：node check_script.mjs <專案資料夾或劇本檔> [--view dialogue|timing]');
+  process.exit(2);
+}
 if (!fs.existsSync(dir)) { console.error(`找不到劇本或資料夾：${dir}`); process.exit(2); }
 const items = [];
 const err = (where, msg) => items.push({ level: '錯誤', where, msg });
 const warn = (where, msg) => items.push({ level: '警告', where, msg });
 const hint = (where, msg) => items.push({ level: '提示', where, msg });
 
+// Keep diagnostics and author-only material out of a dialogue read, including on a late failure.
+const blocks = [];
+function collectScene(scene, file) {
+  if (view === 'timing') {
+    let seconds = 0, last;
+    for (const line of scene.lines) {
+      if (line.kind === 'dialogue' && line.spoken) seconds += measureSpeech(line.spoken).seconds;
+      if (line.kind === 'action' || line.kind === 'dialogue') last = line;
+    }
+    const tail = last ? `第 ${last.lineNo} 行 ${last.raw}` : '無動作或台詞';
+    blocks.push(`${file} 第 ${scene.id} 場｜語音逐句相加約 ${seconds.toFixed(1)} 秒（未排停頓、動作或疊話）｜收在${tail}`);
+    return;
+  }
+  const lines = [];
+  for (const line of scene.lines) {
+    if (line.kind === 'dialogue' && line.mode !== 'vo' && line.spoken) lines.push(line.spoken);
+  }
+  if (lines.length) blocks.push(lines.join('\n'));
+}
+
+function finish(title) {
+  if (!view) return report(title, items) ? 1 : 0;
+  for (const item of items) {
+    if (item.level === '錯誤') console.error(`${item.where}：${item.msg}`);
+  }
+  if (items.some(item => item.level === '錯誤')) return 1;
+  if (blocks.length) fs.writeFileSync(1, blocks.join(view === 'dialogue' ? '\n\n' : '\n') + '\n');
+  return 0;
+}
+
 function checkHeadings(parsed, file) {
   for (const l of parsed.unclassified) {
     const where = `${file} 第 ${l.lineNo} 行`;
     if (l.issue) err(where, `${l.issue}：「${l.raw.slice(0, 72)}」`);
-    else warn(where, `無法確定格式「${l.raw.slice(0, 72)}」`);
+    else (view ? err : warn)(where, `無法確定格式「${l.raw.slice(0, 72)}」`);
+  }
+  if (view) {
+    for (const line of parsed.loose) {
+      if (line.kind === 'dialogue' || (view === 'timing' && line.kind === 'action')) err(`${file} 第 ${line.lineNo} 行`, '場次外的動作或台詞無法歸場');
+    }
+    for (const ep of parsed.episodes) for (const scene of ep.scenes) collectScene(scene, file);
   }
 }
 
@@ -65,8 +104,7 @@ if (fs.statSync(dir).isFile()) {
   }
   if (!parsed.episodes.length) err('劇本', '沒有讀到集標與場標');
   checkHeadings(parsed, path.basename(dir));
-  const errors = report(`劇本：${path.basename(dir)}（${film ? '電影' : parsed.episodes.length + ' 集'}、${scenes} 場、台詞 ${dialogue} 句）`, items);
-  process.exit(errors ? 1 : 0);
+  process.exit(finish(`劇本：${path.basename(dir)}（${film ? '電影' : parsed.episodes.length + ' 集'}、${scenes} 場、台詞 ${dialogue} 句）`));
 }
 if (!fs.statSync(dir).isDirectory()) { console.error(`找不到可讀的劇本或資料夾：${dir}`); process.exit(2); }
 
@@ -257,7 +295,10 @@ for (const f of actFiles) {
           u.units.add(film ? s.sceneNum : ep.num);
         }
         if (/(^|[，,\s])(OS|O\.S\.|V\.O\.|VO)($|[，,\s])/i.test(l.paren)) hint(`${sw}（第 ${l.lineNo} 行）`, `「（${l.paren}）」容易混：心裡的話寫（內心），人在現場但不入鏡寫（畫外），敘事者寫 **旁白**`);
-        if (!film && !series && norm(l.text).length > 25) hint(`${sw}（第 ${l.lineNo} 行）`, `台詞有 ${norm(l.text).length} 個字：一句盡量在 20 字以內，長的拆成幾句，中間插反應`);
+        if (!film && !series) {
+          const speech = measureSpeech(l.spoken);
+          if (speech.seconds > 6) hint(`${sw}（第 ${l.lineNo} 行）`, `這句光說話估計約 ${speech.seconds.toFixed(1)} 秒，連同換氣與對方的反應試讀，按可用時長安排`);
+        }
       }
     });
     if (film || series) continue;
@@ -285,5 +326,4 @@ if (!film) {
 
 const span = nums.length ? `已寫第 ${nums[0]}–${nums[nums.length - 1]} ${unit}（${nums.length} ${unit}）` : `還沒有寫任何一${unit}`;
 const plan = planned.size ? `，${series ? '每集大綱' : '分集表'}排到第 ${Math.max(...planned)} 集` : '';
-const errors = report(`劇本專案：${path.basename(path.resolve(dir))}　${span}${plan}`, items);
-process.exit(errors ? 1 : 0);
+process.exitCode = finish(`劇本專案：${path.basename(path.resolve(dir))}　${span}${plan}`);

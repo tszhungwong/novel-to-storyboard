@@ -7,6 +7,7 @@ const word = s => typeof s === 'string' && !!s.trim();
 const meaningful = v => word(v) && !/^(?:待定|待補|待补|略|同上|未定|待填|tbd|todo|n\/a|[-—…]+)[。.!！ ]*$/i.test(v.trim());
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
 const list = xs => Array.isArray(xs) && xs.length > 0;
+const sec = n => Math.round(n * 1e6) / 1e6;
 function check(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -26,7 +27,6 @@ function traceMotives(events, choices, timeline) {
   if (![...events.values()].some(e=>'changes' in e || 'requires' in e) &&
       ![...choices.values()].some(d=>'motive' in d)) return;
   const actual=new Map(), known=new Map(), turns=new Map(timeline.map(t=>[t.act,t]));
-  const occurred=new Set();
   for (const e of events.values()) {
     const id=e.id, d=choices.get(id), t=turns.get(id);
     if ('requires' in e) {
@@ -40,7 +40,6 @@ function traceMotives(events, choices, timeline) {
     if (d) {
       const m=d.motive;
       fields(m,['goal','basis','cost','expect','result','open'],id+' 行動動機');
-      check(occurred.has(d.cue),id+' 同拍請先列線索 '+d.cue);
       check(meaningful(m.goal) && m.goal===t.goal,id+' 當前目標應為「'+t.goal+'」，回查上次轉向');
       check(list(m.basis) && meaningful(m.cost) && meaningful(m.expect) &&
         new Set([m.cost,m.expect,d.reason,d.alternative].map(s=>s.trim())).size===4,
@@ -70,7 +69,6 @@ function traceMotives(events, choices, timeline) {
       t.motive={beliefs,alternative:d.alternative,reason:d.reason,cost:m.cost,expect:m.expect,
         ...('result' in m?{result:m.result}:{open:m.open})};
     }
-    occurred.add(id);
     if (!('changes' in e)) continue;
     check(list(e.changes),id+' 缺狀態變化');
     for (const c of e.changes) {
@@ -103,9 +101,10 @@ export function storyChoices(data, source) {
     fields(e,['id','actor','at','until','anchor','seenBy','line','turn','emotion','position','state','changes','requires'],'event');
     check(word(e.id) && !events.has(e.id),'事件編號缺失或重複 '+e.id);
     check(goals.has(e.actor),e.id+' 人物未定義');
-    check(Number.isFinite(e.at) && Number.isFinite(e.until) && e.at>=last &&
-      e.at<e.until && e.until<=data.duration,e.id+' 事件倒序或超出成片時間');
-    last=e.at;
+    const at=sec(e.at), until=sec(e.until);
+    check(Number.isFinite(e.at) && Number.isFinite(e.until) && e.at>=0 && at>=last &&
+      at<until && until<=sec(data.duration),e.id+' 事件倒序或超出成片時間');
+    last=at;
     check(word(e.anchor) && source.includes(e.anchor),e.id+' 找不到原文依據');
     for (const name of names(e.seenBy===undefined?[]:e.seenBy,e.id))
       check(goals.has(name),e.id+' 未定義的知情者 '+name);
@@ -120,7 +119,8 @@ export function storyChoices(data, source) {
       const actor=label?.[1].trim();
       if(actor && goals.has(actor)) check(e.actor===actor,e.id+' 台詞說話者與原文不符');
     }
-    events.set(e.id,e);
+    // Compare authored frame fractions and decimal cuts on the same clock, without changing the source.
+    events.set(e.id,e.at===at && e.until===until ? e : {...e,at,until});
   }
   for (const d of data.decisions) {
     fields(d,['cue','act','during','window','alternative','reason','newGoal','intent','motive'],'decision');
@@ -144,15 +144,17 @@ export function storyChoices(data, source) {
     }
     for (const key of path) complete.add(key);
   }
-  const timeline=[];
+  const timeline=[], occurred=new Set();
   // The order of events, never the order in which editorial notes were written, drives the goals.
   for (const [id,e] of events) {
+    occurred.add(id);
     const d=choices.get(id);
     if (e.turn) check(meaningful(d?.newGoal) && d.newGoal.trim()!==goals.get(e.actor).trim(),id+' 轉向缺少不同的新目標');
     if (e.line) check(meaningful(d?.intent),id+' 台詞缺說話目的與對方反應');
     if (!d) continue;
     const cue=read(d.cue,e.actor);
     check(cue.at<=e.at && cue!==e,id+' 行動早於線索或自我引用');
+    check(occurred.has(d.cue),id+' 同拍請先列線索 '+d.cue);
     check(meaningful(d.alternative) && meaningful(d.reason),id+' 缺少可行替代或選擇理由');
     if ('newGoal' in d) check(meaningful(d.newGoal),id+' 新目標不可為空');
     if ('intent' in d) check(e.line && meaningful(d.intent),id+' 說話目的須對應台詞');
@@ -167,7 +169,7 @@ export function storyChoices(data, source) {
     check(cursor>=e.at,id+' 待交代 '+cursor+'–'+e.at+' 秒');
     if ('window' in d) {
       const w=read(d.window,e.actor);
-      check(w!==e && w.at<=e.at && e.until<=w.until,id+' 行動沒有落在機會時段 '+d.window);
+      check(w!==e && occurred.has(d.window) && e.until<=w.until,id+' 行動沒有落在已知的機會時段 '+d.window);
     }
     timeline.push({actor:e.actor,goal:goals.get(e.actor),cue:d.cue,act:id,at:e.at,
       outcome:d.newGoal??goals.get(e.actor)});
@@ -187,12 +189,12 @@ export function connectStory(link, rows, base, shots, {partial, speaker, words})
   const report=storyChoices(data,source);
   const events=new Map(data.events.map(e=>[e.id,e]));
   const decisions=new Map(report.timeline.map(d=>[d.act,d]));
-  const byShot=new Map(), speech=new Map(), used=new Set(), people=[];
-  const sec=n=>Math.round(n*1e6)/1e6;
+  const byShot=new Map(), speech=new Map(), used=new Map(), people=[];
   let clock=0;
   for(const s of shots) {
-    byShot.set(s.id,{s,start:sec(clock)});
+    const start=clock;
     clock+=Number(s.duration);
+    byShot.set(s.id,{s,start,end:clock});
   }
   if(!partial) check(sec(clock)===sec(data.duration),'故事與分鏡總秒數不符');
   const linked=rows.map(row=>{
@@ -203,13 +205,18 @@ export function connectStory(link, rows, base, shots, {partial, speaker, words})
     }
     const id=row.story_id, e=events.get(id);
     check(e && !used.has(id), '未知或重複的故事事件 '+id);
-    used.add(id);
+    used.set(id,row.shot);
     const first=byShot.get(row.shot), last=byShot.get(row.end_shot??row.shot);
     if(partial) return {...row,subject:row.subject??e.actor}; // local excerpts have no trustworthy absolute clock
     check(first && last,id+' 找不到事件所在鏡頭');
-    const at=sec(e.at-first.start),until=sec(e.until-last.start);
-    check(at>=0 && at<first.s.duration && until>0 && until<=last.s.duration &&
-      (row.at===undefined || row.at===at) && (row.until===undefined || row.until===until),
+    // The cut belongs to the next shot for starts and the previous one for ends.
+    // Keep the unrounded origins until subtraction, including for shots one frame long.
+    const start=sec(e.at),end=sec(e.until);
+    const at=start===sec(first.start)?0:e.at-first.start;
+    const until=end===sec(last.end)?Number(last.s.duration):e.until-last.start;
+    check(start>=sec(first.start) && start<sec(first.end) && end>sec(last.start) && end<=sec(last.end) &&
+      (row.at===undefined || Number.isFinite(row.at) && row.at>=0 && sec(row.at)===sec(at)) &&
+      (row.until===undefined || Number.isFinite(row.until) && sec(row.until)===sec(until)),
       id+' 事件時間與故事不符，請回查鏡號及起訖秒');
     check(!row.subject || row.subject===e.actor,id+' 人物不符');
     check(!!e.line===(row.track==='dialogue'),id+' 台詞與軌道不符');
@@ -217,32 +224,38 @@ export function connectStory(link, rows, base, shots, {partial, speaker, words})
       const s=first.s;
       check(first===last && !speech.has(s.id),id+' 一句須對上一鏡，跨鏡請分事件');
       check(s.line && speaker(s)===e.actor && words(s.line)===e.line,id+' 說話人或台詞原文不符');
-      speech.set(s.id,{at,until,start:e.at,end:e.until});
+      speech.set(s.id,{at:sec(at),until:sec(until),start:at===0?first.start:e.at,end:end===sec(last.end)?last.end:e.until});
     }
-    const decision=decisions.get(id);
-    const latest=report.timeline.filter(t=>t.actor===e.actor && t.at<e.at).at(-1);
-    const goal=decision?.goal??latest?.outcome??data.goals[e.actor];
-    people.push({id,shot:row.shot,actor:e.actor,start:e.at,end:e.until,goal,
-      outcome:decision?.outcome??goal,cue:decision?.cue,emotion:e.emotion,position:e.position,state:e.state,
-      ...(decision?.motive?{motive:decision.motive}:{})});
     return {...row,at,until,subject:e.actor};
   });
   if(!partial) {
-    for(const d of data.decisions) check(used.has(d.act),'未關聯故事選擇 '+d.act);
-    for(const d of report.timeline) if(d.motive) {
+    // Review rows may be grouped by department; replay goals in authored signal order.
+    const goals=new Map(Object.entries(data.goals));
+    for(const [id,e] of events) {
+      const d=decisions.get(id);
+      if(d) check(used.has(id),'未關聯故事選擇 '+id);
+      if(!used.has(id)) continue;
+      const goal=goals.get(e.actor), outcome=d?.outcome??goal;
+      people.push({id,shot:used.get(id),actor:e.actor,start:sec(e.at),end:sec(e.until),goal,
+        outcome,cue:d?.cue,emotion:e.emotion,position:e.position,state:e.state,
+        ...(d?.motive?{motive:d.motive}:{})});
+      if(d) goals.set(e.actor,outcome);
+      if(!d?.motive) continue;
       for(const b of d.motive.beliefs) {
-        const at=events.get(b.event).at;
-        b.shot=[...byShot.values()].find(x=>x.start<=at && at<sec(x.start+Number(x.s.duration)))?.s.id;
+        const at=sec(events.get(b.event).at);
+        for(const cut of byShot.values()) if(sec(cut.start)<=at && at<sec(cut.end)) {
+          b.shot=cut.s.id;
+          break;
+        }
         check(b.shot,d.act+' 缺判斷依據所在鏡頭 '+b.event);
       }
       if (d.motive.result) {
         check(used.has(d.motive.result),d.act+' 缺結果鏡頭 '+d.motive.result);
-        d.motive.resultShot=people.find(p=>p.id===d.motive.result).shot;
+        d.motive.resultShot=used.get(d.motive.result);
       }
     }
-    check(people.length,'請在 film_review 填 story_id');
   }
-  return {rows:linked,speech,people:people.sort((a,b)=>a.start-b.start),inputs:[source,raw]};
+  return {rows:linked,speech,people,inputs:[source,raw]};
 }
 
 export function checkChoiceFiles(story,choices) {

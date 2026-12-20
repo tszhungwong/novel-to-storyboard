@@ -2,7 +2,7 @@
 
 在 Codex 對話中把故事、劇本或既有素材做成分鏡。可只要文字，也能按核准範圍製作媒體。
 
-**v2.27.1**　[全流程與六個獨立專項](patterns/README.md) · [條件與動機回放](skills/story-to-script/references/development.md#條件與動機回放) · [核對初讀落差](shared/review/review-audience.md#核對初讀落差) ·　[卡字與反應順序](shared/review/film-review.md) · [原速雙版試剪](shared/production/animatic.md) · [實剪時碼](shared/production/media-production.md#實剪時碼) · [剪輯回連與後期交接](shared/production/editorial-handoff.md)
+**v2.28.0**　[全流程與六個獨立專項](patterns/README.md) · [整場對話試讀](skills/story-to-script/references/script-format.md#劇本自查) · [條件與動機回放](skills/story-to-script/references/development.md#條件與動機回放) · [核對初讀落差](shared/review/review-audience.md#核對初讀落差) · [卡字與反應順序](shared/review/film-review.md) · [原速雙版試剪](shared/production/animatic.md) · [實剪時碼](shared/production/media-production.md#實剪時碼) · [剪輯回連與後期交接](shared/production/editorial-handoff.md)
 
 **流程索引**　[故事與分鏡對時](shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](shared/workflow/film-workflow.md) · [送審與返修](shared/workflow/user-review.md) · [預演與專業審查](shared/review/paper-edit.md) · [工作台](shared/production/project-workbench.md)
 
@@ -57,7 +57,7 @@
 
 - **看全片**　打開工作台「导演总览」。先看創作藍圖，再點時碼看角色在等什麼、哪個資訊暫時隱藏。點節奏圖可跳回分鏡。張力、動作、資訊、聲畫和情緒五列均為人工估計，按節拍等距排列，空白表示未評。點時碼查看該拍的觀眾焦點。
 - **跟著角色看**　可以說「沿用定稿故事與選擇記錄，連到分鏡，按人列出誰何時改主意。逐句查說話人和起訖秒，先停在分鏡審核。」有對時來源時，打開「角色状态追踪」，再從「创作问题与证据」篩選衝突、高風險、待驗證、已驗證、未評估或創作保留，點鏡號回看。未連結的台詞沿用估時，文字通過仍需實際試演。
-- **換個角度審稿**　先把按時間排列的聲畫交給未讀過劇本的審閱者，收回第一印象後再對照原意。然後分開查畫面、聲音、連續動作和製作可行性。「验证边界 → 观众视角反馈」記錄初讀或知情自查。無法隔離上下文時只記自查，舊稿未註明方式時不能假定為盲讀。
+- **換個角度審稿**　寫劇本時可要求「遮住姓名連讀整場，再把像漏了一句的地方放回原戲看」。分鏡初讀另給未讀過劇本的人按時間排列的聲畫，收回第一印象後再對照原意。能看懂和人物真會這樣做分開判斷。「验证边界 → 观众视角反馈」記錄初讀或知情自查，未隔離不得當成盲讀。
 - **決定是否修改**　「导演取舍」看跨場選擇，「场次拍板」看單場安排，從鏡號回查實際聲畫。「专业审查」看問題與處理方式，「验证边界」看終審意見及限制。不要用工作台簽核。頁內進度是建置時的摘要，最新狀態請在對話查詢。只改局部會追查前後鏡、相交的合併段和素材引用。
 
 ### 讓我核對重要場面

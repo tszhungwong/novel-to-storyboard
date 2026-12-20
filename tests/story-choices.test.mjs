@@ -26,6 +26,29 @@ test('故事例子可執行，搶時容許同拍、連續及重疊反應',()=>{
   assert.equal(storyChoices(x,text).timeline[0].at,0);
 });
 
+test('未啟用動機回放也要先知情；同拍可接招，不能倒用稍後的訊號和機會',()=>{
+  const x=fixture(), [open,lift,enter]=x.events, d=x.decisions[0];
+  enter.at=0;
+  delete d.during;
+  x.events=[lift,enter,open];
+  assert.throws(()=>storyChoices(x,text),/同拍請先列線索 open/);
+  d.cue='lift';
+  assert.throws(()=>storyChoices(x,text),/機會時段 open/);
+  x.events=[open,lift,enter];
+  assert.equal(storyChoices(x,text).timeline[0].at,0);
+});
+
+test('整格估秒轉成六位小數不製造等待缺口，也不多借下一格',()=>{
+  const x=fixture(), [open,lift,enter]=x.events;
+  lift.until=.083333;
+  enter.at=2/24;
+  enter.until=5/24;
+  open.until=.208333;
+  assert.equal(storyChoices(x,text).timeline[0].at,.083333);
+  enter.until=6/24;
+  assert.throws(()=>storyChoices(x,text),/機會時段/);
+});
+
 test('觀眾知情、別人的動作、插鏡空白與過期機會不得代替選擇',()=>{
   reject((x,e)=>delete e[0].seenBy,/知情/);
   reject((x,e,d)=>d.during=['open'],/其他人/);

@@ -34,6 +34,22 @@ function project(t, variant = '') {
   return { dir, bible, ep, p, out, read, build, plan };
 }
 
+test('24fps 合併只在輸出切點取六位，累計不進位到較長檔位', t => {
+  const { ep, p, build, plan, read } = project(t);
+  const members = ep.shots.slice(1, 4);
+  for (const s of members) s.duration = 49 / 24;
+  ep.merges[0].to = members[2].id;
+  ep.merges[0].references = [external()];
+  p.merge_clip_lengths = [6.125, 7];
+  const result = build();
+  assert.equal(result.status, 0, result.text);
+  const data = plan(), g = data.merges[0];
+  assert.deepEqual(g.shots.map(s => [s.start,s.end]), [[0,2.041667],[2.041667,4.083333],[4.083333,6.125]]);
+  assert.deepEqual([g.duration,g.generatedDuration], [6.125,6.125]);
+  assert.match(data.tasks.find(v => v.id === g.video).prompts.zh, /4\.083333–6\.125s \| EP01-004/);
+  assert.match(read('EP01-merges.csv'), /4\.083333–6\.125s EP01-004/);
+});
+
 test('指定合併尾部餘量只延長生成，切點不變，工具放不下時拒絕',t=>{
   const {ep,p,build,plan,read}=project(t);
   ep.shots[1].duration=2.6;
