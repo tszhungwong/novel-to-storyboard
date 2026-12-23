@@ -37,7 +37,7 @@
 | `prompt_langs` | `["zh"]`、`["en"]` 或 `["zh","en"]`。沒填時只出中文，明確要求雙語才同時輸出；寫成 `zh-TW`、`English` 這類寫法腳本照認，但會提示改成 `zh`、`en` |
 | `video_mode` | 新專案自動填 `t2v`（全能參考，文字加參考素材）。影片提示詞寫出人物、場景和 `end` 的收尾，參考素材依用途送入影片工具。「全能參考」、`r2v` 和「參考生影片」也對應 `t2v`。`i2v` 用首幀圖生成影片。`text`（也可寫「純文字」）僅傳完整的文字提示詞。`t2v` 與 `text` 的起止畫面寫進影片詞，另製的單鏡關鍵畫面才填 `keyframes`。既有設定檔省略此欄時沿用 `i2v`，無法辨識的值也會警告並按 `i2v` 處理。單鏡的指定方式見[影片輸入](fields-shots.md#影片輸入)。 |
 | `use_last_frame` | 在 `i2v` 模式下，工具可掛首尾幀時填 `true`（預設）。未填 `video_inputs` 的鏡頭依此預設、落點與運鏡決定是否掛尾幀，`t2v` 預設以 `end` 交代收尾。已指定每鏡影片輸入時，`video_inputs.mode` 決定送入影片的幀角色。見[從首尾幀改用單首幀](fields-shots.md#從首尾幀改用單首幀)。 |
-| `tool_limits` | 工具定了才填，可省略。用 `false` 表示該工具做不好 `text`（畫面裡的字）、`fast_motion`（快速、劇烈的動作）、`complex_camera`（甩鏡、環繞、滑動變焦）或不支援 `negative`（負面詞欄位）。例如 `{"negative": false, "fast_motion": false}`。有合併組時，需確認所選影片模式支援在多參考生成中切鏡，並明填 `multi_shot_reference: true`。怎麼判斷見 [tool-capabilities.md](tool-capabilities.md)。 |
+| `tool_limits` | 工具定了才填，可省略。用 `false` 表示該工具做不好 `text`（畫面裡的字）、`fast_motion`（快速、劇烈的動作）、`complex_camera`（甩鏡、環繞、滑動變焦）或不支援 `negative`（負面詞欄位）。例如 `{"negative": false, "fast_motion": false}`。多參考可切鏡且已核實才填 `multi_shot_reference: true`。僅作文字試排可填字串 `"plan"`，省略或 `false` 不開啟合併。怎麼判斷見 [tool-capabilities.md](tool-capabilities.md)。 |
 | `ref_mode` | `混合`（預設）、`參考圖` 或 `文字`。`混合`：外貌與造型完整寫進每一鏡，再在每個人、背景、道具後面標上「（參照圖1）」；掛了圖，工具知道哪張是誰，沒掛圖文字也完整。`參考圖`：角色寫成「圖1中的＋短稱」、背景與道具註明參照哪一張圖，整段外貌不再進提示詞；工具能一次掛好幾張參考圖、並在提示詞裡用編號指稱時才用。`文字`：只寫文字、不標編號，給不能在提示詞裡用編號指稱參考圖的工具（Midjourney）。見 [prompt-writing.md](../production/prompt-writing.md) 的「參考圖模式」。首幀依此設定組合。影片的用法見下方 `video_ref_mode` |
 | `ref_syntax` | 片段，只在 `參考圖` 模式有用。工具在提示詞裡怎麼稱呼第幾張參考圖，`{n}` 換成序號：`"@图片{n}"`、`"@Image{n}"`、`"image {n}"`。沒填就是「圖1」「image 1」 |
 | `ref_max` | 圖像工具一次可掛的參考圖上限，填正整數。首幀製作和尾幀編輯照此值檢查。影片未另設上限時也沿用此值。舊檔省略或填 0 時，張數未定，建立合併組前須補上影片上限。 |

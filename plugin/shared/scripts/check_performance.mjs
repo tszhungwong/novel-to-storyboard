@@ -109,18 +109,19 @@ for (const sc of scenes) {
   lastScene = index;
   const body = sc.rows.map((r) => r.text);
   const has = (re) => body.some((l) => re.test(l));
-  if (!has(/^###\s*這場戲在演什麼/)) err(where, '缺「### 這場戲在演什麼」：每個人想要什麼、怎麼表現、潛台詞、誰知道得多、分寸');
+  const designTitle = /^###\s*[這这][場场][戲戏]在演什[麼么]/;
+  if (!has(designTitle)) err(where, '缺「### 這場戲在演什麼」：每個人想要什麼、怎麼表現、潛台詞、誰知道得多、分寸');
   else {
-    const designStart = body.findIndex((l) => /^###\s*這場戲在演什麼/.test(l));
+    const designStart = body.findIndex((l) => designTitle.test(l));
     const designEnd = body.findIndex((l, i) => i > designStart && /^###\s/.test(l));
     const design = body.slice(designStart, designEnd < 0 ? undefined : designEnd);
     if (design.filter((l) => /^\|/.test(l)).length < 3) err(where, '「這場戲在演什麼」沒有人物表（角色｜想要什麼｜怎麼表現）');
-    for (const [k, label] of [[/潛台詞/, '潛台詞'], [/誰知道得多/, '誰知道得多'], [/分寸/, '分寸']]) {
+    for (const [k, label] of [[/[潛潜][台臺][詞词]/, '潛台詞'], [/[誰谁]知道得多/, '誰知道得多'], [/分寸/, '分寸']]) {
       if (!design.some((l) => k.test(l))) warn(where, `「這場戲在演什麼」沒有寫${label}`);
     }
   }
-  if (!has(/^###\s*光與聲音/)) err(where, '缺「### 光與聲音」：畫面裡的光源與方向、光或聲音在哪個轉折變化');
-  if (!has(/^###\s*節拍/)) err(where, '缺「### 節拍」');
+  if (!has(/^###\s*光[與与][聲声]音/)) err(where, '缺「### 光與聲音」：畫面裡的光源與方向、光或聲音在哪個轉折變化');
+  if (!has(/^###\s*[節节]拍/)) err(where, '缺「### 節拍」');
 
   const beats = sc.rows.filter((r) => /^####\s/.test(r.text));
   if (!beats.length) err(where, '沒有節拍：每個節拍寫成「#### 1　節拍名（原文：……）」');
@@ -158,7 +159,7 @@ for (const sc of scenes) {
   const scriptLines = new Set(src.lines.filter(line => line.kind === 'dialogue').map(bodyKey));
   for (const r of sc.rows) {
     const l = parseDialogueLine(r.text.trim().replace(/^[-*]\s+/, ''), speakers);
-    if (l && !/^(想要|怎麼表現|潛台詞|誰知道得多|分寸|接戲|光|聲音|配樂)$/.test(l.speaker) && !scriptLines.has(bodyKey(l))) {
+    if (l && !/^(想要|怎[麼么]表[現现]|[潛潜][台臺][詞词]|[誰谁]知道得多|分寸|接[戲戏]|光|[聲声]音|配[樂乐])$/.test(l.speaker) && !scriptLines.has(bodyKey(l))) {
       err(`${where} 第 ${r.lineNo} 行`, `表演稿多了一句劇本沒有的台詞「${l.speaker}：${l.spoken}」，請核對說話者、字詞與場次`);
     }
   }
@@ -167,10 +168,10 @@ for (const scene of expectedScenes) {
   if (!covered.has(scene)) err(`第 ${scene.id} 場（劇本第 ${scene.lineNo} 行）`, '表演稿缺少這一場');
 }
 
-const supplement = Object.keys(tails).find((k) => /對劇本的補充/.test(k));
+const supplement = Object.keys(tails).find((k) => /[對对][劇剧]本的[補补]充/.test(k));
 if (!supplement) err('表演稿', '缺「## 對劇本的補充」：逐條列出補了什麼，使用者才能刪');
 else if (!tails[supplement].some((l) => /^\s*[-*]\s+\S/.test(l))) err('表演稿', '「對劇本的補充」是空的');
-if (!Object.keys(tails).some((k) => /給劇本的建議/.test(k))) hint('表演稿', '沒有「## 給劇本的建議」；沒有建議時可以省略，有的話寫在這裡，不要直接改劇本');
+if (!Object.keys(tails).some((k) => /[給给][劇剧]本的建[議议]/.test(k))) hint('表演稿', '沒有「## 給劇本的建議」；沒有建議時可以省略，有的話寫在這裡，不要直接改劇本');
 
 const errors = report(`表演稿：${path.basename(perfPath)}（${scenes.length} 場）　劇本：${path.basename(scriptPath)}`, items);
 process.exit(errors ? 1 : 0);

@@ -423,7 +423,11 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     part.id === entries[i].id && entries[i].prompts.some(p => p.task.id === group.video));
   const exports = [['分鏡表', '-storyboard.md'], ['逐鏡表', '-shots.csv'], ['粗剪時間線', '-animatic.csv'], ['臨時字幕', '.srt']]
     .map(([label, suffix]) => ({ label, file: path.resolve(episodeOut, episode + suffix) }))
-    .filter(({ file }) => fs.statSync(file, { throwIfNoEntry: false })?.isFile())
+    .filter(({ file }) => {
+      const stat = fs.statSync(file, { throwIfNoEntry: false });
+      return stat?.isFile() && (!file.endsWith('.srt') || stat.size > 0);
+    })
+
     .map(({ label, file }) => ({ label, url: localUrl(outDir, file) }));
   return {
     title: input.title || value(project.title) || '小說轉分鏡', episode, sourceTitle, duration: time,
@@ -435,7 +439,7 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
     ...(plan.directorSupervision ? {directorSupervision:plan.directorSupervision,
       directorReview:reviewSnapshot(planPath,plan,outDir)} : {}),
     merges: (plan.merges || []).map(({id, from, to, duration, generatedDuration, video, why, shots}) => ({
-      id, from, to, duration, generatedDuration, video, why: value(why),
+      id, from, to, duration, generatedDuration, video, why: (plan.mergeAssumption ? '多镜试排，图数和切镜能力待核。' : '') + value(why),
       shots: shots.map(({id, start, end}) => ({id, start, end})),
     })),
     openShot: input.openShot ?? entries.find((entry) => entry.takes.length)?.id ?? entries[0]?.id,

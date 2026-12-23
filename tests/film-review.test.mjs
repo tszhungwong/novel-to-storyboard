@@ -22,6 +22,44 @@ function build(rows,p=plan,options={}){
   return review;
 }
 
+test('取樣點移速獨立核對動作中段、實測路程下限與整體時窗，舊稿不猜同名部位',()=>{
+  const row={...event,track:'movement',distance:1,speed:1,sample_point:'手環'};
+  const fresh=()=>[0,1,2,2.5,3].map((at,i)=>({at,points:[
+    {name:'手環',xyz:[0,0,[0,0,0,.8,1][i]]},
+    {name:'影子',xyz:[0,i,0]}]}));
+  const run=(item,samples=fresh(),opts={})=>{
+    const first={...shots[0],frame_checks:samples};
+    return filmReview([item],[first,shots[1]],plan,{issue:()=>{},...opts}).rows[0];
+  };
+  const tooFast=run(row);
+  assert.equal(tooFast.status,'conflict');
+  assert.match(tooFast.problems.join(' '),/手環.*2–2\.5.*1\.6.*1/);
+  assert.match(filmMarkdown({rows:[tooFast]}),/手環/);
+  const samples=fresh();
+  samples[3].points[0].xyz=[.3,.4,0];
+  assert.match(run({...row,speed:3},samples).problems.join(' '),/路程/);
+  samples[3].points[0].xyz=[0,0,.5];
+  const pass=run(row,samples);
+  assert.deepEqual(pass.problems,[]);
+  assert.equal(pass.sampledMeters,1);
+  assert.equal(pass.peakMinSpeed,1);
+  assert.notEqual(pass.fingerprint,tooFast.fingerprint);
+  assert.deepEqual(run({...row,at:2,distance:1},samples).problems,[]);
+  assert.deepEqual(run({...row,at:1,until:2,distance:1}).problems,[]);
+  assert.match(run({...row,until:2.25}).problems.join(' '),/端點/);
+  const skipped=fresh();
+  skipped[2].points.shift();
+  assert.match(run(row,skipped).problems.join(' '),/手環.*取樣/);
+  assert.match(run({...row,sample_point:'找不到'}).problems.join(' '),/找不到/);
+  for(const invalid of [{end_shot:'b'},{track:'read'},{distance:undefined,speed:undefined}]){
+    const record=JSON.parse(JSON.stringify({...row,...invalid}));
+    assert.throws(()=>run(record),/sample_point/);
+  }
+  const {sample_point,...legacy}=row;
+  assert.deepEqual(run({...legacy,subject:'手環'}).problems,[]);
+  assert.deepEqual(run({...row,story_id:'t'},fresh(),{partial:true}).problems,[]);
+});
+
 test('同一成片時鐘保留並行、聲橋、剪點、場外距離及前置順序',()=>{
   const r=build([
     {...event,id:'arrive',track:'movement',end_shot:'b',until:1,distance:9,speed:2,subject:'人',from:'東',to:'西'},
@@ -146,18 +184,82 @@ test('卡字鎖核對合併詞，保留後配及聽完才停步的選擇',()=>{
   const options={cueContext:()=>context};
   const p=JSON.parse(JSON.stringify(plan));
   const text='“別走，”她繼續走。“等我。”';
+  p.merges[0].shots=[{id:'a',start:0,end:3},{id:'b',start:3,end:5}];
+  const merged=body=>'0–3s | a | '+body+'\n3–5s | b｜硬切 旅客走遠。';
   for (const t of p.tasks) t.prompts.zh=text+stop.anchor;
+  p.tasks[2].prompts.zh=merged(text+stop.anchor);
   assert.equal(build([stop],p,options).rows[0].status,'review');
   assert.throws(()=>build([{...stop,at:1}],p,options),/整句台詞/);
   assert.throws(()=>build([{...stop,cue_after:'等我'}],p,options),/line.cues/);
   context.speech.end=26/24;
   assert.equal(build([{...stop,at:26/24}],p,options).rows[0].start,1.083333);
   assert.throws(()=>build([{...stop,at:25/24}],p,options),/整句台詞/);
-  p.tasks[2].prompts.zh=stop.anchor+text;
+  p.tasks[2].prompts.zh=merged(stop.anchor+text);
   assert.throws(()=>build([stop],p,options),/g 送件詞/);
   for (const part of context.parts) part.quote='';
   for (const t of p.tasks) t.prompts.zh='她繼續走。'+stop.anchor;
+  p.tasks[2].prompts.zh=merged('她繼續走。'+stop.anchor);
   assert.equal(build([stop],p,options).rows[0].status,'review');
+});
+
+test('合併詞只在所屬完整段界內驗卡字，逐鏡、模板、共用導言及剪輯尾量都不能代答',()=>{
+  const p=structuredClone(plan);
+  p.merges[0].shots=[{id:'a',start:0,end:3},{id:'b',start:3,end:5}];
+  const q='“上車。”', action='左手離開扶梯', ok=q+action;
+  const cue={...event,anchor:action,cue_after:'上車。'};
+  const options={cueContext:()=>({parts:[{after:'上車。',quote:q,action}]})};
+  const make=(a,b,head='',tail='')=>head+'\n0–3s | a | '+a+'\n3–5s | b｜硬切 '+b+'\n5–6s | '+tail;
+  for (const task of p.tasks) task.prompts.zh=ok;
+  const check=(str,row=cue)=>{p.tasks[2].prompts.zh=str;return build([row],p,options).rows[0]};
+  assert.deepEqual(check(make(ok,q)).problems,[]);
+  for(const str of [make(q,action),make('',ok),make(action,q,q),make(q,'','',action),make(ok,action),ok,
+    make(ok,q).replace(' | b｜',' | bad｜').replace(' | a | ',' | abc | '),
+    make(q,action).replace('3–5s | b｜硬切 ',''),
+    make(q,action).replace('3–5s | b｜硬切 ','0–3s | a | ')]) {
+    assert.throws(()=>check(str),/film_review look.*a.*g/);
+  }
+  assert.throws(()=>check(make(q,ok),{...cue,shot:'b',end_shot:'a'}),/鏡序倒置/);
+  assert.throws(()=>check(make(q,q,'',action),{...cue,shot:'b'}),/b.*g/);
+  assert.deepEqual(check(make(q,ok),{...cue,shot:'b'}).problems,[]);
+  const plain={...event,anchor:action};
+  assert.match(check(make(q,action),plain).problems.join(),/缺原文.*g/);
+  assert.deepEqual(check(make(action,action),plain).problems,[]);
+  assert.deepEqual(check(make(q,action),{...plain,end_shot:'b'}).problems,[]);
+  p.referenceTemplates={g:{prompts:{zh:make(q,action)}}};
+  assert.throws(()=>check(make(ok,q)),/g.*模板/);
+  assert.match(check(make(ok,q),plain).problems.join(),/g.*模板/);
+  p.referenceTemplates={a:{prompts:{zh:q}}};
+  assert.throws(()=>check(make(ok,q)),/a.*模板/);
+  p.referenceTemplates={};
+  p.tasks[0].prompts.zh=action;
+  options.cueContext=()=>({parts:[{after:'上車。',quote:'',action}]});
+  assert.deepEqual(check(make(action,'')).problems,[]);
+  assert.throws(()=>check(make('',action)),/a.*g/);
+});
+
+test('「沒有抬眼」不能代替「抬眼」，寫明要壓住反應和「分別」不受影響',()=>{
+  const p=structuredClone(plan);
+  p.merges[0].shots=[{id:'a',start:0,end:3},{id:'b',start:3,end:5}];
+  const q='“回來。”', row={...event,anchor:'抬眼',cue_after:'回來。'};
+  function check(action,render,rec=row) {
+    p.tasks[0].prompts.zh=q+action;
+    p.tasks[2].prompts.zh='0–3s | a | '+q+render+'\n3–5s | b｜硬切 她走開';
+    return build([rec],p,{cueContext:()=>({parts:[{after:'回來。',quote:q,action}]})}).rows[0];
+  }
+  assert.throws(()=>check('他抬眼','他没有抬眼'),/g.*抬眼/);
+  assert.throws(()=>check('他未抬眼','他抬眼'),/line.cues.*抬眼/);
+  assert.match(check('抬眼','他未抬眼',{...event,anchor:'抬眼'}).problems.join(),/抬眼.*g/);
+  assert.deepEqual(check('他沒有抬眼','他沒有抬眼',{...row,anchor:'沒有抬眼'}).problems,[]);
+  assert.deepEqual(check('兩人分別抬眼','兩人分別抬眼').problems,[]);
+});
+
+test('缺少分段時標不退回整組搜尋，普通事件只提示，卡字不許出件',()=>{
+  const p=structuredClone(plan);
+  for(const t of p.tasks) t.prompts.zh='“回來。”抬眼';
+  const row={...event,anchor:'抬眼'};
+  const options={cueContext:()=>({parts:[{after:'回來。',quote:'“回來。”',action:'抬眼'}]})};
+  assert.match(build([row],p).rows[0].problems.join(),/g.*a.*段/);
+  assert.throws(()=>build([{...row,cue_after:'回來。'}],p,options),/a.*g.*段/);
 });
 
 test('可辨秒數扣掉遮蔽時間，不把整鏡當成閱讀時間',()=>{
@@ -166,4 +268,84 @@ test('可辨秒數扣掉遮蔽時間，不把整鏡當成閱讀時間',()=>{
   assert.equal(r.visibleSeconds,.5);
   assert.match(r.problems.join(' '),/可辨/);
   assert.throws(()=>build([{...x,obscured:3}]),/遮擋/);
+});
+
+test('跨切唯一可見上限小於最低表演時間，聲音、裁餘和相鄰鏡都不能補足',()=>{
+  const check=(raw,key='people')=>{
+    const events=[];
+    const x=filmReview([{...event,subject:'小梅',at:2,end_shot:'b',until:.8,minimum:1.4,...raw}],shots,plan,{
+     issue:(id,m)=>events.push(m),visibility:(s,r)=>s.id==='b'&&key==='people'?'主體在畫外':null
+    });
+    return x.rows[0];
+  };
+  const missing=check({});
+  assert.equal(missing.status,'conflict');
+  assert.equal(missing.visibleSeconds,1);
+  assert.match(missing.problems.join(),/b.*1s.*1.4s/);
+  assert.equal(check({minimum:1}).problems.length,0);
+  assert.equal(check({track:'ambience'}).problems.length,0);
+  assert.equal(check({track:'read'},'visible').problems.length,0);
+  assert.equal(check({mask:'短暫被擋',obscured:.5}).visibleSeconds,1);
+  assert.equal(check({at:1.6}).problems.length,0);
+});
+
+test('局部時鐘不能把同鏡故事事件擴成整鏡而誤判先後與重疊',()=>{
+  const a={...event,id:'lift',story_id:'up',track:'movement',subject:'甲'},
+    b={...a,id:'place',story_id:'down',after:'lift'};
+  const storyTimes=new Map([['up',{at:53,until:53.6}],['down',{at:53.6,until:54}]]);
+  const options={partial:true,storyTimes};
+  for (const pair of [[a,b],[b,a]]) {
+    const r=build(pair,plan,options);
+    assert.ok(r.rows.every(x=>x.status==='review'&&!x.problems.length),JSON.stringify(r));
+  }
+  // Explicit shot times remain authoritative for the draft, including real collisions.
+  const local=build([{...a,at:.1,until:1.3},{...b,at:1,until:1.6}],plan,options);
+  assert.match(local.rows[1].problems.join(' '),/前置.*重疊/);
+  storyTimes.set('up',{at:53,until:53.8});
+  assert.match(build([a,b],plan,options).rows[1].problems.join(' '),/前置.*重疊/);
+  assert.match(build([a,b],plan,{storyTimes}).rows[1].problems.join(' '),/前置.*重疊/);
+});
+
+test('分批重算故事指紋，不能把省略的時窗報成來源變動或代替整集簽核',()=>{
+  const one={...event,story_id:'blink'},two={...event,id:'reply',story_id:'answer',shot:'b',after:'look'};
+  const storyTimes=new Map([['blink',{at:.7,until:1.8}],['answer',{at:3.2,until:4}]]);
+  const full=[{...one,at:.7,until:1.8},{...two,at:.2,until:1}];
+  const baseline=build(full).rows;
+  const proof=(r,i)=>({...r,basis:baseline[i].fingerprint,proof:'核對畫幅',level:1,result:'verified'});
+  const draft=[one,two].map(proof),partial={partial:true,storyTimes};
+  const same=build(draft,plan,partial).rows;
+  assert.deepEqual(same.map(r=>[r.stale,r.status,r.problems]),[[false,'review',[]],[false,'review',[]]]);
+  assert.deepEqual(same.map(r=>[r.start,r.end]),[[0,3],[3,5]]);
+  assert.deepEqual(build(full.map(proof)).rows.map(r=>r.status),['verified','verified']);
+  const altered=[{...draft[0],cue:'瞄一眼'},draft[1]];
+  for (const r of build(altered,plan,partial).rows) assert.ok(r.stale && r.status==='review');
+  assert.ok(build([{...draft[0],at:.2}],plan,partial).rows[0].stale);
+  const shifted={partial:true,storyTimes:new Map([['blink',{at:70,until:71}],['answer',{at:73,until:74}]])};
+  for (const r of build(draft,plan,shifted).rows) {
+    assert.equal(r.status,'review');
+    assert.equal(r.basisDeferred,true);
+    assert.ok(!r.problems.some(p=>p.includes('來源已改')));
+  }
+  assert.ok(build([{...full[0],cue:'瞄一眼',basis:baseline[0].fingerprint}]).rows[0].stale);
+});
+
+test('局部時鐘混合兩個來源只延後無法判定的邊界，能證明的早晚照查',()=>{
+  const fixed={...event,id:'first',until:1.6};
+  const link={...event,id:'next',after:'first',story_id:'listen'};
+  const storyTimes=new Map([['listen',{at:55.1,until:56.6}]]);
+  const read=(a,b)=>build([a,b],plan,{partial:true,storyTimes}).rows.find(r=>r.id==='next');
+  assert.match(read(fixed,link).problems.join(),/前置/);
+  const draft=read({...fixed,until:.8},link);
+  assert.equal(draft.status,'review');assert.deepEqual(draft.problems,[]);
+  assert.equal(draft.orderDeferred,true);
+  assert.match(read({...fixed,until:.8},{...link,until:2.2}).problems.join(),/前置/);
+  assert.equal(read({...fixed,until:.8},{...link,until:2.3}).orderDeferred,undefined);
+  const early={...event,story_id:'listen',id:'first'};
+  const exact={...event,id:'next',after:'first',at:1.7};
+  assert.match(read({...early,at:.25},exact).problems.join(),/前置/);
+  assert.equal(read({...early,at:.2},exact).orderDeferred,undefined);
+  assert.equal(read(early,exact).orderDeferred,true);
+  assert.match(read(early,{...exact,at:1.49}).problems.join(),/前置/);
+  assert.equal(read({...early,end_shot:'b'},{...exact,shot:'b',at:.9}).orderDeferred,true);
+  assert.match(read({...early,end_shot:'b'},exact).problems.join(),/前置/);
 });

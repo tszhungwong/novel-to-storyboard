@@ -33,6 +33,30 @@ const audit=plan=>JSON.parse(reviewText(plan,'screen-check'));
 const checks=audit(build(edited).plan);
 const signed=edited.map((s,i)=>({...s,reviewed:checks[i].screen.fingerprint}));
 
+test('動作接點並排比較前後摘錄與實際落點，手上沒有的結果不洩漏給讀者',()=>{
+  const rows=structuredClone(source);
+  rows[0].video_beats=[{at:0,text:'起始'},{at:1.7,text:'紙袋停住'}];
+  rows[1].video_beats=[{at:0,text:'手滑過袋邊'},{at:.3,text:'食指先鉤緊'},{at:1,text:'袋子抬起'}];
+  const clean=audit(build(edited,rows).plan);
+  const seen=edited.map((p,i)=>({...p,reviewed:clean[i].screen.fingerprint}));
+  const {plan}=build(seen,rows);
+  plan.actionDirection={rounds:[{from:'A',to:'B',shots:[{id:'A'},{id:'B'}]}]};
+  const [first,second,third]=audit(plan);
+  assert.ok(!first.actionCut);
+  assert.deepEqual(second.actionCut,{
+    from:'A',to:'B',before:edited[0].picture,after:edited[1].picture,
+    outgoing:'私下落幅',incoming:'私下起幅',
+    last:{time:1.7,text:'紙袋停住'},resume:[{time:2,text:'手滑過袋邊'},{time:2.3,text:'食指先鉤緊'}]
+  });
+  assert.ok(third.actionCut);
+  assert.ok(!audit(plan)[3].actionCut);
+  assert.equal(second.screen.status,'reviewed');
+  for(const view of ['reader','reader-picture','reader-sound'])
+    assert.doesNotMatch(reviewText(plan,view),/鉤緊|袋邊|私下|actionCut/);
+  plan.actionDirection=undefined;
+  assert.ok(!audit(plan).some(r=>r.actionCut));
+});
+
 test('舊清單及任一未審、漏軌或分批草稿都不能匯出獨立初讀，內部仍可追查原文',()=>{
   const draft=build().plan;
   const paper=audit(draft);
@@ -50,6 +74,36 @@ test('舊清單及任一未審、漏軌或分批草稿都不能匯出獨立初�
   assert.ok(build([],source,false,{}).errors.length);
   for(const bad of [{...signed[0],reviewed:'yes'},{shot:'A',picture:'紙',reviewed:signed[0].reviewed}])
     assert.ok(build([bad]).errors.length);
+});
+
+test('卡字核對窗隨動作按全片時鐘排列，無關事件及審片資料不混入初讀',()=>{
+  const plan=build(signed).plan;
+  const views=['reader','reader-picture','reader-sound','audience','picture','sound'];
+  const baseline=views.map(view=>reviewText(plan,view));
+  const row=plan.directorSupervision.paper[3];
+  plan.filmReview={rows:[
+    {id:'later',shot:'D',cue_after:'待會兒',anchor:'手指展開',start:7.6,end:7.9,status:'review'},
+    {id:'loose',shot:'D',anchor:'內部注釋',start:6.1,end:6.9,status:'review'},
+    {id:'sooner',shot:'D',cue_after:'先聽',anchor:'開始撤手',start:6.2,end:7.2,status:'review'},
+  ]};
+  const old=structuredClone(plan);
+  const display=audit(plan);
+  assert.deepEqual(display[3].cueWindows,[
+    {id:'sooner',start:6.2,end:7.2,after:'先聽',action:'開始撤手',status:'review'},
+    {id:'later',start:7.6,end:7.9,after:'待會兒',action:'手指展開',status:'review'},
+  ]);
+  assert.equal(display[3].screen.status,'reviewed');
+  assert.ok(!display[2].cueWindows);
+  assert.deepEqual(views.map(view=>reviewText(plan,view)),baseline);
+  assert.deepEqual(plan,old);
+  row.beats=[{time:6,text:'拿穩'},{time:7.2,text:'收到胸前'}];
+  const text=reviewText(plan,'continuous');
+  assert.match(text,/6s 拿穩\n6\.2–7\.2s 卡字核對窗「先聽」後 開始撤手\n7\.2s 收到胸前\n7\.6–7\.9s 卡字核對窗「待會兒」後 手指展開/);
+  assert.doesNotMatch(text,/內部注釋/);
+  assert.equal(text.split('開始撤手').length,2);
+  plan.filmReview.rows[2].stale=true;
+  assert.match(reviewText(plan,'continuous'),/開始撤手.*過期/);
+  assert.equal(audit(plan)[3].cueWindows[0].status,'stale');
 });
 
 test('核對後按聲畫分軌，保留畫內字、旁白和原句，排除幕後資訊與證據欄',()=>{
@@ -197,4 +251,16 @@ test('盲讀對照拒絕不等長、不同底稿、失效和只有拆鏡或換�
     assert.equal(result.stdout,'');
     assert.equal(existsSync(out),false);
   }
+});
+
+test('局部時鐘的指紋差異合成一則待核，保留每鏡狀態與完整初讀封鎖',()=>{
+  const short=structuredClone(source);
+  short[0].duration=1;
+  const excerpt=build(signed,short,true);
+  assert.ok(audit(excerpt.plan).every(x=>x.screen.status==='stale'));
+  const note=excerpt.hints.map(x=>x[1]).join('\n');
+  assert.match(note,/分批.*聲畫.*整集/);
+  assert.doesNotMatch(note,/聲畫來源、時碼或摘錄已變動/);
+  assert.throws(()=>reviewText(excerpt.plan,'reader'),/初讀/);
+  assert.ok(build(signed,short).hints.some(x=>x[1].includes('已變動')));
 });

@@ -1,0 +1,148 @@
+[
+  {
+    "source": "939eacbfaea33fba4e272cd4bb633ac10456abbcf03c5241da481b38db953d4f",
+    "record": "4f4c394b472b61dba4b3617629ce5c5663e9a75fe7f98875d9c886cf3550046a",
+    "response": "bab56b28213ecc485bf028009db0be7bfdb288bab62262d6479be888e180c75b",
+    "status": "compared",
+    "reader": "2fea1fb9a1d8613dc7348bcdc4a42fe1d5f5e093e60f13a87a09da22cf7b9719",
+    "forecast": "edeb8cbe167be35a64285be616972a8b8a0e96b8908f9acafb33b11b167c18a0",
+    "report": {
+      "status": "compared",
+      "method": "model",
+      "mode": "plan",
+      "reader": "2fea1fb9a1d8613dc7348bcdc4a42fe1d5f5e093e60f13a87a09da22cf7b9719",
+      "results": [
+        {
+          "id": "sell",
+          "by": 1,
+          "kind": "fact",
+          "claim": "她想賣店還債",
+          "act": "sell",
+          "reading": "certain",
+          "quote": "我確定女子說的是賣店能清債，沒看出店已經賣了",
+          "at": 1,
+          "reason": "區分計畫與成交。",
+          "status": "aligned"
+        },
+        {
+          "id": "call",
+          "by": 2,
+          "kind": "motive",
+          "claim": "黑貓有意招呼正在收拾的女子",
+          "act": "call",
+          "reading": "inferred",
+          "quote": "等她抬眼才又張嘴接下半句，我這時就覺得是貓在跟她說話",
+          "at": 2,
+          "reason": "從停等推斷說話對象。",
+          "status": "aligned"
+        },
+        {
+          "id": "stop",
+          "by": 2,
+          "kind": "fact",
+          "claim": "貓收聲時她還握著膠帶，稍後才鬆手",
+          "act": "stop",
+          "reading": "certain",
+          "quote": "她還用拇指把膠帶壓得緊緊的，過了一會兒才鬆手",
+          "at": 2,
+          "reason": "先記得停擦，接後半句，仍壓住才放。",
+          "status": "aligned"
+        },
+        {
+          "at": 2,
+          "quote": "為什麼貓卻跟她說開張了",
+          "reason": "稱謂緣由未揭。",
+          "domain": "open",
+          "id": "?1",
+          "status": "open",
+          "repair": "保留待揭問題"
+        },
+        {
+          "id": "ask",
+          "by": 4,
+          "kind": "motive",
+          "claim": "她問話要確認貓會說話",
+          "act": "ask",
+          "reading": "inferred",
+          "quote": "最後像在等貓再出聲，好確認剛才聽到的事",
+          "at": 4,
+          "reason": "反問指向聲源。",
+          "status": "aligned"
+        }
+      ]
+    }
+  },
+  {
+    "source": "939eacbfaea33fba4e272cd4bb633ac10456abbcf03c5241da481b38db953d4f",
+    "record": "1c07acada22fc21c256e2cdaeed7bd399b94c399c0a6170cf7b3d18161cb858a",
+    "response": "28b52181e0dc46ac08824f126729c752353d4fa9d1e41a06230cf8d82e2805e1",
+    "status": "compared",
+    "reader": "2fea1fb9a1d8613dc7348bcdc4a42fe1d5f5e093e60f13a87a09da22cf7b9719",
+    "forecast": "edeb8cbe167be35a64285be616972a8b8a0e96b8908f9acafb33b11b167c18a0",
+    "report": {
+      "status": "compared",
+      "method": "model",
+      "mode": "plan",
+      "reader": "2fea1fb9a1d8613dc7348bcdc4a42fe1d5f5e093e60f13a87a09da22cf7b9719",
+      "results": [
+        {
+          "id": "sell",
+          "by": 1,
+          "kind": "fact",
+          "claim": "她想賣店還債",
+          "act": "sell",
+          "reading": "certain",
+          "quote": "低聲說賣了店就能清債",
+          "at": 1,
+          "reason": "記得賣店的目的。",
+          "status": "aligned"
+        },
+        {
+          "id": "call",
+          "by": 2,
+          "kind": "motive",
+          "claim": "黑貓有意招呼正在收拾的女子",
+          "act": "call",
+          "reading": "inferred",
+          "quote": "看到這一停一接，我就覺得是貓在跟她說話",
+          "at": 2,
+          "reason": "等抬眼才續句。",
+          "status": "aligned"
+        },
+        {
+          "id": "stop",
+          "by": 2,
+          "kind": "fact",
+          "claim": "貓收聲時她還握著膠帶，稍後才鬆手",
+          "act": "stop",
+          "reading": "certain",
+          "quote": "女子盯著貓嘴，拇指還用力壓著膠帶。六秒左右她才鬆手",
+          "at": 2,
+          "reason": "接在開張了以後而非稱呼時。",
+          "status": "aligned"
+        },
+        {
+          "at": 2,
+          "quote": "我還不明白怎麼又成了新掌櫃",
+          "reason": "未推定接店。",
+          "domain": "open",
+          "id": "?1",
+          "status": "open",
+          "repair": "保留待揭問題"
+        },
+        {
+          "id": "ask",
+          "by": 4,
+          "kind": "motive",
+          "claim": "她問話要確認貓會說話",
+          "act": "ask",
+          "reading": "inferred",
+          "quote": "她問完像是在等貓再開一次口，好確認自己剛才聽見的事",
+          "at": 4,
+          "reason": "有明確求證對象。",
+          "status": "aligned"
+        }
+      ]
+    }
+  }
+]

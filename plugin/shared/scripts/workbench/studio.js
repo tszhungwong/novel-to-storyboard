@@ -686,7 +686,16 @@ function makeRail() {
 }
 function setZoom(n) {
   zoom = Math.min(5, Math.max(1, n));
-  get('rail').style.width = zoom * 100 + '%';
+  const rail = get('rail');
+  // Keep time proportional. Reserve the narrowest label on the whole rail,
+  // never widen individual shots and push later cuts off their timecodes.
+  const minimum = grouped() ? 0 : data.shots.reduce((width, shot) => {
+    if (!(shot.duration > 0)) return width;
+    const label = 7 * num(shot).length + 6; // 11px mono, padding and segment borders
+    return Math.max(width, Math.ceil(label * total() / shot.duration));
+  }, 660);
+  rail.style.minWidth = minimum * zoom + 'px';
+  rail.style.width = zoom * 100 + '%';
   get('minus').disabled = zoom <= 1;
   get('plus').disabled = zoom >= 5;
   const ticks = get('ticks');
@@ -702,12 +711,22 @@ function setZoom(n) {
     const end = el('span', clock(total()), 'mono');
     end.style.right = '0';
     ticks.append(end);
-  } else
+  } else {
+    const width = ticks.clientWidth;
+    const last = el('span', clock(total()), 'mono');
+    last.style.right = '0';
+    ticks.append(last);
+    const reserve = last.offsetWidth + 42;
+    const marks = document.createDocumentFragment();
     for (let i = 0; i < total(); i += step) {
+      // Leave the end time intact instead of clipping the final numeric mark.
+      if (i > 0 && width * (1 - i / total()) < reserve) break;
       const t = el('span', clock(i).slice(0, 5), 'mono');
       t.style.left = (i / total()) * 100 + '%';
-      ticks.append(t);
+      marks.append(t);
     }
+    ticks.prepend(marks);
+  }
   alignRail();
 }
 function alignRail() {

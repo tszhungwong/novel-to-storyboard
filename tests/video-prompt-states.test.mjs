@@ -118,3 +118,20 @@ test('雙寫視線及重做右手張開會提示作者核對', t => {
   assert.match(r.log, /在 face 和 gaze 都指定視線/);
   assert.match(r.log, /右手在首幀已張開/);
 });
+
+test('本鏡起算的口語標籤、畫外進聲也須遵守成片時間與起訖',t=>{
+  for (const [slot,text] of [['voice','本鏡起算 9 至 10 秒，門外傳來問話'],
+    ['cue','本镜起算2.0至1.0秒，手放回桌上'],['motion','shot-local 9s, she stops']]) {
+    const r=build(t,(b,shot)=>{
+      b.project.audio_plan='原生音訊';
+      const s=shot(5);
+      s.duration=4;
+      if (slot==='motion') s.motion=text;
+      else if (slot==='cue') s.line.cues=[{after:s.line.text,action:text}];
+      else {s.line.type='畫外音';s.line.native_audio={entry:text};}
+    });
+    assert.notEqual(r.code,0,r.log);
+    assert.match(r.log,/倒序、重疊或超過生成時長 4 秒/);
+    assert.equal(r.task(5),undefined);
+  }
+});

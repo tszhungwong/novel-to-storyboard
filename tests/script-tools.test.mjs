@@ -15,6 +15,37 @@ const PROJECT = path.join(ROOT, 'examples', 'story-to-script', 'midnight-pawnsho
 const LEGACY_SCRIPT = path.join(ROOT, 'examples', 'story-to-script', 'EP01-script.md');
 const PERF = path.join(ROOT, 'examples', 'script-to-performance', 'EP01-scene-2-performance.md');
 
+import {parseScript,SCENE_HEADER} from '../plugin/shared/scripts/script_parse.mjs';
+
+test('電影與劇集共用場別字形，標頭與對白不作全稿轉換', t => {
+  for (const mark of ['內','内','内外','內外','外','閃回','闪回','梦境','回忆','幻觉','想象','想像']) {
+    const header='翌晨．'+mark+'．內港';
+    const text='\n第 1 场　'+header+'\n△ 雨落。\n阿宁：内里還有一層。';
+    assert.ok(SCENE_HEADER.test(header),header);
+    const film=parseScript(text), series=parseScript(text.replace('第 1 场','## 第 1 集\n1-1'));
+    for(const [parsed,n] of [[film,2],[series,3]]) {
+      assert.deepEqual(parsed.unclassified,[]);
+      const scene=parsed.episodes[0].scenes[0];
+      assert.equal(scene.header,header);
+      assert.equal(scene.lineNo,n);
+      assert.equal(scene.lines[1].raw,'阿宁：内里還有一層。');
+      assert.equal(scene.lines[1].lineNo,n+2);
+    }
+  }
+});
+
+test('錯誤場別列出原詞和行號，錯誤分隔、倒序亦不能過', t=>{
+  const file=path.join(tmp(t),'scene.md');
+  for (const [text,rule] of [['\n第1场 夜．误填．內港',/scene.md 第 2 行.*場別.*误填/],
+    ['第 1 场 夜:内:楼',/場標寫成/],['第 2 场 夜·内·池\n第 1 場 夜·外·巷',/倒序/]]) {
+    fs.writeFileSync(file,text);
+    const r=runNode('check_script.mjs',[file,'--view','timing']);
+    assert.equal(r.code,1);
+    assert.match(r.out,rule);
+    if (text.includes('误填')) assert.ok(r.out.indexOf('误填')<r.out.indexOf('沒有讀到集標') || !r.out.includes('沒有讀到集標'));
+  }
+});
+
 function tmp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'script-tools-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -507,4 +538,39 @@ test('表演稿也讀分幕劇本的場號（1-3）', (t) => {
   assert.equal(ok.warnings, 0, ok.out);
   const bad = checkPerf(t, (s) => s.replace('接，還是不接？', '接不接？'), act, perf);
   assert.match(bad.out, /原文對不上劇本/);
+});
+
+test('只正規化說明中的契約欄位，保留說話內容，重複別名不得蓋掉標題',t=>{
+ const dir=tmp(t);
+ const guide=['## 规格','电影。','## 故事核心','一句话剧情　老师收到回信。主题问题　敢不敢承认？结局　他读了。','## 序列表',
+ '| 序列 | 在演什么 | 结尾的转折 | 大约页数或分钟 |','|---|---|---|---|','| 一 | 开信 | 说出实情 | 2 |',
+ '## 剧本格式','动作标注。','## 角色速查','| 角色 | 动作 |','|---|---|','| 老师 | 念信 |','## 待确认','无'].join('\n');
+ fs.writeFileSync(path.join(dir,'01_act-1.md'),'# 第一幕\n第 1 场　晨．内．教室\n**老师**：这里的规格是什么意思？\n');
+ const write=s=>{fs.writeFileSync(path.join(dir,'00_script-guide.md'),s);return runNode('check_script.mjs',[dir]);};
+ const r=write(guide);
+ assert.equal(r.code,0,r.out);
+ assert.doesNotMatch(r.out,/沒有寫|沒有「## 待確認」/);
+ const duplicate=write(guide+'\n## 規格\n另一份');
+ assert.equal(duplicate.code,1,duplicate.out);
+ assert.match(duplicate.out,/重複.*規格/);
+ const sameColumn=write(guide.replace('在演什么','结尾的转折'));
+ assert.equal(sameColumn.code,1);
+ assert.match(sameColumn.out,/缺少或重複欄位/);
+});
+
+test('簡體表演稿只放寬結構字形，缺段、換詞和跨場多說的內容仍要攔下',t=>{
+  const labels=s=>s.replace('這場戲在演什麼','这场戏在演什么').replace('光與聲音','光与声音')
+    .replace('### 節拍','### 节拍').replace('潛台詞：','潜台词：').replace('誰知道得多：','谁知道得多：')
+    .replace('對劇本的補充','对剧本的补充').replace('給劇本的建議','给剧本的建议');
+  const good=checkPerf(t,labels);
+  assert.equal(good.code,0,good.out);
+  assert.equal(good.warnings,0,good.out);
+  assert.doesNotMatch(good.out,/沒有「## 給劇本的建議/);
+  for(const [old,change,why] of [['光与声音','光影',/光與聲音/],['对剧本的补充','另列细节',/對劇本的補充/],
+    ['牆上的老掛鐘','墙上的老挂钟',/原文對不上/],
+    ['- 墨墨開口，語氣像在報時。','- 沈小禾：新掌櫃，開張了。',/多了一句/]]){
+    const bad=checkPerf(t,s=>labels(s).replace(old,change));
+    assert.equal(bad.code,1,bad.out);
+    assert.match(bad.out,why);
+  }
 });

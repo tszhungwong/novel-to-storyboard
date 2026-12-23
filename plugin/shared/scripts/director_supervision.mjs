@@ -1,5 +1,6 @@
 // Per-episode editorial projection. Nothing here is interpolated into a generation task.
 import {createHash} from 'node:crypto';
+import {deliveryTexts} from './editorial_review.mjs';
 
 const headings = {
   steady: ['持續強度的理由','Sustained intensity'], theme: ['核心主题','Theme'], experience: ['观众体验','Experience'], pov: ['视点','POV'],
@@ -27,8 +28,71 @@ const sections = {
 export const editorialDigest = value => createHash('sha256').update(JSON.stringify(value, (_,v) =>
   object(v) ? Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])) : v)).digest('hex');
 
+// Film review may follow a whole merged task. Screen excerpts use only their own
+// delivery and dependencies, so an edit to a neighboring shot does not sign or stale this one.
+export function taskClosure(roots,tasks,mergedByVideo) {
+  const touched=new Set();
+  const visit=id=>{
+    if (!tasks.has(id) || touched.has(id)) return;
+    touched.add(id);
+    const task=tasks.get(id);
+    if (mergedByVideo) visit(mergedByVideo.get(id));
+    for (const refs of [task.inputs,task.optionalReferences,task.context])
+      for (const ref of refs||[]) visit(ref.taskId);
+    visit(task.priorGate);
+  };
+  for (const id of roots) visit(id);
+  return touched;
+}
+
+// Full group inputs are ordered. The use of a reference may belong to just one
+// member. Preserve unscoped text and omit only a named neighbour's instruction.
+function mergeEvidence(plan,task,group,shot) {
+  const ids=new Set(group.shots.map(s=>s.id));
+  const template=plan.referenceTemplates?.[group.video];
+  const local=line=>{
+    const name=/^\s+(\S+) · /u.exec(line)?.[1];
+    return !ids.has(name) || name===shot;
+  };
+  const field=value=>{
+    if(typeof value!=='string')return value;
+    let keep=true;
+    return value.split(/(?<=[，,])(?=\s*[^，,\s]+\s)/u).filter(part=>{
+      const name=/^\s*([^\s，,]+)\s/u.exec(part)?.[1];
+      if(ids.has(name))keep=name===shot;
+      return keep;
+    }).join('');
+  };
+  const scope=map=>object(map)?Object.fromEntries(Object.entries(map).map(([k,v])=>[k,field(v)])):field(map);
+  const attachment=r=>object(r)?{...r,use:scope(r.use),ignore:scope(r.ignore)}:r;
+  const attachments=items=>Array.isArray(items)?items.map(attachment):items;
+  const languages=[...new Set([...(plan.languages||[]),...Object.keys(task?.prompts||{}),
+    ...Object.keys(task?.referenceTemplates||{}),...Object.keys(template?.prompts||{})])];
+  const passages=languages.map(lang=>[lang,...deliveryTexts(plan,task,group.video,lang,group,new Set([shot]),true)
+    .map(x=>[x.label,x.invalid,x.intro?.split(/\r?\n/u).filter(local).join('\n'),x.body])]);
+  return [passages,attachments(task?.inputs),attachments(task?.optionalReferences),task?.context,
+    attachments(template?.inputs),task?.negativePrompts,task?.aspect,task?.videoTool,task?.audioPlan,task?.nativeAudio];
+}
+
+export function screenDependencies(plan={}) {
+  const tasks=new Map((plan.tasks||[]).map(t=>[t.id,t]));
+  const clips=new Map((plan.shots||[]).map(s=>[s.id,s]));
+  const groups=new Map((plan.merges||[]).flatMap(g=>g.shots.map(s=>[s.id,g])));
+  const digests=new Map();
+  return shot=>{
+    const clip=clips.get(shot), group=groups.get(shot);
+    const roots=[clip?.video,clip?.firstFrame,clip?.tailFrame];
+    const inputs=[...taskClosure(roots,tasks)].map(id=>{
+      if (!digests.has(id)) digests.set(id,editorialDigest([tasks.get(id),plan.referenceTemplates?.[id]]));
+      return [id,digests.get(id)];
+    });
+    const bodies=group && mergeEvidence(plan,tasks.get(group.video),group,shot);
+    return editorialDigest([group?'screen-merged-v3':'screen-v2',roots,inputs,bodies,plan.languages,plan.aspect]);
+  };
+}
+
 export function screenFingerprint({shot,start,end,picture,sound,opening,closing,beats,screen}) {
-  return editorialDigest([shot,start,end,picture,sound,opening,closing,beats,screen.source,screen.evidence,screen.explicit]);
+  return editorialDigest([shot,start,end,picture,sound,opening,closing,beats,screen.source,screen.dependencies,screen.evidence,screen.explicit]);
 }
 
 // Prompts for the editor, never a claim that the remaining text is clean.
@@ -44,7 +108,7 @@ function screenFlags(picture,sound) {
 }
 
 // The source contains only local offsets. Derive cut and merge clocks from the same edit.
-export function directorSupervision(input, shots, {groups = [], partial = false, value, audio, err, hint}) {
+export function directorSupervision(input, shots, {groups = [], partial = false, value, audio, err, hint, plan, setupEvidence}) {
   if (input === undefined) return;
   const root = 'director_supervision';
   const required = ['version','blueprint','beats','audience','verdict',...Object.keys(sections)];
@@ -165,6 +229,7 @@ export function directorSupervision(input, shots, {groups = [], partial = false,
     if(tension>=4 && b.risk) note(b.shot,'高张力段优先检验备选拍法能否保住「'+b.purpose+'」');
   }
   for(const r of result.reviews) if(r.status==='open') note(r.shot,r.role+' 待处理 · '+r.issue);
+  const dependencies=screenDependencies(plan);
   result.paper = shots.map(s=>{
     const {start,end}=byShot.get(s.id);
     const view=screens.get(s.id);
@@ -174,16 +239,21 @@ export function directorSupervision(input, shots, {groups = [], partial = false,
     const picture=view?.picture || evidence.action || evidence.motion || value(s.frame);
     const sound=view?.sound || evidence.sound;
     const beats=(s.video_beats||[]).map(b=>({...(b.at===undefined?{}:{time:sec(start+b.at)}),text:value(b.text)}));
-    const screen={source:editorialDigest(s),evidence,explicit:Boolean(view?.picture && view.sound),
+    const screen={source:editorialDigest([s,setupEvidence?.(s)]),dependencies:dependencies(s.id),
+      evidence,explicit:Boolean(view?.picture && view.sound),
       flags:screenFlags(picture,sound)};
     const row={shot:s.id,start,end,picture,sound,opening:value(s.frame),beats,closing:value(s.end),screen};
     screen.fingerprint=screenFingerprint(row);
     screen.status=!view?.reviewed ? 'draft' : view.reviewed===screen.fingerprint ? 'reviewed' : 'stale';
     if(view?.reviewed) screen.reviewed=view.reviewed;
-    if(screen.status==='stale') note(s.id,'聲畫來源、時碼或摘錄已變動，請重查畫面與聲音後再送初讀');
+    if(!partial && screen.status==='stale') note(s.id,'聲畫來源、時碼或摘錄已變動，請重查畫面與聲音後再送初讀');
     return row;
   });
-  if(partial) result.partial=true;
+  if(partial) {
+    result.partial=true;
+    const pending=result.paper.filter(p=>p.screen.status==='stale').map(p=>p.shot);
+    if(pending.length) note(root,'分批聲畫指紋不同，局部時鐘或內容差異待整集核對，未核對前不得送初讀。涉及 '+pending.join('、'));
+  }
   return result;
 }
 

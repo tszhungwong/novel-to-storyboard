@@ -13,7 +13,8 @@ import { reviewCommand } from '../plugin/shared/scripts/review_stages.mjs';
 const runner = fileURLToPath(new URL('../plugin/shared/scripts/run_production.mjs', import.meta.url));
 const png = fs.readFileSync(new URL('./fixtures/one-frame.png', import.meta.url));
 const alternatePng = fs.readFileSync(new URL('./fixtures/blue-frame.png', import.meta.url));
-const mp4Bytes = fs.readFileSync(fileURLToPath(new URL('./fixtures/one-frame.mp4', import.meta.url)));
+// Load the clip only for tests that actually use it. Text and still tests run without media fixtures.
+const mp4Bytes = () => fs.readFileSync(fileURLToPath(new URL('./fixtures/one-frame.mp4', import.meta.url)));
 const first = 'EP01-001';
 const second = 'EP01-002';
 const task = (id, kind, inputs = []) => ({ id, kind, inputs });
@@ -22,9 +23,9 @@ const input = (taskId, role) => ({ taskId, role });
 test('編碼器尚未寫入索引時不接受為已完成影片', (t) => {
   const { ok, rejects, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first];
-  const moov = mp4Bytes.indexOf(Buffer.from('moov')) - 4;
+  const moov = mp4Bytes().indexOf(Buffer.from('moov')) - 4;
   assert.ok(moov > 8);
-  rejects('bind', 'video-1', write('encoding.mp4', mp4Bytes.subarray(0, moov)), ...scope);
+  rejects('bind', 'video-1', write('encoding.mp4', mp4Bytes().subarray(0, moov)), ...scope);
   assert.equal(ok('status', ...scope).complete, false);
 });
 
@@ -127,7 +128,7 @@ test('試製用核准模型；費用條件變更後仍照實收件，保留預�
   assert.equal(received.plannedProvider, '甲平台');
   assert.equal(received.provider, request.provider);
   assert.match(received.reconciliation, /查詢.*不要重送.*重審/);
-  ok('finish', video.id, write('clip.mp4', mp4Bytes), '--attempt', take.attemptId);
+  ok('finish', video.id, write('clip.mp4', mp4Bytes()), '--attempt', take.attemptId);
   const finished = status();
   assert.equal(finished.plannedModel, received.plannedModel);
   assert.equal(finished.plannedProvider, received.plannedProvider);
@@ -161,7 +162,7 @@ test('全能參考只送明列附件，純文字鏡頭的獨立關鍵幀只在�
     attachments: [{ role: 'reference', label: 'Room', referenceId: 'scene' }] };
   const receipt = write('request.json', JSON.stringify({ request }));
   ok('submitted', video.id, 'job', '--video-request', receipt, '--attempt', attemptId, ...scope);
-  const clip = write('clip.mp4', mp4Bytes);
+  const clip = write('clip.mp4', mp4Bytes());
   const result = ok('finish', video.id, clip, '--attempt', attemptId, ...scope);
   assert.equal(result.status, 'needs_clip_review');
   assert.deepEqual(JSON.parse(fs.readFileSync(result.submissionFile)).request, request);
@@ -326,7 +327,7 @@ test('已定稿的素材跳過自己的上游，送件重啟後按原任務 ID �
 
   rejects('finish', step.id, frame, ...reply);
   assert.equal(ok('next', ...scope).next.job, 'provider-job-71');
-  const clip = write('first clip.mp4', mp4Bytes);
+  const clip = write('first clip.mp4', mp4Bytes());
   ok('finish', step.id, clip, ...reply);
   for (let n = 0; n < 2; n++) {
     const finished = ok('next', ...scope);
@@ -343,15 +344,15 @@ test('已定稿的素材跳過自己的上游，送件重啟後按原任務 ID �
   const record = new Map(state.records).get(step.id);
   assert.equal(record.file, clip);
   assert.equal(record.job, 'provider-job-71');
-  assert.equal(record.digest, createHash('sha256').update(mp4Bytes).digest('hex'));
+  assert.equal(record.digest, createHash('sha256').update(mp4Bytes()).digest('hex'));
   assert.equal(record.origin, 'generated');
 });
 
 test('相鄰兩鏡由第一段的最後一幀接到第二段，兩段皆登記後才算完成', (t) => {
   const { ok, rejects, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first + ',' + second];
-  const clip1 = write('first.mp4', mp4Bytes);
-  const clip2 = write('second.mp4', mp4Bytes);
+  const clip1 = write('first.mp4', mp4Bytes());
+  const clip2 = write('second.mp4', mp4Bytes());
   ok('bind', 'video-1', clip1, ...scope);
   const extraction = ok('next', ...scope).next;
   assert.equal(extraction.id, 'end-1');
@@ -382,7 +383,7 @@ test('素材檔案或製作配方改變時舊結果失效，執行中的任務�
   let step = ok('next', ...scope).next;
   assert.equal(step.status, 'changed_during_job');
   assert.equal(step.job, 'old-job');
-  const outdated = write('outdated.mp4', mp4Bytes);
+  const outdated = write('outdated.mp4', mp4Bytes());
   rejects('finish', job.id, outdated, ...replyA);
   ok('failed', job.id, '原任務已確認失效', ...replyA);
   ok('failed', job.id, '原任務已確認失效', ...replyA);
@@ -403,7 +404,7 @@ test('素材檔案或製作配方改變時舊結果失效，執行中的任務�
   assert.equal(pending.status, 'submitted');
   assert.equal(pending.attemptId, b);
   assert.equal(pending.job, 'new-job');
-  const output = write('current.mp4', mp4Bytes);
+  const output = write('current.mp4', mp4Bytes());
   ok('finish', job.id, output, ...replyB);
   ok('finish', job.id, output, ...replyB);
   rejects('finish', job.id, output, ...replyA);
@@ -423,7 +424,7 @@ test('只要續接鏡頭的關鍵幀時，先要前鏡的成片，不發起該�
   assert.equal(step.id, 'video-1');
   assert.equal(step.status, 'needs_file');
   rejects('start', step.id, step.signature, ...scope);
-  ok('bind', 'video-1', write('available clip.mp4', mp4Bytes), ...scope);
+  ok('bind', 'video-1', write('available clip.mp4', mp4Bytes()), ...scope);
   assert.equal(ok('next', ...scope).next.id, 'end-1');
   const end = write('last frame.png', png);
   ok('bind', 'end-1', end, ...scope);
@@ -452,10 +453,10 @@ test('同一完工回報可安全重送，已登記的檔案不會被其他 fini
   const step = ok('next', ...scope).next;
   const { attemptId } = ok('start', step.id, step.signature, ...scope);
   const reply = ['--attempt', attemptId, ...scope];
-  const saved = write('chosen.mp4', mp4Bytes);
+  const saved = write('chosen.mp4', mp4Bytes());
   ok('finish', step.id, saved, ...reply);
   ok('finish', step.id, saved, ...reply);
-  rejects('finish', step.id, write('other.mp4', mp4Bytes), ...reply);
+  rejects('finish', step.id, write('other.mp4', mp4Bytes()), ...reply);
   assert.deepEqual(ok('next', ...scope).outputs, [saved]);
 });
 
@@ -480,7 +481,7 @@ test('採用的候選圖按清單順序保存內容摘要，只更換未採用�
   const started = ok('start', step.id, step.signature, '--use-ref', ids[1], '--use-ref', ids[0], ...scope);
   assert.deepEqual(started.adoptedReferences.map(ref => ref.file), files.slice(0, 2));
   assert.equal(started.adoptedReferences[0].digest, createHash('sha256').update(png).digest('hex'));
-  const output = write('selected.mp4', mp4Bytes);
+  const output = write('selected.mp4', mp4Bytes());
   ok('finish', step.id, output, '--attempt', started.attemptId, ...scope);
   assert.deepEqual(ok('next', ...scope).outputs, [output]);
   fs.writeFileSync(files[2], alternatePng);
@@ -555,7 +556,7 @@ test('舊成品的候選圖採用情況未知時，需重新確認後才能交�
   ok('bind', 'frame-1', write('frame.png', png), ...scope);
   const step = ok('next', ...scope).next;
   const a = ok('start', step.id, step.signature, ...scope).attemptId;
-  const output = write('clip.mp4', mp4Bytes);
+  const output = write('clip.mp4', mp4Bytes());
   ok('finish', step.id, output, '--attempt', a, ...scope);
   const statePath = path.join(dir, 'plan.json.run', 'state.json');
   const data = JSON.parse(fs.readFileSync(statePath, 'utf8'));

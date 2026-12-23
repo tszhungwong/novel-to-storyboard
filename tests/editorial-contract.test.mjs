@@ -69,3 +69,21 @@ test('文字和工作台不得把未註明方式的回饋或知情自查標為�
   assert.match(panel,/观众视角反馈/);
   assert.doesNotMatch(panel,/观众盲读反馈/);
 });
+
+test('一個故事可直達成套文字稿，分段送審和媒體權限仍分開',()=>{
+  const rules=docs['user-review.md'], flow=docs['film-workflow.md'];
+  assert.deepEqual(owners(/^## 一次完成文字稿$/m),['user-review.md']);
+  for(const k of ['一次完成文字稿','分段送審','不代簽','不寫入畫布','費用']) assert.ok(rules.includes(k),k);
+  assert.match(flow,/一次完成文字稿.*故事.*劇本.*表演.*分鏡.*提示詞/);
+  assert.match(docs['intake.md'],/文字規劃.*暫選.*get_model/);
+  for (const name of ['novel-to-storyboard','script-to-performance','script-to-treatment','story-to-script','storyboard-fix']){
+    const skill=read(skills+name+'/SKILL.md');
+    assert.ok(skill.includes('user-review.md#一次完成文字稿'),name);
+    assert.doesNotMatch(skill,/全自動也依.*逐站等本版批准/);
+  }
+  for(const file of ['README.md','plugin/README.md']){
+    assert.ok(read(file).includes('一次完成文字稿'));
+    assert.doesNotMatch(read(file),/全自動也要等你回覆/);
+  }
+  assert.match(read(skills+'storyboard-fix/SKILL.md'),/受影響.*合併段.*未變/);
+});

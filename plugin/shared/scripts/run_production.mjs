@@ -115,6 +115,11 @@ function loadGraph(plan, goal, selected, records, single) {
     if (!Array.isArray(merge.shots) || merge.shots.length < 2 || !tasks.has(merge.video) || groups.has(merge.video)) fail('無效的合併段：' + merge.id);
     const members = merge.shots.map(({ id }) => plan.shots.find(s => s.id === id) || fail('合併段找不到鏡號：' + id));
     const covered = goal === 'clips' && members.every(s => shotIds.has(s.id));
+    if (plan.mergeAssumption) {
+      if (records.has(merge.video)) fail('既有合併紀錄請使用原製作清單，不能換成多鏡試排。');
+      if (covered && !single) fail('多鏡試排不能排入製作。核實工具後重建，或加 --no-merges 逐鏡核對。');
+      continue;
+    }
     // Preserve previously commissioned individual takes when returning to a wider scope.
     const awaitingSolo = records.get(merge.video)?.status === 'retry_requested' &&
       members.some(s => ['started', 'submitted'].includes(records.get(s.video)?.status));
@@ -143,6 +148,7 @@ function loadGraph(plan, goal, selected, records, single) {
     if (visiting.has(id)) fail('製作依賴成環：' + id);
     const task = tasks.get(id);
     if (!task) fail('找不到任務：' + id);
+    if (plan.mergeAssumption && (task.mergeId || plan.merges?.some(m=>m.video===id))) fail('逐鏡任務仍依賴多鏡試排：'+id);
     if (blockedMergeJobs.has(id)) {
       visited.add(id);
       order.push(task);

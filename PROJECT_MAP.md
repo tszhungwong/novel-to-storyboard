@@ -1,6 +1,14 @@
 # 小說轉分鏡開發導覽
 
+2.45 [畫幅間距和水平距離](plugin/shared/specifications/fields-shots.md#取景複算)沿用 camera_projection。對白分段的整句提示與外置字幕核對在 build_storyboard，測試見 editorial-review 和 creative-decisions。
+
+2.44 的[多鏡文字試排](plugin/shared/specifications/tool-capabilities.md#合併生成前的工具核對)由 build_storyboard 記上限和跳時邊界，prepare_libtv_prompt 對照逐鏡費量，export_storyboard_final 匯出選路。兩個綁定入口與 run_production 攔下試排組。film_review 區分局部暫緩與整集時序核對。
+
 修改前先讀[倉庫維護規則](AGENTS.md)，查明規則歸屬與改動範圍。
+
+[取景複算](plugin/shared/specifications/fields-shots.md#取景複算)由 [camera_projection.mjs](plugin/shared/scripts/camera_projection.mjs) 驗指定瞬間的鏡頭、取景邊界與單次平鏡反射。數值結果進製作清單，構圖用語與逐鏡、合併提示仍由 build_storyboard 組裝。無對白的零長度字幕不掛在工作台。
+
+2.33 的單人與多人持物交接在 [physical_continuity.mjs](plugin/shared/scripts/physical_continuity.mjs) 解析；動作段首時碼由 build_storyboard 的 normaliseShotClock 與 cueText 統一，再供逐鏡、合併和引用模板使用。2.30 的合併核對納入共用段、圖序和兩份模板。跨切可見上限由 build_storyboard 傳入 film_review，機位高度衝突只降為取地標及光向。聲畫核對由 [director_supervision.mjs](plugin/shared/scripts/director_supervision.mjs) 按本鏡任務追溯。`film_review` 和 `review_points` 共用 [editorial_review.mjs](plugin/shared/scripts/editorial_review.mjs) 的正文段界。重建示例先讀[舊稿換版](plugin/shared/directing/director-supervision.md#逐鏡清理與核對)。`tests/fixtures/story-craft/gaze.json` 保留 2.28 的兩份回執，`gaze-history.json` 是同版複驗紀錄，`gaze-v2.json` 和 `gaze-v2-history.json` 對應 2.29 的五份回執及同版複驗。`gaze-v3.json` 是 2.30 的五份隔離初讀，2.45 以 `gaze-v3-plan.json` 回放原始完整清單，另核新舊影片詞差異、四鏡聲畫與舊回執不可移用。未提及的判讀須保留 pending。
 
 - [人物選擇](plugin/skills/story-to-script/references/development.md#各人先走一遍)由 [story_choices.mjs](plugin/shared/scripts/story_choices.mjs) 核對故事原文及事件區間，review_stages.mjs 可選擇在故事送審前執行。故事與選擇原稿由 connectStory 連結鏡號及字幕，導演總覽按人物和證據狀態呈現。測試見 tests/story-choices.test.mjs 和 tests/creative-decisions.test.mjs。
 
@@ -76,6 +84,8 @@ node --test
 - `workflow-checks.test.mjs`：分集表的 `source_type`、一場一場寫的途中不叫人補鏡頭、usage 說明。
 - `prompt-interactions.test.mjs`：上面幾項之間的交互：t2v 的表情子句、眼睛按人判斷、拉遠露出的人、驗收重點、影片的參考圖寫法（`video_ref_mode`）等。
 - `reference-citations.test.mjs`：掛上去的每份素材都要在提示詞裡被指名：逐鏡影片加掛的圖寫圖號（文字模式用 `name`）、製作清單頂層的 `referenceTemplates` 涵蓋每張編號素材，以及 `prepare_libtv_prompt.mjs` 換成 LibTV 節點時的各種拒絕情況。
+
+單人文字流程見[一次完成文字稿](plugin/shared/workflow/user-review.md#一次完成文字稿)。`build_storyboard.mjs --merge-review` 查所有相鄰切點，`prepare_libtv_prompt.mjs --compare` 查模型，`export_storyboard_final.mjs --libtv` 按本集影片模型匯出一份採用稿，`--retry-cap` 按最長單筆取捨。`staging` 取樣移速沿用 `film_review.mjs`，內審動作接點見 `screen-check`。另驗 `film-review.test.mjs`、`audience-isolation.test.mjs`。對應 `merges.test.mjs`、`libtv-merge.test.mjs`。`creative-decisions.test.mjs` 檢查入畫、原話及分拍揭詞。
 - `generation-log-inputs.test.mjs`：三種影片輸入（`video_mode` 的 `i2v`、`t2v`、`text`，和單鏡的 `video_inputs.mode: "text"`）、用 `file` 加掛的參考影片與聲音（各自編號、張數上限、製作清單的 `media`、聲音的驗收），CSV 的生成紀錄欄位與「提示詞版本」（重跑時找出照舊提示詞生成的鏡頭），以及執行器記下的送件與完成時間。
 - `hook.test.mjs`：自動檢查的 hook：只檢查改到的那一集、改了 bible.json 時連帶檢查最近改過的幾集、沒問題時不出聲、同樣的錯誤只列一次、時間上限、Codex 的 apply_patch。
 - `docs-sync.test.mjs`：`plugin/shared/specifications/fields-bible.md`、`fields-shots.md` 的欄位與 `vocab.md` 的用詞表和腳本認得的一致；只改了一邊會失敗。

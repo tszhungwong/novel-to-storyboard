@@ -5,7 +5,7 @@ description: 從劇本寫成導演闡述，定下觀眾的視點與情緒走向�
 
 # 劇本轉導演闡述
 
-**導演闡述入口**　先按[電影創作流程](../../shared/workflow/film-workflow.md)界定範圍。單做闡述、比較拍法或分析，不問模型、不初始化製作專案。進入正式分鏡、指定工具的交付或媒體生成前，才依[製作前確認](../../shared/workflow/intake.md)核對兩個模型。全自動也依[使用者分階段審核](../../shared/workflow/user-review.md)逐站等本版批准。文字委託不啟動媒體。
+**導演闡述入口**　先按[電影創作流程](../../shared/workflow/film-workflow.md)界定範圍。單做闡述、比較拍法或分析，不問模型、不初始化製作專案。進入正式分鏡、指定工具的交付或媒體生成前，才依[製作前確認](../../shared/workflow/intake.md)核對兩個模型。全自動可按委託[一次完成文字稿](../../shared/workflow/user-review.md#一次完成文字稿)。分段送審和實際製作另依[使用者分階段審核](../../shared/workflow/user-review.md)取得當版批准。文字委託不啟動媒體。
 
 委託含新資產時，先確認外觀、比例與材質，交美術落實。單獨談拍法不必先做設定圖。八項決定交表演稿後，依[場面調度與導演取捨](../../shared/directing/previsualization.md)解決逐場拍法衝突。
 
