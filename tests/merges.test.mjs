@@ -490,3 +490,647 @@ test('分鏡明寫特效名卻未連圖會提醒，不靠散文猜測送件圖',
   assert.match(r.text, /文字提到特效 F02/);
   assert.equal(plan().assetUsage['asset:F02 特效參考圖'].count, 0);
 });
+
+test('視覺後製、讀字與聲音後記各自判讀，簡繁同義', t=>{
+  const p=project(t),s=p.ep.shots[1];
+  const tests=[
+    ['聲響合成一次回敲。',0],['两个脚步声合成一次落地。',0],['不做画面合成。',0],
+    ['两次碰响在听觉上合成一次动作。',0],['兩聲在聽覺上合成一次動作，畫面另合成一片霧。',1],['屏上不显示任何字幕。',0],
+    ['不加字幕，但要讀清信封上的字。',1],['画面合成一层风沙。',1],['后制特效，叠加光。',1],['後製特效，疊加光。',1],
+    ['必须读清画面文字。',1],['必須讀清畫面文字。',1],['屏上写着必须读出的告示。',1],
+    ['按屏角跟踪，把“八点集合”贴在消息气泡。',1],['將「明早集合」貼在頁頂。',1],
+    ['从0.6至3.2秒按同一模板贴“乙”和“明早集合”，两条均为右侧发送气泡。',1],
+    ['她把手机贴在耳边。',0],['纸条贴在窗上，字迹模糊。',0],['无字幕，画面合成雪花。',1],
+    ['Audio only. No subtitles.',0],['The address must be legible.',1]
+  ];
+  const unexpected=[];
+  for(const [post,want] of tests) {
+    s.post=post;
+    const r=p.build(true);
+    if(r.status!==want||/請保留逐鏡製作/u.test(r.text)!==Boolean(want))unexpected.push([post,r.status,r.text.slice(-180)]);
+  }
+  assert.deepEqual(unexpected,[]);
+});
+
+test('明寫預設剪接不產生未知轉場，亂寫仍報',t=>{
+  const p=project(t),s=p.ep.shots[2];
+  for(const [value,warn] of [['硬切',false],['hard cut',false],['切',false],['湯匙',true]]) {
+    s.transition=value;
+    const r=p.build(true);
+    assert.equal(r.status,0,r.text);
+    assert.equal(r.text.includes('transition「'+value+'」不在用詞表'),warn);
+  }
+});
+
+test('九格用途與本鏡高度矛盾時，單鏡與組內改用地標、光向，不索取錯誤透視',t=>{
+ const {ep,bible,p,build,plan}=project(t);
+ bible.scenes[0].grid_views=Array.from({length:9},(_,i)=>'入口朝向貨架 '+(i+1));
+ ep.setups.forEach((s,i)=>s.grid_cell=i+1);
+ const s=ep.shots[1],cell=ep.setups.find(u=>u.id===s.setup).grid_cell;
+ p.video_mode='t2v';p.video_ref_mode='混合';p.video_ref_max=12;
+ s.height='低機位';
+ s.video_inputs={mode:'reference',references:[{asset:'S01 場景定稿圖',use:'入口相對位置'}]};
+ for(const [mark,mismatch] of [['距地三十厘米向南',true],['機位離地約30公分',true],['離地約一公尺',false],['入口有三十厘米高的木箱',false]]){
+   bible.scenes[0].grid_views[cell-1]=mark;
+   const r=build();
+   assert.equal(r.status,0,r.text);
+   const a=plan();
+   for(const v of [a.shots[1].video,a.merges[0].video]){
+    const task=a.tasks.find(t=>t.id===v);
+    assert.equal(task.prompts.zh.includes('以本鏡機位為準'),mismatch,task.prompts.zh);
+    if(mismatch)assert.doesNotMatch(task.prompts.zh,/本鏡背景與透視參照/);
+   }
+ }
+});
+
+function scanMerges(t) {
+  const f=project(t);
+  const {p,ep,dir}=f;
+  p.video_ref_mode='混合';p.video_ref_max=12;
+  p.clip_range=[4,15]; delete p.clip_lengths;
+  ep.shots[1].duration=2.6;
+  ep.shots[2].duration=1.3;
+  delete ep.merges;
+  for(const s of ep.shots.slice(1,3)) {
+    s.video_inputs={mode:'reference',references:[{asset:'C01-a 設定圖',use:'人物衣著'}]};
+    s.link='切';
+  }
+  const scan=()=>{
+    for(const [k,v] of [['bible',f.bible],['EP01',ep]])fs.writeFileSync(path.join(dir,k+'.json'),JSON.stringify(v));
+    const cmd=[path.join(sharedDir,'scripts','build_storyboard.mjs'),'bible.json','EP01.json','--merge-review'];
+    const r=spawnSync(process.execPath,cmd,{cwd:dir,encoding:'utf8'});
+    assert.equal(r.status,0,r.stderr+r.stdout);
+    assert.deepEqual(fs.readdirSync(dir).sort(),['EP01.json','bible.json']);
+    const report=JSON.parse(r.stdout);
+    assert.equal(report.cuts.length,ep.shots.length-1);
+    return report;
+  };
+  return {...f,scan};
+}
+test('無人登記合併仍檢查每個切點，候選不覆寫原件，實際重建與估算相符', t=>{
+  const {ep,scan,build,plan}=scanMerges(t);
+  const r=scan(), pair=r.cuts[1];
+  assert.equal(pair.from,'EP01-002');
+  assert.equal(pair.to,'EP01-003');
+  assert.equal(pair.state,'available',JSON.stringify(pair));
+  assert.equal(pair.generatedDuration,4);
+  assert.ok(r.recommended.some(g=>g.from===pair.from&&g.to===pair.to));
+  ep.merges=r.recommended;
+  const applied=scan();
+  assert.equal(applied.cuts[1].state,'grouped');
+  assert.deepEqual(applied.recommended,[]);
+  const b=build();
+  assert.equal(b.status,0,b.text);
+  const job=plan().merges.find(g=>g.from===pair.from);
+  assert.equal(job.generatedDuration,pair.generatedDuration);
+});
+test('漏合併掃描排除回憶、精準接幀、明示分開、工具超長、參考上限和超字',t=>{
+  const {ep,p,scan}=scanMerges(t);
+  const b=ep.shots[2], source=b.source;
+  const reject=re=>{
+    const result=scan();
+    assert.equal(result.cuts[1].state,'separate');
+    assert.match(result.cuts[1].reason,re);
+    assert.ok(!result.recommended.some(g=>g.from<=b.id&&g.to>=b.id&&g.from!==b.id));
+  };
+  b.source='三年後，回憶'; reject(/跳躍|回憶/);
+  b.source=source; b.separate_generation='必須保住聽者停頓';reject(/聽者/);
+  delete b.separate_generation;
+  p.merge_clip_range=[2,3];reject(/秒/);
+  delete p.merge_clip_range;
+  p.prompt_limits={video:{zh:8}};reject(/上限/);
+  delete p.prompt_limits;
+  b.video_inputs.references[0].asset='C02-a 設定圖';
+  p.video_ref_max=1;reject(/參考圖/);
+  p.video_ref_max=12;b.video_inputs={mode:'first_frame',first:{use:'構圖'}};
+  reject(/首幀/);
+});
+
+test('實際建置拒絕空的單獨製作理由及與已選合併段互斥的鏡頭',t=>{
+  const {ep,build}=scanMerges(t);
+  ep.shots[1].separate_generation=' ';
+  const empty=build(true);
+  assert.notEqual(empty.status,0);
+  assert.match(empty.text,/separate_generation.*理由/);
+  ep.shots[1].separate_generation='聽者先掩住口';
+  ep.merges=[group()];
+  const conflict=build(true);
+  assert.notEqual(conflict.status,0);
+  assert.match(conflict.text,/EP01-002 已指定單獨製作.*聽者先掩住口/);
+  delete ep.merges;
+  const separate=build(true);
+  assert.equal(separate.status,0,separate.text);
+});
+
+test('取景實算原機位的數字高度與借用格不同，單獨或合併都不借錯透視',t=>{
+ const {ep,bible,p,build,plan}=project(t);
+ bible.scenes[0].grid_views=Array.from({length:9},(_,i)=>'入口朝向貨架 '+(i+1));
+ ep.setups.forEach((s,i)=>s.grid_cell=i+1);
+ const s=ep.shots[1],cell=ep.setups.find(u=>u.id===s.setup).grid_cell;
+ p.video_mode='t2v';p.video_ref_mode='混合';p.video_ref_max=12;
+ s.height='2.1m';
+ s.video_inputs={mode:'reference',references:[{asset:'S01 場景定稿圖',use:'入口相對位置'}]};
+ for(const [mark,mismatch] of [['鏡心離地3.6公尺',true],['鏡心高210厘米',false],['離地約一公尺',true]]){
+   bible.scenes[0].grid_views[cell-1]=mark;
+   const r=build();
+   assert.equal(r.status,0,r.text);
+   const a=plan();
+   for(const v of [a.shots[1].video,a.merges[0].video]){
+    const task=a.tasks.find(t=>t.id===v);
+    assert.equal(task.prompts.zh.includes('以本鏡機位為準'),mismatch,task.prompts.zh);
+   }
+ }
+});
+
+test('全片合併複核另列多人動作的取景空白與未拆揭詞，不讓已編組遮掉',t=>{
+  const {ep,scan,build}=scanMerges(t);
+  const s=ep.shots[4];
+  ep.action_direction={styles:{C01:'先看信封',C02:'停步'},rounds:[{from:s.id,to:s.id,lead:'C01',pattern:'緩緩抬眼',result:'終於對視'}]};
+  s.line={type:'對白',who:'C01',text:'你還沒拆？',tone:'輕聲',cues:[{after:'你還',action:'抬眼。'}]};
+  s.cast[1].face='抬頭欲言';
+  ep.merges=[group()];
+  const report=scan();
+  assert.deepEqual(report.staging.missingSamples,[s.id]);
+  assert.ok(report.staging.missingHeight.includes(s.id));
+  assert.ok(report.staging.subtitleTiming.includes(s.id));
+  assert.equal(report.staging.shots.length,ep.shots.length);
+  assert.equal(report.staging.shots[1].group,'G01');
+  const check=build(true);
+  assert.equal(check.status,0,check.text);
+  assert.match(check.text,/取景取樣不足.*EP01-005/);
+  assert.match(check.text,/整句先顯.*EP01-005/);
+  s.height='1m';s.lens='35mm';
+  s.frame_checks=[{at:0,eye:[0,-3,1],look:[0,0,1],points:[{name:'肩',xyz:[0,0,1]}]}];
+  assert.deepEqual(scan().staging.missingSamples,[s.id]);
+  s.frame_checks.push({...structuredClone(s.frame_checks[0]),at:1,points:[
+    {name:'肩',xyz:[0,0,1]},{name:'眼',xyz:[.10,0,1.03]}]});
+  const pending=scan().staging;
+  assert.ok(pending.missingSamples.includes(s.id));
+  s.frame_checks[0].points=structuredClone(s.frame_checks[1].points);
+  delete s.line.cues;
+  const done=scan().staging;
+  assert.deepEqual(done.missingSamples,[]);
+  assert.deepEqual(done.subtitleTiming,[]);
+  assert.equal(done.shots[4].sampleTimes.length,2);
+  assert.ok(!done.missingHeight.includes(s.id));
+});
+
+test('相鄰取樣移速只追蹤同鏡相同名稱，不把中途失蹤的點連起來',t=>{
+  const {ep,scan}=scanMerges(t);
+  const s=ep.shots[4];
+  s.height='1m';s.lens='35mm';
+  s.frame_checks=[0,.4,1].map((at,i)=>({at,eye:[0,-3,1],look:[0,0,1],
+    points:[{name:'掌心',xyz:[0,[0,0,.45][i],1]},{name:'枕',xyz:[0,0,1]}]}));
+  const leg=()=>scan().staging.shots[4].travel;
+  assert.deepEqual(leg(),[{point:'掌心',from:.4,to:1,meters:.45,minSpeed:.75}]);
+  ep.director_supervision={version:'1',blueprint:{theme:'等風',priority:'指尖'},beats:[{shot:s.id,focus:'停手',purpose:'讓開枕面'}]};
+  const turn={id:'pull',shot:s.id,track:'movement',cue:'伸手',purpose:'護住小孩',at:0,until:.6,distance:.3,speed:.5};
+  ep.film_review=[turn];
+  const signals=()=>scan().staging.unboundSpeed;
+  assert.deepEqual(signals(),[{shot:s.id,id:'pull',limit:.5,point:'掌心',from:.4,to:1,meters:.45,minSpeed:.75}]);
+  turn.until=.4;turn.distance=.2;
+  assert.deepEqual(signals(),[]);
+  turn.until=1;
+  turn.sample_point='掌心';
+  assert.deepEqual(signals(),[]);
+  delete ep.film_review;
+  s.frame_checks[1].points[0].name='左掌';
+  assert.deepEqual(leg(),[]);
+  s.frame_checks[0].points[0].name='左掌';
+  s.frame_checks[1].points[0].xyz=[.3,0,1.4];
+  assert.deepEqual(leg(),[{point:'左掌',from:0,to:.4,meters:.5,minSpeed:1.25}]);
+});
+
+test('起幅複核辨認動作結果，忽略前後景與肩後等空間詞',t=>{
+  const {ep,scan,build}=scanMerges(t);
+  const s=ep.shots;
+  s[1].frame+='。放下后右手才挡住桌角';
+  s[2].frame+='。轉身後左肩移到近處';
+  s[3].frame+='。前后景，肩後是門，左后方为墙';
+  s[4].frame+='。Two seconds later she turns';
+  s[5].frame+='。The after-hours sign behind him，綠衣在稍後方、後景在遠處';
+  const kept=[s[6].frame,s[7].frame];
+  s[6].frame+='。稍后伸来的掌根挡住右耳';
+  s[7].frame+='。A moment later she raises her elbow';
+  ep.merges=[group()];
+  const a=scan().staging;
+  assert.deepEqual(a.entryTiming,[s[1].id,s[2].id,s[4].id,s[6].id,s[7].id]);
+  const check=build(true);
+  assert.equal(check.status,0,check.text);
+  assert.match(check.text,/起幅.*EP01-002.*EP01-003.*EP01-005/);
+  s[1].frame='手腕在桌邊，左肩後有牆';
+  s[2].frame='肩在近處';
+  s[4].frame='桌角在畫面右側';
+  [s[6].frame,s[7].frame]=kept;
+  assert.deepEqual(scan().staging.entryTiming,[]);
+});
+
+test('跨場群像首鏡要重認位置，即使同組內取樣已滿',t=>{
+  const {ep,bible,scan,build}=scanMerges(t);
+  const s=ep.shots[4];
+  bible.scenes.push({...structuredClone(bible.scenes[0]),id:'S02',name:'前室'});
+  bible.characters.push({...structuredClone(bible.characters[1]),id:'C03',name:'來客',tag:'長髮來客',
+    variants:[{...structuredClone(bible.characters[1].variants[0]),id:'C03-a'}]});
+  for(const v of ep.shots.slice(4,6)) {
+    v.scene='S02';delete v.setup;
+    v.cast.push({...structuredClone(v.cast[0]),char:'C03-a',pos:'右邊緣，稍遠處'});
+    v.height='1m';v.lens='35mm';
+    v.frame_checks=[0,1].map(at=>({at,eye:[0,-3,1],look:[0,0,1],points:[{name:'肩',xyz:[0,0,1]},{name:'眼',xyz:[.1,0,1]}]}));
+  }
+  ep.merges=[group()];
+  const view=scan().staging;
+  assert.deepEqual(view.reorient,[s.id]);
+  assert.ok(!view.missingSamples.includes(s.id));
+  const check=build(true);
+  assert.equal(check.status,0,check.text);
+  assert.match(check.text,/換場.*EP01-005/);
+  s.cast.pop();
+  assert.deepEqual(scan().staging.reorient,[]);
+});
+
+test('實測起幅機位重現，逐次提醒陳設漏寫，剪近、換視角或有移走動作不報',t=>{
+  const {ep,bible,scan,build}=scanMerges(t);
+  bible.props.push({id:'P02',name:'墨盒',desc:'圓形墨盒',detail:'深色木盒'});
+  const [a,b,c]=[2,4,7].map(i=>ep.shots[i]);
+  for(const s of [a,b,c]){
+    delete s.setup;
+    s.height='1m';s.lens='35mm';
+    s.frame_checks=[{at:0,eye:[0,-3,1],look:[0,0,1],points:[{name:'桌沿',xyz:[0,0,1]}]}];
+  }
+  a.props+='，桌邊擺著{P02}';
+  const rows=[b,c].map(s=>({from:a.id,shot:s.id,prop:'P02'}));
+  assert.deepEqual(scan().staging.returnProps,rows);
+  const check=build(true);
+  assert.equal(check.status,0,check.text);
+  assert.match(check.text,/EP01-005.*P02.*EP01-003.*機位/);
+  c.frame_checks[0].look=[.1,0,1];
+  b.lens='70mm';
+  assert.deepEqual(scan().staging.returnProps,[]);
+  b.lens='35mm';
+  c.frame_checks[0].look=[0,0,1];
+  b.frame_checks[0].up=[1,0,0];
+  c.frame_checks[0].width_mm=24;
+  assert.deepEqual(scan().staging.returnProps,[]);
+  delete b.frame_checks[0].up;
+  delete c.frame_checks[0].width_mm;
+  b.props+='，墨盒仍在右側';
+  assert.deepEqual(scan().staging.returnProps,[rows[1]]);
+  const cut=ep.shots[3];
+  delete cut.motion;
+  cut.video_beats=[{at:0,text:'男人在門前站住。'},{at:1,text:'他顺手拿走墨盒。'}];
+  assert.deepEqual(scan().staging.returnProps,[]);
+});
+
+test('秒數和筆數相同時選最短的最長重做段，仍保留別組和每個切點', t=>{
+  const {ep,p,scan}=scanMerges(t);
+  p.clip_range=[2,15];
+  p.merge_clip_range=[2,12];
+  ep.shots.forEach((s,i)=>{
+    if(i<1 || i>3){s.separate_generation='獨立保留表演';return;}
+    s.duration=[0,4,4,7][i];
+    s.video_inputs={mode:'reference',references:[{asset:i===3?'C02-a 設定圖':'C01-a 設定圖',use:'衣著'}]};
+    if(i===3)s.link='接續';
+    if(!s.end)s.end='人物和衣著留在原位。';
+  });
+  const result=scan();
+  assert.deepEqual(result.candidates.filter(c=>!c.reason).map(c=>[c.from,c.to,c.generatedDuration,c.individualSeconds]),[
+    ['EP01-002','EP01-003',8,8],['EP01-003','EP01-004',11,11]]);
+  assert.deepEqual([result.secondsSaved,result.tasksSaved],[0,1]);
+  assert.deepEqual(result.recommended.map(c=>[c.from,c.to]),[['EP01-002','EP01-003']]);
+  ep.shots[1].duration=7;
+  ep.shots[3].duration=4;
+  assert.deepEqual(scan().recommended.map(c=>[c.from,c.to]),[['EP01-003','EP01-004']]);
+});
+
+// A point is behind a screen at the cut. A side view can see around it.
+// Preserve actor/camera differences and surface contacts as separate evidence.
+function sightSample(at,x=0,extra={}){
+  return {at,eye:[x,-3,1],look:[0,0,1],points:[{name:'標記',xyz:[0,0,1]}],...extra};
+}
+const panel=()=>[{id:'屏',min:[-.1,-1,.3],max:[.1,-.9,1.7]}];
+const covered=()=>({occluders:panel(),sightlines:[{to:'標記',expect:'blocked'}]});
+const setSight=(s,...frames)=>Object.assign(s,{height:'1m',lens:'35mm',frame_checks:frames});
+
+test('換機位重投被擋點，追到下一次明確揭示，不靠演員視線或舊遮擋體替新機位背書',t=>{
+  const {ep,scan}=scanMerges(t),[a,b,c,d,e]=ep.shots;
+  setSight(a,sightSample(a.duration,0,covered()));
+  setSight(b,sightSample(0,1,{points:[{name:'賓客',xyz:[0,0,1]}]}));
+  setSight(c,sightSample(0,1,{points:[{name:'標記',xyz:[0,0,1]},{name:'左眼',xyz:[0,-2,1]}],
+    occluders:panel(),sightlines:[{from:'左眼',to:'標記',expect:'blocked'}]}));
+  setSight(d,sightSample(0,1,{occluders:panel(),sightlines:[{to:'標記'}]}));
+  setSight(e,sightSample(0,1));
+  const view=scan().staging.visibility;
+  assert.deepEqual(view.carry.map(r=>[r.origin,r.shot,r.point,r.position]),[
+    [a.id,b.id,'標記','prior'],[a.id,c.id,'標記','sample']]);
+  assert.equal(view.carry[0].x,.5);
+  assert.deepEqual(view.carry[0].previousHits,['屏']);
+  assert.deepEqual(view.gaps,[]);
+  assert.deepEqual(view.inside,[]);
+  assert.deepEqual(view.changes,[]);
+  setSight(b,sightSample(0,0,covered()));
+  setSight(c,sightSample(0,1,{look:[2,-3,1],points:[{name:'新中心',xyz:[2,-3,1]}]}));
+  assert.deepEqual(scan().staging.visibility.carry,[]);
+});
+
+test('缺少取景時點另列，換場或僅演員被擋時不跨鏡推論',async t=>{
+  const {ep,scan}=scanMerges(t),[a,b,c]=ep.shots;
+  setSight(a,sightSample(a.duration,0,covered()));
+  setSight(c,sightSample(0,1));
+  const v=scan().staging.visibility;
+  assert.ok(v.gaps.some(r=>r.shot===b.id&&r.point==='標記'));
+  assert.equal(v.carry[0].shot,c.id);
+  const {frameChecks,visibilityReview}=await import('../plugin/shared/scripts/camera_projection.mjs');
+  const reports=new Map([[a.id,frameChecks(a,'16:9',35)],[c.id,frameChecks(c,'16:9',35)]]);
+  assert.deepEqual(visibilityReview([a,{...c,scene:'S22'}],'16:9',reports).carry,[]);
+  const f=a.frame_checks[0];
+  f.points.push({name:'右眼',xyz:[0,-2,1]});
+  f.sightlines[0].from='右眼';
+  const only=scan().staging.visibility;
+  assert.deepEqual(only.carry,[]);
+  assert.deepEqual(only.gaps,[]);
+  delete f.sightlines[0].from; f.at=a.duration-.1;
+  assert.deepEqual(scan().staging.visibility.carry,[]);
+});
+
+test('同物的觀眾與角色分開記錄變化區間，間隔內沒查過的時刻不說首見',t=>{
+  const {ep,scan}=scanMerges(t),[a]=ep.shots;
+  const f=(at,x,u)=>sightSample(at,x,{points:[{name:'標記',xyz:[0,0,1]},{name:'右眼',xyz:[u,-2,1]}],
+    occluders:panel(),sightlines:[{to:'標記',expect:x?'clear':'blocked'},{from:'右眼',to:'標記',expect:u?'clear':'blocked'}]});
+  setSight(a,f(0,0,0),sightSample(.2,0),f(.5,1,0),f(.9,1,1),f(1.5,0,.4));
+  const v=scan().staging.visibility;
+  assert.deepEqual(v.changes.map(r=>[r.shot,r.from,r.point,r.after,r.at,r.expect]),[
+    [a.id,null,'標記',0,.5,'clear'],[a.id,'右眼','標記',.5,.9,'clear'],[a.id,null,'標記',.9,1.5,'blocked']]);
+});
+
+test('實體點進入遮擋盒只提示，落在表面、貼住或脫開分清',t=>{
+  const {ep,scan}=scanMerges(t),[a]=ep.shots;
+  const f=(at,x)=>sightSample(at,0,{...covered(),points:[{name:'標記',xyz:[0,0,1]},{name:'活動柄',xyz:[x,-.95,1]}]});
+  setSight(a,f(0,.12),f(.1,.10),f(.2,.098),f(.4,.096),f(.5,.10));
+  const v=scan().staging.visibility;
+  assert.deepEqual(v.inside,[{shot:a.id,point:'活動柄',box:'屏',first:.2,last:.4,maxInset:.004}]);
+});
+
+function passingGuide(t) {
+  const f=project(t);
+  Object.assign(f.p,{video_mode:'t2v',video_ref_max:12,video_ref_mode:'參考圖'});
+  f.bible.props.push({id:'P92',name:'鈴',desc:'一枚黃銅小鈴',detail:'鈴口缺了一角',states:{破:'裂開的黃銅鈴'}});
+  const [a,b]=f.ep.shots.slice(1,3);
+  a.video_beats=[{at:.4,text:'她看著{P92}滾過桌前'},{at:1,text:'{P92}滾出畫面'}];
+  delete a.motion;
+  b.motion='她回頭看著窗邊的{P92:破}';
+  return {...f,a,b,id:'asset:P92 道具圖'};
+}
+
+test('過程參考只給影片，節拍和 motion 都有正確狀態與模板，組內只掛一次',t=>{
+  const {build,plan,a,b,id}=passingGuide(t);
+  const r=build();
+  assert.equal(r.status,0,r.text);
+  const p=plan(),task=key=>p.tasks.find(q=>q.id===key);
+  for(const [s,asset,form] of [[a,id,'一枚黃銅小鈴'],[b,id+'・破','裂開的黃銅鈴']]){
+    const single=task(s.id+':video'),image=task(p.shots.find(q=>q.id===s.id).firstFrame);
+    const k=single.inputs.findIndex(q=>q.taskId===asset);
+    assert.ok(k>=0,asset);
+    assert.equal(single.inputs.filter(q=>q.taskId===asset).length,1);
+    assert.ok(!image?.inputs.some(q=>q.taskId===asset));
+    assert.ok(!image?.prompts.zh.includes('黃銅'));
+    assert.ok(single.prompts.zh.includes(form+'（圖'+(k+1)+'）'),single.prompts.zh);
+    assert.ok(p.referenceTemplates[single.id].prompts.zh.includes(form+'（{{ref:'+(k+1)+'}}）'));
+    assert.ok(single.inputs[k].use.zh.includes('時機'));
+    const m=task('G01:merged-video').inputs.filter(q=>q.taskId===asset);
+    assert.equal(m.length,1);
+    assert.ok(m[0].use.zh.includes(s.id));
+  }
+  assert.deepEqual(p.assetUsage[id].shots,[a.id]);
+  assert.deepEqual(p.assetUsage[id].merges,['G01']);
+});
+
+test('過程參考與尾態重合時保留動作時機，明列引用沿用既有用途，不挪動其他圖號',t=>{
+  const {ep,build,plan,a,b,id}=passingGuide(t);
+  a.end='她捏住{P92}';
+  b.video_inputs={mode:'reference',references:[{asset:'C01-a 設定圖',use:'衣領'},{asset:'P92 道具圖・破',use:'裂痕'}]};
+  const r=build();assert.equal(r.status,0,r.text);
+  const p=plan(),task=s=>p.tasks.find(q=>q.id===s.id+':video');
+  const hit=task(a).inputs.filter(r=>r.taskId===id);
+  assert.equal(hit.length,1);
+  assert.match(hit[0].use?.zh??'',/時機/);
+  assert.equal(task(b).inputs.length,2);
+  assert.equal(task(b).inputs[1].use.zh,'裂痕');
+  assert.match(task(b).prompts.zh,/裂開的黃銅鈴（圖2）/);
+  b.video_inputs.references.pop();
+  const omitted=build();
+  assert.equal(omitted.status,0,omitted.text);
+  assert.equal(plan().tasks.find(q=>q.id===b.id+':video').inputs.length,1);
+  assert.match(omitted.text,/EP01-003.*P92 道具圖・破.*未列/);
+  assert.doesNotMatch(plan().tasks.find(q=>q.id===b.id+':video').prompts.zh,/裂開的黃銅鈴（圖/);
+  ep.asset_usage={[id+'・破']:'text'};
+  const opt=build();assert.equal(opt.status,0,opt.text);
+  assert.doesNotMatch(opt.text,/EP01-003.*P92 道具圖・破.*未列/);
+});
+
+test('過程參考服從文字、備用、停用及可選排序，不拿掉必要圖湊上限',t=>{
+  const {ep,p,build,plan,a,b,id}=passingGuide(t);
+  const get=s=>plan().tasks.find(q=>q.id===s.id+':video');
+  delete ep.merges;
+  const first=build();assert.equal(first.status,0,first.text);
+  const max=get(a).inputs.length-1;
+  p.video_ref_max=max;
+  const limited=build();
+  assert.match(limited.text,/EP01-002.*自動影片參考圖.*超過/);
+  a.ref_roles={'P92 道具圖':{optional:true,use:'缺口'}};
+  b.ref_roles={'P92 道具圖・破':false};
+  const r=build();assert.equal(r.status,0,r.text);
+  assert.equal(get(a).inputs.length,max);
+  assert.ok(!get(a).inputs.some(x=>x.taskId===id));
+  assert.ok(!get(b).inputs.some(x=>x.taskId===id+'・破'));
+  assert.doesNotMatch(get(a).prompts.zh,/黃銅小鈴（圖/);
+  delete a.ref_roles;p.video_ref_max=12;
+  delete b.ref_roles;
+  ep.asset_usage={[id]:'text',[id+'・破']:'spare'};
+  const skip=build();assert.equal(skip.status,0,skip.text);
+  for(const s of [a,b])assert.ok(get(s).inputs.every(x=>!x.taskId?.startsWith(id)));
+});
+
+test('過程參考不得讓純文字、首幀或尾幀畫出僅在途中出現的物件',t=>{
+  const {ep,p,build,plan,a,id}=passingGuide(t);
+  delete ep.merges;
+  for(const mode of ['i2v','t2v']){
+    p.video_mode=mode;
+    if(mode==='t2v')a.video_inputs={mode:'text'};
+    const r=build();
+    assert.equal(r.status,0,r.text);
+    const made=plan().tasks.filter(q=>q.shotId===a.id);
+    assert.ok(made.length);
+    assert.ok(made.every(t=>t.inputs.every(x=>x.taskId!==id)));
+    for(const q of made.filter(t=>t.stage!=='video'))assert.doesNotMatch(q.prompts.zh,/黃銅小鈴/);
+    assert.match(made.find(t=>t.stage==='video').prompts.zh,/黃銅小鈴/);
+  }
+});
+
+test('過程參考按原聲或後配動作掛圖，重填 refs 不把途中道具送回起幅',t=>{
+  const {ep,p,build,plan,a,id}=passingGuide(t);
+  delete ep.merges;
+  delete a.video_beats;
+  a.motion='她看向窗外';
+  a.line={type:'對白',who:'C01',text:'你還沒拆？',cues:[{after:'你還',action:'1 秒｜她望著{P92}',dub_action:'1 秒｜她接住{P92:破}'}]};
+  for(const [mode,key,look] of [['原生音訊',id,'一枚黃銅小鈴'],['原生音效',id+'・破','裂開的黃銅鈴']]){
+    p.audio_plan=mode;
+    a.refs=[key.slice(6)];
+    const r=build();assert.equal(r.status,0,r.text);
+    const q=plan().tasks.filter(x=>x.shotId===a.id);
+    const v=q.find(x=>x.stage==='video');
+    assert.deepEqual(v.inputs.filter(i=>i.taskId.startsWith(id)).map(i=>i.taskId),[key]);
+    assert.ok(v.prompts.zh.includes(look+'（圖'));
+    assert.ok(q.filter(x=>x.stage!=='video').every(x=>!x.inputs.some(i=>i.taskId.startsWith(id))));
+  }
+});
+
+test('過程參考缺少狀態圖，不可把相反狀態的原圖號綁到後段',t=>{
+  const {ep,b,build,plan}=passingGuide(t);
+  delete ep.merges;
+  b.props='窗台上有{P92}';
+  b.video_inputs={mode:'reference',references:[{asset:'P92 道具圖',use:'初始狀態'}]};
+  const r=build();assert.equal(r.status,0,r.text);
+  const v=plan().tasks.find(q=>q.id===b.id+':video');
+  assert.match(v.prompts.zh,/一枚黃銅小鈴（圖1）/);
+  assert.match(v.prompts.zh,/裂開的黃銅鈴/);
+  assert.doesNotMatch(v.prompts.zh,/裂開的黃銅鈴（圖1）/);
+});
+
+test('過程參考的場景與普通道具預設用途須對齊實際單鏡及組詞',t=>{
+  const {build,a,plan}=passingGuide(t);
+  a.props='桌旁擺著{P92}';
+  const r=build();assert.equal(r.status,0,r.text);
+  const p=plan(),v=p.tasks.find(q=>q.id===a.id+':video'),g=p.tasks.find(q=>q.id==='G01:merged-video');
+  for(const ref of v.inputs){
+    const use=ref.use?.zh;
+    assert.ok(use&&v.prompts.zh.includes(use),ref.taskId);
+    assert.ok(g.prompts.zh.includes(use),use);
+  }
+});
+
+test('過程參考辨認途中生成特效，不掛後製層',t=>{
+  const {bible,ep,a,build,plan}=passingGuide(t);
+  delete ep.merges;
+  bible.effects=[{id:'F01',name:'弧光',desc:'一道細弧',detail:'亮邊',states:{藍:'一道淡青細弧'}},
+    {id:'F03',name:'星光',desc:'白星',make:'後製'}];
+  a.video_beats=[{at:.2,text:'窗角浮現{F01:藍}'},{at:1,text:'亮斑與{F03}重疊'}];
+  const r=build();assert.equal(r.status,0,r.text);
+  const v=plan().tasks.find(q=>q.id===a.id+':video');
+  assert.ok(v.inputs.some(i=>i.taskId==='asset:F01 特效參考圖・藍'));
+  assert.ok(!v.inputs.some(i=>i.taskId.startsWith('asset:F03 ')));
+  assert.match(v.prompts.zh,/一道淡青細弧（圖/);
+});
+
+test('切點同名點只比同場相鄰鏡的精確尾首，不以換機、隔鏡或猜測動作代替實測',t=>{
+  const {ep,scan,build}=scanMerges(t),[a,b,c,d,e]=ep.shots;
+  const mark=(at,x,eye=1)=>sightSample(at,eye,{points:[{name:'眼',xyz:[x,0,1]},{name:'杯底',xyz:[0,0,1]}]});
+  setSight(a,mark(a.duration,0,0));
+  setSight(b,mark(0,.13),mark(b.duration,.02));
+  setSight(c,mark(.1,.22),mark(c.duration-.02,.12));
+  setSight(d,mark(0,.24),mark(d.duration,.11));
+  setSight(e,mark(0,.11,0));
+  assert.deepEqual(scan().staging.visibility.cutOffsets,[
+    {origin:a.id,shot:b.id,point:'眼',delta:[.13,0,0],distance:.13}
+  ]);
+  assert.match(build(true).text,/切點座標.*EP01-002/);
+  delete b.frame_checks;
+  assert.deepEqual(scan().staging.visibility.cutOffsets,[]);
+});
+
+test('切點同名點保留各軸位移，平移原點需審核，不把同名異場當連戲錯',async t=>{
+  const {ep}=scanMerges(t),[a,b]=ep.shots;
+  const f=(at,p)=>sightSample(at,0,{points:[{name:'紅花',xyz:p}]});
+  setSight(a,f(a.duration,[.1,.2,1]));
+  setSight(b,f(0,[-.2,.6,1]));
+  const {frameChecks,visibilityReview}=await import('../plugin/shared/scripts/camera_projection.mjs');
+  const views=new Map([a,b].map(s=>[s.id,frameChecks(s,'16:9',35)]));
+  const check=x=>visibilityReview([a,x],'16:9',views).cutOffsets;
+  assert.deepEqual(check(b),[{origin:a.id,shot:b.id,point:'紅花',delta:[-.3,.4,0],distance:.5}]);
+  assert.deepEqual(check({...b,scene:'S77'}),[]);
+});
+
+test('展開資產前後量詞衝突要提示，不能把明示複數偷偷改成單個',t=>{
+  const {ep,bible,build,plan,a}=passingGuide(t);
+  delete ep.merges;
+  a.video_beats[0].text='桌面滑過一枚{P92}';
+  a.video_beats[1].text='緊接著兩枚{P92}跟上';
+  const r=build();assert.equal(r.status,0,r.text);
+  assert.match(r.text,/EP01-002.*量詞.*一枚.*一枚/);
+  assert.match(r.text,/EP01-002.*量詞.*兩枚.*一枚/);
+  assert.ok(plan().tasks.find(q=>q.id===a.id+':video').prompts.zh.includes('兩枚'));
+  a.video_beats[0].text='一枚在上，{P92}在下';
+  a.video_beats[1].text='一枚{P92:破}跟上';
+  assert.doesNotMatch(build(true).text,/量詞/);
+});
+
+test('試排保留任何單鏡與組段原詞，明標假設，只在紙上估，不觸發實際合併',t=>{
+  const {p,build,read,plan,dir}=project(t);
+  const ok=build();assert.equal(ok.status,0,ok.text);
+  const old=plan();
+  p.tool_limits.multi_shot_reference='plan';
+  p.video_ref_max=12;
+  const result=build();assert.equal(result.status,0,result.text);
+  assert.match(result.text,/多鏡試排/);
+  const data=plan();
+  assert.deepEqual(data.mergeAssumption,{videoRefMax:12});
+  assert.deepEqual(data.tasks,old.tasks);
+  assert.deepEqual(data.shots,old.shots);
+  assert.deepEqual(data.merges,old.merges);
+  assert.match(read('EP01-storyboard.md'),/多鏡試排/);
+  const report=spawnSync(process.execPath,[path.join(sharedDir,'scripts','build_storyboard.mjs'),'bible.json','EP01.json','--merge-review'],{cwd:dir,encoding:'utf8'});
+  assert.equal(report.status,0,report.stderr);
+  assert.deepEqual(JSON.parse(report.stdout).mergeAssumption,data.mergeAssumption);
+  const status=(...args)=>spawnSync(process.execPath,[path.join(sharedDir,'scripts','run_production.mjs'),'plan.json','status',...args],{cwd:dir,encoding:'utf8'});
+  const blocked=status();assert.notEqual(blocked.status,0);
+  assert.match(blocked.stderr,/多鏡試排.*--no-merges/);
+  const singles=status('--no-merges');assert.equal(singles.status,0,singles.stderr);
+  assert.doesNotMatch(singles.stdout,/G01:merged-video/);
+  p.video_ref_max=0;assert.notEqual(build(true).status,0);
+  p.video_ref_max=12;p.tool_limits.multi_shot_reference='yes';
+  assert.notEqual(build(true).status,0);
+});
+
+test('同景省時切點同時約束漏合併建議與已選段，前後仍可各自合併',t=>{
+  const {ep,scan,build}=scanMerges(t);
+  const [a,b]=ep.shots.slice(1,3);
+  const original=b.continuity;
+  const check=(line)=>{
+    b.continuity=line;
+    const r=scan();
+    assert.equal(r.cuts[1].state,'separate',JSON.stringify(r.cuts[1]));
+    assert.match(r.cuts[1].reason,/時間跳躍/);
+    assert.ok(!r.recommended.some(g=>g.from<=a.id&&g.to>=b.id));
+    ep.merges=[group()];
+    const result=build(true);delete ep.merges;
+    assert.equal(result.status,1,result.text);
+    assert.match(result.text,/時間跳躍/);
+  };
+  check('省去收拾桌子、上樓和換班的時間。窗外天色未變。');
+  check('旁人不動。已略过打包的过程。');
+  check({zh:'同一個房間',en:'We skip the time it takes to pack the case.'});
+  b.continuity=original;
+  a.continuity='她不曾離開，省去膠片顆粒效果。';
+  b.transition='跳接';
+  const jump=scan();assert.equal(jump.cuts[1].state,'available',JSON.stringify(jump.cuts[1]));assert.match(jump.cuts[1].reason,/跳接/);
+  assert.equal(jump.recommended.length,0);
+  ep.merges=[group()];assert.equal(build(true).status,0);
+  delete ep.merges;delete b.transition;
+  b.continuity='不省略收信的過程，不是時間跳躍。';
+  assert.equal(scan().recommended.length,1);
+  b.continuity+='接著省略等人的時間。';check(b.continuity);
+  b.continuity=original;
+  // The ellipsis precedes the first member, outside the group.
+  a.continuity='省去他穿外衣的時間。';
+  assert.ok(scan().recommended.some(g=>g.from===a.id&&g.to===b.id));
+});
+test('同景省時也能從切點交接識別，保留反打投影與畫外連續走位',t=>{
+  const {ep,scan}=scanMerges(t);
+  const [a,b]=ep.shots.slice(1,3);
+  a.physical_continuity=[{subject:'C01',visible:[],start:{position:'門內'}}];
+  b.physical_continuity=[{subject:'C01',visible:[],start:{position:'桌邊'},changes_at_cut:{position:'省去走到桌邊的過程。'}}];
+  assert.match(scan().cuts[1].reason,/時間跳躍/);
+  b.physical_continuity[0].changes_at_cut.position='上一鏡畫外走到桌邊，反打投影改變';
+  const cont=scan();assert.equal(cont.recommended.length,1,JSON.stringify(cont.cuts[1]));
+  b.physical_continuity[0].changes_at_cut.position='這裡沒有省去移動的時間';
+  assert.equal(scan().recommended.length,1);
+});

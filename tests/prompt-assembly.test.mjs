@@ -64,8 +64,10 @@ test('#46：機位背景圖拿掉 bg 裡的景深字眼與「背景是」', (t) 
 test('#47：過肩鏡頭先寫景別與鏡頭類型，正面的主體排在前景的背影前面', (t) => {
   const r = run(t);
   const p = promptOf(r.file('EP01-storyboard.md'), 'EP01-005', '首幀圖像提示詞');
-  assert.match(p, /^近景，胸部以上入鏡，過肩鏡頭/);
-  assert.ok(p.indexOf('二十歲出頭的女性') < p.indexOf('短髮戴眼鏡的高個男子'), p);
+  // 主體的取景不能套到只露肩背的前景。仍鎖定景別、範圍、鏡頭類型及兩人的出場順序。
+  assert.match(p, /^近景，僅主體胸部以上入鏡，過肩鏡頭/);
+  assert.match(p, /前景肩背只佔右側/);
+  assert.ok(p.indexOf('二十歲出頭的女性') >= 0 && p.indexOf('二十歲出頭的女性') < p.indexOf('短髮戴眼鏡的高個男子'), p);
 });
 
 test('#50：推近的尾幀先裁切、拉遠先擴圖、搖先往那一側擴圖', (t) => {
@@ -622,4 +624,46 @@ test('造型的設定圖從第一個造型改：改到頭髮時不再要求髮�
   // en-action 的 C01-b 淋濕了頭髮
   const c = run(t, { example: 'en-action' });
   assert.match(c.file('settings.md'), /Edit image 1 \(the C01-a character reference sheet\): keep the face and build unchanged/);
+});
+
+
+// 只核對文字。某個語言有禁令，不保證另一版也有。
+for (const [name, suffix, gaps] of [
+  ['簡體明確停用', '不要字幕，不要背景音乐', []],
+  ['正體與英文分別停用', { zh: '無配樂，只收腳步', en: 'footsteps without background music' }, []],
+  ['明確去掉縮寫', '不要BGM', []],
+  ['明確說音樂要進來', '添加轻快的配乐', ['zh']],
+  ['英語 music 一詞不是禁令', { zh: '不要配樂', en: 'gentle background music' }, ['en']],
+  ['英語不能替中文補指令', { zh: '不要字幕', en: 'no score' }, ['zh']],
+  ['兩種語言都沒擋', { zh: '配樂漸強', en: 'fade in the score' }, ['zh', 'en']],
+  ['空白表示關閉', '', []],
+  ['明確說兩者都不加', { zh: '不加字幕和背景音乐', en: 'no subtitles or music' }, []],
+  ['句內有反向追加', '不要字幕，不要配樂。改用背景音樂。', ['zh']],
+  ['英文另有加入音樂', { zh: '只要腳步，禁止配樂', en: 'no score, add music' }, ['en']],
+  ['英文刻意停用短指令', { zh: '只收現場聲，別加配樂', en: false }, []],
+]) {
+  test('原生短指令按實際語言核對：' + name, (t) => {
+    const langs = typeof suffix === 'object' ? ['zh', 'en'] : ['zh'];
+    const r = run(t, { example: 'creature-fx', editBible: (b) => Object.assign(b.project, { audio_suffix: suffix, prompt_langs: langs }) });
+    const hints = r.checks.split(/\r?\n/).filter((s) => s.includes('project.audio_suffix：audio_suffix 沒有擋掉配樂'));
+    assert.equal(hints.length, gaps.length ? 1 : 0, name + ' ' + hints);
+    if (gaps.length) assert.ok(hints[0].includes('（' + gaps.join('、') + '）'), hints[0]);
+    const prompt = promptOf(r.file('EP01-storyboard.md'), 'EP01-005', '影片提示詞');
+    if (suffix) assert.ok(prompt.includes(typeof suffix === 'string' ? suffix : suffix.zh), '原句須保留');
+    else assert.doesNotMatch(prompt, /不要背景音樂/);
+  });
+}
+
+test('簡體的畫外配樂與場內樂器分開檢查，原生音效保留現場聲', (t) => {
+  const editEp = (e) => {
+    shot(e, 'EP01-002').sound = '背景音乐慢慢升起';
+    shot(e, 'EP01-004').sound = '巷口有人在拉二胡';
+  };
+  for (const example of ['', 'creature-fx']) {
+    const r = run(t, { example, editEp });
+    assert.match(r.checks, /EP01-002：sound 寫到了配樂/);
+    assert.doesNotMatch(r.checks, /EP01-004：sound 寫到了配樂/);
+    assert.match(r.file('EP01-shots.csv'), /巷口有人在拉二胡/);
+    if (example) assert.match(promptOf(r.file('EP01-storyboard.md'), 'EP01-004', '影片提示詞'), /巷口有人在拉二胡/);
+  }
 });

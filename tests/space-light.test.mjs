@@ -312,3 +312,19 @@ test('#52：道具狀態圖寫明只改狀態寫到的部位；和 desc 只差�
   const en2 = run(t, { example: 'en-action', editBible: (b) => { b.props[0].states = { 凹痕: 'a dented pale-blue biscuit tin' }; b.props[0].desc = 'a battered pale-blue biscuit tin'; } });
   assert.match(block(en2.file('settings.md'), 'P01　道具圖・凹痕'), /change only "battered" to "dented"/);
 });
+
+test('改陳設的場景編輯不可同時鎖死陳設，兩種語言和編號引用一致', t=>{
+  const editBible=b=>{
+    const base=b.scenes[0];
+    b.scenes.push({...base,id:'S02',name:'散場之後',detail:{zh:'桌上只留一把舊扇',en:'A single worn fan lies on the table'}});
+  };
+  const r=run(t,{example:'live-action',editBible});
+  for(const output of ['settings.md','assets.csv']){
+    const values=r.file(output).split('\n').filter(l=>/桌上只留一把舊扇|A single worn fan/.test(l));
+    assert.ok(values.some(x=>x.includes('S01')&&x.includes('桌上只留一把舊扇')));
+    assert.ok(values.some(x=>x.includes('S01')&&x.includes('A single worn fan')));
+    for(const line of values){
+      assert.doesNotMatch(line,/只把光線|陳設與取景都保持不變|change only the light|fittings and framing unchanged/);
+    }
+  }
+});

@@ -280,6 +280,14 @@ test('visible start facts are emitted only where needed and moving hands can cha
   assert.doesNotMatch(merge, /weight-bearing foot: right foot/i);
   assert.equal(data.shots[1].physicalContinuity[0].start.right_hand.en, 'empty');
 
+  assert.equal('hand' in data.shots[0].physicalContinuity.find(e=>e.subject==='P01').end,false);
+
+  const afterRelease = data.shots[1].physicalContinuity.find(e=>e.subject==='P01');
+  assert.equal('hand' in afterRelease.start,false);
+  assert.equal(afterRelease.start.holder,'無人持有');
+  assert.deepEqual(afterRelease.visible.start,['holder']);
+  assert.doesNotMatch(video.zh,/無人持有[^。\n]*持物手：右手/);
+
   delete actor.end.right_hand;
   delete prop.end;
   const unchanged = run();
@@ -331,4 +339,55 @@ test('solid frame dimensions handle integer, oversized and invalid ratios', () =
   assert.deepEqual(solidFrameSize('1 : 2.3917'), [803, 1920]);
   assert.deepEqual(solidFrameSize('2.3917:1'), [1920, 803]);
   for (const invalid of ['0:1', '1:0', '16x9', '1:99999']) assert.equal(solidFrameSize(invalid), null);
+});
+
+
+test('共持同一件道具須在雙語單鏡與合併正文使用造型標記，不留下角色編號',t=>{
+  const {bible,ep,run,plan}=fixture(t);
+  bible.project.video_mode='t2v';
+  const s=ep.shots[0],p=s.physical_continuity[1];
+  s.cast.push({...s.cast[0],char:'C01-a',pos:'右側',hands:'左手握住{P01}'});
+  p.start={holder:bilingual('C02、C01-a','C01-a and C02')};
+  p.visible=['holder'];
+  p.end={holder:'C02',hand:bilingual('右手','right hand')};
+  const r=run();
+  assert.equal(r.status,0,r.output);
+  const data=JSON.parse(fs.readFileSync(plan)),m=data.merges[0];
+  for(const id of [data.shots[0].video,m.video]){
+    const t=data.tasks.find(v=>v.id===id);
+    for(const v of [t.prompts,data.referenceTemplates[id].prompts,t.referenceTemplates].filter(Boolean)){
+      assert.match(v.zh,/持有人：栗色大波浪長髮的年輕女子、黑色及肩直髮的高瘦女子/);
+      assert.match(v.en,/held by: the tall slim woman with straight shoulder-length black hair and the young woman with long chestnut waves/i);
+      assert.doesNotMatch(v.zh,/持有人：C0/);
+      assert.doesNotMatch(v.en,/held by: C0/i);
+    }
+  }
+  const before=fs.readFileSync(plan);
+  s.cast[1].hands='雙手空着';
+  s.physical_continuity.push({subject:'C01',start:{left_hand:'握住{P01}'},visible:[]});
+  const bad=run();
+  assert.notEqual(bad.status,0);
+  assert.match(bad.output,/EP98-001.*start.*C01.*左手.*P01/);
+  assert.deepEqual(fs.readFileSync(plan),before);
+});
+
+test('角色編號與當鏡造型相同時，持有人沿用實際在場的造型標記',t=>{
+  const {bible,ep,run,plan}=fixture(t);
+  bible.project.video_mode='t2v';
+  const actor=bible.characters.find(c=>c.id==='C01');
+  actor.variants[1].tag=bilingual('披白披肩的高瘦女子','the slim woman in the white shawl');
+  const s=ep.shots[0];
+  s.cast.push({...s.cast[0],char:'C01-b',pos:'左側',hands:'左手握住{P01}'});
+  const prop=s.physical_continuity[1];
+  prop.start={holder:'C01、C02'};
+  prop.end={holder:'C02',hand:bilingual('右手','right hand')};
+  prop.visible=['holder'];
+  const r=run();
+  assert.equal(r.status,0,r.output);
+  const data=JSON.parse(fs.readFileSync(plan));
+  for(const id of [data.shots[0].video,data.merges[0].video]){
+    const actual=data.tasks.find(k=>k.id===id).prompts;
+    assert.match(actual.zh,/持有人：披白披肩的高瘦女子、栗色大波浪長髮的年輕女子/);
+    assert.match(actual.en,/held by: the slim woman in the white shawl and the young woman with long chestnut waves/i);
+  }
 });

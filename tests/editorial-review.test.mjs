@@ -117,3 +117,288 @@ test('白模按平面外接矩形取距離下限，未知地標不推測',()=>{
   m.faces[0][0][0][1]=null;
   assert.throws(()=>landmarkDistance(m,'lamp','stage'));
 });
+
+function cropHints(patch,lang='zh',bodySize){
+  const out=[];
+  editorialHints([{id:'a',size:'中全景',camera:'固定',...patch}],[],null,
+    {lang,bodySize,hint:(id,m)=>out.push(id+' '+m)});
+  return out;
+}
+
+test('膝上起幅明寫全身不能靠後來的運鏡消解，關鍵是看見，並非演員用了全身',()=>{
+  for(const s of [
+    {frame:'兩人全身入鏡，從舞池後方開始',camera:'拉遠'},
+    {video_beats:[{at:0,text:'镜头横移，保持看清两人全身'},{at:1,text:'她轉頭'}]},
+    {size:'近景',motion:'畫面保持她的全身入鏡'},
+    {size:'中景',frame:'全身清楚可見'},
+    {size:'特寫',camera:'固定',end:'人物全身入畫'}
+  ])assert.match(cropHints(s).join(),/取景.*全身.*起幅/u,JSON.stringify(s));
+  assert.match(cropHints({frame:{en:'Both dancers are visible, full body in frame.'}},'en').join(),/取景.*全身/u);
+  assert.match(cropHints({size:'中遠景',frame:'起幅全身入鏡'},'zh',()=> '中全景').join(),/取景.*全身/u);
+});
+
+test('分腳跟作為落點證據，畫外聲與口令不要求膝下入畫',()=>{
+  for(const s of [{motion:'兩人屈膝，腳跟向外分開'}, {video_beats:[{at:1.5,text:'屈膝开脚跟，沿弧线停下'}]}])
+    assert.match(cropHints(s).join(),/膝上取景.*落點/u);
+  assert.match(cropHints({motion:{en:'The heels spread apart.'}},'en').join(),/膝上取景/u);
+  for(const motion of ['只聽畫外腳跟分開的摩擦聲','前脚跟着后脚走','腳跟在畫外，右肩往下壓','镜头移到鞋底，她打开脚跟'])
+    assert.deepEqual(cropHints({motion}),[],motion);
+});
+
+test('全身證據容許拉遠後才出現、背景投影、否定、物件和不拍人物的鏡頭',()=>{
+  for(const s of [
+    {size:'全景',frame:'全身入鏡'}, {type:'插入',frame:'全身入鏡'},
+    {camera:'拉遠',frame:'兩張臉',end:'全身入鏡'},
+    {camera:'拉遠',video_beats:[{at:0,text:'镜头拉远到两人全身入画'}]},
+    {motion:'她全身發抖，他使出全身的力氣'}, {frame:'畫中孩子全身入鏡'},
+    {frame:'身後的鏡中倒影全身入鏡'}, {frame:'只收上半身，不讓全身入畫'},
+    {motion:'聽到窗外有人說要全身入鏡'}, {motion:'她看著全身鏡，背後一張全身照'},
+    {motion:'全身入鏡',video_beats:[{at:0,text:'手抬到眉心'}]}
+  ])assert.deepEqual(cropHints(s),[],JSON.stringify(s));
+  assert.deepEqual(cropHints({frame:'全身入鏡'},'zh',()=>''),[]);
+  assert.deepEqual(cropHints({frame:{en:'No full body in frame.'}},'en'),[]);
+});
+
+const projection=()=>import('../plugin/shared/scripts/camera_projection.mjs');
+function layout(){
+  return {at:0,eye:[0,-2.45,1.45],look:[0,0,1.45],
+    points:[{name:'臉',xyz:[0,0,1.65]},{name:'台沿',xyz:[0,-.3,.85]}]};
+}
+test('取景實算，深度影響垂直裁切，留白按橫豎畫幅分開驗',async()=>{
+  const {frameChecks}=await projection();
+  const c=layout(), shot={duration:4,frame_checks:[c]};
+  const run=(aspect='16:9')=>frameChecks(shot,aspect,50);
+  assert.throws(()=>run(),/台沿.*出框/);
+  c.points[1].expect='out';
+  const p=run()[0].points;
+  assert.ok(Math.abs(p[1].y-(.5+50*.6/(20.25*2.15)))<1e-8);
+  assert.equal(p[0].x,.5);
+  assert.throws(()=>run('9:16'),/台沿.*入框/);
+  delete c.points[1].expect;
+  c.eye=[0,-2.85,1.45]; c.look=[0,0,1.23];
+  assert.ok(run()[0].points.every(p=>p.inFrame));
+  c.points[1].box=[.1,.1,.9,.6];
+  assert.throws(()=>run(),/台沿.*區域/);
+  c.points[1].box=[.1,.5,.9,.98];
+  c.points.push({name:'後方',xyz:[0,-4,1.3],expect:'out'});
+  assert.equal(run()[0].points[2].inFrame,false);
+});
+test('取景實算，鏡內取景要驗有限鏡邊與鏡頭自身，鏡背不算',async()=>{
+  const {frameChecks}=await projection();
+  const pane={id:'窗',center:[0,0,1],normal:[0,-1,0],size:[1,2]};
+  const point={name:'倒影',xyz:[0,-1,1],via:'窗'};
+  const c={at:0,eye:[0,-3,1],look:[0,0,1],mirrors:[pane],points:[point]};
+  const run=()=>frameChecks({duration:1,frame_checks:[c]},'16:9',35);
+  assert.throws(run,/窗.*鏡頭自身/);
+  pane.mask='同機淨板局部合成';
+  const result=run()[0];
+  assert.deepEqual(result.points[0].hit,[0,0,1]);
+  assert.equal(result.mirrors[0].self,true);
+  assert.equal(result.mirrors[0].mask,pane.mask);
+  point.xyz=[.8,-1,1];
+  assert.throws(run,/倒影.*鏡面/);
+  point.expect='out';assert.equal(run()[0].points[0].inFrame,false);
+  point.xyz=[0,1,1];delete point.expect;
+  assert.throws(run,/倒影.*背/);
+  c.eye=[.65,-3,1]; point.xyz=[0,-1,1];delete pane.mask;
+  assert.equal(run()[0].mirrors[0].self,false);
+  point.via='別面';assert.throws(run,/別面/);
+});
+test('取景實算，不把缺資料、錯時點與奇異座標算成可見',async()=>{
+  const {frameChecks}=await projection();
+  const c={at:0,eye:[0,0,2],look:[0,0,0],up:[0,1,0],points:[{name:'右上',xyz:[.1,.1,.1]}]};
+  const run=(list=[c],lens=35,ar='1:1')=>frameChecks({duration:1,frame_checks:list},ar,lens);
+  const result=run()[0].points[0];
+  assert.ok(result.x>.5&&result.y<.5);
+  for(const bad of [{at:2},{at:-1},{at:'0'},{up:[0,0,1]},{look:c.eye},{points:[]},{width_mm:0},
+    {focal_mm:45},{widht:35},{eye:[null,0,0]},{points:[{name:'a',xyz:[Infinity,0,0]}]},
+    {points:[...c.points,...c.points]},{points:[{...c.points[0],expect:'left'}]},
+    {points:[{...c.points[0],box:[0,0,1,2]}]},{mirrors:[{}]}])assert.throws(()=>run([{...c,...bad}]));
+  assert.throws(()=>run([c,c]));assert.throws(()=>run([]));assert.throws(()=>run([c],null));
+  assert.throws(()=>run([c],35,'未知'));
+  assert.equal(run([{...c,focal_mm:50}],null)[0].focalMm,50);
+  assert.equal(run([c,{...c,at:1,focal_mm:40,zoom:'往長端變焦'}])[1].focalMm,40);
+});
+
+test('同框兩掌不能重疊，頭耳間距要到末次取樣，切到新機位仍須握在同一處',async()=>{
+  const {frameChecks}=await projection();
+  const c={at:0,eye:[0,-3,1],look:[0,0,1],points:[{name:'甲',xyz:[0,0,.8]},{name:'乙',xyz:[.03,0,.8]}]};
+  const last={...structuredClone(c),at:1};
+  const shot={duration:1,frame_checks:[c,last]};
+  const run=(prev,partial=false)=>frameChecks(shot,'16:9',35,null,{prev,partial});
+  const rule={a:'甲',b:'乙',min_m:.08,max_m:.09,until:1};
+  c.distances=[rule];
+  assert.throws(()=>run(),/0 秒 .*甲.*乙.*0\.030/);
+  c.points[1].xyz[0]=.08;
+  last.points[1].xyz[0]=.12;
+  assert.throws(()=>run(),/1 秒 .*甲.*乙.*0\.120/);
+  last.points[1].xyz=[0,.09,.8];
+  assert.deepEqual(run().map(x=>x.distances[0].meters),[.08,.09]);
+  for (const patch of [{until:0},{until:.5},{min_m:1},{max_m:Infinity},{min_m:-.1},{b:'甲'},{b:'手'},{meters:1}]) {
+    c.distances=[{...rule,...patch}];
+    assert.throws(()=>run(),/距離/);
+  }
+  c.distances=[{a:'甲',b:'柄',prev:'A',max_m:.003}];
+  const prev={id:'A',duration:2,frame_checks:[{at:2,points:[{name:'柄',xyz:[0,0,.887]}]}]};
+  assert.throws(()=>run(prev),/甲.*柄.*0\.087/);
+  prev.frame_checks[0].points[0].xyz[2]=.8;
+  assert.equal(run(prev)[0].distances[0].meters,0);
+  assert.throws(()=>run(),/前鏡/);
+  assert.equal(run(undefined,true)[0].distances[0].pending,true);
+  assert.throws(()=>run({...prev,id:'B'}),/前鏡/);
+  assert.throws(()=>run({...prev,duration:2.01}),/前鏡/);
+  last.distances=c.distances;
+  assert.throws(()=>run(prev),/起幅/);
+});
+
+test('同座標查角色與鏡頭兩條視線，分開真正遮擋和掠邊',async()=>{
+  const {frameChecks}=await projection();
+  const person={name:'視點',xyz:[-1,0,1.5]}, target={name:'鞋面',xyz:[1,0,.1]};
+  const rail={id:'橫架',min:[-.5,-.25,.78],max:[.5,.25,.83]};
+  const view={from:'視點',to:'鞋面',expect:'blocked'};
+  const c={at:0,eye:[0,-4,2],look:[0,0,.8],points:[person,target],occluders:[rail],
+    sightlines:[{to:'鞋面'},view]};
+  const run=()=>frameChecks({duration:2,frame_checks:[c]},'16:9',26)[0].sightlines;
+  assert.deepEqual(run().map(s=>s.hits),[[],['橫架']]);
+  view.expect='clear';
+  assert.throws(()=>run(),/視點.*鞋面.*橫架/);
+  for(const p of c.points) p.xyz[1]=.27;
+  assert.deepEqual(run()[1].hits,[]);
+  view.margin_m=.03;
+  assert.throws(()=>run(),/餘量.*橫架/);
+  view.margin_m=.01;
+  assert.deepEqual(run()[1].hits,[]);
+  delete view.margin_m;
+  for(const p of c.points) p.xyz[1]=.25;
+  for(const expect of ['clear','blocked']) {
+    view.expect=expect;
+    assert.throws(()=>run(),/掠邊/);
+  }
+  for(const p of c.points) p.xyz[1]=.27;
+  assert.throws(()=>run(),/未被遮住/);
+  view.expect='clear';
+  const valid=structuredClone(c);
+  for(const patch of [{from:'無名'},{to:'視點'},{margin_m:-.1},{expect:'guess'},{expect:'blocked',margin_m:.1},{m:12}]) {
+    c.sightlines=[{...view,...patch}];assert.throws(()=>run(),/視線/);
+  }
+  Object.assign(c,structuredClone(valid));
+  for (const occluders of [undefined,[],[rail,rail],[{...rail,min:[.5,0,.78]}],[{...rail,max:[0,NaN,0]}]]) {
+    c.occluders=occluders;assert.throws(()=>run(),/遮擋/);
+  }
+  Object.assign(c,structuredClone(valid));
+  delete c.sightlines;
+  assert.throws(()=>run(),/視線/);
+});
+
+test('水平距離和實際手到物的直線分開，移動中仍驗各個樣本',async()=>{
+  const {frameChecks}=await projection();
+  const f=(at,y)=>({at,eye:[0,-8,1],look:[0,0,1],points:[
+    {name:'足中',xyz:[0,0,.4]},{name:'扣眼',xyz:[.18,y,2.35]}]});
+  const checks=[f(0,.10),f(.5,.46),f(1,.1)];
+  const rule={a:'足中',b:'扣眼',plane:'xy',min_m:.20,max_m:.25,until:1};
+  checks[0].distances=[rule];
+  const run=()=>frameChecks({duration:1,frame_checks:checks},'16:9',35);
+  assert.throws(run,/0\.5 秒.*足中.*扣眼.*0\.4940/);
+  checks[1].points[1].xyz[1]=.1;
+  checks[0].distances.push({a:'足中',b:'扣眼',min_m:1.96,max_m:1.962,until:1});
+  for(const r of run()){
+    assert.ok(Math.abs(r.distances[0].meters-Math.hypot(.18,.10))<1e-7);
+    assert.equal(r.distances[0].plane,'xy');
+    assert.ok(r.distances[1].meters>1.95);
+  }
+  for(const plane of [true,null,'XY','xz','']){rule.plane=plane;assert.throws(run,/plane/);}
+  rule.plane='xy';rule.segment_end='尾';assert.throws(run,/plane/);
+  delete rule.segment_end;
+  checks[1].points[1].via='glass';
+  assert.throws(run,/鏡面/);
+});
+test('銀幕間距要用投影，邊緣都入框也可能在同一行',async()=>{
+  const {frameChecks}=await projection();
+  const f=(at,z)=>({at,eye:[0,-4,1],look:[0,0,1],points:[
+    {name:'邊緣',xyz:[0,0,1]},{name:'下緣',xyz:[.2,0,z]}]});
+  const a=f(0,.99),b=f(.5,.999),c=f(1,.99);
+  const rule={a:'邊緣',b:'下緣',axis:'y',min_ratio:.004,max_ratio:.005,until:1};
+  a.screen_spans=[rule,{a:'邊緣',b:'下緣',axis:'x',min_ratio:.05,max_ratio:.05}];
+  const run=()=>frameChecks({duration:1,frame_checks:[a,b,c]},'16:9',36);
+  assert.throws(run,/0\.5 秒.*邊緣.*下緣.*0\.00044/);
+  b.points[1].xyz[2]=.99;
+  assert.equal(run()[0].screenSpans.length,2);
+  for(const r of run())assert.ok(Math.abs(r.screenSpans[0].ratio-1/225)<1e-9);
+  b.points[1].xyz[2]=.981;
+  assert.throws(run,/0\.5 秒.*0\.00844/);
+  b.points[1].xyz[2]=.99;
+  delete rule.min_ratio;delete rule.max_ratio;
+  assert.throws(run,/間距/);rule.max_ratio=.1;
+  for(const patch of [{min_ratio:-.01},{min_ratio:'0'},{min_ratio:.11},{max_ratio:1.1},{axis:'z'},{axis:null},{b:rule.a},{a:'缺點'},{until:.4},{until:0},{min_pixels:2}]){
+    a.screen_spans[0]={...rule,...patch};assert.throws(run,/間距/);
+  }
+  a.screen_spans[0]=rule;b.points[1]={name:'下緣',xyz:[9,0,1],expect:'out'};
+  assert.throws(run,/間距.*入框/);a.screen_spans=[];assert.throws(run,/間距/);
+});
+test('遠處的水平面由近遠邊投影檢查薄度，垂直面另計',async()=>{
+  const {frameChecks}=await projection();
+  const c={at:0,eye:[0,0,1.2],look:[0,550,5.6],points:[
+    {name:'近岸',xyz:[0,550,-8]},{name:'遠岸',xyz:[0,555,-8]},{name:'岸頂',xyz:[0,550,-7]}]};
+  const run=()=>frameChecks({duration:1,frame_checks:[c]},'16:9',220);
+  assert.ok(run()[0].points.every(x=>x.inFrame));
+  c.screen_spans=[{a:'近岸',b:'遠岸',axis:'y',min_ratio:6/720}];
+  assert.throws(run,/間距.*近岸.*遠岸/);
+  c.screen_spans[0].b='岸頂';
+  const px=run()[0].screenSpans[0].ratio*720;
+  assert.ok(px>14.1&&px<14.4);
+});
+
+test('有限線段量距逐拍投到實物，兩端外的延長線不算接觸',async()=>{
+  const {frameChecks}=await projection();
+  const f=(at,x,z)=>({at,eye:[0,-5,1],look:[0,0,1],points:[
+    {name:'手背',xyz:[x,.4,z]},{name:'木柄尾',xyz:[-.4,-.4,1]},{name:'木柄尖',xyz:[.2,.4,1]}]});
+  const frames=[f(0,.2,1.015),f(.4,.2,1.015),f(1,.2,1.015)];
+  const rule={a:'手背',b:'木柄尾',segment_end:'木柄尖',min_m:.014,max_m:.016,until:1};
+  frames[0].distances=[rule,{a:'木柄尾',b:'木柄尖',min_m:.999,max_m:1.001,until:1}];
+  const run=()=>frameChecks({duration:1,frame_checks:frames},'16:9',35);
+  for(const row of run()){
+    const [edge,length]=row.distances;
+    assert.ok(Math.abs(edge.meters-.015)<1e-7);
+    assert.equal(edge.fraction,1);assert.ok(Math.abs(length.meters-1)<1e-7);
+    assert.equal(length.fraction,undefined);
+  }
+  // Same line, 20 cm past the far end.
+  frames[1].points[0].xyz=[.32,.56,1];
+  assert.throws(run,/0.4 秒.*手背.*木柄尾.*木柄尖.*0\.2000/);
+  frames[1].points[0].xyz=[-.52,-.56,1];
+  assert.throws(run,/0.4 秒.*0\.2000/);
+  frames[1].points[0].xyz=[-.1,0,1.015];
+  assert.ok(Math.abs(run()[1].distances[0].fraction-.5)<1e-7);
+  frames[1].points[0].xyz=[-.1,0,1.001];
+  assert.throws(run,/0.4 秒.*0\.0010/);
+  frames[1].points[0].xyz=[-.1,0,1.6];
+  assert.throws(run,/0.4 秒.*0\.6000/);
+});
+test('有限線段量距保留三維、換向及移動支承，拒絕缺名、重點、零長和跨切拼湊',async()=>{
+  const {frameChecks}=await projection();
+  const f=(at,x)=>({at,eye:[0,-4,1],look:[0,0,1],points:[
+    {name:'結',xyz:[x,.015,.8]},{name:'下',xyz:[x,0,.5]},{name:'上',xyz:[x,0,1.7]}]});
+  const c=f(0,-.3),d=f(.6,.3),rule={a:'結',b:'下',segment_end:'上',max_m:.016,until:.6};
+  const run=(patch={})=>{
+    c.distances=[{...rule,...patch}];
+    return frameChecks({duration:1,frame_checks:[c,d]},'16:9',35,null,{partial:true});
+  };
+  for(const row of run())assert.ok(Math.abs(row.distances[0].fraction-.25)<1e-7);
+  assert.ok(Math.abs(run({b:'上',segment_end:'下'})[1].distances[0].fraction-.75)<1e-7);
+  for(const patch of [{segment_end:'結'},{segment_end:'下'},{segment_end:'  '},{segment_end:0},{segment_end:null},{prev:'A',until:undefined}])assert.throws(()=>run(patch),/線段/);
+  d.points[2].name='軸頂';assert.throws(()=>run(),/距離.*上/);
+  d.points[2].name='上';d.points[2].xyz=[...d.points[1].xyz];
+  assert.throws(()=>run(),/0.6 秒.*線段/);
+});
+test('有限線段量距不得用鏡像充當實物接點',async()=>{
+  const {frameChecks}=await projection();
+  const c={at:0,eye:[1.1,-3,1],look:[0,0,1],mirrors:[{id:'面',center:[0,0,1],normal:[0,-1,0],size:[2,2]}],
+    points:[{name:'指',xyz:[0,-1,1]},{name:'甲',xyz:[-.2,-1,1]},{name:'乙',xyz:[.2,-1,1]}],
+    distances:[{a:'指',b:'甲',segment_end:'乙',max_m:.01}]};
+  const run=()=>frameChecks({duration:1,frame_checks:[c]},'16:9',35);
+  assert.equal(run()[0].distances[0].meters,0);
+  for(const p of c.points){
+    p.via='面';
+    assert.throws(run,/線段.*實體/);delete p.via;
+  }
+});

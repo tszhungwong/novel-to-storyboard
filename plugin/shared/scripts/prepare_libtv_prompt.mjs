@@ -4,6 +4,7 @@
 // Model-specific request fields (intent, frame roles, params) come from LibTV get_model, not from here.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { keyframeGates } from './keyframe_review.mjs';
 
 const FRAME_ROLES = ['first_frame', 'last_frame'];
 
@@ -44,9 +45,332 @@ export function bindReferences(inputs, template, bindings, frames = {}) {
   return { prompt, fields, nodes };
 }
 
+const NODE_FIELDS = ['referenceImageNodes', 'referenceVideoNodes', 'referenceAudioNodes'];
+
+export function checkReferenceNodes(schema, fields, model, verified) {
+  const { properties } = schema;
+  // A closed params-only schema says nothing about the separate canvas edges.
+  const closed = schema.additionalProperties === false && NODE_FIELDS.some(key => key in properties);
+  for (const key of NODE_FIELDS) {
+    const nodes = fields[key];
+    if (!nodes) {
+      if (schema.required?.includes(key)) throw new Error(`全能參考模式要求提供 ${key}。`);
+      continue;
+    }
+    const rule = properties[key];
+    if (rule === undefined && !closed) {
+      // Older image-only plans have no node schema. Never infer input media from output sound.
+      if (key === 'referenceImageNodes' && verified?.[key] === undefined) continue;
+      if (verified?.model !== model || typeof verified.source !== 'string' || !verified.source.trim() ||
+          !Number.isSafeInteger(verified[key]) || verified[key] < 0) {
+        throw new Error(`尚未確認 ${model} 全能參考模式支援 ${key}；請核對 get_model，未列出時在 bindings.json 提供 verifiedReferenceLimits。`);
+      }
+      if (nodes.length > verified[key]) throw new Error(`${key} 共 ${nodes.length} 份，超過核實上限 ${verified[key]}。`);
+      continue;
+    }
+    const acceptsArray = rule === true || rule?.type === 'array' || (rule?.type === undefined &&
+      (rule?.items !== undefined || rule?.minItems !== undefined || rule?.maxItems !== undefined));
+    if (!acceptsArray || rule.items === false || (rule.items?.type !== undefined && rule.items.type !== 'string')) {
+      throw new Error(`全能參考模式不接受 ${key} 節點清單；請核對 get_model。`);
+    }
+    for (const limit of ['minItems', 'maxItems']) {
+      const n = rule[limit];
+      if (n !== undefined && (!Number.isSafeInteger(n) || n < 0 || (limit === 'minItems' ? nodes.length < n : nodes.length > n))) {
+        throw new Error(`${key} 共 ${nodes.length} 份，不符合全能參考模式的 ${limit}=${n}。`);
+      }
+    }
+  }
+}
+
+// Audit a plan against snapshots only. No synthetic node IDs, model calls or price assumptions.
+export function checkPromptLength(contract, prompt) {
+  const cap = contract?.promptSchema?.maxLength;
+  const length = Array.from(prompt).length;
+  if (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 1 || length > cap))
+    throw new Error('提示詞 ' + length + ' 字，不符合 maxLength=' + cap + '；分鏡或精簡後重建。');
+  return length;
+}
+
+function modeOf(inputs) {
+  const refs = inputs.filter(x => x.role === 'reference');
+  const frames = inputs.filter(x => FRAME_ROLES.includes(x.role));
+  if (refs.length && frames.length) throw new Error('專用首尾幀與全能參考不可混用。');
+  if (refs.length + frames.length !== inputs.length) throw new Error('未知的影片輸入角色。');
+  if (inputs.some(x => !x.taskId || !['image','video','audio'].includes(x.media ?? 'image'))
+      || new Set(inputs.map(x => x.taskId)).size !== inputs.length) throw new Error('素材無效或重複。');
+  if (frames.length) {
+    if (!frames.some(x => x.role === 'first_frame') || frames.some(x => (x.media ?? 'image') !== 'image')
+        || new Set(frames.map(x => x.role)).size !== frames.length) throw new Error('首尾幀角色重複、類型錯誤或缺少首幀。');
+    return frames.length === 1 ? 'first_frame' : 'interpolate';
+  }
+  return refs.length ? 'reference' : 'text';
+}
+
+function inspect(task, plan, contract, language, bound, verified) {
+  const errors = [], pending = [];
+  const row = { id: task.id, seconds: task.duration, errors, pending };
+  try {
+    if (contract?.modality !== 'video' || !contract.model) throw new Error('請核對 get_model 的影片 inputContract。');
+    const mode = row.mode = modeOf(task.inputs);
+    const intent = row.intent = ['first_frame','text'].includes(mode) ? 'generate' : mode;
+    const frames = mode === 'first_frame' || mode === 'interpolate';
+    const frame = contract.frameInputSchemas?.[intent];
+    const schema = frames ? frame?.properties?.params : contract.parameterSchemas?.[intent];
+    // A bare anyOf from get_model can describe both prompt-only and frame
+    // params. Check each complete prompt-only alternative, never their union.
+    if (mode === 'text' && schema?.anyOf !== undefined) {
+      if (!Array.isArray(schema.anyOf) || Object.keys(schema).some(k=>!['anyOf','type','description','title'].includes(k))
+          || (schema.type && schema.type !== 'object'))
+        throw new Error('純文字生成參數含額外條件，須另核 inputContract。');
+      const options = schema.anyOf.filter(s=>s?.properties?.ratio && !s.properties.frameRatio && !s.properties.ratio_auto
+        && (!s.type || s.type==='object') && Object.keys(s).every(k=>
+          ['type','title','description','properties','required','additionalProperties'].includes(k))
+        && (!s.required || (Array.isArray(s.required) && s.required.every(k=>['ratio','duration','count'].includes(k) && s.properties[k]))));
+      if (!options.length) throw new Error('未提供獨立的純文字生成參數。');
+      const rows = options.map(generate=>inspect(task,plan,{...contract,
+        parameterSchemas:{...contract.parameterSchemas,generate}},language,bound,verified));
+      const valid = rows.filter(x=>!x.errors.length);
+      if (!valid.length) {
+        errors.push(...new Set(rows.flatMap(x=>x.errors)));
+        return row;
+      }
+      const result=valid[0];
+      result.pending=[...new Set(valid.flatMap(x=>x.pending)), '按實際素材核對純文字生成參數分支。'];
+      if (valid.some(x=>x.enableSound!==result.enableSound)) {
+        delete result.enableSound;
+        result.pending.push('各分支聲音開關不一致。');
+      }
+      if (valid.some(x=>x.resolution!==result.resolution)) {
+        result.resolution=null;
+        result.pending.push('各分支預設解析度不同。');
+      }
+      return result;
+    }
+    const props = schema?.properties;
+    if (!props || (frames && (!frame.properties.startFrameNode || (mode === 'interpolate' && !frame.properties.endFrameNode)
+        || (frame.properties.intent?.const && frame.properties.intent.const !== intent))))
+      throw new Error('未提供 ' + mode + ' 的 inputContract。');
+    const okay = (key, value) => {
+      const r = props[key];
+      if (!r || (r.enum && !r.enum.includes(value)) || (r.const !== undefined && r.const !== value)
+          || (typeof value === 'number' && (!Number.isFinite(value) || value < r.minimum || value > r.maximum
+            || (r.type === 'integer' && !Number.isInteger(value))))) errors.push(key + '=' + value + ' 不符合 ' + mode + '。');
+    };
+    if (!(typeof task.duration === 'number' && task.duration > 0)) errors.push('缺少 duration。');
+    else okay('duration', task.duration);
+    const aspect = task.aspect || plan.aspect;
+    const key = frames && props.frameRatio ? 'frameRatio' : frames && props.ratio_auto ? 'ratio_auto' : 'ratio';
+    row.ratioField = key;
+    const follow = key !== 'ratio' && ['adaptive','auto'].find(v=>props[key].enum?.includes(v) || props[key].const===v);
+    row.ratio = follow || aspect;
+    if (!aspect) errors.push('缺少畫幅。');
+    okay(key, row.ratio);
+    if (follow || row.ratio === 'adaptive') pending.push('從實際首幀核對畫幅 ' + aspect + '。');
+    if (props.count) okay('count', 1);
+    row.resolution = props.resolution?.default ?? null;
+    if (row.resolution != null) okay('resolution', row.resolution);
+    else pending.push('未列預設解析度。');
+    if (props.enableSound && typeof task.nativeAudio === 'boolean') {
+      row.enableSound=task.nativeAudio?'on':'off';
+      okay('enableSound',row.enableSound);
+    }
+    else if (typeof task.nativeAudio === 'boolean') pending.push('聲音設定須另核對。');
+    if (task.negativePrompts?.[language]?.trim() && !(props.negative_prompt || props.negativePrompt)) errors.push('缺少負面詞欄位。');
+    const entry = plan.referenceTemplates?.[task.id];
+    const template = entry?.prompts?.[language] ?? task.referenceTemplates?.[language] ?? task.prompts?.[language];
+    if (mode === 'reference') {
+      const fields = {};
+      for (const input of task.inputs) {
+        const name = NODE_FIELDS[['image','video','audio'].indexOf(input.media ?? 'image')];
+        (fields[name] ??= []).push(input.taskId);
+      }
+      row.references = Object.fromEntries(Object.entries(fields).map(([k,ids])=>[k,ids.length]));
+      for (const k of Object.keys(fields)) {
+        if (props[k]?.maxItems === undefined && verified?.[k] === undefined) pending.push('另核 ' + k + ' 支援和上限。');
+      }
+      checkReferenceNodes(schema, fields, contract.model, verified);
+      if (entry && (entry.inputs?.length !== task.inputs.length || task.inputs.some((x,i)=>entry.inputs[i]!==x.taskId)))
+        errors.push('參考順序與模板不一致。');
+      if (!bound) {
+        const numbers = new Set(Array.from((template ?? '').matchAll(/\{\{ref:(\d+)\}\}/g), m=>m[1]));
+        if ((!entry && !task.referenceTemplates) || numbers.size !== task.inputs.length || task.inputs.some((_,i)=>!numbers.has(String(i+1))))
+          errors.push('製作清單缺少完整編號模板。');
+        pending.push('綁定真實節點後重查字數與引用。');
+      }
+    }
+    if (contract.promptSchema?.maxLength === undefined) pending.push('未列字數上限。');
+    const prompt = bound ?? template;
+    if (!prompt?.trim()) errors.push('缺少 ' + language + ' 提示詞。');
+    else row.characters = checkPromptLength(contract, prompt);
+  } catch (err) { errors.push(err.message); }
+  return row;
+}
+
+export function comparePlans(plan, snapshots, selectedLanguage) {
+  const language = selectedLanguage || plan.languages?.[0];
+  const list = Array.isArray(snapshots) ? snapshots : snapshots?.models ?? [snapshots];
+  const models = list.map(x => x?.inputContract ?? x).filter(x => x?.modality === 'video' && x.model);
+  if (!models.length) throw new Error('缺少 get_model 的影片 inputContract。');
+  if (!language || !plan.shots?.length || !Array.isArray(plan.tasks)) throw new Error('缺少製作清單或語言。');
+  const tasks = new Map(plan.tasks.map(x => [x.id,x]));
+  const shots = new Map(plan.shots.map((x,i)=>[x.id,i]));
+  if (tasks.size !== plan.tasks.length || shots.size !== plan.shots.length ||
+      [...tasks.keys(),...shots.keys()].some(id=>typeof id!=='string'||!id.trim()))
+    throw new Error('任務或鏡號重複或缺失。');
+  const generated = t=>['video_i2v','video_t2v'].includes(t?.kind);
+  const byVideo = new Map(), groups = new Map(), covered = new Map();
+  const gates = plan.shots.some(s=>s.keyframeReview) ? keyframeGates(plan,new Map(tasks),new Map()) : null;
+  for (const shot of plan.shots) {
+    const task = tasks.get(shot.video);
+    if ((!generated(task) && task?.kind!=='still_post') || byVideo.has(shot.video))
+      throw new Error('鏡頭任務遺失或重複：'+shot.id);
+    byVideo.set(shot.video,shot);
+  }
+  const groupIds = new Set();
+  for (const group of plan.merges ?? []) {
+    if (!Array.isArray(group.shots) || group.shots.length<2 || !generated(tasks.get(group.video)) ||
+        !group.id || groupIds.has(group.id) || groups.has(group.video) || byVideo.has(group.video))
+      throw new Error('缺少合併段成員或任務，或編號重複。');
+    groups.set(group.video,group);
+    groupIds.add(group.id);
+    for (const [i,shot] of group.shots.entries()) {
+      if (!shots.has(shot.id) || covered.has(shot.id) || shots.get(shot.id)!==shots.get(group.shots[0].id)+i ||
+          !generated(tasks.get(plan.shots[shots.get(shot.id)].video)))
+        throw new Error('合併段鏡號未知、重複、不連續或含後製：' + shot.id);
+      covered.set(shot.id,group.video);
+    }
+  }
+  // Only mandatory inputs. A reused excerpt points to the chosen take, not to
+  // both a separate render and a merged version of the same shot.
+  // The contract and authored task stay fixed while the selected source take varies.
+  const checks=new Map();
+  function route(contract, use = new Map()) {
+    const roots=new Set(), images=new Set(), seen=new Map(), missing=new Set(), visiting=new Set(), post=[];
+    const resolveId = id=>use.get(byVideo.get(id)?.id) ?? id;
+    function visit(source) {
+      const id=resolveId(source);
+      if (seen.has(id)) return seen.get(id);
+      if (visiting.has(id)) throw new Error('製作依賴成環：'+id);
+      const t=tasks.get(id);
+      if (!t) { missing.add(id); return false; }
+      visiting.add(id);
+      if (['image','image_edit'].includes(t.kind)) images.add(id);
+      if (generated(t)) roots.add(id);
+      let ready=true;
+      for (const input of t.inputs ?? []) if (!visit(input.taskId)) ready=false;
+      visiting.delete(id);
+      seen.set(id,ready);
+      return ready;
+    }
+    for (const shot of plan.shots) {
+      if (tasks.get(shot.video).kind==='still_post') post.push(shot.video);
+      visit(shot.video);
+    }
+    const rows = Array.from(roots,id=>{
+      if (!checks.has(id)) checks.set(id,inspect(tasks.get(id),plan,contract,language));
+      const check=checks.get(id), row={...check,errors:[...check.errors],pending:[...check.pending]},group=groups.get(id);
+      if (group) row.pending.push(language==='en' ?
+        'Check support for cuts within a multi-shot reference clip. References alone do not confirm this.' :
+        '多鏡參考能否在段內按詞切鏡，需按當前模式核實。');
+      if (!seen.get(id)) row.errors.push('缺少上游素材任務。');
+      if (group && (gates?.individual.has(id) || group.shots.some(s=>plan.shots[shots.get(s.id)].takeReview)))
+        row.errors.push('樣片驗收或關鍵幀依賴要求逐鏡製作。');
+      return row;
+    });
+    return {required:[...seen.keys()],seconds:rows.every(x=>Number.isFinite(x.seconds) && x.seconds>0) ? rows.reduce((s,x)=>s+x.seconds,0) : null,
+      newImages:images.size, missing:[...missing], post, blocked:rows.filter(x=>x.errors.length).length, tasks:rows};
+  }
+  function summarize(r) {
+    if (r.missing.length || r.blocked || r.seconds===null) return null;
+    const ids=r.tasks.map(t=>t.id);
+    return {
+      groups:ids.filter(id=>groups.has(id)).map(id=>groups.get(id).id),
+      singles:ids.filter(id=>byVideo.has(id)).map(id=>byVideo.get(id).id),
+      required:r.required, post:r.post, seconds:r.seconds, newImages:r.newImages, videos:r.tasks.length,
+      maxRetrySeconds:r.tasks.reduce((n,t)=>Math.max(n,t.seconds),0),
+      pending:[...new Set(r.tasks.flatMap(t=>t.pending))]
+    };
+  }
+  return {run:false,price:null,language,models:models.map(c=>{
+    checks.clear();
+    const individual=route(c), result={model:c.model,individual,retryOptions:[],retryTiers:[]};
+    // A grouped generation can hide an invalid solo take. Re-evaluate all roots
+    // without substitutions, including the assets unique to the fallback.
+    const solo=summarize(individual);
+    result.individualOnly=solo && !solo.groups.length ? solo : null;
+    if (!covered.size) return {...result,suggestion:solo};
+    const merged=result.merged=route(c,covered);
+    const valid=new Set(merged.tasks.filter(t=>!t.errors.length).map(t=>t.id));
+    const failed=new Set(individual.tasks.filter(t=>t.errors.length).map(t=>t.id));
+    const use=new Map(), keep=new Map(), replaced=[];
+    for (const group of plan.merges) {
+      if (!valid.has(group.video)) continue;
+      for (const s of group.shots) keep.set(s.id,group.video);
+      if (!group.shots.some(s=>failed.has(plan.shots[shots.get(s.id)].video))) continue;
+      replaced.push(group.id);
+      for (const s of group.shots) use.set(s.id,group.video);
+    }
+    if (use.size) result.fallback={replaced,...route(c,use)};
+    // Honour the authored edit where feasible. Do not silently choose a different model or charge.
+    const chosen=keep.size===covered.size ? merged : keep.size ? route(c,keep) : individual;
+    const base=result.suggestion=summarize(chosen);
+    if (!base) return result;
+    // One group at a time, before ordering anything. A different route may need
+    // different source images, or may be impossible even though the group works.
+    const selected=new Map(chosen.tasks.map(t=>[t.id,t.seconds]));
+    for (const group of plan.merges) {
+      if (keep.get(group.shots[0].id)!==group.video) continue;
+      const split=new Map(keep);
+      for (const s of group.shots) split.delete(s.id);
+      let alternative;
+      try { alternative=split.size ? route(c,split) : individual; }
+      catch (e) {
+        if (e.message.startsWith('製作依賴成環：')) continue;
+        throw e;
+      }
+      const totals=summarize(alternative);
+      if (!totals || totals.groups.includes(group.id)) continue;
+      const seconds=new Map(alternative.tasks.map(t=>[t.id,t.seconds]));
+      const members=group.shots.map(s=>plan.shots[shots.get(s.id)].video);
+      if (!members.every(id=>seconds.has(id))) continue;
+      result.retryOptions.push({group:group.id,groupSeconds:selected.get(group.video),
+        largestSingleSeconds:Math.max(...members.map(id=>seconds.get(id))),
+        deltaVideos:totals.videos-base.videos,deltaSeconds:totals.seconds-base.seconds,
+        deltaNewImages:totals.newImages-base.newImages,maxRetrySeconds:totals.maxRetrySeconds,
+        pending:totals.pending});
+    }
+    // To reduce the largest single retry every group tied at that peak
+    // must be split. Revisit the DAG as a whole rather than adding deltas.
+    // Existing singles are not regrouped and no new edit is invented.
+    const reduced=new Map(keep);
+    let peak=base.maxRetrySeconds;
+    while (reduced.size) {
+      const longest=plan.merges.filter(g=>reduced.has(g.shots[0].id)&&selected.get(g.video)===peak);
+      if (!longest.length) break;
+      for(const g of longest) for(const s of g.shots) reduced.delete(s.id);
+      let next;
+      try { next=summarize(reduced.size?route(c,reduced):individual); }
+      catch (e) {
+        if (e.message.startsWith('製作依賴成環：')) break;
+        throw e;
+      }
+      if (!next || next.maxRetrySeconds>=peak) break;
+      result.retryTiers.push(next);
+      peak=next.maxRetrySeconds;
+    }
+    return result;
+  }) };
+}
+
+export function checkMergeBinding(plan, taskId) {
+  if (plan.mergeAssumption && plan.merges?.some(g=>g.video===taskId))
+    throw new Error('多鏡試排不能綁定。請改用逐鏡，或核實參考上限和切鏡支援後重建。');
+}
+
 export function prepare(plan, target, bindings, selectedLanguage) {
   const group = plan.merges?.find(item => item.id === target);
   const taskId = group ? group.video : target;
+  checkMergeBinding(plan,taskId);
   const task = plan.tasks?.find(item => item.id === taskId);
   if (!task) throw new Error('製作清單找不到任務 ' + target);
   const language = selectedLanguage || plan.languages?.[0];
@@ -72,6 +396,10 @@ export function prepare(plan, target, bindings, selectedLanguage) {
   }
   const { prompt, fields, nodes } = bindReferences(numberedInputs, template, bindings, frameNodes);
   const negative = task.negativePrompts?.[language]?.trim();
+  if (isVideo && bindings.inputContract) {
+    const report = inspect(task, plan, bindings.inputContract, language, prompt, bindings.verifiedReferenceLimits);
+    if (report.errors.length) throw new Error(taskId + '：' + report.errors.join(' '));
+  } else if (isImage && bindings.inputContract?.modality === 'image') checkPromptLength(bindings.inputContract, prompt);
   let ref = 0;
   return {
     taskId, kind: task.kind, language, prompt,
@@ -92,10 +420,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   try {
     const [planPath, target, bindingsPath, ...args] = process.argv.slice(2);
     if (!planPath || !target || !bindingsPath || (args.length && !(args.length === 2 && args[0] === '--lang' && ['en', 'zh'].includes(args[1])))) {
-      throw new Error('用法：node prepare_libtv_prompt.mjs <plan.json> <任務ID或合併組號> <bindings.json> [--lang en|zh]');
+      throw new Error('用法：node prepare_libtv_prompt.mjs <plan.json> <任務ID或合併組號> <bindings.json> 或 <plan.json> --compare <models.json> [--lang en|zh]');
     }
     const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
-    console.log(JSON.stringify(prepare(read(planPath), target, read(bindingsPath), args[1]), null, 2));
+    const plan = read(planPath), data = read(bindingsPath);
+    const result = target === '--compare' ? comparePlans(plan, data, args[1]) : prepare(plan, target, data, args[1]);
+    console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

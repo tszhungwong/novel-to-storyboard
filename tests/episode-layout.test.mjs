@@ -164,6 +164,27 @@ test('分集建置分開匯出並保留共用 CSV，工具快照和正式製作�
   assert.equal(p.exists(output('EP01', 'drafts/EP01/production')), false);
 });
 
+test('匯入只有舊附件清單的集數，缺片或送件記錄有損時不能沿用採用狀態', t => {
+  const p = project(t);
+  // 接手封存專案只有文字清單，驗收與片檔皆未交付，送件資料也缺少必要欄位。
+  const dir = 'episodes/EP01/source/';
+  p.write(dir + 'submission.json', '{}');
+  const take = { id: 'archive', label: '封存版', status: '已採用',
+    clip: 'missing.mp4', audit: 'missing.json', submission: 'submission.json' };
+  p.write(dir + 'EP01-workbench.json', JSON.stringify({ shots: { 'EP01-001': { takes: [take] } } }));
+  const built = p.build(source('EP01'), '--workbench');
+  assert.equal(built.status, 0, built.text);
+  assert.match(built.text, /無法載入此試片的送件紀錄/);
+  assert.match(built.text, /聲畫驗收還不能支持採用/);
+  const record = readWorkbench(p.read(workbench)).episodes.find(e => e.episode === 'EP01').shots[0].takes[0];
+  assert.equal(record.status, '試片');
+  assert.deepEqual(record.missing, ['影片', '聲畫驗收單', '送件紀錄']);
+  assert.equal(record.clip, null);
+  assert.equal(record.audit, null);
+  assert.equal(record.submission, undefined);
+  assert.equal(p.exists(dir + take.clip), false);
+});
+
 test('批次建置核對當集附件，延後到最後一集才刷新全劇工作台', t => {
   const p = project(t);
   p.write(source('EP03'), p.read(source('EP01')).replaceAll('EP01', 'EP03'));
@@ -317,4 +338,27 @@ test('分鏡複製到不同集資料夾時停止匯出', (t) => {
   assert.equal(invalid.status, 1, invalid.text);
   assert.match(invalid.text, /分集資料夾：episode 是 EP01.*目前資料夾是 EP02/u);
   assert.equal(p.exists('episodes/EP02/out'), false);
+});
+
+test('共用設定缺件提示先建再匯出，保留原始設定連結且不代寫素材表', t=>{
+  const p=project(t), check=/共用設定表或資產表尚未備妥/;
+  const build=()=>{
+    const run=p.build(source('EP01'),'--workbench');
+    assert.equal(run.status,0,run.text);
+    return run;
+  };
+  assert.match(build().text,check);
+  assert.equal(p.exists('shared/out/assets.csv'),false);
+  assert.match(p.read(output('EP01','EP01-storyboard.md')),/shared\/bible\.json/);
+  const shared=p.build();
+  assert.equal(shared.status,0,shared.text);
+  assert.doesNotMatch(build().text,check);
+  const review=()=>JSON.parse(p.build(source('EP01'),'--merge-review').text).issues.some(x=>check.test(x.msg));
+  assert.equal(review(),false);
+  p.write('shared/out/settings.md','');
+  assert.equal(review(),true);
+  assert.match(build().text,check);
+  assert.match(p.read(output('EP01','EP01-storyboard.md')),/shared\/bible\.json/);
+  assert.equal(p.read('shared/out/settings.md'),'');
+  assert.doesNotMatch(p.build(source('EP02'),'--workbench').text,check);
 });

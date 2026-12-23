@@ -3,15 +3,17 @@
 const text = value => typeof value === 'string' && value.trim().length > 0;
 // Only an immediately preceding negation disqualifies a literal occurrence.
 // Preserve spaces for English word boundaries ("piano bell" vs "no bell").
+export function negatedPrefix(words) {
+  return /(?:不|未|沒|没|無|无|勿|(?<![分特區区識识])[別别]|禁止|切勿|不要|不再|尚未|沒有|没有|聽不見|听不见|看不見|看不见|未見|未见|不見|不见|未聽到|未听到|沒有出現|没有出现)$/u.test(words.replace(/\s+/gu,'')) ||
+    /(?:\b(?:no|not|never|without)|n['’]t)\s+(?:(?:a|an|the)\s+)?$/iu.test(words);
+}
 function matchesPhrase(source, phrase) {
   const words = source.normalize('NFKC');
   const needle = phrase.normalize('NFKC').replace(/\s+/gu,'');
   const positions = Array.from(words.matchAll(/\S/g), match => match.index);
   const compact = words.replace(/\s+/gu,'');
   for (let at = compact.indexOf(needle); at !== -1; at = compact.indexOf(needle, at+1)) {
-    const prefix = compact.slice(0, at);
-    if (/(?:不|未|沒|没|無|无|勿|別|别|禁止|切勿|不要|不再|尚未|沒有|没有|聽不見|听不见|看不見|看不见|未見|未见|不見|不见|未聽到|未听到|沒有出現|没有出现)$/u.test(prefix)) continue;
-    if (!/(?:\b(?:no|not|never|without)|n['’]t)\s+(?:(?:a|an|the)\s+)?$/iu.test(words.slice(0,positions[at]))) return true;
+    if (!negatedPrefix(words.slice(0,positions[at]))) return true;
   }
   return false;
 }
@@ -65,14 +67,33 @@ export function reviewPoints(points, shots, { languages, partial, err }) {
 
 // A locked action must survive the individual fallback and its own part of the merge.
 // Shared introductions, neighboring shots and edit handles are not that shot.
-function segmentText(prompt, segment) {
-  if (!segment) return prompt;
-  const header = `\n${segment.start}–${segment.end}s | ${segment.id}`;
-  const start = prompt.indexOf(header);
-  if (start < 0) return '';
-  const body = prompt.slice(start + header.length);
-  const boundary = body.search(/\n\d+(?:\.\d+)?–\d+(?:\.\d+)?s \| /u);
-  return boundary < 0 ? body : body.slice(0,boundary);
+export function deliveryTexts(plan, task, video, lang, group, ids, keepTemplates = false) {
+  const sources = [[video, task?.prompts?.[lang]]];
+  const template = plan.referenceTemplates?.[video];
+  if (template) sources.push([video+' 參考模板',template.prompts?.[lang]]);
+  if (task?.referenceTemplates && (keepTemplates || !template || task.referenceTemplates[lang] !== template.prompts?.[lang]))
+    sources.push([video+' 任務模板',task.referenceTemplates[lang]]);
+  return sources.map(([label, value]) => {
+    const whole = typeof value === 'string' ? value : '';
+    if (!group) return {label, whole, body:whole};
+    // Read the emitted clock, not an occurrence of a shot ID in free text. A lost next
+    // marker could otherwise silently extend this body through the following shot.
+    const marks = [...whole.matchAll(/^(\d+(?:\.\d+)?)–(\d+(?:\.\d+)?)s \| /gmu)];
+    const pieces = [];
+    const invalid = (id) => ({label,whole,body:'',invalid:id+' 分段時標缺失、重複或錯序'});
+    for (const [i,s] of group.shots.entries()) {
+      const m = marks[i];
+      if (!m || s.start !== Number(m[1]) || s.end !== Number(m[2])) return invalid(s.id);
+      const body = whole.slice(m.index+m[0].length,marks[i+1]?.index);
+      if (!body.startsWith(s.id) || !/^[\s|｜]/u.test(body.slice(s.id.length))) return invalid(s.id);
+      if (ids.has(s.id)) pieces.push(body.slice(s.id.length));
+    }
+    const tail=marks[group.shots.length], last=group.shots.at(-1);
+    if ((group.generatedDuration > group.duration && !tail) || marks.length > group.shots.length+1 ||
+        (tail && (Number(tail[1]) !== last.end || (group.generatedDuration != null && Number(tail[2]) !== group.generatedDuration))))
+      return invalid(last.id);
+    return {label,whole,intro:whole.slice(0,marks[0].index),body:pieces.join('\n')};
+  });
 }
 
 export function reviewDelivery(points, plan, {partial, err}) {
@@ -81,17 +102,17 @@ export function reviewDelivery(points, plan, {partial, err}) {
   const tasks = new Map(plan.tasks.map(t=>[t.id,t]));
   const merges = new Map();
   for (const group of plan.merges || []) {
-    for (const segment of group.shots) merges.set(segment.id,{video:group.video,segment});
+    for (const segment of group.shots) merges.set(segment.id,{video:group.video,group});
   }
   for (const [i,p] of points.entries()) {
     if (!p.prompt || (partial && !shots.has(p.shot))) continue;
     const lang = p.lang ?? plan.languages[0];
-    function check({video,segment}) {
-      const task = tasks.get(video);
-      const template = plan.referenceTemplates?.[video];
-      const present = str => text(str) && matchesPhrase(segmentText(str,segment),p.prompt);
-      if (!present(task?.prompts?.[lang]) || (template && !present(template.prompts[lang]))) {
-        err(`review_points[${i}]`,`${p.shot} ${video || '無逐鏡影片'} ${lang} 送件詞或參考模板缺少「${p.prompt}」：${p.why}`);
+    function check({video,group}) {
+      const versions = deliveryTexts(plan,tasks.get(video),video,lang,group,new Set([p.shot]));
+      const missed = versions.find(x => !text(x.body) || !matchesPhrase(x.body,p.prompt));
+      if (missed) {
+        err(`review_points[${i}]`,`${p.shot} ${video || '無逐鏡影片'} ${lang} 送件詞或參考模板缺少「${p.prompt}」：${p.why}`+
+          (missed.invalid ? ' · '+missed.invalid : ''));
       }
     }
     check(shots.get(p.shot));
@@ -130,7 +151,7 @@ function roundHints(shots, direction, sceneId, hint) {
 
 // 一般戲只看明寫的腳部動作；走了幾步、穿著什麼、低頭看鞋都不要求拍到腳。
 const footContact = /[腳脚鞋靴][尖底跟掌]?[輕轻重慢穩稳先再]{0,2}[踩踏]|(?:[左右赤光雙双][腳脚]|[腳脚鞋靴][尖底跟掌])(?:落地|落在|[著着觸触]地|[離离]地|抵住|停在|越[過过])|\b(?:foot|feet|shoe|boot|heel|toe)s? (?:lands?|steps?|touch(?:es)? down|press(?:es)? on)\b/iu;
-const footAction = /[腳脚鞋]尖[^，。；,;]{0,9}[推撥拨踢]|(?:抬起?|提起|伸出)[左右雙双]?[腳脚](?!步)|穿(?:上|妥)?[左右][鞋靴]/u;
+const footAction = /[腳脚鞋]尖[^，。；,;]{0,9}[推撥拨踢]|(?:抬起?|提起|伸出)[左右雙双]?[腳脚](?!步)|穿(?:上|妥)?[左右][鞋靴]|[開开][腳脚]跟|[腳脚]跟(?:向外|朝外|往外)?[分張张打][開开]|\bheels spread (?:apart|out)\b/iu;
 const actionStep = /追出一步|跨步|踩[實实]|[腳脚]步(?![聲声])|落[腳脚]|[靴腳脚]底|step(?:s|ped)? forward|footwork/iu;
 const feetAccountedFor = /[腳脚鞋靴][尖底跟掌部]?(?:[未不]?入[畫画鏡镜]|(?:留在|在)?(?:[畫画]面?|[鏡镜])外|不在[畫画]面)|全身入[畫画鏡镜]|(?:下[搖摇移]|拉[遠远]|移[鏡镜]|[鏡镜][頭头](?:移|跟|[搖摇])|移到|移至)[^，。；,;]{0,8}(?:[腳脚鞋靴]|全身|全景)|\b(?:feet|full body) in frame\b/iu;
 const offscreen = /[畫画]面?外(?!音)|[鏡镜]外|不入[畫画鏡镜]|不拍|看不[到見见]|只[聽听]|以[聲声]音|肩[線线]|off[- ]?screen|out of frame/iu;
@@ -140,6 +161,21 @@ function footVisible(source) {
   // 畫外的是另一件事時，不應把整鏡略過。
   return !offscreen.test(source) || source.split(/[，。；,;\n]/u).some(clause =>
     (footContact.test(clause) || footAction.test(clause)) && !offscreen.test(clause));
+}
+
+// An explicit opening crop cannot both cut off and include the whole person.
+// A later pull-back, another image in the scene or an off-camera direction is different.
+const fullFigure = /全身(?:清[楚晰])?(?:入[畫画鏡镜]|可[見见])|(?:看清|看[見见]|拍到|收全)(?:楚)?(?:了)?(?:[一兩两三四二個个他她們们人男女的]{0,6})全身(?![照像鏡镜發发抖用])|\bfull[- ]body in frame\b/iu;
+const indirect = /[鏡镜畫画]中|倒影|影子|照片|海報|海报|[螢荧屏]幕|投影|[說说喊聽听]|(?:不|未|無|无|別|别)(?:讓|让|再|能|要|會|会|曾|必|需|見|见)?[^，。；,;]{0,4}全身|\b(?:no|not|without|photo|reflection|screen|poster|shadow)\b/iu;
+const widen = /拉[遠远開开]|退[開开後后]|[後后]退|[後后]移|退至|移至|移到|pull[- ]?(?:back|out)|zoom out/iu;
+function startShowsBody(s,read) {
+  const shown = text => text.split(/[，。；,;\n]/u).some(c=>fullFigure.test(c) && !indirect.test(c) && !offscreen.test(c) && !widen.test(c));
+  if (shown(read(s.frame))) return true;
+  const opening = (s.video_beats??[]).filter(b=>b.at===0).map(b=>read(b.text)).join('；');
+  if (!widen.test(opening) && shown(opening)) return true;
+  if (!/固定|locked|static/iu.test(read(s.camera))) return false;
+  const motion = s.video_beats?.length ? s.video_beats.map(b=>read(b.text)).join('；') : read(s.motion);
+  return !widen.test(motion) && (shown(motion) || shown(read(s.end)));
 }
 
 function kneeUpRisk(s, motion, read, action) {
@@ -156,10 +192,13 @@ export function editorialHints(shots, groups, direction, { sceneId, lang, hint, 
   const read = v => pick(v,lang);
   const actionIds = direction && roundHints(shots,direction,sceneId,hint);
   for (const s of shots) {
-    const kneeUp = bodySize ? bodySize(s) === '中全景' : read(s.size) === '中全景' && read(s.type) !== '插入';
+    const crop = bodySize ? bodySize(s) : read(s.type)==='插入' ? '' : read(s.size);
+    const kneeUp = crop==='中全景';
+    const conflict = ['中全景','中景','近景','特寫'].includes(crop) && startShowsBody(s,read);
+    if (conflict) hint(s.id,crop+'取景卻又要求看清全身。核對起幅下緣、可見人物與拉遠時點');
     if (!kneeUp && !direction) continue;
     const motion = s.video_beats?.length ? s.video_beats.map(b => read(b.text)).join('；') : read(s.motion);
-    if (kneeUp && kneeUpRisk(s,motion,read,actionIds?.has(s.id))) {
+    if (kneeUp && !conflict && kneeUpRisk(s,motion,read,actionIds?.has(s.id))) {
       hint(s.id,'膝上取景含關鍵步伐。確認能從肩線、聲音或相鄰全景讀出落點');
     }
     if (!direction) continue;

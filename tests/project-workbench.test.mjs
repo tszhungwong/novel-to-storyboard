@@ -351,3 +351,17 @@ test('完整合併才切段，部分合併保留逐鏡，選用圖片不算入�
   tasks.pop();
   assert.equal(data().fullGroups, false);
 });
+
+test('無對白不掛空白字幕，其他輸出與有詞版本保留',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bench-silent-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const data=()=>workbenchData({outDir:dir,episode:'EP04',project:{},scenes:[],shots:[],
+    plan:{languages:['zh'],shots:[],tasks:[],merges:[]},
+    input:{attachments:{},docs:[]},issues:[],assetNames:new Map()});
+  const subtitles=path.join(dir,'EP04.srt');
+  fs.writeFileSync(path.join(dir,'EP04-storyboard.md'),'首鏡');
+  fs.writeFileSync(subtitles,'');
+  assert.deepEqual(data().exports.map(x=>x.label),['分鏡表']);
+  fs.writeFileSync(subtitles,'1\n00:00:00,000 --> 00:00:01,000\n誰呀？\n');
+  assert.deepEqual(data().exports.map(x=>x.label),['分鏡表','臨時字幕']);
+});

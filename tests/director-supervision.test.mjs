@@ -167,3 +167,23 @@ test('情緒另列，保留刻意平穩的選擇，未評估不補分',()=>{
   assert.doesNotMatch(inspect({...base,beats,blueprint:{...base.blueprint,steady:'等待同一句話'}}).hints.join(''),/強度完全相同/);
   assert.match(inspect({...base,beats:[{...beats[0],emotion:6}]}).errors.join(''),/emotion/);
 });
+
+test('合併共用聲畫、附件順序、雙模板一齊變仍要退回，分鏡用途不牽連鄰鏡',async()=>{
+ const {screenDependencies}=await import('../plugin/shared/scripts/director_supervision.mjs');
+ const text='1. 圖1 角色\n   A · 眉眼\n   B · 衣料\n聲音：船槳。\n0–2s | A | 收回。\n2–5s | B | 遞出。\n5–6s | 續留。';
+ const p={languages:['zh'],aspect:'16:9',shots:[{id:'A',video:'u'},{id:'B',video:'v'},{id:'C',video:'w'}],
+ tasks:[...['u','v','w','x','y'].map(id=>({id})),{id:'m',prompts:{zh:text},referenceTemplates:{zh:text},inputs:[{role:'reference',taskId:'x',use:{zh:'A 眉眼，B 衣料'}},{role:'reference',taskId:'y'}]}],
+ referenceTemplates:{m:{inputs:['x','y'],prompts:{zh:text}}},
+ merges:[{video:'m',shots:[{id:'A',start:0,end:2},{id:'B',start:2,end:5}],duration:5,generatedDuration:6}]};
+ const actual=change=>{
+  const q=structuredClone(p);
+  change(q.tasks.at(-1),q.referenceTemplates.m);
+  const before=screenDependencies(p),after=screenDependencies(q);
+  return ['A','B','C'].filter(id=>before(id)!==after(id)).join('');
+ };
+ const replace=(k,v)=>t=>{t.prompts.zh=t.prompts.zh.replace(k,v)};
+ const cases=[[replace('船槳','鞭響'),'AB'],[replace('衣料','眼神'),'B'],[replace('收回','放下'),'A'],[replace('續留','續長'),''],
+ [t=>t.inputs.reverse(),'AB'],[(_,r)=>r.inputs.reverse(),'AB'],[(t,r)=>{t.referenceTemplates.zh='晨。'+text;r.prompts.zh='晨。'+text},'AB'],
+ [t=>t.inputs[0].use.zh='A 手背，B 衣料','A'],[t=>t.inputs[1].ignore={zh:'背景'},'AB'],[()=>{},'']];
+ assert.deepEqual(cases.map(([change])=>actual(change)),cases.map(([,expect])=>expect));
+});

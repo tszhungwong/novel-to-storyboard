@@ -2,7 +2,7 @@
 // 失敗時照 PROJECT_MAP.md「重建範例」那一節的指令重跑範例，再把 out/ 一起提交。
 // 執行：node --test（需要 Node 18 以上）
 import { test } from 'node:test';
-import { verifyReading } from './fixtures/verify-reading.mjs';
+import { verifyEarlierReading, verifyUnmentioned } from './fixtures/verify-reading.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -121,9 +121,58 @@ test('午夜當鋪：從標準目錄重建共用表、單集成品及含導演�
   assert.doesNotMatch(read.stdout, /EP01|接班|雙人鏡|掌櫃是誰|待試片/);
   const readings = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/story-craft/gaze.json'), 'utf8'));
   assert.equal(new Set(readings.map(r => r.response.hash)).size, 2);
-  for (const reading of readings) {
-    verifyReading(t, plan, path.join(pawnshop, 'script/forecast.json'), reading, norm(read.stdout));
+  const archive = JSON.parse(fs.readFileSync(path.join(ROOT,'tests/fixtures/story-craft/gaze-history.json'),'utf8'));
+  const v2 = JSON.parse(fs.readFileSync(path.join(ROOT,'tests/fixtures/story-craft/gaze-v2.json'),'utf8'));
+  const history = JSON.parse(fs.readFileSync(path.join(ROOT,'tests/fixtures/story-craft/gaze-v2-history.json'),'utf8'));
+  const fresh = JSON.parse(fs.readFileSync(path.join(ROOT,'tests/fixtures/story-craft/gaze-v3.json'),'utf8'));
+  const forecast=path.join(pawnshop,'script/forecast.json'), text=norm(read.stdout);
+  assert.equal(archive.length,2);
+  readings.forEach((record,i)=>verifyEarlierReading(t,plan,forecast,record,text,archive[i]));
+  assert.equal(history.length,5);
+  assert.equal(v2.length,5);
+  v2.forEach((record,i)=>verifyEarlierReading(t,plan,forecast,record,text,history[i],i<4?'pending':'compared'));
+  // The five 2.30 readers did not put the release relative to the final syllable.
+  assert.equal(fresh.length,5);
+  assert.equal(new Set([...readings,...v2,...fresh].map(r=>r.response.hash)).size,12);
+  assert.equal(new Set([...readings,...v2,...fresh].map(r=>r.response.answer.trim())).size,12);
+  // All five answers remain tied to the complete historical production file.
+  // Replay each on that file and verify the unchanged reader and new edition separately.
+  const earlierPlan=path.join(ROOT,'tests/fixtures/story-craft/gaze-v3-plan.json');
+  for(const record of fresh){
+    verifyUnmentioned(t,earlierPlan,forecast,record,text);
+    assert.throws(()=>verifyUnmentioned(t,plan,forecast,record,text),/版本不符/);
   }
+  const previous=JSON.parse(fs.readFileSync(earlierPlan,'utf8')),current=JSON.parse(fs.readFileSync(plan,'utf8'));
+  const stripScope=s=>s.replaceAll('整句時窗，','').replaceAll('整句含停頓，','');
+  const clean=(a,b)=>{
+    assert.equal(a.length,b.length);
+    for(const [i,t] of b.entries()){
+      const old=a[i];
+      assert.equal(t.id,old.id);
+      for(const field of ['prompts','referenceTemplates'])if(t[field]?.zh)t[field].zh=stripScope(t[field].zh);
+    }
+  };
+  assert.match(current.tasks.find(t=>t.id==='G01:merged-video').prompts.zh,/整句時窗，合併段起算 0\.3–2\.6 秒[\s\S]+整句含停頓，合併段起算 3\.4–5\.6 秒[\s\S]+整句時窗，合併段起算 8\.5–11\.2 秒/);
+  clean(previous.tasks,current.tasks);
+  clean(Object.values(previous.referenceTemplates),Object.values(current.referenceTemplates));
+  const oldPaper=previous.directorSupervision.paper;
+  for(const [i,r] of current.directorSupervision.paper.entries()){
+    assert.equal(r.screen.status,'reviewed');
+    assert.equal(r.screen.fingerprint,r.screen.reviewed);
+    if([0,1,3].includes(i))for(const field of ['fingerprint','reviewed','dependencies']){
+      assert.notEqual(r.screen[field],oldPaper[i].screen[field]);
+      assert.match(r.screen[field],/^[a-f0-9]{64}$/);
+      delete r.screen[field];delete oldPaper[i].screen[field];
+    }
+  }
+  for(const [i,r] of current.filmReview.rows.entries()){
+    const prior=previous.filmReview.rows[i];
+    assert.equal(r.id,prior.id);
+    assert.notEqual(r.fingerprint,prior.fingerprint);
+    assert.match(r.fingerprint,/^[a-f0-9]{64}$/);
+    delete r.fingerprint;delete prior.fingerprint;
+  }
+  assert.deepEqual(current,previous);
 });
 
 test('午夜當鋪：保留短語仍禁止遲看、重演及掉換卡字次序，失敗不改送件檔', t => {

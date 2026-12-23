@@ -1,5 +1,7 @@
 // Optional editorial timeline, in cut time. Never mutate prompts or production tasks.
-import {editorialDigest as digest} from './director_supervision.mjs';
+import {editorialDigest as digest,taskClosure} from './director_supervision.mjs';
+import {deliveryTexts,negatedPrefix} from './editorial_review.mjs';
+import {storyWindow} from './story_choices.mjs';
 const sec = n => Math.round(n * 1e6) / 1e6;
 const positive = n => Number.isFinite(n) && n > 0;
 const word = s => typeof s === 'string' && !!s.trim();
@@ -8,27 +10,26 @@ const owns = (v,k) => Object.prototype.hasOwnProperty.call(v,k);
 const audio = ['dialogue','breath','foley','effect','ambience','special','music'];
 const tracks = ['performance','movement','camera','read','light','vfx','edit',...audio];
 const fields = ['id','shot','end_shot','track','cue','purpose','after','anchor','take','subject','from','to',
-  'alternate','cost','check','source','audience','mask','result','proof','basis','story_id','cue_after'];
+  'alternate','cost','check','source','audience','mask','result','proof','basis','story_id','cue_after','sample_point'];
 const numbers = ['obscured','at','until','minimum','distance','speed','level'];
 const statuses = ['verified','review','trial','conflict','na'];
 const levels = ['劇本及表演','文字預演','空間走位','動態試剪','實片'];
 
 // Hash only the task inputs for this passage. An unrelated shot's notes do not invalidate it.
 function trace(plan, ids, tasks, mergedByVideo) {
-  const touched = new Set();
-  const visit = id => {
-    if (!tasks.has(id) || touched.has(id)) return;
-    touched.add(id);
-    const task = tasks.get(id);
-    visit(mergedByVideo.get(id));
-    for (const list of [task.inputs,task.optionalReferences,task.context]) for (const item of list || []) visit(item.taskId);
-    visit(task.priorGate);
-  };
   const clips = plan.shots.filter(s=>ids.has(s.id));
   const groups = (plan.merges || []).filter(g=>g.shots.some(s=>ids.has(s.id)));
-  for (const item of [...clips,...groups]) visit(item.video);
+  const touched=taskClosure([...clips,...groups].map(item=>item.video),tasks,mergedByVideo);
   const dependencies=(plan.merges||[]).filter(g=>touched.has(g.video));
-  return {groups,dependencies,tasks:[...touched].map(id=>tasks.get(id))};
+  const templates=[...touched].filter(id=>plan.referenceTemplates?.[id]).map(id=>[id,plan.referenceTemplates[id]]);
+  return {groups,dependencies,tasks:[...touched].map(id=>tasks.get(id)),...(templates.length?{templates}:{})};
+}
+
+// Unlike review_points, authored anchors are exact substrings, including spacing.
+function hasAnchor(body,anchor) {
+  for (let at=body.indexOf(anchor);at>=0;at=body.indexOf(anchor,at+1))
+    if (!negatedPrefix(body.slice(0,at))) return true;
+  return false;
 }
 
 // Only an explicit cue_after turns a text reminder into a delivery constraint.
@@ -40,23 +41,62 @@ function lockCue(row, context, prompts, requireRule) {
   const index = parts.findIndex(p=>p.after===cue_after);
   const action = parts[index]?.action;
   const pos = action?.indexOf(anchor);
-  check(pos>=0 && pos===action.lastIndexOf(anchor) && parts.every((p,i)=>i===index || !p.action.includes(anchor)),
-    '「'+anchor+'」須唯一出現在「'+cue_after+'」的動作中');
+  check(pos>=0 && pos===action.lastIndexOf(anchor) && hasAnchor(action,anchor) &&
+      parts.every((p,i)=>i===index || !p.action.includes(anchor)),
+    '「'+anchor+'」須唯一出現在「'+cue_after+'」的動作中，否定動作須連否定詞一起填');
   const quote = parts[index].quote, next = parts[index+1];
   if (speech) check(next ? row.start>=sec(speech.start) && row.end<=sec(speech.end) : row.start>=sec(speech.end),
     '卡字動作與整句台詞的時窗不符');
-  check(prompts.size,'缺少影片任務');
-  for (const [video,prompt] of prompts) {
+  check(prompts.length,'缺少影片任務');
+  for (const {label:video,whole,body:prompt,invalid} of prompts) {
+    check(!invalid,video+' '+invalid);
     const at=prompt.indexOf(anchor);
     const left=prompt.lastIndexOf(quote,at);
-    check(at>=0 && at===prompt.lastIndexOf(anchor) && (!quote || left>=0 && left+quote.length<=at &&
+    check(at>=0 && hasAnchor(prompt,anchor) && whole.indexOf(anchor)===whole.lastIndexOf(anchor) && (!quote || left>=0 && left+quote.length<=at &&
       (!next || prompt.indexOf(next.quote,left+quote.length)>=at+anchor.length)),
       video+' 送件詞須在「'+cue_after+'」後、下一句前保留唯一的「'+anchor+'」');
   }
   return {index,pos};
 }
 
-export function filmReview(input, shots, plan, {partial=false, documents=[], issue, cueContext}) {
+// Distances are lower bounds in the original 3D coordinates. Never infer
+// movement from a projection, a camera cut or a point missing between samples.
+export function travelIntervals(frames=[]) {
+  const legs=[];
+  let previous=null;
+  for(const frame of frames){
+    const here=new Map(frame.points.map(p=>[p.name,p.xyz]));
+    if(previous && frame.at>previous.at) for(const [point,v] of here){
+      const u=previous.points.get(point);
+      if(!u) continue;
+      const distance=Math.hypot(v[0]-u[0],v[1]-u[1],v[2]-u[2]);
+      if(distance>0) legs.push({point,from:previous.at,to:frame.at,
+        meters:sec(distance),minSpeed:sec(distance/(frame.at-previous.at))});
+    }
+    previous={at:frame.at,points:here};
+  }
+  return legs;
+}
+
+function checkTravel(row,shot,at,until,flag){
+  const point=row.sample_point;
+  const frames=(shot.frame_checks??[]).filter(f=>sec(f.at)>=sec(at)&&sec(f.at)<=sec(until));
+  if(frames.length<2 || sec(frames[0].at)!==sec(at) || sec(frames.at(-1).at)!==sec(until)){
+    flag(row,point+' 的移動缺起訖端點取樣 '+at+'–'+until+'s');
+  }
+  if(frames.some(f=>!f.points.some(p=>p.name===point))){
+    flag(row,point+' 在移動窗內缺同名取樣點');
+  }
+  const legs=travelIntervals(frames).filter(l=>l.point===point);
+  row.sampledMeters=sec(legs.reduce((sum,l)=>sum+l.meters,0));
+  row.peakMinSpeed=legs.reduce((v,l)=>Math.max(v,l.minSpeed),0);
+  if(row.sampledMeters>row.distance+frames.length*1e-6)
+    flag(row,point+' 取樣折線至少 '+row.sampledMeters+'m，超出所填路程 '+row.distance+'m');
+  for(const leg of legs) if(leg.minSpeed>row.speed+1e-6)
+    flag(row,point+' 在鏡內 '+leg.from+'–'+leg.to+'s 至少 '+leg.minSpeed+'m/s，超出 '+row.speed+'m/s');
+}
+
+export function filmReview(input, shots, plan, {partial=false, storyTimes, documents=[], issue, cueContext, visibility}) {
   if (input === undefined) return;
   if (!plan.directorSupervision || !Array.isArray(input) || !input.length)
     throw new Error('film_review 需搭配 director_supervision 和非空事件陣列');
@@ -69,7 +109,7 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
   const index = new Map(shots.map((s,i)=>{
     const start=clock;
     clock+=Number(s.duration);
-    return [s.id,{i,start}];
+    return [s.id,{i,start,end:clock,s}];
   }));
   const entries = new Map();
   const locks = new Map();
@@ -93,6 +133,8 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
     requireRule(!!raw.alternate===!!raw.cost && !!raw.from===!!raw.to && (!raw.from || raw.subject),id,'備選和代價需成對，起訖狀態需主體');
     requireRule((!owns(raw,'distance') && !owns(raw,'speed') || positive(raw.distance) && positive(raw.speed)) &&
       (!owns(raw,'minimum') || positive(raw.minimum)),id,'路程與速度須成對，時間下限、路程及速度須為正');
+    requireRule(!raw.sample_point || (raw.track==='movement' && raw.speed && shot===end_shot),id,
+      'sample_point 僅核對同鏡 movement，需路程及速度上限');
     const first=index.get(shot), last=index.get(end_shot);
     if (partial && (!first || !last)) continue;
     requireRule(first && last && last.i>=first.i,id,'找不到鏡頭或鏡序倒置');
@@ -112,12 +154,15 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
     const linked = trace(plan,ids,tasks,mergedByVideo);
     const videos = [...span.map((s,j)=>plan.shots[a+j].video),...linked.groups.map(g=>g.video)];
     row.videos = videos.filter(Boolean);
-    if (raw.cue_after) {
-      const prompts=new Map(row.videos.map(v=>[v,tasks.get(v)?.prompts?.[plan.languages[0]] || '']));
-      locks.set(id,lockCue(row,cueContext?.(shots[a]),prompts,requireRule));
-    } else if (raw.anchor) {
-      const missing = row.videos.filter(v=>!(tasks.get(v)?.prompts?.[plan.languages[0]] || '').includes(raw.anchor));
-      if (missing.length || !row.videos.length) flag(row,'送件詞缺原文「'+raw.anchor+'」 '+missing.join('、'));
+    if (raw.cue_after || raw.anchor) {
+      const prompts = row.videos.flatMap(v => deliveryTexts(plan,tasks.get(v),v,plan.languages[0],
+        linked.groups.find(g=>g.video===v),ids));
+      if (raw.cue_after) locks.set(id,lockCue(row,cueContext?.(shots[a]),prompts,requireRule));
+      else {
+        const missing = prompts.filter(x=>x.invalid || !hasAnchor(x.body,raw.anchor))
+          .map(x=>x.label+(x.invalid?' '+x.invalid:''));
+        if (missing.length || !prompts.length) flag(row,'送件詞缺原文「'+raw.anchor+'」 '+missing.join('、'));
+      }
     }
     if (raw.take) {
       const event=shots[a].take_review?.events.find(e=>e.id===raw.take);
@@ -129,31 +174,85 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
     if (obscured) row.visibleSeconds=sec(Math.max(0,elapsed-obscured));
     if (obscured && (!raw.minimum || row.visibleSeconds<sec(raw.minimum)))
       flag(row,'扣除遮擋後可辨 '+row.visibleSeconds+'s，請核對最短辨認時間');
+    // A beat can outlast a cut. A duration declared on the timeline is an
+    // upper bound, not proof that the named action stayed visible.
+    if (visibility && a<b && row.minimum && row.subject && ['performance','movement','read'].includes(row.track)) {
+      const unavailable=[];
+      let lost=0;
+      for (const s of span) {
+        const reason=visibility(s,row);
+        if (!reason) continue;
+        const t=index.get(s.id).start, seconds=sec(Math.min(finish,t+Number(s.duration))-Math.max(begin,t));
+        if (seconds<=0) continue;
+        unavailable.push(s.id+' '+reason+' '+seconds+'s');
+        lost+=seconds;
+      }
+      // A declared occlusion may be the same interval; never subtract it twice.
+      if (lost) {
+        const upper=sec(Math.max(0,elapsed-Math.max(lost,obscured)));
+        row.visibleSeconds=upper;
+        if (upper<sec(row.minimum)) flag(row,unavailable.join('、')+'。跨切可見至多 '+upper+'s，低於 '+row.minimum+'s，請重排或拆開聲畫依據');
+      }
+    }
+    if(raw.sample_point && !(partial && raw.story_id)) checkTravel(row,shots[a],at,until,flag);
     const needed=Math.max(raw.minimum||0,raw.speed?raw.distance/raw.speed:0);
     if (needed>row.seconds+1e-6) flag(row,'至少需 '+sec(needed)+'s，僅有 '+row.seconds+'s');
+    // Resolve omitted story offsets ONLY for comparing an earlier full-cut basis.
+    // Keep the local timing, conflicts and review state of the draft untouched.
+    let evidenceStart=start,evidenceEnd=end;
+    if (partial && raw.story_id) {
+      const window=storyWindow(storyTimes?.get(raw.story_id),first,last);
+      if (window) {
+        const localAt=raw.at??window.at, localUntil=raw.until??window.until;
+        decision.at=sec(localAt);
+        decision.until=sec(localUntil);
+        evidenceStart=sec(first.start+localAt);
+        evidenceEnd=sec(last.start+localUntil);
+      } else row.basisDeferred=true;
+    }
     const upstream = [common,
       ...[ds.beats,ds.choices,ds.paper].map(list=>list.filter(x=>ids.has(x.shot))),
       plan.actionDirection?.styles,plan.actionDirection?.rounds.filter(r=>r.shots.some(s=>ids.has(s.id))),
-      plan.sceneDirection?.filter(s=>s.shots.some(link=>ids.has(link.id))),span,linked,decision,start,end];
+      plan.sceneDirection?.filter(s=>s.shots.some(link=>ids.has(link.id))),span,linked,decision,evidenceStart,evidenceEnd];
     row.fingerprint=digest(upstream);
     entries.set(id,row);
     rows.push(row);
   }
 
-  rows.sort((a,b)=>a.start-b.start || a.end-b.end);
+  // A draft may have no absolute origin. At a common cut, compare two linked
+  // events on their shared story clock. Never replace explicit local bounds.
+  const storyOf = row => partial ? storyTimes?.get(row.story_id) : undefined;
+  // A story event has a known length even when this excerpt has no absolute
+  // origin. Use that length as a bound, not the shot edge as a fabricated cue.
+  // null means the two local ranges still allow both orders.
+  const endsAfterStart = (a,b) => {
+    if (a.end<=b.start) return false;
+    if ((a.end_shot??a.shot)!==b.shot || (a.until!==undefined && b.at!==undefined)) return true;
+    const before=storyOf(a), after=storyOf(b);
+    if (before && after) return sec(before.until)>sec(after.at);
+    const minEnd=before && a.until===undefined ? sec(a.start+(before.until-before.at)) : a.end;
+    const maxStart=after && b.at===undefined ? sec(b.end-(after.until-after.at)) : b.start;
+    if (minEnd>maxStart) return true;
+    if (before && a.until===undefined && a.at===undefined ||
+        after && b.at===undefined && b.until===undefined) return null;
+    return false;
+  };
+  rows.sort((a,b)=>a.start-b.start || a.end-b.end || (storyOf(a)?.at??0)-(storyOf(b)?.at??0));
   const states=new Map();
   for (const [i,r] of rows.entries()) {
     if (r.after) {
       const prev=entries.get(r.after);
       requireRule(entries.has(r.after) && prev!==r,r.id,'前置事件不存在或引用自己');
       const first=locks.get(r.after), second=locks.get(r.id);
+      const late=!prev || endsAfterStart(prev,r);
+      if (late===null) r.orderDeferred=true;
       if (prev && (first || second)) {
-        requireRule(prev.end<=r.start,r.id,'卡字時序衝突，前置 '+r.after+' 尚未完成');
+        requireRule(!late,r.id,'卡字時序衝突，前置 '+r.after+' 尚未完成');
         if (first && second && prev.shot===r.shot)
           requireRule(first.index<second.index || first.index===second.index && first.pos<second.pos,
             r.id,'line.cues 動作須排在 '+r.after+' 之後');
       }
-      if (!prev || prev.end>r.start) flag(r,'前置 '+r.after+' 未完成，請調整先後或明示同步');
+      if (late) flag(r,'前置 '+r.after+' 未完成，請調整先後或明示同步');
     }
     if (r.from) {
       const last=states.get(r.subject);
@@ -162,7 +261,7 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
     }
     for (let j=0;j<i;j++) {
       const prev=rows[j];
-      if (prev.end<=r.start) continue;
+      if (!endsAfterStart(prev,r) || !endsAfterStart(r,prev)) continue;
       if (r.sound && prev.sound && r.cue===prev.cue && r.track===prev.track)
         flag(r,'與 '+prev.id+' 同聲重疊，核對重播或聲橋');
       if (r.track==='read' && prev.track==='read' && prev.cue!==r.cue)
@@ -183,10 +282,11 @@ export function filmReview(input, shots, plan, {partial=false, documents=[], iss
       bind(prev,path);
       row.fingerprint=digest([row.fingerprint,prev.fingerprint]);
     }
+    if (partial && row.after && (!prev || prev.basisDeferred)) row.basisDeferred=true;
     seen.add(row);
-    row.stale=!!row.basis && row.basis!==row.fingerprint;
+    row.stale=row.basis && row.basisDeferred ? null : !!row.basis && row.basis!==row.fingerprint;
     row.status=row.problems.length || row.result==='conflict'?'conflict':row.stale || partial?'review':row.result || 'review';
-    if (row.stale) row.problems.push('來源已改，舊判讀待複核');
+    if (row.stale) row.problems.push(partial?'分批指紋不同，請在整集區分局部時鐘與內容差異':'來源已改，舊判讀待複核');
     for (const problem of row.problems) issue(row.shot,row.id+' · '+problem);
   }
   for (const r of rows) bind(r);
@@ -203,10 +303,14 @@ export function filmMarkdown(review,lang='zh') {
     const level=r.level?'L'+r.level+(en?'':' '+levels[r.level-1]):'';
     out.push('',clean('### '+r.id+' · '+range+' · '+r.start+'–'+r.end+'s · '+r.track+' · '+names[statuses.indexOf(r.status)]),
       ...[r.cue+' ／ '+r.purpose,r.source,r.from && r.subject+' · '+r.from+' → '+r.to,
+        r.sample_point && (r.sampledMeters===undefined?(en?'Recheck full edit ':'整集核對 ')+r.sample_point:
+          r.sample_point+(en?' · sampled path ≥ ':' · 取樣路程 ≥ ')+r.sampledMeters+'m'+
+          (en?' · peak speed ≥ ':' · 峰值速度 ≥ ')+r.peakMinSpeed+'m/s'),
         r.after && (en?'After ':'接續 ')+r.after,r.mask,r.alternate && r.alternate+' ／ '+r.cost,r.check,
         r.story_id, r.visibleSeconds!=null && (en?'Visible ':'可辨 ')+r.visibleSeconds+'s',
         r.cue_after ? (en?'Cue after ':'卡字 ')+r.cue_after+' → '+r.anchor : r.anchor,
-        r.take,r.audience,...r.problems,r.proof && [r.stale?(en?'Previous':'舊記錄'):'',level,r.proof].filter(Boolean).join(' · '),
+        r.take,r.audience,...r.problems,r.basisDeferred && (en?'Compare against the full cut':'指紋待整集核對'),
+        r.proof && [r.stale||r.basisDeferred?(en?'Previous':'舊記錄'):'',level,r.proof].filter(Boolean).join(' · '),
         r.fingerprint].filter(Boolean).map(t=>'- '+clean(t)));
   }
   return out.join('\n');

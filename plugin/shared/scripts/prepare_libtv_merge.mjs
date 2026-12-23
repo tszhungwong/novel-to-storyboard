@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Assemble generate_video arguments offline from a compiled group and the current LibTV model contract.
 import fs from 'node:fs';
-import { bindReferences } from './prepare_libtv_prompt.mjs';
+import { bindReferences, checkReferenceNodes, checkPromptLength, checkMergeBinding } from './prepare_libtv_prompt.mjs';
 
 function requireText(value, name) {
   if (typeof value !== 'string' || !value.trim()) throw new Error('缺少 ' + name);
@@ -17,46 +17,10 @@ function checkParameter(properties, name, value) {
   }
 }
 
-const NODE_FIELDS = ['referenceImageNodes', 'referenceVideoNodes', 'referenceAudioNodes'];
-
-function checkReferenceNodes(schema, fields, model, verified) {
-  const { properties } = schema;
-  // A closed params-only schema says nothing about the separate canvas edges.
-  const closed = schema.additionalProperties === false && NODE_FIELDS.some(key => key in properties);
-  for (const key of NODE_FIELDS) {
-    const nodes = fields[key];
-    if (!nodes) {
-      if (schema.required?.includes(key)) throw new Error(`全能參考模式要求提供 ${key}。`);
-      continue;
-    }
-    const rule = properties[key];
-    if (rule === undefined && !closed) {
-      // Older image-only plans have no node schema. Never infer input media from output sound.
-      if (key === 'referenceImageNodes' && verified?.[key] === undefined) continue;
-      if (verified?.model !== model || typeof verified.source !== 'string' || !verified.source.trim() ||
-          !Number.isSafeInteger(verified[key]) || verified[key] < 0) {
-        throw new Error(`尚未確認 ${model} 全能參考模式支援 ${key}；請核對 get_model，未列出時在 bindings.json 提供 verifiedReferenceLimits。`);
-      }
-      if (nodes.length > verified[key]) throw new Error(`${key} 共 ${nodes.length} 份，超過核實上限 ${verified[key]}。`);
-      continue;
-    }
-    const acceptsArray = rule === true || rule?.type === 'array' || (rule?.type === undefined &&
-      (rule?.items !== undefined || rule?.minItems !== undefined || rule?.maxItems !== undefined));
-    if (!acceptsArray || rule.items === false || (rule.items?.type !== undefined && rule.items.type !== 'string')) {
-      throw new Error(`全能參考模式不接受 ${key} 節點清單；請核對 get_model。`);
-    }
-    for (const limit of ['minItems', 'maxItems']) {
-      const n = rule[limit];
-      if (n !== undefined && (!Number.isSafeInteger(n) || n < 0 || (limit === 'minItems' ? nodes.length < n : nodes.length > n))) {
-        throw new Error(`${key} 共 ${nodes.length} 份，不符合全能參考模式的 ${limit}=${n}。`);
-      }
-    }
-  }
-}
-
 function prepare(plan, groupId, bindings, selectedLanguage) {
   const group = plan.merges?.find(item => item.id === groupId);
   if (!group) throw new Error('製作清單找不到合併段 ' + groupId);
+  checkMergeBinding(plan,group.video);
   const task = plan.tasks.find(item => item.id === group.video);
   if (!task?.inputs?.length || task.inputs.some(input => input.role !== 'reference')) {
     throw new Error('請重建合併製作清單；合併影片的每張輸入都須為 reference。');
@@ -79,6 +43,7 @@ function prepare(plan, groupId, bindings, selectedLanguage) {
     throw new Error('合併段與製作清單的素材順序或提示詞不一致，請重建清單。');
   }
   const { prompt, fields } = bindReferences(task.inputs, template, bindings);
+  checkPromptLength(contract, prompt);
   checkReferenceNodes(schema, fields, model, bindings.verifiedReferenceLimits);
   const params = { duration: task.duration, ratio: task.aspect || plan.aspect };
   if (!Number.isFinite(params.duration) || params.duration <= 0 || typeof params.ratio !== 'string' || !params.ratio.trim()) {

@@ -6,7 +6,18 @@ const ACT_EP = /^##\s*第\s*(\d+)\s*集\s*(?:[｜|]\s*(.*))?$/;
 const SINGLE_EP = /^#\s*EP(\d+)\s*(.*)$/i;
 const ACT_SCENE = /^(\d+)-(\d+)[\s　]+(\S.*)$/;
 const FILM_SCENE = /^第\s*([1-9]\d*)\s*[場场]\s+(\S.*)$/;
-export const SCENE_HEADER = /^[^\s．·・.]+\s*[．·・.]\s*(?:內|外|內外|夢境|閃回|回憶|幻境|幻覺|想像)\s*[．·・.]\s*[^\s．·・.]/;
+export const SPECIAL_SCENE = /[夢梦]境|[閃闪]回|回[憶忆]|幻境|幻[覺觉]|想[像象]/u;
+const place = /[內内]外?|外/u;
+const sceneType = new RegExp('^(?:'+place.source+'|'+SPECIAL_SCENE.source+')$','u');
+const headerStart = /^[^\s．·・.]+\s*[．·・.]\s*/u;
+const headerEnd = /\s*[．·・.]\s*[^\s．·・.]/u;
+export const SCENE_HEADER = new RegExp(headerStart.source+'(?:'+place.source+'|'+SPECIAL_SCENE.source+')'+headerEnd.source,'u');
+export function sceneHeaderIssue(header, fallback) {
+  const fields = header?.split(/[．·・.]/u);
+  const mark = fields?.[1]?.trim();
+  return fields?.length >= 3 && mark && !sceneType.test(mark)
+    ? fallback+'，場別「'+mark+'」無法辨認，請核對內、外、內外或特殊場別' : fallback;
+}
 const SINGLE_SCENE = /^##\s*第\s*(\d+)\s*[場场][\s　]*(.*)$/;
 const SCRIPT_SCENE = /^##\s+(EP(\d+)-SC(\d+))\s+(\S.*)$/i;
 const DIALOGUE = /^(?:\s*(?:\[(VO|OS)\]|【(VO|OS)】)\s*)?(?:\*\*([^*]+)\*\*|([^\s△#>*|：【\[（(:-][^：【\[（(:]{0,39}?))\s*(?:（([^）]*)）|\(([^)]*)\))?\s*([：:])\s*(\S.*)$/iu;
@@ -188,7 +199,7 @@ export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
     const film = FILM_SCENE.exec(line);
     if (film || /^第\s*(?:\d+\s*[場场]|\S+\s*[場场](?:\s|$))/.test(line)) {
       if ((ep && format !== 'film') || !film || !Number.isSafeInteger(Number(film[1])) || !SCENE_HEADER.test(film[2])) {
-        unclassified.push({ ...item, issue: '電影場標寫成「第 12 場　夜．內．地點」，不混用集標' });
+        unclassified.push({ ...item, issue: sceneHeaderIssue(film?.[2], '電影場標寫成「第 12 場　夜．內．地點」，不混用集標') });
         scene = null;
         continuing = false;
         return;

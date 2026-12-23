@@ -11,7 +11,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { episodeNumber, parseScript, measureSpeech, report, SCENE_HEADER, visibleRows } from './script_parse.mjs';
+import { episodeNumber, parseScript, measureSpeech, report, SCENE_HEADER, SPECIAL_SCENE, sceneHeaderIssue, visibleRows } from './script_parse.mjs';
 import { checkContinuity } from './script_continuity.mjs';
 
 const [dir, flag, view, ...extra] = process.argv.slice(2);
@@ -102,8 +102,8 @@ if (fs.statSync(dir).isFile()) {
       dialogue += scene.lines.filter(l => l.kind === 'dialogue' && l.spoken).length;
     }
   }
-  if (!parsed.episodes.length) err('劇本', '沒有讀到集標與場標');
   checkHeadings(parsed, path.basename(dir));
+  if (!parsed.episodes.length) err('劇本', '沒有讀到集標與場標');
   process.exit(finish(`劇本：${path.basename(dir)}（${film ? '電影' : parsed.episodes.length + ' 集'}、${scenes} 場、台詞 ${dialogue} 句）`));
 }
 if (!fs.statSync(dir).isDirectory()) { console.error(`找不到可讀的劇本或資料夾：${dir}`); process.exit(2); }
@@ -114,6 +114,15 @@ const guideName = files.find((f) => f === '00_script-guide.md') ||
   files.find((f) => /^00_/.test(f));
 const actFiles = files.filter((f) => /^\d{2}_/.test(f) && !/^00_/.test(f));
 
+// Only the guide's structural keys are folded. Never touch values, speakers, source or line numbers.
+const guideTerms = new Map(Object.entries({
+  '规格':'規格', '剧本格式':'劇本格式', '待确认':'待確認', '每集大纲':'每集大綱', '叙事接续':'敘事接續',
+  '在演什么':'在演什麼', '结尾的转折':'結尾的轉折', '大约页数或分钟':'大約頁數或分鐘',
+  '集数':'集數', '集号':'集號', '开场钩子':'開場鉤子', '钩子':'鉤子', '卡点':'卡點'
+}));
+function guideField(value) {
+  return guideTerms.get(value) ?? value;
+}
 /** 讀出 markdown 的 ## 段落：{ 標題: [行] } */
 function sections(text) {
   const out = Object.create(null);
@@ -121,8 +130,9 @@ function sections(text) {
   for (const line of visibleRows(text)) {
     const m = /^##\s+(?!#)(.*)$/.exec(line);
     if (m) {
-      cur = m[1].trim();
-      if (out[cur] && /^(序列表|每集大綱|敘事接續)$/.test(cur)) err(guideName, `重複的「## ${cur}」，請合併成一張表`);
+      cur = guideField(m[1].trim());
+      if (out[cur] && /^(序列表|每集大綱|敘事接續|規格|故事核心|劇本格式|角色速查|待確認)$/.test(cur))
+        err(guideName, `重複的「## ${cur}」，請合併成一張表或同一節`);
       out[cur] = [];
       continue;
     }
@@ -198,12 +208,12 @@ if (!guideName) {
   const core = has(/故事核心/);
   if (core) {
     const body = secs[core].join('\n');
-    for (const [re, label] of [[/一句話劇情|logline/i, '一句話劇情'], [/主題/, '主題問題'], [/結局/, '結局']]) {
+    for (const [re, label] of [[/一句[話话][劇剧]情|logline/i, '一句話劇情'], [/主[題题]/, '主題問題'], [/[結结]局/, '結局']]) {
       if (!re.test(body)) warn(guideName, `故事核心沒有寫${label}`);
     }
   }
   const acts = has(/分幕/);
-  if (!film && acts && !findTable(secs[acts], (h) => h.some((c) => /轉折/.test(c)))) warn(guideName, '分幕沒有表格，或表格沒有「結尾的轉折」欄');
+  if (!film && acts && !findTable(secs[acts], (h) => h.some((c) => /[轉转]折/.test(c)))) warn(guideName, '分幕沒有表格，或表格沒有「結尾的轉折」欄');
   if (!has(/待確認/)) hint(guideName, '沒有「## 待確認」：自己決定、需要使用者確認的地方列在這裡；都確認過了可以寫「無」');
   const castSec = has(/角色速查/);
   if (castSec) {
@@ -220,10 +230,10 @@ const written = new Map(); // 集號 → 檔名
 const unknownSpeakers = new Map();
 const outlineFields = ['集', '鉤子', '核心事件', '卡點'];
 function outlineField(heading) {
-  const label = heading.replace(/\*\*/g, '').replace(/\s*[（(][^）)]*[）)]\s*$/, '').trim();
+  const label = guideField(heading.replace(/\*\*/g, '').replace(/\s*[（(][^）)]*[）)]\s*$/, '').trim());
   if (/^(?:集數|集號|EP)$/i.test(label)) return '集';
   if (/^[AB]\s*故事$/.test(label)) return `${label[0]} 故事`;
-  if (/^(?:大約|約)?(?:頁數|分鐘|頁數或分鐘|頁數[／/]分鐘)$/.test(label)) return '大約頁數或分鐘';
+  if (/^(?:大?[約约])?(?:[頁页][數数](?:[或／/]分[鐘钟])?|分[鐘钟])$/.test(label)) return '大約頁數或分鐘';
   if (label === '開場鉤子') return '鉤子';
   if (/^爽點[／/]核心事件$/.test(label)) return '核心事件';
   return label;
@@ -278,12 +288,12 @@ for (const f of actFiles) {
         if (sceneNumbers.has(s.sceneNum)) err(sw, '場號重複');
         sceneNumbers.add(s.sceneNum);
         if (series && (!Number.isSafeInteger(s.sceneNum) || s.sceneNum < 1 || s.id !== `${ep.num}-${s.sceneNum}` || !SCENE_HEADER.test(s.header))) {
-          err(sw, '劇集場標用「集號-場號　夜．內．地點」，兩者都是正整數');
+          err(sw+' 第 '+s.lineNo+' 行', sceneHeaderIssue(s.header, '劇集場標用「集號-場號　夜．內．地點」，兩者都是正整數'));
         }
         if (s.sceneNum !== i + 1) warn(sw, `場號跳號：這是第 ${i + 1} 場，寫成了 ${s.id}`);
       }
-      const special = /夢境|閃回|回憶|幻境|幻覺|想像/.test(s.header);
-      if (!film && !series && !special && (!/[日夜晨昏午]/.test(s.header) || !/[內外]/.test(s.header))) warn(sw, `場標沒有寫日夜或內外：「${s.header}」；照「日／夜．內／外．地點」寫（夢境、閃回寫在內外的位置）`);
+      const special = SPECIAL_SCENE.test(s.header);
+      if (!film && !series && !special && (!/[日夜晨昏午]/.test(s.header) || !/[內内外]/.test(s.header))) warn(sw, `場標沒有寫日夜或內外：「${s.header}」；照「日／夜．內／外．地點」寫（夢境、閃回寫在內外的位置）`);
       if (!s.lines.some((l) => l.kind === 'action')) warn(sw, '這一場沒有畫面（△）：只有台詞的戲，至少寫出人在哪裡、誰對誰起了反應');
       for (const l of s.lines) {
         if (l.kind !== 'dialogue') continue;

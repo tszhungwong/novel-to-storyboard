@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {negatedPrefix} from './editorial_review.mjs';
 
 const word = s => typeof s === 'string' && !!s.trim();
 const meaningful = v => word(v) && !/^(?:待定|待補|待补|略|同上|未定|待填|tbd|todo|n\/a|[-—…]+)[。.!！ ]*$/i.test(v.trim());
@@ -23,10 +24,11 @@ function names(values, where) {
 
 // A change is effective at the first legible signal. A claim is not proof of its content.
 // Replay only declared evidence. Never copy the omniscient state into a character's mind.
-function traceMotives(events, choices, timeline) {
+function traceMotives(events, choices, timeline, hints) {
   if (![...events.values()].some(e=>'changes' in e || 'requires' in e) &&
       ![...choices.values()].some(d=>'motive' in d)) return;
   const actual=new Map(), known=new Map(), turns=new Map(timeline.map(t=>[t.act,t]));
+  const activeWindows=new Map();
   for (const e of events.values()) {
     const id=e.id, d=choices.get(id), t=turns.get(id);
     if ('requires' in e) {
@@ -38,6 +40,19 @@ function traceMotives(events, choices, timeline) {
       }
     }
     if (d) {
+      // The clock may still be open when a named condition has already changed.
+      // requires is authoritative. Unstated dependencies remain a question for the writer.
+      if (d.window) for (const c of events.get(d.window).changes || []) {
+        const state=actual.get(c.key);
+        if (state && state.value!==c.to && !Object.hasOwn(e.requires??{},c.key)) {
+          hints.push({event:id,message:'回查機會 '+d.window+' 的「'+c.key+'」已由 '+state.id+
+            ' 改為「'+state.value+'」，確認行動是否仍可成立，必要條件寫入 requires'});
+        } else if (state?.value===c.to) {
+          const watchers=activeWindows.get(c.key)??[];
+          watchers.push({id,window:d.window,until:e.until});
+          activeWindows.set(c.key,watchers);
+        }
+      }
       const m=d.motive;
       fields(m,['goal','basis','cost','expect','result','open'],id+' 行動動機');
       check(meaningful(m.goal) && m.goal===t.goal,id+' 當前目標應為「'+t.goal+'」，回查上次轉向');
@@ -78,6 +93,13 @@ function traceMotives(events, choices, timeline) {
       check(!prev || prev.at<e.at,id+' 同拍狀態衝突 '+c.key);
       check(prev ? c.from===prev.value && c.from!==c.to : !('from' in c),
         id+' 「'+c.key+'」接續錯誤，'+(prev?'前值為 '+prev.value+'（'+prev.id+'）':'先建立初值'));
+      // Conditions are tested at the start. A later change may shorten the window.
+      // An act may itself spend the opportunity, so don't flag its own changes.
+      for (const w of activeWindows.get(c.key)??[]) {
+        if (id!==w.id && sec(e.at)<sec(w.until)) hints.push({event:w.id,message:'回查機會 '+w.window+
+          ' 的「'+c.key+'」由 '+id+' 在 '+e.at+' 秒改為「'+c.to+'」，行動至 '+w.until+' 秒才結束，確認需要維持到哪一拍'});
+      }
+      activeWindows.delete(c.key);
       const change={id,at:e.at,value:c.to};
       actual.set(c.key,change);
       for (const actor of [e.actor,...(e.seenBy??[])]) {
@@ -86,6 +108,21 @@ function traceMotives(events, choices, timeline) {
       }
     }
   }
+}
+
+// Literal matches alone do not tell an observed event from a denial, a quote or a supposition.
+// Keep one local excerpt in the writer's report only. An explicit line is evidence of speech.
+function uncertainContext(source,e) {
+  if (e.line) return;
+  let first;
+  for (let at=source.indexOf(e.anchor); at>=0; at=source.indexOf(e.anchor,at+1)) {
+    const before=source.slice(Math.max(0,at-80),at);
+    const clause=before.split(/[。！？；!?\n]/u).at(-1);
+    if (!negatedPrefix(clause) && !/[「『“][^」』”]*$|(?:^|[^"])“$|(?:如果|假如|若|假設|假设|回憶|回忆|想像|想象|夢見|梦见|\bif\b|\bremembers?\b)[^，,]*$/iu.test(clause) &&
+        (clause.match(/"/gu)?.length??0)%2===0) return;
+    first??=source.slice(Math.max(0,at-20),at+e.anchor.length+20);
+  }
+  return first;
 }
 
 // The start of a cue is the earliest perceptible instant, not the beginning of a scene.
@@ -144,7 +181,7 @@ export function storyChoices(data, source) {
     }
     for (const key of path) complete.add(key);
   }
-  const timeline=[], occurred=new Set();
+  const timeline=[], occurred=new Set(), hints=[];
   // The order of events, never the order in which editorial notes were written, drives the goals.
   for (const [id,e] of events) {
     occurred.add(id);
@@ -160,6 +197,17 @@ export function storyChoices(data, source) {
     if ('intent' in d) check(e.line && meaningful(d.intent),id+' 說話目的須對應台詞');
     let cursor=cue.at;
     const bridge=names(d.during===undefined?[]:d.during,id).map(key=>read(key,e.actor));
+    // An assertion of access is not proof of a line of sight. Only flag an explicit
+    // reverse position at the cue, and never forbid a simultaneous response.
+    if (cue.actor!==e.actor && !cue.line &&
+        /眨眼|[擠挤]眼|挑眉|眉[頭头梢]|眼[神色]|嘴角|[張张][開开]?嘴|[動动]唇|口型|口形/u.test(cue.anchor)) {
+      const first=[...bridge,e].filter(b=>b.at<=cue.at && b.until>cue.at);
+      const position=first.map(b=>[b.position,b.state,b.anchor].join(' ')).join(' ');
+      const access=[cue.anchor,cue.state,position].join(' ');
+      if (/(?:背|身|正)[後后](?:方)?/u.test(position) &&
+          !/[鏡镜]中|倒影|反[射光]|[聽听][到見见]|吸[氣气][聲声]|[喊叫哨響响][聲声]|出[聲声]喊/u.test(access))
+        hints.push({event:id,context:cue.anchor,message:cue.id+' 的面部訊號與 '+e.actor+' 的背後位置同時出現，請核對視線、替代感官與起動時點'});
+    }
     // Only the actor's own visible activity can account for their waiting time.
     for (const b of bridge.sort((a,b)=>a.at-b.at)) {
       check(b.actor===e.actor && b.at<e.at && b.until>cue.at,id+' 不能用其他人的動作或區間外事件代替反應 '+b.id);
@@ -175,8 +223,22 @@ export function storyChoices(data, source) {
       outcome:d.newGoal??goals.get(e.actor)});
     if (d.newGoal) goals.set(e.actor,d.newGoal);
   }
-  traceMotives(events,choices,timeline);
-  return {duration:data.duration,events:events.size,timeline,goals:Object.fromEntries(goals)};
+  traceMotives(events,choices,timeline,hints);
+  for (const e of events.values()) {
+    const context=uncertainContext(source,e);
+    if (context) hints.push({event:e.id,context,message:'回查原文，僅在否定、引述、假設或回憶中命中，請分辨實況、轉述與誤信'});
+  }
+  return {duration:data.duration,events:events.size,timeline,goals:Object.fromEntries(goals),...(hints.length?{hints}:{})};
+}
+
+// A start on a cut belongs to the next shot and an end to the preceding shot.
+// Keep raw origins for subtraction, including for single-frame cuts.
+export function storyWindow(e, first, last) {
+  if(!e || !first || !last) return;
+  const start=sec(e.at), end=sec(e.until);
+  if(!(start>=sec(first.start) && start<sec(first.end) && end>sec(last.start) && end<=sec(last.end))) return;
+  return {at:start===sec(first.start)?0:e.at-first.start,
+    until:end===sec(last.end)?Number(last.s.duration):e.until-last.start};
 }
 
 // Resolve authored story IDs once, before any model instructions or derived files.
@@ -189,7 +251,7 @@ export function connectStory(link, rows, base, shots, {partial, speaker, words})
   const report=storyChoices(data,source);
   const events=new Map(data.events.map(e=>[e.id,e]));
   const decisions=new Map(report.timeline.map(d=>[d.act,d]));
-  const byShot=new Map(), speech=new Map(), used=new Map(), people=[];
+  const byShot=new Map(), speech=new Map(), deferredSpeech=new Set(), used=new Map(), people=[];
   let clock=0;
   for(const s of shots) {
     const start=clock;
@@ -207,14 +269,22 @@ export function connectStory(link, rows, base, shots, {partial, speaker, words})
     check(e && !used.has(id), '未知或重複的故事事件 '+id);
     used.set(id,row.shot);
     const first=byShot.get(row.shot), last=byShot.get(row.end_shot??row.shot);
-    if(partial) return {...row,subject:row.subject??e.actor}; // local excerpts have no trustworthy absolute clock
+    if(partial) {
+      // Excerpts lack an absolute origin. Identity and words are still local facts.
+      check(!!e.line===(row.track==='dialogue'),id+' 台詞與軌道不符');
+      if(first && e.line) {
+        const s=first.s;
+        check(first===last && !deferredSpeech.has(s.id),id+' 一句須對上一鏡，跨鏡請分事件');
+        check(s.line && speaker(s)===e.actor && words(s.line)===e.line && (!row.subject || row.subject===e.actor),
+          id+' 說話人或台詞原文不符');
+        deferredSpeech.add(s.id);
+      }
+      return {...row,subject:row.subject??e.actor};
+    }
     check(first && last,id+' 找不到事件所在鏡頭');
-    // The cut belongs to the next shot for starts and the previous one for ends.
-    // Keep the unrounded origins until subtraction, including for shots one frame long.
-    const start=sec(e.at),end=sec(e.until);
-    const at=start===sec(first.start)?0:e.at-first.start;
-    const until=end===sec(last.end)?Number(last.s.duration):e.until-last.start;
-    check(start>=sec(first.start) && start<sec(first.end) && end>sec(last.start) && end<=sec(last.end) &&
+    const window=storyWindow(e,first,last);
+    const {at,until}=window??{};
+    check(window &&
       (row.at===undefined || Number.isFinite(row.at) && row.at>=0 && sec(row.at)===sec(at)) &&
       (row.until===undefined || Number.isFinite(row.until) && sec(row.until)===sec(until)),
       id+' 事件時間與故事不符，請回查鏡號及起訖秒');
@@ -224,7 +294,7 @@ export function connectStory(link, rows, base, shots, {partial, speaker, words})
       const s=first.s;
       check(first===last && !speech.has(s.id),id+' 一句須對上一鏡，跨鏡請分事件');
       check(s.line && speaker(s)===e.actor && words(s.line)===e.line,id+' 說話人或台詞原文不符');
-      speech.set(s.id,{at:sec(at),until:sec(until),start:at===0?first.start:e.at,end:end===sec(last.end)?last.end:e.until});
+      speech.set(s.id,{at:sec(at),until:sec(until),start:at===0?first.start:e.at,end:sec(e.until)===sec(last.end)?last.end:e.until});
     }
     return {...row,at,until,subject:e.actor};
   });
@@ -255,7 +325,8 @@ export function connectStory(link, rows, base, shots, {partial, speaker, words})
       }
     }
   }
-  return {rows:linked,speech,people,inputs:[source,raw]};
+  const hints=(report.hints||[]).map(({event,message})=>({event,message}));
+  return {rows:linked,speech,deferredSpeech,storyTimes:partial ? events : undefined,people,inputs:[source,raw],hints};
 }
 
 export function checkChoiceFiles(story,choices) {
