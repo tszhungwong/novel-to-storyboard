@@ -8,3 +8,5 @@ examples/novel-to-storyboard/*/script/forecast.json text eol=lf
 examples/lessons/**/reader.txt text eol=lf
 examples/lessons/**/*.json text eol=lf
 examples/lessons/**/*.srt -text
+# 初讀回執核對完整原稿的 SHA-256，Windows 檢出時保留原換行。
+tests/fixtures/story-craft/gaze-v3-plan.json text eol=lf
