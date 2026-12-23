@@ -1,0 +1,41 @@
+name: 手動影音測試
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  media:
+    if: github.event_name == 'workflow_dispatch'
+    name: 影音（${{ matrix.os }}，Node ${{ matrix.node }}）
+    env:
+      STORYBOARD_MEDIA_TESTS: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['18', '22']
+        include:
+          - node: '18'
+            imageio: '0.6.0' # FFmpeg 7
+          - node: '22'
+            imageio: '0.8.2' # FFmpeg 9
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安裝測試用 FFmpeg 解碼器
+        shell: bash
+        run: |
+          python -m pip install imageio-ffmpeg==${{ matrix.imageio }}
+          python -c "import imageio_ffmpeg; print('FFMPEG_PATH=' + imageio_ffmpeg.get_ffmpeg_exe())" >> "$GITHUB_ENV"
+      - name: 僅執行影音案例
+        run: |
+          node --test --test-name-pattern="^media: "

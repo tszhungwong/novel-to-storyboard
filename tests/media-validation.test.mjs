@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,7 +29,7 @@ function replaceEnv(t, key, value) {
   });
 }
 
-test('未指定 FFMPEG_PATH 也會實際解碼圖片與影片，並拒收截斷檔', (t) => {
+mediaTest('未指定 FFMPEG_PATH 也會實際解碼圖片與影片，並拒收截斷檔', (t) => {
   const dir = scratch(t);
   const decoder = getFfmpeg();
   if (path.isAbsolute(decoder)) {
@@ -52,7 +53,7 @@ test('未指定 FFMPEG_PATH 也會實際解碼圖片與影片，並拒收截斷�
   }
 });
 
-test('檔頭完整但像素或影片資料已破壞、沒有影格，均不通過', (t) => {
+mediaTest('檔頭完整但像素或影片資料已破壞、沒有影格，均不通過', (t) => {
   const dir = scratch(t);
   const bytes = fs.readFileSync(png);
   const pixels = bytes.indexOf('IDAT');
@@ -98,7 +99,7 @@ test('JPEG 與 WebP 可讀取像素；缺少結尾時會拒收', (t) => {
   }
 });
 
-test('指定的 FFmpeg 無法啟動時保留原檔並告知如何啟用解碼器', (t) => {
+mediaTest('指定的 FFmpeg 無法啟動時保留原檔並告知如何啟用解碼器', (t) => {
   replaceEnv(t, 'FFMPEG_PATH', path.join(scratch(t), 'missing-ffmpeg'));
   for (const [file, video] of [[png, false], [webm, true]]) {
     const original = fs.readFileSync(file);
@@ -107,7 +108,7 @@ test('指定的 FFmpeg 無法啟動時保留原檔並告知如何啟用解碼器
   }
 });
 
-test('參考聲音實際解碼：WAV 與 M4A 可讀，空的聲音拒收', (t) => {
+mediaTest('參考聲音實際解碼：WAV 與 M4A 可讀，空的聲音拒收', (t) => {
   const dir = scratch(t);
   // 0.2 秒 8 kHz 16-bit 單聲道的靜音
   const wav = (samples) => {

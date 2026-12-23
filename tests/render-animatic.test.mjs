@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +23,7 @@ test('只移一個剪點，維持原速和兩端位置，拒絕跳鏡、變速�
   assert.throws(() => editList({ ...plan, shots:[{id:'b'}] }, edit), /正整數幀/);
 });
 
-test('原速試剪實測逐幀切換、相同聲軌、版本和素材不足', t => {
+mediaTest('原速試剪實測逐幀切換、相同聲軌、版本和素材不足', t => {
   let bin;
   try { bin = getFfmpeg(); } catch (e) { if (e.code === 'DECODER_UNAVAILABLE') return t.skip(e.message); throw e; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'animatic-'));

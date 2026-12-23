@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -48,7 +48,7 @@ function setup(t) {
   return {ok, reject, source, review, plan, save, scope, dir};
 }
 
-test('合併實剪保護對時事件，改剪要說明、重測字幕並能回連原片', t => {
+mediaTest('合併實剪保護對時事件，改剪要說明、重測字幕並能回連原片', t => {
   const {ok,reject,source,scope,review,plan,save}=setup(t);
   plan.clipAcceptance=1;
   plan.shots[0].duration=plan.shots[1].duration=2;
@@ -86,7 +86,7 @@ test('合併實剪保護對時事件，改剪要說明、重測字幕並能回�
   assert.equal(ok('next',...scope).next.status,'needs_review');
 });
 
-test('同源畫面晚半秒，逐鏡登記和時間線都取有效 48 幀', t => {
+mediaTest('同源畫面晚半秒，逐鏡登記和時間線都取有效 48 幀', t => {
   const {ok,plan,save,dir}=setup(t);
   plan.clipAcceptance=1;
   plan.merges=[];
@@ -109,7 +109,7 @@ test('同源畫面晚半秒，逐鏡登記和時間線都取有效 48 幀', t =>
   assert.equal(timeline.subtitles[0].estimated,true);
 });
 
-test('全段一次送件、中斷續接、實測切點留聲、逐鏡抽幀與字幕重排', t => {
+mediaTest('全段一次送件、中斷續接、實測切點留聲、逐鏡抽幀與字幕重排', t => {
   const {ok, reject, source, scope, review} = setup(t);
   assert.equal(ok('next',...scope).next.id,'char');
   ok('bind','char',image,...scope);
@@ -163,7 +163,7 @@ test('全段一次送件、中斷續接、實測切點留聲、逐鏡抽幀與�
   assert.notEqual(restored.outputs[0],deliver.outputs[0]);
 });
 
-test('部分驗收保留好鏡，單鏡替補，拒絕錯序、越界、重疊與舊版本', t => {
+mediaTest('部分驗收保留好鏡，單鏡替補，拒絕錯序、越界、重疊與舊版本', t => {
   const {ok, reject, source, review, scope} = setup(t);
   ok('bind',group,source,...scope);
   const token = ok('next',...scope).next.reviewSignature;
@@ -191,7 +191,7 @@ test('部分驗收保留好鏡，單鏡替補，拒絕錯序、越界、重疊�
   assert.equal(ok('timeline',...scope).duration,2);
 });
 
-test('保留既有單鏡與全段退回，完整狀態仍可讀取退回原因', t => {
+mediaTest('保留既有單鏡與全段退回，完整狀態仍可讀取退回原因', t => {
   const {ok, reject, source, scope, plan, save, review} = setup(t);
   ok('bind','Avideo',stillClip,'--shots','A');
   assert.equal(ok('next',...scope).next.id,'firstB');
@@ -214,7 +214,7 @@ test('保留既有單鏡與全段退回，完整狀態仍可讀取退回原因',
   assert.match(reject('next',...scope),/找不到鏡號/);
 });
 
-test('指定已採用的單鏡返修，保留同段鄰鏡並以新版重排時間線與下游末幀', t => {
+mediaTest('指定已採用的單鏡返修，保留同段鄰鏡並以新版重排時間線與下游末幀', t => {
   const {ok, reject, scope, source, review, plan, save} = setup(t);
   const firstB = plan.tasks.find(task => task.id === 'firstB');
   firstB.kind = 'extract_last_frame';
@@ -263,7 +263,7 @@ test('指定已採用的單鏡返修，保留同段鄰鏡並以新版重排時�
   assert.equal(ok('next',...downstream).next.inputs[0].file,stillClip);
 });
 
-test('明確重試合併段時先續查在途單鏡，再補其餘鏡並保留已採用單鏡', t => {
+mediaTest('明確重試合併段時先續查在途單鏡，再補其餘鏡並保留已採用單鏡', t => {
   const {ok, reject, scope, source, review} = setup(t);
   ok('bind','char',image,...scope);
   ok('bind','set',image,...scope);
@@ -290,7 +290,7 @@ test('明確重試合併段時先續查在途單鏡，再補其餘鏡並保留�
   assert.equal(delivery.outputs[0],stillClip);
 });
 
-test('限制範圍、逐鏡覆寫與服務失敗不擴大生成；配方變更使依賴失效', t => {
+mediaTest('限制範圍、逐鏡覆寫與服務失敗不擴大生成；配方變更使依賴失效', t => {
   const {ok, reject, source, scope, plan, save, review} = setup(t);
   assert.equal(ok('next','--shots','A').next.id,'firstA');
   assert.equal(ok('next','--goal','frames',...scope).next.id,'firstA');

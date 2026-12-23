@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -89,7 +90,7 @@ const firstOK = verdict('currentFirst', 'accept', '左側手標記仍握紅色�
 const tailOK = verdict('currentTail', 'accept', '尾幀的紅色物件在同一隻手。');
 const tailBad = verdict('currentTail', 'reject', '尾幀紅色物件跳到右手。');
 
-test('the actual last video frame exposes a hand switch; revision releases consumers and replacement invalidates them', t => {
+mediaTest('the actual last video frame exposes a hand switch; revision releases consumers and replacement invalidates them', t => {
   const { dir, ok, run, decision } = setup(t);
   const program = getFfmpeg();
   const left = handImage(program, path.join(dir, 'prior-1.png'), 'left');
@@ -157,7 +158,7 @@ test('the actual last video frame exposes a hand switch; revision releases consu
   assert.equal(run(optional, ['next']).complete, false, 'adopted optional reference must retain its review version');
 });
 
-test('試製只提示核准任務所需的人工對照，退修再審不會放行別鏡', t => {
+mediaTest('試製只提示核准任務所需的人工對照，退修再審不會放行別鏡', t => {
   const { dir, file, ok, run, review, decision, plan, save } = setup(t);
   plan.shots[0].keyframeReview = {};
   save();

@@ -2,6 +2,7 @@
 // 執行：node --test（需要 Node 18 以上）
 import { examples as exampleRoot } from './fixtures/seed.mjs';
 import { test } from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -341,7 +342,7 @@ test('執行器記下送件與結束的時間，status 列出供應商與模型'
   assert.ok(Date.parse(row.finishedAt) >= Date.parse(row.startedAt));
 });
 
-test('聲音素材照聲音驗收：不是聲音或 WAV 不完整都拒收', (t) => {
+mediaTest('聲音素材照聲音驗收：不是聲音或 WAV 不完整都拒收', (t) => {
   const { call, write } = runnerSetup(t, [
     { id: 'voice', kind: 'external', media: 'audio', sourceFile: 'voice.wav', inputs: [] },
     { id: 'frame-1', kind: 'image', inputs: [] },
@@ -361,7 +362,7 @@ test('聲音素材照聲音驗收：不是聲音或 WAV 不完整都拒收', (t)
   assert.match(cut.stderr, /WAV 容器不完整/u);
 });
 
-test('checkMedia 認得各種聲音容器的開頭，其他的不收', (t) => {
+mediaTest('checkMedia 認得各種聲音容器的開頭，其他的不收', (t) => {
   const dir = scratch(t, 'storyboard-audio-');
   const write = (name, bytes) => { const f = path.join(dir, name); fs.writeFileSync(f, Buffer.from(bytes)); return f; };
   // 不呼叫 FFmpeg 就能判斷的部分：認不得的開頭一律拒收

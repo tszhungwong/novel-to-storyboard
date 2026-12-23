@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -95,7 +96,7 @@ test('先後顛倒會退回，同拍不排序，明列因果時允許其餘事�
   assert.equal(result({a:.2,b:.1,c:.2},[['a','c']]),'fail');
 });
 
-test('驗收單和執行器都以採用長度重算，不能靠樣片尾量湊足停留時間', t => {
+mediaTest('驗收單和執行器都以採用長度重算，不能靠樣片尾量湊足停留時間', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'motion-cut-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const fixture = fileURLToPath(new URL('./fixtures/one-frame.mp4',import.meta.url));

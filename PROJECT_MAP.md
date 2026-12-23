@@ -103,9 +103,11 @@ node --test
 node tests/coverage-gate.mjs
 ```
 
-它會跑一次完整的 `node --test` 並記下覆蓋率，列出沒有任何測試觸發過的檢查；有就失敗。
+它會跑一次預設的 `node --test` 並記下覆蓋率，列出沒有任何測試觸發過的檢查；有就失敗。
 
-每次推送到 main、每個 PR，GitHub Actions 都會在 Ubuntu 與 Windows、Node 18 與 22 上跑一次 `node --test`，在 Node 22 跑一次 `tests/coverage-gate.mjs`，另外用 Node 16 跑一次每個範例（README 寫的最低版本），設定在 `.github/workflows/test.yml`。
+每次推送到 main、每個 PR，由 [.github/workflows/test.yml](.github/workflows/test.yml) 在 Ubuntu 與 Windows 執行 Node 18 和 22 預設測試，在 Node 22 核對覆蓋率，並用 Node 16 建置文字範例。保留單張圖片驗證。預設測試與覆蓋率略過影音案例，預載 no-av.mjs 防止誤寫影音。
+
+需要影音時，於 GitHub Actions 選[手動影音測試](.github/workflows/media.yml)再按 Run workflow。這是唯一會啟用影音案例的工作流。若新增會寫入、擷取或解碼影音的案例，用 [mediaTest](tests/fixtures/media-suite.mjs) 代替 test，將素材操作放進回呼。一般測試繼續用 test。
 
 ## 審查代理的埋錯測試
 

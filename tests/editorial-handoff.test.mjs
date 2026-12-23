@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -18,7 +18,7 @@ function run(command, args) {
   return result.stdout;
 }
 
-test('合併原片回連、逐鏡成片幀界、字幕與後期報告均綁定同版', t => {
+mediaTest('合併原片回連、逐鏡成片幀界、字幕與後期報告均綁定同版', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'otio-'));
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
   const file = path.join(dir, 'cut.mp4'), sourceFile = path.join(dir, '原片 #1.mp4');

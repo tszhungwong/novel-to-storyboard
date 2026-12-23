@@ -1,5 +1,6 @@
 import { examples as exampleRoot } from './fixtures/seed.mjs';
 import test from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -126,7 +127,7 @@ test('工作台從 performance/ 讀表演稿，並支援舊版中文路徑', (t)
   assert.equal(decodeURIComponent(old.url), '../表演稿/EP01-表演稿.md');
 });
 
-test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核對的驗收資料', (t) => {
+mediaTest('工作台用正式影片提示詞、完整鏡頭、相對附件與已核對的驗收資料', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const file of ['bible.json', 'EP01.json']) fs.copyFileSync(path.join(examples, file), path.join(root, file));
@@ -260,7 +261,7 @@ test('工作台用正式影片提示詞、完整鏡頭、相對附件與已核�
   assert.equal(updated.library.find(({ id }) => id === firstFrame).image, null);
 });
 
-test('工作台依試片保留實送提示詞、模型及掛圖次序，拒用其他影片的送件紀錄', (t) => {
+mediaTest('工作台依試片保留實送提示詞、模型及掛圖次序，拒用其他影片的送件紀錄', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workbench-submissions-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const name of ['bible.json', 'EP01.json']) fs.copyFileSync(path.join(examples, name), path.join(root, name));

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import { fileURLToPath } from 'node:url';
 
 import { evaluateTake, takeReviewError } from '../plugin/shared/scripts/take_review.mjs';
@@ -66,7 +67,7 @@ test('建置匯出逐鏡預演資料，無效事件攔截建置',t=>{
   assert.deepEqual(read(dir,'plan.json').shots[1].takeReview,spec);
 });
 
-test('從同一樣片擷取預演幀及音軌，驗收提早抬手',t=>{
+mediaTest('從同一樣片擷取預演幀及音軌，驗收提早抬手',t=>{
   const dir=scratch(t), clip=path.join(dir,'sample.mp4');
   const made=spawnSync(getFfmpeg(),['-v','error','-f','lavfi','-i','color=c=black:s=32x32:r=25:d=1.25',
     '-f','lavfi','-i','sine=frequency=900:duration=1.75','-c:v','libx264','-c:a','aac',clip],{encoding:'utf8'});
@@ -94,7 +95,7 @@ test('從同一樣片擷取預演幀及音軌，驗收提早抬手',t=>{
   assert.notEqual(node('take_review.mjs',['audit',...args,'sample.mp4','observed.json'],dir).status,0);
 });
 
-test('重用驗收目錄時，末幀區間的證據取自當次樣片', t => {
+mediaTest('重用驗收目錄時，末幀區間的證據取自當次樣片', t => {
   const dir = scratch(t);
   const plan = { shots: [{ id: 'shot', video: 'video', takeReview: { events: [{ id: 'end', at: .93, frame: '末幀' }] } }],
     tasks: [{ id: 'video', duration: 2 }] };

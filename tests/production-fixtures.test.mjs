@@ -1,5 +1,6 @@
 // Workflow checks on isolated project fixtures.
 import { test } from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,7 +39,7 @@ test('repair, resume and tool-switch verifiers catch collateral edits, gaps and 
   }
 });
 
-test('real-frame production fixture distinguishes the first frame from the decoded terminal frame', t => {
+mediaTest('real-frame production fixture distinguishes the first frame from the decoded terminal frame', t => {
   const name = 'continue-from-real-frame';
   const cwd = temp(t);
   seed(name, cwd);

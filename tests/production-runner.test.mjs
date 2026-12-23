@@ -1,5 +1,6 @@
 // Exercise the host's durable production hand-off without submitting a media job.
 import { test } from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,7 +21,7 @@ const second = 'EP01-002';
 const task = (id, kind, inputs = []) => ({ id, kind, inputs });
 const input = (taskId, role) => ({ taskId, role });
 
-test('編碼器尚未寫入索引時不接受為已完成影片', (t) => {
+mediaTest('編碼器尚未寫入索引時不接受為已完成影片', (t) => {
   const { ok, rejects, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first];
   const moov = mp4Bytes().indexOf(Buffer.from('moov')) - 4;
@@ -102,7 +103,7 @@ test('跨程序執行仍需使用者確認，只放行指定試製任務', t => 
   assert.match(rejects('start',asset.id,asset.signature),/使用者審核/);
 });
 
-test('試製用核准模型；費用條件變更後仍照實收件，保留預送與實送差異', t => {
+mediaTest('試製用核准模型；費用條件變更後仍照實收件，保留預送與實送差異', t => {
   const { dir, ok, rejects, write } = setup(t);
   const plan = path.join(dir, 'plan.json');
   const review = (action, ...args) => reviewCommand(plan, action, args).current;
@@ -136,7 +137,7 @@ test('試製用核准模型；費用條件變更後仍照實收件，保留預�
   assert.equal(ok('next').next, null);
 });
 
-test('全能參考只送明列附件，純文字鏡頭的獨立關鍵幀只在交付幀圖時排隊', t => {
+mediaTest('全能參考只送明列附件，純文字鏡頭的獨立關鍵幀只在交付幀圖時排隊', t => {
   const { plan, savePlan, ok, write } = setup(t);
   const frames = ['--goal', 'frames', '--shots'];
   const named = 'keyframe:reaction';
@@ -299,7 +300,7 @@ test('未自訂圖片送件時校驗清單原詞，支援工具自訂圖號與�
     digest: createHash('sha256').update(png).digest('hex') }]);
 });
 
-test('已定稿的素材跳過自己的上游，送件重啟後按原任務 ID 繼續', (t) => {
+mediaTest('已定稿的素材跳過自己的上游，送件重啟後按原任務 ID 繼續', (t) => {
   const { dir, ok, rejects, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first];
   const asset = write('approved asset.png', png);
@@ -348,7 +349,7 @@ test('已定稿的素材跳過自己的上游，送件重啟後按原任務 ID �
   assert.equal(record.origin, 'generated');
 });
 
-test('相鄰兩鏡由第一段的最後一幀接到第二段，兩段皆登記後才算完成', (t) => {
+mediaTest('相鄰兩鏡由第一段的最後一幀接到第二段，兩段皆登記後才算完成', (t) => {
   const { ok, rejects, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first + ',' + second];
   const clip1 = write('first.mp4', mp4Bytes());
@@ -370,7 +371,7 @@ test('相鄰兩鏡由第一段的最後一幀接到第二段，兩段皆登記�
   assert.deepEqual(ok('next', ...scope).outputs, [clip1, clip2]);
 });
 
-test('素材檔案或製作配方改變時舊結果失效，執行中的任務保留供查詢', (t) => {
+mediaTest('素材檔案或製作配方改變時舊結果失效，執行中的任務保留供查詢', (t) => {
   const { plan, savePlan, ok, rejects, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first];
   const frame = write('frame.png', png);
@@ -417,7 +418,7 @@ test('素材檔案或製作配方改變時舊結果失效，執行中的任務�
   assert.notEqual(revised.next.signature, step.signature);
 });
 
-test('只要續接鏡頭的關鍵幀時，先要前鏡的成片，不發起該影片或其付費上游', (t) => {
+mediaTest('只要續接鏡頭的關鍵幀時，先要前鏡的成片，不發起該影片或其付費上游', (t) => {
   const { ok, rejects, write } = setup(t);
   const scope = ['--goal', 'frames', '--shots', second];
   const step = ok('next', ...scope).next;
@@ -446,7 +447,7 @@ test('範圍改變或素材已綁定後，舊的待執行指令不能啟動已�
   rejects(...start, ...clips);
 });
 
-test('同一完工回報可安全重送，已登記的檔案不會被其他 finish 換掉', (t) => {
+mediaTest('同一完工回報可安全重送，已登記的檔案不會被其他 finish 換掉', (t) => {
   const { ok, rejects, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first];
   ok('bind', 'frame-1', write('frame.png', png), ...scope);
@@ -460,7 +461,7 @@ test('同一完工回報可安全重送，已登記的檔案不會被其他 fini
   assert.deepEqual(ok('next', ...scope).outputs, [saved]);
 });
 
-test('採用的候選圖按清單順序保存內容摘要，只更換未採用的圖片可沿用成品', (t) => {
+mediaTest('採用的候選圖按清單順序保存內容摘要，只更換未採用的圖片可沿用成品', (t) => {
   const { plan, savePlan, ok, rejects, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first];
   const clip = plan.tasks.find(row => row.id === 'video-1');
@@ -547,7 +548,7 @@ test('舊的完工登記重新解碼，壞件保留檔案路徑並等待替換',
   assert.equal(verified.mediaValidation, 1);
 });
 
-test('舊成品的候選圖採用情況未知時，需重新確認後才能交付', (t) => {
+mediaTest('舊成品的候選圖採用情況未知時，需重新確認後才能交付', (t) => {
   const { dir, plan, savePlan, ok, write } = setup(t);
   const scope = ['--goal', 'clips', '--shots', first];
   plan.tasks.push(task('candidate', 'external'));

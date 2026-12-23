@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 跑完整測試，連子行程一起收集 V8 覆蓋。每個診斷呼叫及共用解析函式都須實際執行。
+// 跑預設測試，連子行程一起收集 V8 覆蓋。每個診斷呼叫及共用解析函式都須實際執行。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

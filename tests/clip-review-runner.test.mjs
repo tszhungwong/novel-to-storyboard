@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { mediaTest } from './fixtures/media-suite.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -45,7 +45,7 @@ function project(t) {
   return { plan, planPath, folder, media, task, shot, save, ok, bad, write };
 }
 
-test('登記與採用分開，原生音軌、畫幅與片長皆通過技術校驗才收件', t => {
+mediaTest('登記與採用分開，原生音軌、畫幅與片長皆通過技術校驗才收件', t => {
   const { shot, task, media, save, ok, bad } = project(t);
   bad(/原生音軌/, 'bind', task.id, still);
   task.aspect = '16:9';
@@ -77,7 +77,7 @@ test('登記與採用分開，原生音軌、畫幅與片長皆通過技術校�
   assert.equal(ok('next').complete, false);
 });
 
-test('聲畫驗收鏡頭拒收待驗、失敗或其他試片的單，原版清單也受保護', t => {
+mediaTest('聲畫驗收鏡頭拒收待驗、失敗或其他試片的單，原版清單也受保護', t => {
   const { plan, planPath, shot, task, folder, media, save, ok, bad, write } = project(t);
   delete plan.clipAcceptance;
   shot.takeReview = {
@@ -126,7 +126,7 @@ test('聲畫驗收鏡頭拒收待驗、失敗或其他試片的單，原版清�
   assert.equal(ok('next').next.status, 'needs_clip_review');
 });
 
-test('試片退回後先排入尚未綁定的首幀', t => {
+mediaTest('試片退回後先排入尚未綁定的首幀', t => {
   const { plan, task, media, save, ok } = project(t);
   const first = { id: 'A:first', kind: 'image', inputs: [] };
   plan.tasks.unshift(first);
@@ -142,7 +142,7 @@ test('試片退回後先排入尚未綁定的首幀', t => {
   assert.equal(ok('start', task.id, next.signature).status, 'started');
 });
 
-test('舊綁定片缺少新版必需的原生音軌時可以重試', t => {
+mediaTest('舊綁定片缺少新版必需的原生音軌時可以重試', t => {
   const { plan, task, save, ok } = project(t);
   delete plan.clipAcceptance;
   save();
@@ -158,7 +158,7 @@ test('舊綁定片缺少新版必需的原生音軌時可以重試', t => {
   assert.ok(fs.existsSync(still));
 });
 
-test('沿著已受理任務保存實送影片請求，下一輪返修留存獨立紀錄', t => {
+mediaTest('沿著已受理任務保存實送影片請求，下一輪返修留存獨立紀錄', t => {
   const { task, folder, media, ok, bad, write } = project(t);
   const requestFile = path.join(folder, 'video-request.json');
   const request = {
@@ -199,7 +199,7 @@ test('沿著已受理任務保存實送影片請求，下一輪返修留存獨�
   assert.deepEqual(JSON.parse(fs.readFileSync(first.submissionFile, 'utf8')), expected);
 });
 
-test('新版製作清單保留合併段切點採用，聲畫所需鏡頭才回到逐鏡', t => {
+mediaTest('新版製作清單保留合併段切點採用，聲畫所需鏡頭才回到逐鏡', t => {
   const { plan, shot, task, folder, save, ok, write } = project(t);
   task.nativeAudio = false;
   shot.duration = .5;
