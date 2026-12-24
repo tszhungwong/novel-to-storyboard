@@ -1,20 +1,14 @@
 #!/usr/bin/env node
 // Assemble generate_video arguments offline from a compiled group and the current LibTV model contract.
 import fs from 'node:fs';
-import { bindReferences, checkReferenceNodes, checkPromptLength, checkMergeBinding } from './prepare_libtv_prompt.mjs';
+import {
+  bindReferences, checkMergeBinding, checkPromptLength,
+  checkReferenceNodes, checkReferenceTemplate, videoParameters,
+} from './prepare_libtv_prompt.mjs';
 
 function requireText(value, name) {
   if (typeof value !== 'string' || !value.trim()) throw new Error('缺少 ' + name);
   return value.trim();
-}
-
-function checkParameter(properties, name, value) {
-  const rule = properties[name];
-  if (!rule || (rule.enum && !rule.enum.includes(value)) ||
-      (typeof value === 'number' && (!Number.isFinite(value) || value < rule.minimum || value > rule.maximum ||
-        (rule.type === 'integer' && !Number.isInteger(value))))) {
-    throw new Error(`全能參考模式不接受 ${name}=${value}；請核對 get_model 及本組的生成規格。`);
-  }
 }
 
 function prepare(plan, groupId, bindings, selectedLanguage) {
@@ -38,25 +32,12 @@ function prepare(plan, groupId, bindings, selectedLanguage) {
   const template = task.referenceTemplates?.[language];
   if (!template) throw new Error('合併段缺少指定語言的參考提示詞：' + language);
   const entry = plan.referenceTemplates?.[group.video];
-  if (entry && (entry.inputs.length !== task.inputs.length || entry.inputs.some((id,i) => id !== task.inputs[i].taskId)
-      || entry.prompts[language] !== template)) {
-    throw new Error('合併段與製作清單的素材順序或提示詞不一致，請重建清單。');
-  }
+  checkReferenceTemplate(entry, task.inputs, task, language);
   const { prompt, fields } = bindReferences(task.inputs, template, bindings);
   checkPromptLength(contract, prompt);
   checkReferenceNodes(schema, fields, model, bindings.verifiedReferenceLimits);
-  const params = { duration: task.duration, ratio: task.aspect || plan.aspect };
-  if (!Number.isFinite(params.duration) || params.duration <= 0 || typeof params.ratio !== 'string' || !params.ratio.trim()) {
-    throw new Error('合併製作清單缺少生成秒數或畫幅。');
-  }
-  if (properties.enableSound) params.enableSound = task.nativeAudio ? 'on' : 'off';
-  const negative = task.negativePrompts?.[language]?.trim();
-  if (negative) {
-    const field = ['negativePrompt', 'negative_prompt'].find(key => properties[key]);
-    if (!field) throw new Error('此模型的參考模式缺少負面詞欄位；請將必要限制寫成畫面要求，依工具規格調整負面詞後重建清單。');
-    params[field] = negative;
-  }
-  for (const [key, value] of Object.entries(params)) checkParameter(properties, key, value);
+  const { params, errors } = videoParameters(task, plan, language, properties, 'reference');
+  if (errors.length) throw new Error('請核對 get_model 及本組的生成規格。' + errors.join(' '));
   return { projectId, idempotencyKey, name: plan.episode + ' ' + groupId, model, intent: 'reference',
     ...fields, prompt, params, run: false };
 }

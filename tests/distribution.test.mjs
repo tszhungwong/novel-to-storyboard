@@ -25,6 +25,21 @@ function* files(dir) {
 test('市場發佈目錄自足，五個入口均能離線找到創作片段，不帶整案或預期輸出', () => {
   assert.equal(plugin, path.join(repo, 'plugin'));
   const links = new Map();
+  const headings = new Map();
+  function anchors(file) {
+    if (!headings.has(file)) {
+      const md = read(file).replace(/^\x60{3}[^\n]*\n[\s\S]*?^\x60{3}\s*$/gm, '');
+      const ids = new Set();
+      for (const [, title] of md.matchAll(/^#{1,6} +(.+)$/gm)) {
+        const base = title.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replaceAll(' ', '-');
+        let id = base;
+        for (let n = 1; ids.has(id); n++) id = base + '-' + n;
+        ids.add(id);
+      }
+      headings.set(file, ids);
+    }
+    return headings.get(file);
+  }
   for (const file of files(plugin)) {
     const rel = path.relative(plugin, file).split(path.sep).join('/');
     assert.doesNotMatch(rel, /(^|\/)(examples|tests|fixtures|out|backups|node_modules|\.git)(\/|$)|(^|\/)(bible|series|EP\d+)\.json$|\.(csv|srt)$/i);
@@ -33,10 +48,14 @@ test('市場發佈目錄自足，五個入口均能離線找到創作片段，�
     assert.doesNotMatch(md, /\bexamples[\\/]/i, rel);
     const targets = [];
     for (const [, href] of md.matchAll(/\]\(([^)\n]+)\)/g)) {
-      if (/^(?:https?:|#)/.test(href)) continue;
-      const absolute = path.resolve(path.dirname(file), decodeURIComponent(href.split('#')[0]));
+      if (/^https?:/.test(href)) continue;
+      const [target, fragment] = href.split('#');
+      const absolute = target ? path.resolve(path.dirname(file), decodeURIComponent(target)) : file;
       assert.ok(absolute.startsWith(plugin + path.sep) && fs.existsSync(absolute), rel + ' → ' + href);
-      targets.push(absolute);
+      if (fragment && absolute.endsWith('.md')) {
+        assert.ok(anchors(absolute).has(decodeURIComponent(fragment)), rel + ' → ' + href);
+      }
+      if (target) targets.push(absolute);
     }
     links.set(file, targets);
   }

@@ -15,17 +15,13 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ## 跨鏡需要對位時
 
-**製作或重做同一場景的正式九宮格、多機位背景時，由助手自動建立或沿用三維白模。** 使用者無須另下建模指令、提供模型或執行腳本。先讀場景定稿實圖、俯視圖和分鏡走位。缺俯視圖就依定稿與走位補畫，缺模型就建立共用的 `model.json`，記下推估值。依[白模流程](../../shared/production/scene-grid.md)填好 `grid_layout.file`、`grid_layout.blockout` 和九條 `grid_views`，主動執行投影與核對。不得因舊案缺欄位而直接生成整張拼圖。
-
-製作實圖時，白模作底圖，定稿供美術，俯視圖供方位。先試全景與戲用局部，逐格疊圖量測並核對遮擋。地標偏離、遮擋反向或裝飾不連戲時退回重做。各鏡的 `setup` 直接引用已驗收的獨立圖，九格通過後才拼版。僅在使用者指定快速勘景或其他製法時依其指定處理。只問用法或只要文字時，遵守原交付範圍。同一機位沿用同一張圖，合併段依子鏡引用實際需要的機位。走位與視線用門窗、桌沿等固定地標描述。[場景定稿與九宮格](../../shared/production/scene-grid.md)
+**正式九宮格、多機位背景交由助手自動建模。** 製作或重做時，依[白模、投影與逐格驗收](../../shared/production/scene-grid.md#助手自動建模)讀定稿、俯視圖與走位，缺的由助手補齊並記估值。舊案也不得直接生成拼圖。先驗收各格再拼版，`setup` 引用通過的獨立圖，同機位沿用，合併段按子鏡引用。用固定地標描述走位和視線。快速勘景、另指定的製法及純文字委託依原範圍。
 
 遞物、倒吊翻正、落地、人物或道具需對尺時，把可見的手、承重點及比例記入[跨鏡身體與持物狀態](references/physical-continuity.md)。生成提示詞寫出肢體來源、接觸點和入畫方向。軸線改變可改畫面左右，持物仍跟隨角色自身那隻手。
 
 關鍵反應若前移或延後會改變戲意，在[影片複核](../../shared/review/film-review.md)用 cue_after 和 anchor 鎖定台詞段落，並把前後反應列入時序。獲准試製才做[原速試剪](../../shared/production/animatic.md)。交剪時按[實剪時碼](../../shared/production/media-production.md#實剪時碼)核對字幕和反應，再按需輸出[後期交接](../../shared/production/editorial-handoff.md)。
 
 說到指定字詞才動時，用 `line.cues` 把可見動作放在該處台詞之後。拍交接時寫出接觸、接方握穩、交方才鬆手的次序，同時用場記核對前後的持物手。審稿時核對[首尾幀、影片動作與保留條件](../../shared/production/prompt-writing.md#生成前審稿)。
-
-交付前主動完成[逐鏡複核交接](../../shared/production/prompt-writing.md#逐鏡複核交接)。重建後對讀採用詞、逐鏡備案、後配單和外置字幕，讓使用者只需處理仍待決的取捨。
 
 寫影片提示詞時，依實際發生的順序分段。已定時點標秒數，其餘用動作或台詞接續。寫法見[按時間分段的模板](../../shared/production/prompt-writing.md#按時間分段的模板)。
 
@@ -49,17 +45,17 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 | 逐鏡影片 | 所選鏡頭各自有可播放且已核對的片段。 |
 | 整集成片 | 有一支按分鏡順序合成、可播放並核對過的影片。依約定檢查畫幅、時長、聲音與字幕。 |
 
-把目標、指定的集／鏡號、已給的素材、工具與用量限制，以及是否自動繼續，帶到分集、拆鏡、返修和媒體製作各階段。製作目標持續到交付或使用者改口；「自動做完」只在當前階段內連續進行。使用者指定的看片、預算或工具限制照常生效。
+目標、集／鏡號、素材、限制與自動接續範圍一路沿用到返修和製作，直到交付或使用者改口。依[審核方式](../../shared/workflow/user-review.md)區分連續內審與分段停點。指定的看片、預算及工具限制照常生效。
 
 ### 分鏡的前置稿件
 
-拆第一鏡前，在本次指定的每一集核對三項。從小說直拆、單場、無對白或自動做完也依此順序，沿用符合當前劇本版本的既有稿。
+拆第一鏡前按[本次原稿](../../shared/workflow/film-workflow.md#決定寫在哪裡)逐集核對三項。小說直拆、單場、無對白或自動做完也依此順序，沿用同版既有稿。
 
 1. **劇本自己的影片導演方案**，全劇共用一份。寫清此故事的觀眾視點、影像與聲音語彙、剪輯節奏，以及用原稿哪個事件體現這些選擇。可引用劇本說明中已採用的獨立段落。記入 `project.director_plan`；插件內的通用導演規則僅供寫作參考。
 2. **當集導演闡述**，從本集的劇情轉折寫拍法與收尾。缺稿或已換劇本版本時，依 [script-to-treatment](../script-to-treatment/SKILL.md) 補寫或更新。
-3. **當集表演稿**，依本版原稿與已採用闡述，把人物動機、反應與停頓落到場次和台詞。依 [script-to-performance](../script-to-performance/SKILL.md) 補寫，並驗收原文覆蓋。
+3. **當集表演稿**，依本版原稿與已採用闡述，把人物動機、反應與停頓落到場次和台詞。按 [script-to-performance](../script-to-performance/SKILL.md) 補寫或更新 `source/EPxx-performance.md`，按[原文覆蓋驗收](../script-to-performance/SKILL.md#5-驗收)區分劇本與小說。
 
-逐份開啟並核對來源、稿件和集數。從插件的 `shared/scripts/` 執行 `node "<插件安裝目錄>/shared/scripts/production_preflight.mjs" <bible.json> EP01 EP02`（換成本次集號）。確認通過後才寫 `plan`、`shots` 或提示詞。交付時連結這三類文件，分鏡中只寫各鏡實際採用的內容。單項寫作只產出委託的稿件，進入拆鏡時再做完整檢查。
+逐份開啟，核對來源、版本和集數。從製作專案根目錄執行 `node "<插件安裝目錄>/shared/scripts/production_preflight.mjs" <bible.json> EP01 EP02`（替換本次集號）。通過後才寫 `plan`、`shots` 或製作提示詞。交付連結這三類文件，分鏡只寫各鏡採用的內容。單項寫作只產出委託的稿件，進入拆鏡才做完整檢查。
 
 ## 資料分三層，各寫一次
 
@@ -82,11 +78,11 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 ### 1. 判斷輸入
 
 - **現成素材或設定**：先查看使用者指定的資料夾、附件及已有分鏡，辨認角色、場景、道具、聲音和可沿用的鏡頭。把可用檔案對應到設定或鏡號，記下缺件。已有劇本照劇本拍；只有設定而使用者委託發展故事時，依素材寫出人物目標、衝突和結局，再進分集或拆鏡。只委託整理現成故事、又找不到原文時，先詢問來源。
-- **小說**：把敘述轉成拍得出來的動作。心理描寫改用微表情、小動作、環境細節或旁白表現，例如「她很難過」寫成「她盯著杯子，手指停在杯緣，視線垂下」。概述、背景交代、比喻、潛台詞各有處理方式，見 [shot-craft.md](references/shot-craft.md) 的「小說怎麼變成畫面」。
-- **劇本**：沿用場次和原文對白。先找這一集的導演闡述，沒有就按 [script-to-treatment](../script-to-treatment/SKILL.md) 寫。再找本集 `source/EPxx-performance.md` 或現有的表演稿，已有且符合採用的拍法就沿用，否則按 [script-to-performance](../script-to-performance/SKILL.md) 寫或更新。依節拍、反應與停頓拆鏡。拆鏡前核對劇本的影片導演方案與本集兩份前置稿。
-- **一句話、大綱或故事梗概**（舊案沿用 `series.json` 與 `EPxx-script.md`）：照 [story-to-script](../story-to-script/SKILL.md) 先寫成劇本，再走導演闡述、表演稿與拆鏡。大綱寫了集數與單集長度的，照它的規格。
+- **小說**：忠實直拆依[小說怎麼變成畫面](references/shot-craft.md#小說怎麼變成畫面)選表演、畫面或旁白。只切集沿用指定章段，獲准改寫劇本才交編劇。
+- **劇本**：保留原場號與原文對白，按[前置稿件](#分鏡的前置稿件)接導演闡述、表演稿，再依節拍、反應與停頓拆鏡。
+- **一句話、大綱或故事梗概**：保留指定集數及長度，按 [story-to-script](../story-to-script/SKILL.md) 完成委託的故事或劇本。要拆鏡才繼續接前期。
 - **使用者給了時長**：先確認指定的交付範圍。已有單集劇本或只做一集時，把秒數用作本集剪輯目標，完成同一範圍的前置稿件後拆鏡。原文要重新切成多集時才先排分集表，填 `source_type`，依各集範圍準備前置稿件與分鏡。
-- **接續既有專案**：`bible.json` 旁邊有 `series.json` 時，先看它的 `source_type` 決定下一集要不要先寫分集劇本，見 [intake.md](../../shared/workflow/intake.md) 的「接續專案」。
+- **接續既有專案**：查 `bible.json` 旁的 `series.json`，按[接續專案](../../shared/workflow/intake.md#接續專案)分辨下一集是否需先寫劇本。
 
 ### 2. 問參數
 
@@ -121,7 +117,9 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 ### 拆鏡前的場面調度與導演拍板
 
-[因果反查](../../shared/review/editorial-review.md#從分歧倒查第一拍)　把人物的判斷依據和實際結果落到鏡頭。按[初讀落差](../../shared/review/review-audience.md#核對初讀落差)保留預測、未提示原答與首次分歧，未讀到的項目不可宣稱通過。　開工前列關鍵選擇，交付前核對實際掛圖、時間、動作與聲音，回報仍未驗證的部分。同一格須看清遠近兩處、反射、分秒藏露或極限裁切時，由助手填[取景複算](../../shared/specifications/fields-shots.md#取景複算)，估值須註明。同框讓位、關節承重、硬物轉動、切在同一握點時，助手用 distances 量易錯的間距並復核前鏡末態。視線影響下一步選擇時，按遮擋體分別查鏡心與人物眼位。機位已定就將高度寫回各鏡，對最後的單鏡與組段提示核對。場地影響選擇時查[空間與視線](references/world-space.md)，填場次拍板，將證據放進起幅、節拍與落幅。
+開工前列關鍵選擇，按[因果反查](../../shared/review/editorial-review.md#從分歧倒查第一拍)把判斷依據和後果落到鏡頭。場地影響選擇時查[空間與視線](references/world-space.md)，填場次拍板，將證據放進起幅、節拍與落幅。
+
+同格須看清遠近兩處、反射、分秒藏露或極限裁切時，由助手填[取景複算](../../shared/specifications/fields-shots.md#取景複算)並註明估值。同框讓位、關節承重、硬物轉動或切在同一握點，用 `distances` 量易錯間距，複核前鏡末態。視線影響下一步時，按遮擋體分查鏡心與人物眼位。機位已定就把高度寫回各鏡，最後對照單鏡和組段提示。
 
 依[全片導演統籌](../../shared/directing/directing-film.md)先排觀眾的知情順序與全片視聽演變，確認高潮與最後反應要留給誰。鏡號確定後依委託深度把重要決定、節奏及返修追蹤寫入[導演統籌欄位](../../shared/directing/director-supervision.md)的 `director_supervision`。已有定稿人物選擇與成片時碼，依[故事對時](../../shared/review/film-review.md#故事與分鏡對時)連回分鏡，核對角色目標、逐字台詞和字幕。複雜走位、聲畫先後、關鍵反應和備選剪法依[影片複核](../../shared/review/film-review.md)追到工作台及實際驗收。簡單作品可只在原稿交代，既有專案不強制新增。
 
@@ -131,7 +129,7 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 **一章一集。** 沒有指定單集長度時，原文一章就是一集（一個 `EPxx.json`），長短由故事決定，不設片長或鏡數上限；很長的一集分批做，見下面。使用者指定別的範圍（「只拆前半章」「這三場算一集」）就照做。未指定範圍時先做第一章，再說明下一章從哪裡接。已明確委託多章或多集時逐集處理，保留每集的審查與成果。
 
-需要重新分集時由分集表決定集數，先審分集表。小說忠實直拆沿用原文，免寫分集劇本。每集交付時核對長度、節奏與聲音。
+需要重新分集時先審分集表，據此定集數。忠實直拆依[小說切成短集](../story-to-script/references/episodes.md#小說切成短集)沿用原文，免寫分集劇本。交付時逐集核對長度、節奏及聲音。
 
 **先估鏡數與片長**，方法見 [shot-craft.md](references/shot-craft.md) 的「估鏡數」。
 
@@ -163,30 +161,21 @@ description: 從角色或場景素材、設定、小說章節、劇本或分集�
 
 **難拍的鏡頭先照戲寫，風險記下來。** 打鬥、奔跑、多人肢體接觸、手部特寫、拿取小物件、轉身、變身、法術對打、大量人群，是生成工具比較容易做壞的鏡頭，但每個工具強弱不同。按選定模型和這場戲的需要，在 `risk` 寫一句可能失敗的動作與備案，依 [anti-ai-rules.md](../../shared/production/anti-ai-rules.md) 的「替代拍法」換。
 
-**不改劇情。** 每一鏡填 `source`（原文的一小句或段落號），使用者才能核對有沒有漏。刪減、合併、新增、調動順序都寫進 `changes`，並在交付時說明。
+**不改劇情。** 每鏡填 `source`（原文短句或段落號）供反查。按[原稿與採用紀錄](../../shared/workflow/film-workflow.md#決定寫在哪裡)填 `changes` 並在交付時說明。
 
 拆鏡後把要保留的時刻、動作觸發、跨鏡換態與起訖構圖寫回 `EPxx.json`。新的每一鏡都填 `video_inputs`。全能參考專案的一般動態鏡預設以文字定起訖。所選模式能接收鏡頭所需的素材時，填 `mode: "reference"`，依實際掛載順序寫各份素材的用途，並在提示詞用圖號或名稱指名。採純文字、指定畫格、靜幀或回用片段時，各填對應模式。[逐鏡製作決策](references/shot-decisions.md) · [影片輸入](../../shared/specifications/fields-shots.md#影片輸入)
 
 有角色互相反應、聲光觸發、受力切點或揭示的鏡頭，優先用 `video_beats` 記下可觀察的順序。按這場戲檢查共用描述能否只交代一次，前鏡的可見末態如何接到後鏡起幅，運鏡由什麼觸發並露出什麼，該景別看得見哪個反應，以及聲響和光變各由哪個動作引起。逐鏡與合併提示詞都從審定的同一組節拍生成，素材圖號依各任務的實際掛載順序取得。
 
-**相鄰鏡頭預設合併生成**　每场拆完后逐一检查相邻切点。同一场景、时间连续，就登记为合并组，同时核对模型时长和参考素材限制。合併提示詞沿用各鏡原定的轉場或接續方式。依[合併欄位](../../shared/specifications/fields-shots.md#merges)核對專用畫格與後製依賴。使用者要求逐鏡生成時照做。
-
-保留原有鏡號、剪輯時長及逐鏡提示詞。按組內時間寫清楚何時切、切後看什麼、每張參考圖從何時起生效。製作時優先用合併段，單鏡返修時用逐鏡版本。見[合併生成與單鏡補拍](../../patterns/master-example.md)。
+**逐切評估，合格才合併。** 每場拆完依 [merges](../../shared/specifications/fields-shots.md#merges) 檢查每個相鄰切點，包括未入組的鏡頭。保留原有鏡號、入剪時長、轉場和逐鏡補拍詞。依[組內時間](../../shared/production/prompt-writing.md#合併生成的提示詞)寫清何時切、切後看什麼和每張圖何時生效。見[合併生成與單鏡補拍](../../patterns/master-example.md)。
 
 **出圖前核對用途。** 先按分鏡核對角色、場景、道具、特效各圖的使用鏡號、合併段或製圖用途。故事裡的特效即使在動作中改用別稱，也要對應設定檔的編號，逐鏡填 `fx`，狀態和時點依劇情。依[素材用途](../../shared/specifications/fields-shots.md#asset_usage)區分圖片、文字、後製與備用。先看製作清單的 `assetUsage`，未分配的圖先判斷是否需要；只用文字的圖不必生成。交付前重新核對每組實際附件、圖號與漏掛警告，勿為消除警告把所有圖標備用。
 
-採用全能參考時，先逐鏡按實際入畫內容選素材，寫明用途，並在合併段保留這些引用。共用圖已能交代的資訊沿用同一張；有不同機位、近景表情或道具細節時，選能補足該鏡的素材。場景九宮格取適用的單格。合併時，同一文件只掛一次，各鏡用途仍可追到。組級清單可補充素材。最後按所選模型的參考模式核對時長及各類素材上限。[合併組欄位](../../shared/specifications/fields-shots.md#merges)
-
-交付前跑 `--merge-review` 讀 staging 逐項處理起幅時序、換場認人、返回同機位的物件、調度與字幕空缺，查完整切點，由你挑出漏合併、應保留單製及可復用的段，採納到工作稿後重建。以 LibTV 規劃時，再用 `prepare_libtv_prompt.mjs` 的 `--compare` 比對實際任務。依[單人製作](../../shared/production/prompt-writing.md#單人製作如何選鏡與模型)交一套建議和受影響的備案。
+依[單人製作](../../shared/production/prompt-writing.md#單人製作如何選鏡與模型)跑 `--merge-review`，讀 `staging`、逐一核對切點和可復用的段，將採用案寫回工作稿後重建。LibTV 用 `--compare` 回查實際任務。交一套建議和受影響的備案，試排組不可綁定或投入製作。
 
 ### 6. 寫分鏡檔、跑腳本
 
-把分鏡寫到本集的 `source/EPxx.json`，鏡號用 `EP01-001` 這種格式，換集不重號。分鏡檔的 `episode` 要和檔名與分集資料夾一致。以 EP01 為例，先建置共用表，再建置本集。
-
-```bash
-node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/shared/bible.json
-node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json
-```
+把分鏡寫到本集 `source/EPxx.json`，鏡號用 `EP01-001`，換集不重號。`episode` 須與檔名和分集資料夾一致。依[建置順序與命令](../../shared/workflow/project-layout.md#建置與重建)先建共用表，再建本集。
 
 **一集有兩場以上時，一場一場寫。** 一次寫幾十鏡，後段容易變敷衍、漏欄位，甚至被輸出長度截斷。做法（見[空間交接](../../patterns/space.md)）：
 
@@ -197,7 +186,7 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 
 單一場超過約 30 鏡時，也拆成前後兩段寫。批次草稿加 `--partial` 存到 `out/drafts/<集數>/`，可同時用 `--check-only` 只檢查。最終驗收與匯出製作清單時使用完整建置，每場要有鏡頭或在 `plan` 寫下 `omit_reason`。分批仍使用同一集的分鏡來源檔。
 
-共用建置把 `settings.md`、`assets.csv` 放在 `storyboard/shared/out/`。單集的分鏡表、逐鏡表、動態分鏡、字幕、機位清單及製作清單放在該集的 `out/`。使用 `tool_profile` 的集數另產 `EPxx-settings.md` 與 `EPxx-tool-assets.csv`。舊平面專案沿用原本的 `storyboard/out/`。CSV 的手填紀錄會在重跑時保留，見 [generation-qa.md](../../shared/production/generation-qa.md) 的「重跑時紀錄怎麼保留」。提示詞請改來源分鏡或設定後再重跑。
+單集 `out/` 還有動態分鏡及機位清單。共用、分集工具快照和舊平面專案的輸出位置見[建置與重建](../../shared/workflow/project-layout.md#建置與重建)。保留 [CSV 手填紀錄](../../shared/production/generation-qa.md#重跑時紀錄怎麼保留)，提示詞改來源分鏡或設定後再重跑。
 
 第二個參數也可以是 `series.json`（產出 `series.md`）或劇本 Markdown（逐集列出台詞估時與未計入的段落，結果印在畫面上）。分幕劇本可用 `--episode EP01` 只看一集。格式與估時口徑見 [分集劇本](../../shared/specifications/fields-bible.md#分集劇本epxx-scriptmd)。
 
@@ -215,9 +204,9 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 
 裝成 plugin、而且工具支援 hook 時，改了 `bible.json`、`EPxx.json`、`series.json` 或分集劇本，腳本會自動跑一次，錯誤與警告直接回到對話裡；沒有錯誤和警告時不會出聲。hook 只檢查、不更新 `out/` 的產出：交給審查角色之前、交付之前，一定自己執行一次腳本。沒有 hook 的環境照樣自己執行；hook 只是保險，有沒有它都要看檢查結果。
 
-本輪建置成功後依[文字預演](../../shared/review/paper-edit.md)先做隔離初讀，無法隔離明記知情自查。若要比較同片長的兩種剪法，先定判準，再做[雙版試剪](../../shared/directing/director-supervision.md#雙版試剪)。收回答案後才做四次推演和[專業分審](../../shared/review/paper-edit.md#專業審查分工)。整集或核心揭示變更時看完全片，單鏡返修追受影響的理解及接點。
+本輪完整建置成功後，按[文字預演](../../shared/review/paper-edit.md)和[初讀落差](../../shared/review/review-audience.md#核對初讀落差)先留預測，隔離初讀，封存未提示原答和首次分歧。無法隔離明記知情自查，未讀到的項目不可宣稱通過。需要[雙版試剪](../../shared/directing/director-supervision.md#雙版試剪)時先定判準，保持同片長。之後才做四次推演與[專業分審](../../shared/review/paper-edit.md#專業審查分工)。分批只判手上範圍，整集接齊或核心揭示變更時看完全片，單鏡返修追受影響的理解及接點。
 
-腳本檢查後，照 [prompt-writing.md](../../shared/production/prompt-writing.md) 的「生成前審稿」對照分鏡表指定的本集設定表、`out/EPxx-storyboard.md` 與掛圖清單。資產、首幀、尾幀及影片各按用途核對。這一輪和下列審查一起做，逐項找出要修的來源欄位。
+交付前主動完成[逐鏡複核交接](../../shared/production/prompt-writing.md#逐鏡複核交接)及[生成前審稿](../../shared/production/prompt-writing.md#生成前審稿)。用本集設定表、`out/EPxx-storyboard.md` 與掛圖清單核資產、首尾幀及影片。對讀採用詞、逐鏡備案、後配單、外置字幕、實際掛圖和聲畫時點。未能驗證的部分列明，只交仍待決的取捨。
 
 - **導演（你自己）** 照 [anti-ai-rules.md](../../shared/production/anti-ai-rules.md) 的「導演自己看」，對照場次設計核對高點、揭示順序、主動作和原文覆蓋。交付前核對各場的相鄰切點都已評估，合格組已寫入 `merges`。若整集未設合併組，在交付說明具體原因。連同本批相交的每個完整合併段一起審。對照組內逐鏡版本、整段正負提示詞、參考圖及剪輯餘量，核對每個切點前後應出現的畫面與聲音。關鍵鏡頭要能從提示詞讀出預定的畫面變化，生成後也能在「驗收重點」核對取景、收尾或後製落點。
 - **分派任務**　依[專業審查交接](../../shared/review/paper-edit.md#專業審查交接)提供本批材料。觀眾初讀者不收專業資料。
@@ -247,7 +236,7 @@ node shared/scripts/export_storyboard_final.mjs plan.json --out storyboard_final
 
 返修時回到原分鏡核對出錯的拍點。若人物反應、聲光觸發、受力或揭示丟失，先把可觀察的動作補進 `video_beats`，修正受影響的起幅、末態或素材用途，再重建逐鏡和合併任務。沿用拆鏡時的五項核對，換圖或調整掛載次序後從新清單核對圖號並重新匯出。
 
-選定或換了工具、要修改已經做好的分鏡、使用者回報生成結果不對時，照 `storyboard-fix` 技能做（`../storyboard-fix/SKILL.md`）。同一個對話裡剛交付的分鏡要小改，也照它的「修改既有分鏡」：插入鏡頭用 `EP01-004a` 這種鏡號，不要重編後面的號碼。
+換工具、已交付的分鏡小改或生成異常，都按 [storyboard-fix](../storyboard-fix/SKILL.md) 處理。插鏡保留原有鏡號和 CSV 對應，詳見[修改既有分鏡](../storyboard-fix/SKILL.md#修改既有分鏡)。
 
 ## 沒有程式執行環境時
 

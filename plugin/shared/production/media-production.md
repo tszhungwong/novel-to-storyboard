@@ -62,7 +62,7 @@ node "<插件安裝目錄>/shared/scripts/run_production.mjs" EP01-production.js
 
 所有命令均為 `node "<插件安裝目錄>/shared/scripts/run_production.mjs" 清單路徑 命令 [參數] [--goal ...] [--shots ...]`。同一輪沿用選定範圍。預設狀態目錄是清單路徑加 `.run`。同一清單若要保留不同服務或不同渲染版本，分別給 `--state-dir 目錄`，並在交付說明標明採用的版本。寫入期間另個程序如遇鎖定，等現有命令退出再讀；異常退出留下的鎖包含主機和 PID，可於確認該程序已終止後移除。
 
-平台以畫布節點引用圖片時（例如 LibTV），用清單頂層的 `referenceTemplates` 換成節點：`node "<插件安裝目錄>/shared/scripts/prepare_libtv_prompt.mjs" 清單路徑 任務ID bindings.json --lang zh` 輸出已換好 `{{Node}}` 的提示詞與依圖號排列的節點，見 [prompt-writing.md](prompt-writing.md)「在 LibTV 綁定參考圖」。
+平台以畫布節點引用圖片時，按[在 LibTV 綁定參考圖](prompt-writing.md#在-libtv-綁定參考圖)用清單的 `referenceTemplates` 換成 `{{Node}}`，核對圖號順序、契約與實際附件。
 
 若選定入口只接收一般圖片附件，按清單順序加圖，並在提示詞明寫哪張控制起點、哪張控制終點。驗收時實際檢查第一幀、動作中段與最後一幀。若交付要求精確鎖定端點，需選用有專用端點欄位的模式，或驗收輸出與定稿圖的差異。
 
@@ -90,7 +90,7 @@ node "<插件安裝目錄>/shared/scripts/run_production.mjs" EP01-production.js
 
 ## 合併生成、驗收與逐鏡替補
 
-當本集在 `merges` 指定合併段，`--goal clips` 涵蓋整段就會優先傳回一個段落影片任務。照 `next.inputs` 的順序附參考圖，逐張帶上用途與限制。用整段的提示詞、模型秒數和一個 `start` 嘗試提交一次。同一段若已有單鏡送件或定稿，執行器會接續既有進度。只選段內部分鏡號會走那些鏡的個別流程，已驗收的分切片段可直接取用。只要關鍵幀時維持 `--goal frames`。
+在本次授權範圍內，`--goal clips` 涵蓋已核實的整個 [merges](../specifications/fields-shots.md#merges) 組時優先製作合併段。照 `next.inputs` 的順序附參考素材，逐項帶上用途與限制，用整段提示詞、模型秒數及一個 `start` 登記一次嘗試。試排組不可送件，依[逐鏡備援](prompt-writing.md#單人製作如何選鏡與模型)核對替代方案。同段已有單鏡送件或定稿時接續既有進度。只選組內部分鏡號走個別流程，已驗收的分切片段可直接取用。只要關鍵幀時維持 `--goal frames`。
 
 1. 收到影片後確認可完整播放，照常 `finish`。已有段落來源也能 `bind` 整段的任務 ID。此時 `next.status` 為 `needs_review`，輸出會提供來源檔、`reviewSignature` 和預期區間 `expectedCuts`。
 2. 逐格看片，按動作、構圖、角色、道具、聲音與各鏡驗收條件找出實際切點。填入來源影片的秒數，按原鏡序逐一記錄。可略去過場多出的畫格與片尾停留。不可用的鏡號填具體 `reject` 原因。以下示意兩種紀錄。

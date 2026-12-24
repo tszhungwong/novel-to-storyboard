@@ -1,5 +1,7 @@
 # 小說轉分鏡開發導覽
 
+2.46.1 依[原稿與決定歸屬](plugin/shared/workflow/film-workflow.md#決定寫在哪裡)追到五個入口。[合併條件](plugin/shared/specifications/fields-shots.md#merges)由建置器核對。LibTV 的模型比對與兩種綁定共用 [prepare_libtv_prompt.mjs](plugin/shared/scripts/prepare_libtv_prompt.mjs) 的參數與模板檢查，完整請求由 [prepare_libtv_merge.mjs](plugin/shared/scripts/prepare_libtv_merge.mjs) 組裝。回歸見 `editorial-contract`、`distribution` 和 `libtv-merge`。
+
 2.46 [人物自身的左右](plugin/shared/specifications/fields-shots.md#取景複算)在 camera_projection 的兩點量距以 `facing_xy` 和 `side` 核對，試排、逐鏡及組段的分界見 editorial-review 和 creative-decisions。後配條件回指及卡字動作原句在 build_storyboard 的交接檢查，測試見 merges。
 
 2.45 [畫幅間距和水平距離](plugin/shared/specifications/fields-shots.md#取景複算)沿用 camera_projection。對白分段的整句提示與外置字幕核對在 build_storyboard，測試見 editorial-review 和 creative-decisions。

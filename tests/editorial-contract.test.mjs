@@ -87,3 +87,26 @@ test('一個故事可直達成套文字稿，分段送審和媒體權限仍分�
   }
   assert.match(read(skills+'storyboard-fix/SKILL.md'),/受影響.*合併段.*未變/);
 });
+
+test('原稿交接保留小說直拆、採用劇本及三份前置稿的不同查法', () => {
+  const board = read(skills + 'novel-to-storyboard/SKILL.md');
+  const performance = read(skills + 'script-to-performance/SKILL.md');
+  const flow = docs['film-workflow.md'];
+  assert.match(flow, /一句話與大綱.*小說.*指定章段.*採用劇本/);
+  assert.match(board, /小說直拆[\s\S]*導演方案[\s\S]*當集導演闡述[\s\S]*當集表演稿[\s\S]*production_preflight\.mjs/);
+  assert.ok(board.includes('script-to-performance/SKILL.md#5-驗收'));
+  assert.match(performance, /check_performance\.mjs.*<劇本檔>.*<表演稿檔>/);
+  assert.match(performance, /小說直拆且沒有劇本檔.*逐拍人工核對.*不改走小說路線/);
+});
+
+test('分鏡與返修引用同一套合併條件，試排及離線綁定各有唯一規格', () => {
+  assert.deepEqual(owners(/^### merges$/m), ['fields-shots.md']);
+  assert.deepEqual(owners(/^### 合併生成前的工具核對$/m), ['tool-capabilities.md']);
+  assert.deepEqual(owners(/^### 在 LibTV 綁定參考圖$/m), ['prompt-writing.md']);
+  for (const name of ['novel-to-storyboard', 'storyboard-fix']) {
+    assert.ok(read(skills + name + '/SKILL.md').includes('fields-shots.md#merges'), name);
+  }
+  assert.ok(docs['fields-shots.md'].includes('tool-capabilities.md#合併生成前的工具核對'));
+  assert.match(docs['tool-capabilities.md'], /multi_shot_reference.*false.*未填.*"plan".*不可綁定或投入製作/);
+  assert.match(read(skills + 'storyboard-fix/SKILL.md'), /build_storyboard\.mjs.*--check-only/);
+});

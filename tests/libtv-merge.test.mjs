@@ -817,3 +817,48 @@ test('試排清單可比較但兩個 LibTV 綁定入口都不能當作已確認�
   assert.notEqual(r.status,0);assert.match(r.stderr,/多鏡試排/);
   assert.equal(r.stdout,'');
 });
+
+test('同一組的比較、通用綁定和完整請求對參數限制及兩份模板作同一判斷', t => {
+  const cases = [
+    [({props}) => { props.duration.const = 6; }, /duration/],
+    [({props}) => { props.ratio.const = '9:16'; }, /ratio/],
+    [({props}) => { props.enableSound = {const:'off'}; }, /enableSound/],
+    [({props}) => { props.count = {const:2}; }, /count/],
+    [({props}) => { props.resolution.default = '1080P'; }, /resolution/],
+    [({task,props}) => {
+      props.negative_prompt = {enum:['殘影']};
+      task.negativePrompts = {zh:'字幕'};
+    }, /negative_prompt/],
+    [({task}) => { task.referenceTemplates.zh += '換掉了原來的結尾'; }, /模板|提示詞/],
+    [({entry}) => { entry.inputs[0] = 'front'; }, /順序|圖號/],
+  ];
+  function check(change) {
+    const {plan,contract} = comparisonFixture();
+    const task = plan.tasks.find(item => item.id === 'g');
+    const entry = plan.referenceTemplates.g;
+    task.referenceTemplates = {...entry.prompts};
+    task.nativeAudio = true;
+    const props = contract.parameterSchemas.reference.properties;
+    props.duration.maximum = 8;
+    props.duration.const = 7;
+    props.enableSound = {enum:['on','off']};
+    const bindings = {inputContract:contract, nodes:{wall:'n1'}, projectId:'p', idempotencyKey:'k'};
+    change({task, entry, props});
+    const report = planning.comparePlans(plan,contract).models[0].merged.tasks[0];
+    const bind = () => planning.prepare(plan,'G01',bindings);
+    const request = run(t, data => Object.assign(data,{plan,bindings}));
+    return {report, bind, request};
+  }
+  const valid = check(() => {});
+  assert.deepEqual(valid.report.errors,[]);
+  assert.equal(valid.request.status,0,valid.request.stderr);
+  assert.equal(JSON.parse(valid.request.stdout).prompt,valid.bind().prompt);
+  for (const [change, expected] of cases) {
+    const {report, bind, request} = check(change);
+    assert.match(report.errors.join(),expected);
+    assert.throws(bind,expected);
+    assert.equal(request.status,1,expected.toString());
+    assert.equal(request.stdout,'');
+    assert.match(request.stderr,expected);
+  }
+});
