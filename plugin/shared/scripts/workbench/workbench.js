@@ -707,6 +707,19 @@ function directorRhythm(section, beats) {
 }
 
 // Internal review records stay outside the reader's clean-room export.
+function filmHandoff(rows) {
+  const pending = rows.filter(r=>r.stale || ['conflict','review','trial'].includes(r.status));
+  const first = pending.reduce((best,r)=>!best || r.start<best.start ? r : best,null);
+  const counts = [
+    ['冲突或过期', pending.filter(r=>r.stale || r.status==='conflict').length],
+    ['待人工复核', pending.filter(r=>!r.stale && r.status==='review').length],
+    ['待试制', pending.filter(r=>!r.stale && r.status==='trial').length]
+  ];
+  const summary = counts.filter(([,n])=>n).map(([label,n])=>label+' '+n+' 项').join(' · ');
+  return first ? summary+' · 最早待查 '+first.shot+' / '+first.id+' '+clock(first.start) :
+    '本版没有待查记录。已验证仅限标明的证据范围。';
+}
+
 function filmTimeline(group, rows, row) {
   const tracks = {performance:'表演', movement:'走位', camera:'摄影', read:'辨认', light:'光色', vfx:'视效', edit:'剪辑',
     dialogue:'台词', breath:'气息', foley:'拟音', effect:'事件音', ambience:'环境', special:'特殊音', music:'音乐'};
@@ -734,7 +747,7 @@ function filmTimeline(group, rows, row) {
     tools.append(btn);
   }
   tools.append(live);
-  group.append(tools,el('p','横条对应成片时间。L1 剧本表演 · L2 文字预演 · L3 空间走位 · L4 动态试剪 · L5 实片。级别只说明证据范围。','muted'));
+  group.append(el('p',filmHandoff(rows)),tools,el('p','横条对应成片时间。L1 剧本表演 · L2 文字预演 · L3 空间走位 · L4 动态试剪 · L5 实片。证据级别不代表制作授权。','muted'));
   for (const r of rows) {
     const head=el('div');
     const chip=el('span',labels[r.status], 'film-state');

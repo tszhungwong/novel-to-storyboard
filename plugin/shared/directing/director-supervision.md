@@ -82,7 +82,7 @@ node shared/scripts/export_director_review.mjs trial-01 --freeze CODE 原答.txt
 
 ### 版本比對
 
-在插件安裝目錄執行 `node shared/scripts/export_director_review.mjs NEW --compare OLD`，用實際的新、舊清單路徑替換 NEW 與 OLD。比對需兩份有統籌欄位的同集完整清單。列出變動決定、時碼、鏡號、前後鏡、合併組與任務依賴。wholeEpisode 提醒重新核對全片。這是複查範圍，並不批准重做。外部檔案同名換圖、劇本文意和素材實際採用狀態另依[返修流程](../../skills/storyboard-fix/SKILL.md)核對。先更新來源，再重建所有受影響輸出。不可只修匯出稿。
+在插件安裝目錄執行 `node shared/scripts/export_director_review.mjs NEW --compare OLD`，用實際的新、舊清單路徑替換 NEW 與 OLD。比對需兩份有統籌欄位的同集完整清單。列出變動決定、時碼、鏡號、前後鏡、合併組與任務依賴。wholeEpisode 提醒重新核對全片。這是複查範圍，並不批准重做。外部檔案同名換圖、劇本文意和素材實際採用狀態另依[返修流程](../workflow/revision.md)核對。先更新來源，再重建所有受影響輸出。不可只修匯出稿。
 
 `filmReview` 列出新增、刪除或修改的判讀編號，鏡號包含調整前後的完整範圍。`recheckFilmReview` 列出過期、衝突或內容未改但涉及變動鏡頭的判讀。`staleScreen` 列出失效的初讀摘錄。合併版會重核共同指令、素材次序、對應正文與兩處素材模板。只改餘量不應改戲。舊版合併摘錄保留原證據，逐鏡聽讀、核對再重寫指紋。草稿狀態另查 `screen-check`。
 

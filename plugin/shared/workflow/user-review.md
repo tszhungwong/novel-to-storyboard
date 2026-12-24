@@ -16,7 +16,7 @@
 
 | 停點 | 當場給使用者看的內容 | 通過後才做 |
 |---|---|---|
-| 1 故事 story | 主題、觀眾期待與戲劇問題、開場與結局、人物各自所知與行動、世界規則、衝突因果、替代方向與取捨、時長可行性。搶時與轉向附[選擇核對](../../skills/story-to-script/references/development.md#各人先走一遍)。按片種附序列表、A/B 大綱或分集表 | 寫本次約定的劇本 |
+| 1 故事 story | 主題、觀眾期待與戲劇問題、開場與結局、人物各自所知與行動、世界規則、衝突因果、替代方向與取捨、時長可行性。搶時與轉向附[選擇核對](../specifications/story-choices.md)。按片種附序列表、A/B 大綱或分集表 | 寫本次約定的劇本 |
 | 2 劇本 script | 全文、場次時長、角色選擇及代價、對白與聽者反應、情感鋪墊與回收、跨場接續及原作差異 | 確定共用資產方案 |
 | 3 資產 assets | 分列角色、場景、道具的用途、環境限制、版本、外觀、尺度、方位、狀態、沿用與缺件。已有圖附原圖，未生成的只交設計 | 核准的設定交導演；暫不生圖 |
 | 4 導演 direction | 全片藍圖、逐場視點、演出、走位和動作差異、機位與光色、剪輯節奏、聲音、特效、關鍵取捨及備案 | 拆鏡 |
@@ -40,20 +40,28 @@
 首次進入製作專案先執行 [review_stages.mjs](../scripts/review_stages.mjs)。每集固定使用與 `run_production.mjs` 相同的製作清單路徑 P，清單可稍後建置。審核記錄在 P 旁的 `<檔名>.review.json`，不放進清單。跨入媒體前必須綁定實際清單。以下以插件安裝目錄為起點，尖括號須替換成實值。
 
 ```text
-node shared/scripts/review_stages.mjs <P> init
+node shared/scripts/review_stages.mjs <P> init --scoped
 node shared/scripts/review_stages.mjs <P> status
 node shared/scripts/review_stages.mjs <P> submit story story=<故事稿>
 node shared/scripts/review_stages.mjs <P> approve story <版本> "<使用者原話>" story
 ```
 
-- 完整影片用預設七點。文字全流程用 `init story script assets direction board`。既有劇本可從 `init assets direction board` 起，僅劇本可用 `init story script`。只初始化一次。新增媒體委託另立製作清單與審核記錄，帶回定稿和歷史，重新確認送件，不能替舊版解除限制。
+- 新媒體案用 `init --scoped` 走七點。已有定稿只需分鏡、試製及交付時用 `init --scoped board trial final`，只試製就省略 final。文字全流程用 `init story script assets direction board`。既有劇本可從 `init assets direction board` 起，僅劇本可用 `init story script`。只初始化一次。新增媒體委託另立製作清單與審核記錄，帶回定稿和歷史，重新確認送件，不能替舊版解除限制。
 - 每步用 `submit <階段> <項目>=<檔案> ...`。檔案用可獨立核對的本階段定稿，避免下游正常寫入破壞上游指紋。資產可分成 `cast=...`、`sets=...`、`props=...`。逐項用 `approve` 或 `revise`，帶當次版本、真實回覆及明確項目 ID。重送列齊分項，由腳本比對內容。不要用自動產生的文字冒充使用者原話。
 - 未定稿時可只送故事。使用[故事對時](../review/film-review.md#故事與分鏡對時)後，將製作清單作為 board 分項，故事與選擇檔須已在 story 批次或一併提交，例如 `submit board plan=<P> story=<故事稿> choices=<選擇檔>`。按檔案內容比對，不以同名取代。只送分鏡文字而未附製作清單的舊案不做這項比對。
-- 媒體案的 `submit board plan=<P> shots=<分鏡稿> terms=<送件條件檔> sample=<任務ID> sample=<前置任務ID>` 須含實際清單及完整試製白名單。只列清單內任務；[人工關鍵幀對照](../production/keyframe-review.md)由執行器提示，不代替任何生成授權。清單僅納入議定的整批範圍。第 6 點的通過代表批准依此清單擴製，僅認可樣片品質時先等批量決定。試製與終審要提交實際檔案。需要整階段重開才用 `reopen <階段> <版本> "<使用者原話>"`，會撤銷該階段及其後簽核。媒體重開要有明確的重製授權。
+- 媒體案的 `submit board plan=<P> shots=<分鏡稿> terms=<送件條件檔> limits=<試製額度檔> sample=<任務ID> sample=<前置任務ID>` 須含實際清單及完整試製白名單。只列清單內任務；[人工關鍵幀對照](../production/keyframe-review.md)由執行器提示，不代替任何生成授權。有 final 的新案用 `submit trial take=<樣片> limits=<批量額度檔>`，只列本次議定的任務。僅認可樣片就只批 take，未批 limits 不能擴製。試製與終審要提交實際檔案。需要整階段重開才用 `reopen <階段> <版本> "<使用者原話>"`，會撤銷該階段及其後簽核。媒體重開要有明確的重製授權。
 - `status` 顯示版本、分項、失效與歷史。檔案遺失或內容有變時先重送。執行器的 `userReview` 顯示人工進度，`complete` 僅指技術任務。遇 `next: null` 查審核及依賴，不自行繞過。既有無審核記錄的獨立 CLI 保持相容；插件接手舊案先補本次範圍與待審記錄。腳本核對檔案、順序和版本，對話中的回覆身分與授權語意需由操作方核實。
+
+## 按任務控制新製作
+
+`--scoped` 使用第 2 版審核紀錄。舊版及未加此參數的獨立 CLI 沿用整張清單批量放行，不能靠文字條款自動攔截。接手舊案先核在途工作及舊帳。委託縮小時另建只涵蓋剩餘工作的受限清單，確認可用餘額與新授權，不重送舊任務。舊工具不可操作新版紀錄。
+
+- `limits` 與樣片或分鏡一同送審，使用固定 JSON。填 `unit`、`cap`、`tasks`。金額用同一最小單位的非負整數。cap 是同一清單自開始起的累計上限，批量要包含試製已耗和在途。試製名單須與 sample 完全一致，批量只列核准子集，必要前置也要列。改條件或同批檔案要整組重核。
+- 每項填 `id`、`provider`、`maxCost`（單次最高額）、`maxAttempts`（該階段含首次與重開的總次數）。可附 `signature` 綁定任務和輸入指紋。已指定固定附件就核對實際摘要與選用參考。純本機抽幀、裁格、拼格或色底只列 id，不扣額度。
+- `start` 先核准名單、平台、可用次數、指紋和餘額，按單次上限預留。換執行目錄仍共用同一審核鎖和紀錄。中斷或失敗先查原工作，不自行釋放。收到結算依據後執行 `node shared/scripts/review_stages.mjs <P> settle <attemptId> <實耗> "<收據依據>"`。同筆同額重報不再入帳。實耗超限也照錄，停下查差異。重開不清帳。跨清單共用預算由製片先分配，工具不會跨案查帳。
 
 ## 付費前核對與收件
 
-1. `terms` 是一般送審分項，可併入已送審的固定文件。按任務列供應商、模型與模式、附件及順序、秒數、數量、重試上限、預估費用及含返修的最高費用，註明幣別或點數。試製與批量分開列。以 `approve board <版本> "<使用者原話>" plan shots terms` 記錄確實獲准的分項；批量在 `trial` 隨樣片提交已花費、剩餘工作與費用條件，另取明確同意。
-2. 每次付費前並列核准值與預送值，含重試在內核對剩餘額度。試製和批量的 `start --model` 不可改掉核准清單的模型（任務指定優先，否則用 `models.image_tool` 或 `models.video_tool`）。平台、模式、附件、費用及重試次數由操作方對照，腳本不查帳、不限扣款。超出授權或無法確認上限時先停，更新受影響分項並重審。
+1. `terms` 是一般送審分項，可併入已送審的固定文件。按任務列供應商、模型與模式、附件及順序、秒數、數量、重試上限、預估費用及含返修的最高費用，註明幣別或點數。試製與批量分開列。以 `approve board <版本> "<使用者原話>" plan shots terms limits` 記錄確實獲准的分項；批量在 `trial` 隨樣片提交已花費、剩餘工作與費用條件，另取明確同意。
+2. 每次付費前並列核准值與預送值，含重試在內核對剩餘額度。試製和批量的 `start --model` 不可改掉核准清單的模型（任務指定優先，否則用 `models.image_tool` 或 `models.video_tool`）。預留只管本機啟動。實送模式、附件順序、實際報價和服務扣款仍由操作方核實。超出授權或無法確認上限時先停，更新受影響分項並重審。
 3. 在 `start` 用 `--provider` 記預送平台。逐鏡影片已受理就按[實際收據登記](../production/media-production.md#逐鏡影片登記和採用)，即使與核准版不符也不可改寫實送資料。提供 `--video-request` 後，`status` 的 `provider`、`model` 為實送值；與開始時不同的欄位另列 `plannedProvider`、`plannedModel` 和 `reconciliation`。預送紀錄本身不是批准。按原任務 ID 查詢、收件、核帳，保留差異交使用者裁決，不重送、不自行續製。

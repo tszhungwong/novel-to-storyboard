@@ -8,6 +8,8 @@
 
 有 [film_review](../review/film-review.md) 時展開「影片复核」，橫條按成片時間顯示。可篩選衝突及過期、聲音、空間與遮擋、備選剪法和待驗收，點首尾鏡號可跳回原鏡。依據過期須重審。「纸上剪辑」可在聲畫、純畫面及純聲音間切換，僅作內審。獨立初讀另交[核對後的聲畫](../directing/director-supervision.md#逐鏡清理與核對)。「动作编排」有相似回合時可並看提示和兩個鏡號。
 
+「影片复核」按成片時間指出最早待查的鏡號與事件，分列衝突或過期、待人工複核及待試製。過期項只計一次。摘要只反映本版已有的紀錄，製作授權另查審核檔。
+
 ```sh
 node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --workbench
 node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/shared/bible.json --workbench-only

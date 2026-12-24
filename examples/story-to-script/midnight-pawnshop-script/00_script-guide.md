@@ -27,7 +27,7 @@
 | 檔案 | 內容 |
 |---|---|
 | [01_act-1-opening.md](01_act-1-opening.md) | EP01–04 本幕分集表及 EP01 三場正文。EP02 起為分集規劃，尚非劇本 |
-| [EP01-script.md](../EP01-script.md) | 同一集的單集格式，第 2 場交[表演稿](../../script-to-performance/EP01-scene-2-performance.md) |
+| [EP01-script.md](../EP01-script.md) | 同一集的單集格式，第 2 場交[表演稿](../../direct-scenes/EP01-scene-2-performance.md) |
 
 ## 劇本格式
 

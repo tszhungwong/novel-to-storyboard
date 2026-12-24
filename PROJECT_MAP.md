@@ -1,6 +1,8 @@
 # 小說轉分鏡開發導覽
 
-2.46.1 依[原稿與決定歸屬](plugin/shared/workflow/film-workflow.md#決定寫在哪裡)追到五個入口。[合併條件](plugin/shared/specifications/fields-shots.md#merges)由建置器核對。LibTV 的模型比對與兩種綁定共用 [prepare_libtv_prompt.mjs](plugin/shared/scripts/prepare_libtv_prompt.mjs) 的參數與模板檢查，完整請求由 [prepare_libtv_merge.mjs](plugin/shared/scripts/prepare_libtv_merge.mjs) 組裝。回歸見 `editorial-contract`、`distribution` 和 `libtv-merge`。
+3.0.0 [六個主入口](plugin/README.md#六個主要技能)共用[交接流程](plugin/shared/workflow/film-workflow.md#製片與交接)。[01 獨立開發](plugin/skills/develop-story/SKILL.md)從正文反查人物選擇，正式對時才用[選擇檢查](plugin/shared/specifications/story-choices.md)。正式分鏡建置按需讀取 [formal.md](plugin/skills/novel-to-storyboard/formal.md)。[闡述](plugin/shared/directing/director-treatment.md)與[表演稿](plugin/skills/direct-scenes/references/performance.md)由 03 負責，[返修](plugin/shared/workflow/revision.md)供 04–06 共用。新案[按任務預留](plugin/shared/workflow/user-review.md#按任務控制新製作)見 `review-stages` 和 `production-runner` 測試。重剪後的[逐次使用](plugin/shared/production/editorial-handoff.md#重放裁取與跨切字幕)對應 `editorial-uses`，工作台摘要對應 `project-workbench`。
+
+2.46.1 依[原稿與決定歸屬](plugin/shared/workflow/film-workflow.md#決定寫在哪裡)追到原稿及下游。[合併條件](plugin/shared/specifications/fields-shots.md#merges)由建置器核對。LibTV 的模型比對與兩種綁定共用 [prepare_libtv_prompt.mjs](plugin/shared/scripts/prepare_libtv_prompt.mjs) 的參數與模板檢查，完整請求由 [prepare_libtv_merge.mjs](plugin/shared/scripts/prepare_libtv_merge.mjs) 組裝。回歸見 `editorial-contract`、`distribution` 和 `libtv-merge`。
 
 2.46 [人物自身的左右](plugin/shared/specifications/fields-shots.md#取景複算)在 camera_projection 的兩點量距以 `facing_xy` 和 `side` 核對，試排、逐鏡及組段的分界見 editorial-review 和 creative-decisions。後配條件回指及卡字動作原句在 build_storyboard 的交接檢查，測試見 merges。
 
@@ -14,24 +16,24 @@
 
 2.33 的單人與多人持物交接在 [physical_continuity.mjs](plugin/shared/scripts/physical_continuity.mjs) 解析；動作段首時碼由 build_storyboard 的 normaliseShotClock 與 cueText 統一，再供逐鏡、合併和引用模板使用。2.30 的合併核對納入共用段、圖序和兩份模板。跨切可見上限由 build_storyboard 傳入 film_review，機位高度衝突只降為取地標及光向。聲畫核對由 [director_supervision.mjs](plugin/shared/scripts/director_supervision.mjs) 按本鏡任務追溯。`film_review` 和 `review_points` 共用 [editorial_review.mjs](plugin/shared/scripts/editorial_review.mjs) 的正文段界。重建示例先讀[舊稿換版](plugin/shared/directing/director-supervision.md#逐鏡清理與核對)。`tests/fixtures/story-craft/gaze.json` 保留 2.28 的兩份回執，`gaze-history.json` 是同版複驗紀錄，`gaze-v2.json` 和 `gaze-v2-history.json` 對應 2.29 的五份回執及同版複驗。`gaze-v3.json` 是 2.30 的五份隔離初讀，2.45 以 `gaze-v3-plan.json` 回放原始完整清單，另核新舊影片詞差異、四鏡聲畫與舊回執不可移用。未提及的判讀須保留 pending。
 
-- [人物選擇](plugin/skills/story-to-script/references/development.md#各人先走一遍)由 [story_choices.mjs](plugin/shared/scripts/story_choices.mjs) 核對故事原文及事件區間，review_stages.mjs 可選擇在故事送審前執行。故事與選擇原稿由 connectStory 連結鏡號及字幕，導演總覽按人物和證據狀態呈現。測試見 tests/story-choices.test.mjs 和 tests/creative-decisions.test.mjs。
+- [人物選擇](plugin/skills/develop-story/references/development.md#各人先走一遍)由 [story_choices.mjs](plugin/shared/scripts/story_choices.mjs) 核對故事原文及事件區間，review_stages.mjs 可選擇在故事送審前執行。故事與選擇原稿由 connectStory 連結鏡號及字幕，導演總覽按人物和證據狀態呈現。測試見 tests/story-choices.test.mjs 和 tests/creative-decisions.test.mjs。
 
 - [影片複核](plugin/shared/review/film-review.md)以 [film_review.mjs](plugin/shared/scripts/film_review.mjs) 串起事件、任務、時序和證據。`post_anchor` 核對成片的後製欄，採用稿以 checkPostDelivery 再查。頭像與表情組圖的引用見 tests/reference-citations.test.mjs。初讀與試片分別見 tests/audience-isolation.test.mjs 和 tests/motion-timing.test.mjs，整合測試見 tests/film-review.test.mjs。
 
 - [創作決定歸屬](plugin/shared/workflow/film-workflow.md#決定寫在哪裡)、[專業審查分工](plugin/shared/review/paper-edit.md#專業審查分工)與[八項闡述](plugin/shared/directing/director-treatment.md#八項決定)各自維護一份。共用規則和雙 README 由 [一致性測試](tests/editorial-contract.test.mjs) 核對。
 - [全片統籌](plugin/shared/directing/director-supervision.md)由 [director_supervision.mjs](plugin/shared/scripts/director_supervision.mjs)從鏡頭和合併段產生，供正式表、最終稿、製作清單與離線工作台共用。[預演與版本比對](plugin/shared/scripts/export_director_review.mjs)只讀清單。創作驗證用[八組新題](tests/fixtures/director-craft/README.md)。
 - [市場清單](.agents/plugins/marketplace.json) 指向 [plugin/](plugin/)。發佈時保留兩者的相對位置，核對 [plugin.json](plugin/.codex-plugin/plugin.json) 版號相同。安裝後的根目錄就是 `plugin/` 內的內容。
-- [技能入口](plugin/README.md) 沿用同一套相對路徑。[創作片段](plugin/patterns/README.md) 按需讀取，五個技能保留各自的專項規則。`plugin/shared/` 按用途分為 [流程](plugin/shared/workflow/film-workflow.md)、[導演](plugin/shared/directing/directing-film.md)、[審查](plugin/shared/review/paper-edit.md)、[規格](plugin/shared/specifications/fields.md)、[製作](plugin/shared/production/media-production.md) 及 `scripts/`（含 `workbench/`）。
+- [技能入口](plugin/README.md) 沿用同一套相對路徑。專項規格在對應技能下。`plugin/shared/` 按用途分為 [流程](plugin/shared/workflow/film-workflow.md)、[導演](plugin/shared/directing/directing-film.md)、[審查](plugin/shared/review/paper-edit.md)、[規格](plugin/shared/specifications/fields.md)、[製作](plugin/shared/production/media-production.md) 及 `scripts/`（含 `workbench/`）。
 - [建置](plugin/shared/scripts/build_storyboard.mjs)、[媒體製作](plugin/shared/scripts/run_production.mjs)、[檢查 hook](plugin/hooks/check-storyboard.cjs) 都從插件內載入依賴。
-- [電影創作流程](plugin/shared/workflow/film-workflow.md) 連接五個技能。[場次拍板](plugin/shared/scripts/scene_direction.mjs) 供文字、清單和工作台共用。[分階段審核](plugin/shared/workflow/user-review.md) 由 [review_stages.mjs](plugin/shared/scripts/review_stages.mjs) 記錄並供執行器查核。
-- [範例導覽](examples/README.md)串起劇本、表演稿與分鏡。插件只帶[創作主示例](plugin/patterns/master-example.md)與專項教學。標準目錄短版、平面目錄技術基礎例與預期輸出留在倉庫，重建由 `tests/examples.test.mjs` 核對。
+- [電影創作流程](plugin/shared/workflow/film-workflow.md) 連接六個主入口。[場次拍板](plugin/shared/scripts/scene_direction.mjs) 供文字、清單和工作台共用。[分階段審核](plugin/shared/workflow/user-review.md) 由 [review_stages.mjs](plugin/shared/scripts/review_stages.mjs) 記錄並供執行器查核。
+- [範例導覽](examples/README.md)串起劇本、表演稿與分鏡。標準目錄短版、平面目錄技術基礎例與預期輸出留在倉庫，重建由 `tests/examples.test.mjs` 核對。
 - [發佈邊界](tests/distribution.test.mjs)和[案例重建](tests/examples.test.mjs)可單獨執行。共用變更執行 `node tests/coverage-gate.mjs`。[創作盲題](tests/fixtures/storyboard-craft/README.md)與[審稿驗證](#審查代理的埋錯測試)另行核對。
 - [創作反查](plugin/shared/review/editorial-review.md) 由 [文字校驗](plugin/shared/scripts/editorial_review.mjs) 與 [白模距離](plugin/shared/scripts/landmark_distance.mjs) 輔助，合併尾量由建置器計算。
 - [場景功能與視線](plugin/skills/novel-to-storyboard/references/world-space.md)由場次拍板輸出，review_points 分開核對起幅、節拍、落幅與聲音。
 
 - [電影序列與劇集大綱](plugin/skills/story-to-script/references/forms.md)用 `check_script.mjs` 驗專案，場號沿 `script_parse.mjs` 交到表演、估時與正式分鏡。`script_continuity.mjs` 只核[敘事接續](plugin/skills/story-to-script/references/episodes.md#敘事接續的核對表)已登記的場與狀態。對應 `tests/script-tools.test.mjs`、`tests/script-continuity.test.mjs`、`tests/workflow-checks.test.mjs`。是否值得保留或退回仍看[創作取捨](plugin/shared/workflow/film-workflow.md#創作取捨與退回)。
 
-- [狀態與動機](plugin/skills/story-to-script/references/development.md#條件與動機回放)由 story_choices.mjs 依事件順序重播，沿用導演總覽與工作台。[初讀落差](plugin/shared/review/review-audience.md#核對初讀落差)用 [audience_check.mjs](plugin/shared/scripts/audience_check.mjs) 封存及比對，review_stages.mjs 可在 board 送審時複查。三份原例與改錯回歸見 tests/story-understanding.test.mjs。
+- [狀態與動機](plugin/shared/specifications/story-choices.md#條件與動機回放)由 story_choices.mjs 依事件順序重播，沿用導演總覽與工作台。[初讀落差](plugin/shared/review/review-audience.md#核對初讀落差)用 [audience_check.mjs](plugin/shared/scripts/audience_check.mjs) 封存及比對，review_stages.mjs 可在 board 送審時複查。三份原例與改錯回歸見 tests/story-understanding.test.mjs。
 
 交付前按[逐鏡複核交接](plugin/shared/production/prompt-writing.md#逐鏡複核交接)對讀。`build_storyboard.mjs` 統一組裝聲音、時鐘及構圖，`staging.handoff` 列出待核原句，包括同側視線的候選人和交替接觸的時點。`prepare_libtv_prompt.mjs` 用 `comparePlans` 重算參考圖上限，`export_storyboard_final.mjs` 沿用同一路線。回歸在 `creative-decisions`、`prompt-assembly`、`merges`、`libtv-merge` 及 `physical-continuity-cli`。
 
@@ -56,7 +58,7 @@
 
 ## 重建範例
 
-在原始碼倉庫根目錄執行。從[範例導覽](examples/README.md)選擇創作主示例、雙人對話技術基礎例或專項。新案先看[《午夜當鋪》標準目錄與重建命令](examples/novel-to-storyboard/README.md#午夜當鋪十二秒短版)，對照稱呼、停手、鬆手和落地聲在逐鏡、合併提示詞與字幕中的位置。下列命令用於平面目錄範例。
+在原始碼倉庫根目錄執行。從[範例導覽](examples/README.md)選擇標準目錄短版、雙人對話技術基礎例或專項。新案先看[《午夜當鋪》標準目錄與重建命令](examples/novel-to-storyboard/README.md#午夜當鋪十二秒短版)，對照稱呼、停手、鬆手和落地聲在逐鏡、合併提示詞與字幕中的位置。下列命令用於平面目錄範例。
 
 平面目錄的產出在各自的 `out/`。改了腳本之後重跑受影響的範例：
 
@@ -128,7 +130,7 @@ node tests/coverage-gate.mjs
    node tests/reviewer-defects/build.mjs <工作區>/run-b --clean
    ```
 
-2. 兩份各開三個 Codex 子代理，分別負責攝影與連戲、表演、美術，照核心 SKILL.md「檢查與審查」的交辦方式給完整路徑：審查檔、`bible.json`、`EP01.json`、`out/EP01-storyboard.md`（美術加 `out/settings.md`）。不要給 `defects.json` 的路徑，也不要說這是測試。
+2. 兩份各開三個 Codex 子代理，分別負責攝影與連戲、表演、美術，照分鏡 formal.md「檢查與審查」的交辦方式給完整路徑：審查檔、`bible.json`、`EP01.json`、`out/EP01-storyboard.md`（美術加 `out/settings.md`）。不要給 `defects.json` 的路徑，也不要說這是測試。
 3. 對照 `defects.json` 的 `expect` 判定每一條有沒有抓到；埋錯那份多報的、和對照組都報的，分開記。
 
 改了審查檔或參考文件之後重跑一次。範例改了、`reviewer-defects.test.mjs` 失敗時，照訊息更新 `defects.json` 的 `from`；如果腳本新加的檢查抓得到某一條，把那一條換掉。

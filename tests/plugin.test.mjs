@@ -31,7 +31,7 @@ test('Codex 市場版號及插件入口對應本機檔案', () => {
 test('每個技能的 name 和資料夾同名，description 不超過 1024 字', () => {
   const dir = path.join(ROOT, 'plugin', 'skills');
   const skills = fs.readdirSync(dir).filter((d) => fs.statSync(path.join(dir, d)).isDirectory());
-  assert.ok(skills.includes('script-to-treatment'), 'marketplace must ship the treatment skill');
+  assert.deepEqual(skills.sort(), ['develop-story','story-to-script','direct-scenes','novel-to-storyboard','produce-shots','edit-and-deliver'].sort());
   for (const s of skills) {
     const fm = frontmatter(path.join(dir, s, 'SKILL.md'));
     assert.equal(fm.name, s);

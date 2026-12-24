@@ -114,13 +114,13 @@ test('拍板與高點同源，返修重建四處更新，舊專案和實際任�
   }
 });
 
-test('五個技能都能找到完整交接規則，故事開發保留四種推演',()=>{
+test('所有技能都能找到完整交接規則，故事開發保留四種推演',()=>{
   const doc=read(path.join(sharedDir,'workflow/film-workflow.md'));
   for(const step of ['故事開發','劇本創作','導演與前期','分鏡與跨專業審稿','圖片、影片與後期'])assert.ok(doc.includes(step));
   for(const name of fs.readdirSync(path.resolve(sharedDir, '../skills'))){
     const file=path.resolve(sharedDir,'../skills',name,'SKILL.md');
     if(fs.existsSync(file))assert.match(read(file),/shared\/workflow\/film-workflow\.md/);
   }
-  const development=read(path.resolve(sharedDir,'../skills/story-to-script/references/development.md'));
+  const development=read(path.resolve(sharedDir,'../skills/develop-story/references/development.md'));
   for(const check of ['刪除','替代','無解說','倒推'])assert.ok(development.includes(check));
 });

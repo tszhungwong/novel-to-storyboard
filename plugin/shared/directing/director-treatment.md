@@ -1,6 +1,18 @@
-# 導演闡述的欄位與匯出
+# 導演闡述
 
-闡述記錄從這版劇本做出的拍法決定；電影沿用全片場號，劇集標明集數與場號。全片的製作基準與各階段共用要求見導演規則。[寫作與交接流程](../../skills/script-to-treatment/SKILL.md) · [AI 影片導演規則](director-rules.md)
+由[導演與排演](../../skills/direct-scenes/SKILL.md)接手。單做闡述、比較拍法或分析，不問生成模型、不初始化製作專案。全片製作基準見[導演規則](director-rules.md)。
+
+## 從原稿選拍法
+
+讀上游開發結論、指定的劇本段落、已定的專案設定及同一範圍的既有闡述。單獨做提案時，也可從場景梗概或既有分鏡開始，說明拍法依據。電影從全片序列看跨幕呼應，按原場號定位，不造集號。劇集沿用全劇基調，對照每集大綱看 A、B 線如何交會或對照，不強加懸念。遇到重複的稱呼、動作或聲音，依[跨場接續](../../skills/story-to-script/references/episodes.md#跨集要記住的事)查觀眾等了什麼、人物這一次有何不同。
+
+[因果反查](../review/editorial-review.md#從分歧倒查第一拍)　對每個關鍵後果，先指定觀眾最遲要讀到的聲畫及可保留的另一解。查何時先讓觀眾知道，何時才讓人物知道。　場地影響選擇時查[空間與視線](../../skills/novel-to-storyboard/references/world-space.md)。依原稿和已有的場地資料，核對通行、遮擋及誰能看見或聽見什麼。沒有實圖時標明哪些是假定，不宣稱已核實機位。
+
+準備拆鏡先依[前置稿件](../../skills/novel-to-storyboard/SKILL.md#分鏡的前置稿件)查同版影片導演方案，缺少時補短稿。電影依全片、分集案依各集寫獨立闡述，引用已定的畫幅、平台和風格。忠實直拆用[本次原稿](../workflow/film-workflow.md#決定寫在哪裡)的章段定位，回憶中的人物只依當時所得線索行動。
+
+按[全片導演統籌](directing-film.md#讓觀眾認出這部片)把全片藍圖放進已有導演方案。從這部作品看待人物的立場，定出一條能排除其他拍法的視聽選擇。比較開場、轉折、高潮與收尾，在哪裡改變慣例，或為何保持不變？保留闡述原有八項格式，跨場決定由後續統籌記錄引用。
+
+委託含新資產時，先確認外觀、比例與材質，交美術落實。單獨談拍法不必先做設定圖。只在關鍵分歧或受託比選時，拿同一段原戲試排，對照聽者入畫與聲音提早揭示的得失，說明採用理由與驗證方式。改事件、台詞、知情或跨節拍挪動關鍵揭示時依[原稿與改戲提案](../workflow/film-workflow.md#決定寫在哪裡)處理。未獲同意不改戲，不把衝突留給表演或分鏡補救。
 
 ## 八項決定
 
@@ -17,9 +29,21 @@
 
 每項用一小段交代拍法。牽涉改戲時，記明原稿、提案、理由和影響場次，採用後再傳入分鏡。逐鏡構圖、參考圖及提示詞在分鏡文件裡定。
 
+## 交給表演稿
+
+把最不能丟的一次交鋒寫進既有的情緒、節奏或聲音段落：原場號、聽者何時收到哪個字或動作、觀眾在等誰怎樣回應、什麼不能提前讓人看出來。交代分寸，不替演員排滿表情。
+
+例如[母女交鑰匙](../../skills/story-to-script/references/script-format.md#同一晚的兩種寫法)，若要觀眾等女兒肯不肯親口拒絕，聽到「媽」還得看得見母親遞著的鑰匙，別先切走或提前收手。至於女兒一口氣說完，還是留出母親能接話的空隙，交[表演稿試讀](../../skills/direct-scenes/references/performance-craft.md#先排聽者再排說話的人)，看哪種讀法能讓這次等待成立。
+
+[表演稿](../../skills/direct-scenes/references/performance.md)把取捨落在場次和節拍。動作密集段再依[動作指導](../../skills/novel-to-storyboard/references/action-direction.md)排出角色風格與回合，分鏡定構圖、時長和提示詞。
+
+交接只用同版劇本與採用的闡述。交表演稿後，依[場面調度與導演取捨](previsualization.md)解決逐場拍法衝突。
+
 ## 存檔與匯出
 
-在獨立的 JSON（例如 `EP01-director-treatment.json` 或 `film-director-treatment.json`）填 `title` 和上述八個欄位，值均為文字。可在 `core` 的段末標明所用的劇本版本及專案設定的來源。改方案時修改這份來源再匯出。若使用者只要可讀的稿件，可以只交 Markdown。
+單交闡述時輸出可獨立閱讀的 Markdown。分集案將 `EPxx-director-treatment.json` 放在本集 `source/`，可讀版匯出到 `out/`。已有專案沿用原位置。
+
+在獨立的 JSON（例如 `EP01-director-treatment.json` 或 `film-director-treatment.json`）填 `title` 和上述八個欄位，值均為文字。可在 `core` 的段末標明所用的劇本版本及專案設定的來源。改方案時修改這份來源再匯出。
 
 ```text
 node "<插件安裝目錄>/shared/scripts/write_director_treatment.mjs" storyboard/episodes/EP01/source/EP01-director-treatment.json

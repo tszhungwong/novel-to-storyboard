@@ -78,7 +78,7 @@ test('電影跨檔保留原場號與單場表演，劇集按故事及放映順�
   assert.match(check('check_script.mjs', film), /已寫第 36–38 場（3 場）/);
   assert.match(check('check_script.mjs', path.join(O, 'button-series')), /已寫第 1–3 集（3 集）/);
   assert.match(check('check_performance.mjs', path.join(film, '02_crossing.md'),
-    path.join(ROOT, 'examples/script-to-performance/ferry-scene-38.md'), '--scene', '38'), /（1 場）/);
+    path.join(ROOT, 'examples/direct-scenes/ferry-scene-38.md'), '--scene', '38'), /（1 場）/);
 });
 
 const pawnshop = path.join(N, 'pawnshop');
@@ -90,7 +90,7 @@ const script = 'script/EP01-script.md';
 const shots = `${source}/EP01.json`;
 
 function copyPawnshop(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pawnshop-patterns-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pawnshop-source-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.cpSync(pawnshop, dir, { recursive: true, filter: f => path.basename(f) !== 'out' });
   const run = (script, ...args) => {
@@ -230,19 +230,9 @@ test('午夜當鋪：保留短語仍禁止遲看、重演及掉換卡字次序�
   }
 });
 
-test('插件主示例的劇本、卡字及掉卷片段能共同產生對時的逐鏡詞、合併詞和字幕', t => {
+test('標準目錄的劇本、卡字及掉卷片段能共同產生對時的逐鏡詞、合併詞和字幕', t => {
   const { dir, run, out } = copyPawnshop(t);
-  const block = (name, language = 'json', occurrence = 1) => {
-    const doc = fs.readFileSync(path.join(ROOT, 'plugin', 'patterns', name + '.md'), 'utf8');
-    return doc.split('```' + language)[occurrence].split('```')[0].trim();
-  };
-  const episode = JSON.parse(fs.readFileSync(path.join(dir, shots), 'utf8'));
-  const screenplay = block('master-example', 'markdown');
-  assert.equal(screenplay, norm(fs.readFileSync(path.join(dir, script))).trim());
-  fs.writeFileSync(path.join(dir, script), screenplay);
-  Object.assign(episode.shots[1], JSON.parse(block('master-example')));
-  Object.assign(episode.shots[2], JSON.parse(block('master-example','json',2)));
-  fs.writeFileSync(path.join(dir, shots), JSON.stringify(episode));
+  const expected = norm(fs.readFileSync(path.join(pawnshop, episodeDir, 'out', 'storyboard_final.md')));
   run(TREATMENT, `${source}/EP01-director-treatment.json`);
   run(path.join(path.dirname(SCRIPT), 'check_performance.mjs'), script, `${source}/EP01-performance.md`);
   run(SCRIPT, bible, shots);
@@ -251,8 +241,10 @@ test('插件主示例的劇本、卡字及掉卷片段能共同產生對時的�
   const call = tasks.get(plan.shots[1].video);
   const drop = tasks.get(plan.shots[2].video);
   const group = tasks.get(plan.merges[0].video);
-  assert.equal(block('master-example', 'text'), norm(group.prompts.zh).trim());
-  assert.equal(block('master-example', 'text', 2), norm(drop.prompts.zh).trim());
+  for (const task of [group, drop]) {
+    const prompt = norm(task.prompts.zh).trim();
+    assert.ok(prompt && expected.includes(prompt), task.id);
+  }
   for (const task of [call, group]) {
     assert.match(task.prompts.zh, /新掌櫃，[\s\S]*右拇指停住[\s\S]*開張了。/);
   }

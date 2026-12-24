@@ -1,7 +1,7 @@
 {
   "name": "novel-to-storyboard",
-  "version": "2.46.1",
-  "description": "從故事開發、劇本、導演統籌到 AI 影片分鏡及後期驗收。純創作無須選模型，正式分鏡前核對，按階段送審。以觀眾盲讀、全片文字預演及專業審查核對創作取捨。在工作台追蹤角色弧線、節奏、聲畫與動作。依工具及語言產出提示詞。正式場景九宮格沿用或建立三維白模，按機位渲染、疊圖核對並拼版。",
+  "version": "3.0.0",
+  "description": "從點子、原著或既有片段開始，按委託接續故事、劇本、排演、分鏡、素材製作與剪輯交付。沿用舊專案、工作台和分段審核。",
   "author": {
     "name": "tszhungwong"
   },
@@ -19,7 +19,7 @@
   "hooks": "./hooks/codex-hooks.json",
   "interface": {
     "displayName": "小說轉分鏡",
-    "shortDescription": "小說、劇本、大綱 → AI 影片分鏡與提示詞",
+    "shortDescription": "電影與劇集創作、分鏡、製作與剪輯交付",
     "category": "Productivity",
     "capabilities": [
       "Interactive",

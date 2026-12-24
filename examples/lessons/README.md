@@ -1,6 +1,6 @@
 # 六個獨立教學專項
 
-本次採用 v2.26.0 的編劇、導演、表演與分鏡規則重建，隨 v2.27.0 發布。[插件教學頁](../../plugin/patterns/README.md)各保留一份。全流程見[《午夜當鋪》](../novel-to-storyboard/README.md#午夜當鋪十二秒短版)。
+六個專項保留原稿、初讀與驗證依據。完整分鏡見[《午夜當鋪》](../novel-to-storyboard/README.md#午夜當鋪十二秒短版)。
 
 每個目錄以 `brief.md` 定題、`script.md` 演戲、`choices.json` 回放人物的所知、選擇與結果。讀者只收到 `reader.txt`。編輯另存 `forecast.json`，先確定哪一拍應當知道什麼，再用 [audience_check](../../plugin/shared/scripts/audience_check.mjs) 核對[原答、摘要指紋與判讀](../../tests/fixtures/lessons/)。這些是模型文字初讀。判讀由編輯給出，程式檢查版本、引文、截止點和分類，不替觀眾表態。
 

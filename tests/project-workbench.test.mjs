@@ -366,3 +366,12 @@ test('無對白不掛空白字幕，其他輸出與有詞版本保留',t=>{
   fs.writeFileSync(subtitles,'1\n00:00:00,000 --> 00:00:01,000\n誰呀？\n');
   assert.deepEqual(data().exports.map(x=>x.label),['分鏡表','臨時字幕']);
 });
+
+test('工作台從成片時間找最早的待查項，舊依據不重複列入待試製',()=>{
+  const js=fs.readFileSync(path.join(sharedDir,'scripts/workbench/workbench.js'),'utf8');
+  const summary=vm.runInNewContext(js.slice(js.indexOf('function filmHandoff('),js.indexOf('function filmTimeline('))+'\nfilmHandoff',{clock:n=>n+'s'});
+  const old={id:'look',shot:'B',start:5,stale:true,status:'trial'};
+  const earlier={id:'line',shot:'A',start:0,status:'review'};
+  assert.equal(summary([old,earlier,{...old,stale:false}]),'冲突或过期 1 项 · 待人工复核 1 项 · 待试制 1 项 · 最早待查 A / line 0s');
+  assert.match(summary([{...earlier,status:'verified'}]),/证据范围/);
+});

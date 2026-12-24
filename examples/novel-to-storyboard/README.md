@@ -1,6 +1,6 @@
 # 分鏡範例
 
-[範例導覽](../README.md) · [插件內的創作主示例](../../plugin/patterns/master-example.md) · [六份專項](../../plugin/patterns/README.md)
+[範例導覽](../README.md) · [六份專項](../lessons/README.md)
 
 下表有八組示例、十一份分集分鏡。雨夜茶館的兩個版本共用原稿。每組可讀到採用的導演方案、分集闡述與表演稿，並從設定與分鏡來源重建結果。
 
@@ -37,7 +37,7 @@
 1. **故事**：看[人物選擇](pawnshop/script/choices.json)。墨墨為何不直接扒箱？小禾為何不低頭撿膠帶？
 2. **共用設定**：[全片方案](pawnshop/storyboard/shared/director-plan.md)和[設定](pawnshop/storyboard/shared/bible.json)定下櫃腳高度與手勢。對照[共用設定表](pawnshop/storyboard/shared/out/settings.md)。
 3. **單集來源**：[導演闡述](pawnshop/storyboard/episodes/EP01/out/EP01-director-treatment.md)由[八項決定](pawnshop/storyboard/episodes/EP01/source/EP01-director-treatment.json)匯出。對讀[表演](pawnshop/storyboard/episodes/EP01/source/EP01-performance.md)與[分鏡來源](pawnshop/storyboard/episodes/EP01/source/EP01.json)。`story_link` 與[工作台附件](pawnshop/storyboard/episodes/EP01/source/EP01-workbench.json)都從 `source/` 指回同一份劇本。`line.cues` 保護「櫃」後停手，003 接住正在下落的膠帶，手留在畫外。
-4. **交付**：打開[逐鏡與合併詞](pawnshop/storyboard/episodes/EP01/out/EP01-storyboard.md)、[粗剪表](pawnshop/storyboard/episodes/EP01/out/EP01-animatic.csv)和[字幕](pawnshop/storyboard/episodes/EP01/out/EP01.srt)。003 的 0.2 秒是 G01 的 6.5 秒；單鏡圖 1 的膠帶在組內變成圖 3。末句止於 11.2 秒，留 0.8 秒看她等回答。用[主示例的送審問題](../../plugin/patterns/master-example.md)自查。這是文字排演，沒有實片或使用者簽核。
+4. **交付**：打開[逐鏡與合併詞](pawnshop/storyboard/episodes/EP01/out/EP01-storyboard.md)、[粗剪表](pawnshop/storyboard/episodes/EP01/out/EP01-animatic.csv)和[字幕](pawnshop/storyboard/episodes/EP01/out/EP01.srt)。003 的 0.2 秒是 G01 的 6.5 秒；單鏡圖 1 的膠帶在組內變成圖 3。末句止於 11.2 秒，留 0.8 秒看她等回答。對照初讀，檢查觀眾在鬆手前已能認出說話者的線索。這是文字排演，沒有實片或使用者簽核。
 
 在倉庫根目錄用 Bash 重建。先匯出共用表和導演闡述，再建單集，否則少了工作台要讀的附件。
 

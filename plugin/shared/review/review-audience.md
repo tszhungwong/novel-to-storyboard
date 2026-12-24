@@ -46,7 +46,7 @@ node shared/scripts/audience_check.mjs check P.json forecast.json take/private.j
 
 1. **先定預測**　forecast.json 用陣列。每個命題一個 id。fact 必須確認，motive 可由行為推知，guess 只應暫信，open 仍可猜但不能認定。motive 或 guess 可事先列 alternative。by 是最晚要讀到的鏡次，從 1 開始。evidence 列截止前不可少的聲畫原句，留白列最後可見的界線。有故事連結可加 act 指向人物選擇。分開登記「看清他離開」和「是否知道他為何離開」。
 
-   若戲眼是[誰原先知道什麼](../../skills/story-to-script/references/development.md#各人先走一遍)，按人拆開舊判斷、收到消息和改變做法，只列觀眾必須讀到的項目。事實和原因、動作和所知、推測與證實分開定截止點。記得動作卻明說不確定原先知道什麼，後一項記 unclear，沒有提及則記 absent。牽涉多人時，記不住某一人的短反應可另取截至該反應的自然段落交新讀者。保留前因，仍用原來的中性任務。不要用另一個人的反應、作者註解或事後追問補齊。
+   若戲眼是[誰原先知道什麼](../../skills/develop-story/references/development.md#各人先走一遍)，按人拆開舊判斷、收到消息和改變做法，只列觀眾必須讀到的項目。事實和原因、動作和所知、推測與證實分開定截止點。記得動作卻明說不確定原先知道什麼，後一項記 unclear，沒有提及則記 absent。牽涉多人時，記不住某一人的短反應可另取截至該反應的自然段落交新讀者。保留前因，仍用原來的中性任務。不要用另一個人的反應、作者註解或事後追問補齊。
 2. **隔離**　prepare 對正式清單沿用逐鏡核對。無清單可換成已人工過濾的 UTF-8 正文 .txt，以空行分段，段號代替鏡次，不能直接交劇本。只輸出到最末 by，若要精確量某一拍，單獨截到該拍給新讀者。只交 take/reader.txt 正文與上面的中性任務。private.json 留給主持人。freeze 原答只寫一次，真人用 human，隔離模型用 model，知情自查用 self。不得把身分、預測、檔名或答題格式洩給讀者。
 3. **導演判讀**　reading.json 的 items 逐項引原答，at 為讀到這個意思的段號，無法定位填 null。certain 明確認定，inferred 推測，unclear 明說不明白，contrary 讀反，alternative 符合事先保留的另一解。完全沒提填 absent 並省略 quote 和 at。reason 記錄判讀理由。surprises 另列原答主動提到的疑問，沒有才填空陣列。domain 可填 world、motive、attention、open。區分讀者記得的時間和主持人回查的時間。逐字引文由程式核對，分類與是否接受仍由人判斷。
 

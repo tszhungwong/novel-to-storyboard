@@ -1,26 +1,37 @@
 # 小說轉分鏡（novel-to-storyboard plugin）
 
-把小說、劇本、故事大綱或現成素材做成分鏡，並可接著製作關鍵幀、逐鏡影片或整集成片。角色與場景設定、逐鏡提示詞、連戲及風險檢查沿用同一份分鏡。適用 AI 漫劇、短劇、動畫、真人寫實劇、MV、廣告與推文解說。
+從一句話、原著、劇本或現成片段開始，按委託完成電影或劇集的故事、排演、分鏡、製作與剪輯交付。可以只處理一場戲，或只查一個剪點。
 
 此插件適用於 Codex。尚未安裝可先看[安裝](#安裝)。
 
-**v2.46.1**　[全流程與六個獨立專項](plugin/patterns/README.md) · [原稿與改編範圍](plugin/shared/workflow/film-workflow.md#決定寫在哪裡) · [一次完成文字稿](plugin/shared/workflow/user-review.md#一次完成文字稿) · [合併生成與例外](plugin/shared/specifications/fields-shots.md#merges) · [LibTV 綁定檢查](plugin/shared/production/prompt-writing.md#在-libtv-綁定參考圖)
+**v3.0.0**　[六個主要技能](#六個主要技能) · [第一次用](#第一次用先貼這段) · [送審與返修](#每次停下來要看什麼怎麼回) · [查進度](#需要自己查進度時) · [安裝](#安裝) · [資料夾結構](#資料夾結構) · [檢查腳本](#自己跑檢查腳本)
 
 | 工作 | 核對重點 |
 |---|---|
-| 故事與表演 | 先查提出規則的人為何這樣做。主動退讓時，分開驗證可行的另一條路與實際放棄的時刻。編劇、[整場試讀](plugin/skills/story-to-script/references/script-format.md#劇本自查)與表演審查都要回看每人的舊判斷、獲知時刻及行動如何改變。見[條件與動機回放](plugin/skills/story-to-script/references/development.md#條件與動機回放)。 |
+| 故事與表演 | 先查提出規則的人為何這樣做。主動退讓時，分開驗證可行的另一條路與實際放棄的時刻。編劇、[整場試讀](plugin/skills/story-to-script/references/script-format.md#劇本自查)與表演審查都要回看每人的舊判斷、獲知時刻及行動如何改變。見[條件與動機回放](plugin/shared/specifications/story-choices.md#條件與動機回放)。 |
 | 角色與分鏡 | 頭像及表情組圖引用首個造型。多人共持道具在原場並列角色編號，檢查握持、雙語名單及交接，提示詞採當鏡造型。[取景複算](plugin/shared/specifications/fields-shots.md#取景複算)核對機位高度、指定朝向下的左右與跨切可見秒數。匯出前[逐鏡複核](plugin/shared/production/prompt-writing.md#逐鏡複核交接)同側多人視線、交替動作接觸時刻及每段參考圖上限。 |
 | 聲音與字幕 | 後配單列出台詞、聲線、實說時窗與語氣。原生台詞有話窗時依[鏡內節拍](plugin/shared/review/film-review.md)排序，逐鏡與合併共用。分開核對劇本、外置字幕、後製讀字與送件提示詞，用 `post_anchor` 核對本鏡後製原文。 |
 | 初讀與剪輯 | [核對初讀落差](plugin/shared/review/review-audience.md#核對初讀落差)時，合併鏡頭要查共用段、素材順序及兩處模板。換版重核摘錄。可用[原速雙版試剪](plugin/shared/production/animatic.md)比較，再按[實剪時碼](plugin/shared/production/media-production.md#實剪時碼)做[剪輯回連與後期交接](plugin/shared/production/editorial-handoff.md)。 |
 | 舊案與返修 | 先看[聲畫重建與核對](plugin/shared/directing/director-supervision.md#逐鏡清理與核對)，核對劇本指南異體，重建製作清單。設定修改連同共用表及分集交付一起重建。時碼或文字位置改變時重讀受影響的鏡頭。 |
 
+**製作索引**　[原稿與改編範圍](plugin/shared/workflow/film-workflow.md#決定寫在哪裡) · [一次完成文字稿](plugin/shared/workflow/user-review.md#一次完成文字稿) · [合併生成與例外](plugin/shared/specifications/fields-shots.md#merges) · [LibTV 綁定檢查](plugin/shared/production/prompt-writing.md#在-libtv-綁定參考圖) · [任務及預算](plugin/shared/workflow/user-review.md#按任務控制新製作)
+
 **流程索引**　[故事與分鏡對時](plugin/shared/review/film-review.md#故事與分鏡對時) · [創作流程與決定歸屬](plugin/shared/workflow/film-workflow.md) · [送審與返修](plugin/shared/workflow/user-review.md) · [預演與專業審查](plugin/shared/review/paper-edit.md) · [工作台](plugin/shared/production/project-workbench.md)
 
-[從一次誤讀看導演如何改拍](plugin/patterns/master-example.md#七交片前先找可能誤讀的地方) · [電影、劇集與分鏡完整來源](examples/README.md)
+## 六個主要技能
 
-**想讓這部片有自己的拍法？** 「如果我們始終不拍門外那個人，哪一場最有力，哪一場會看不懂？保持原片長，只換一個切點試給我看。」先按[導演立場](plugin/shared/directing/directing-film.md#讓觀眾認出這部片)選擇聲畫，再用[雙版試剪](plugin/shared/directing/director-supervision.md#雙版試剪)比較，定稿後可[鎖定送件短語](plugin/shared/review/editorial-review.md#能由程式核對的部分)。另見[六種題材的示範](plugin/patterns/README.md)。
+1. [故事開發與改編](plugin/skills/develop-story/SKILL.md)　`develop-story`
+2. [劇本與劇集統籌](plugin/skills/story-to-script/SKILL.md)　`story-to-script`
+3. [導演與排演](plugin/skills/direct-scenes/SKILL.md)　`direct-scenes`
+4. [分鏡與預演](plugin/skills/novel-to-storyboard/SKILL.md)　`novel-to-storyboard`
+5. [素材與製作](plugin/skills/produce-shots/SKILL.md)　`produce-shots`
+6. [剪輯與交付](plugin/skills/edit-and-deliver/SKILL.md)　`edit-and-deliver`
 
-**人物為什麼現在行動？** 有人搶時間、改變目標或看似在等對方時，先各自推演，再合到同一條時間線。故事審核會指出誰最先知道、空檔從哪裡來、台詞想改變誰，以及哪件事結束後還剩什麼。可要求「先替每個人試一次更直接的選擇，把不合理的等待列給我」。[檢查方式與限制](plugin/skills/story-to-script/references/development.md#各人先走一遍)
+從已有版本接手，短問只交所求的結果。只要拍法可先做逐鏡稿，指定正式建置、連生成詞或舊案原有交付仍按[正式建置](plugin/skills/novel-to-storyboard/formal.md)執行。試製先解技術風險，擴製前連看實際段落。既有母版可直接檢查，獨立檢查不改舊案簽核。
+
+單獨寫[導演闡述](plugin/shared/directing/director-treatment.md)或[表演稿](plugin/skills/direct-scenes/references/performance.md)時用 `direct-scenes`。修分鏡或換工具用 `novel-to-storyboard`，處理生成異常用 `produce-shots`，重剪用 `edit-and-deliver`。沿用[返修流程](plugin/shared/workflow/revision.md)和[交接規則](plugin/shared/workflow/film-workflow.md#製片與交接)，既有專案無須改目錄。
+
+**人物為什麼現在行動？** 有人搶時間、改變目標或看似在等對方時，先各自推演，再合到同一條時間線。故事審核會指出誰最先知道、空檔從哪裡來、台詞想改變誰，以及哪件事結束後還剩什麼。可要求「先替每個人試一次更直接的選擇，把不合理的等待列給我」。[檢查方式與限制](plugin/shared/specifications/story-choices.md)
 
 **只有點子也能開始。** 「照相館每天收到一張明天才會拍的照片。先給我兩種立場不同的結局，推薦一種，挑出最可能讓故事不成立的地方。」故事、劇本、拍法比較與表演稿都不必先選模型。創作有衝突時，會指出最早的缺口、代價及影響，已定稿不擅改。[如何決定保留或重寫](plugin/shared/workflow/film-workflow.md#創作取捨與退回)
 
@@ -114,7 +125,7 @@ node plugin/shared/scripts/review_stages.mjs "/path/to/storyboard/episodes/EP01/
 | 你可以這樣說 | 交付內容 |
 |---|---|
 |「把第一章拆成分鏡」| 設定、逐鏡表、提示詞、時間線與字幕稿。這是預設交付。 |
-|「先給我第一集的導演闡述」| 一份獨立 Markdown，寫清戲的核心、情緒、視覺母題、節奏、鏡頭、光與聲，以及最後一格。見[劇本轉導演闡述](plugin/skills/script-to-treatment/SKILL.md)。 |
+|「先給我第一集的導演闡述」| 一份獨立 Markdown，寫清戲的核心、情緒、視覺母題、節奏、鏡頭、光與聲，以及最後一格。見[劇本轉導演闡述](plugin/shared/directing/director-treatment.md)。 |
 |「給我一頁式專案工作台」| 標準分集專案正式建置時自動產出 `storyboard/shared/out/workbench.html`，可切換合併段與逐鏡、核對參考圖並複製完整提示詞，從同一頁看劇本、導演闡述、表演稿、提示詞與已掛載試片的聲畫驗收。見[專案工作台](plugin/shared/production/project-workbench.md)。 |
 |「用我的角色圖，把第一場做成關鍵幀」| 指定鏡頭需要的首幀及適用的尾幀影像。 |
 |「把 EP01 的分鏡生成逐鏡影片」| 逐鏡可播放的片段，保留鏡號供剪接。 |
@@ -129,17 +140,7 @@ node plugin/shared/scripts/review_stages.mjs "/path/to/storyboard/episodes/EP01/
 
 ## 裡面有什麼
 
-**五個技能**，照你在哪個階段進來分：
-
-| 技能 | 什麼時候用 |
-|---|---|
-| `story-to-script` | 只有一句話、題材或大綱：寫出劇本說明、序列表或分集規劃與一幕一個檔的劇本；也能把大綱或小說切成短集。短劇、漫劇、劇集、電影都適用 |
-| `script-to-treatment` | 依劇本定下觀眾視點、情緒與拍法，交付導演闡述 |
-| `script-to-performance` | 依劇本和採用的導演闡述寫表演稿，補上每場戲人物想要什麼、潛台詞、反應、停頓、光與聲音，情節與台詞不改 |
-| `novel-to-storyboard` | 統一入口。從故事、素材或設定開始，交付分鏡、關鍵幀、逐鏡影片或整集。拿到劇本時依序接導演闡述、表演稿與分鏡 |
-| `storyboard-fix` | 分鏡做好之後：選定或換了生成工具、要修改、生成出來的結果不對 |
-
-**審查分工**　先隔離觀眾初讀，再按[審查分工表](plugin/shared/review/paper-edit.md#專業審查分工)核對，主導演核對觀眾理解、全片節奏與衝突，記錄保留理由與未驗風險。返修後重建，連前後鏡、整個合併段和工作台一併複查。
+**審查分工**　依約定和判斷分歧安排獨立初讀，適用時先封存回應，再按[審查分工表](plugin/shared/review/paper-edit.md#專業審查分工)核對，主導演核對觀眾理解、全片節奏與衝突，記錄保留理由與未驗風險。返修後重建，連前後鏡、整個合併段和工作台一併複查。
 
 - 審查要點在 `plugin/shared/review/review-*.md`。
 - Codex 可用一般子代理分頭審查。沒有子代理時，按適用角色分別審查。
@@ -158,7 +159,7 @@ node plugin/shared/scripts/review_stages.mjs "/path/to/storyboard/episodes/EP01/
 
 ## 安裝
 
-本倉庫將五個技能、腳本、hook 與[按需閱讀的片段](plugin/patterns/README.md)放在 `plugin/`。市場只安裝這個子目錄。[創作主示例](plugin/patterns/master-example.md)可在插件內離線閱讀。[完整專案與範例導覽](examples/README.md)及測試留在開發倉庫。從原始碼執行開發命令時以倉庫根目錄為準。在已安裝的插件目錄內，腳本路徑從 `shared/scripts/` 開始。
+市場只安裝 `plugin/`。教學、案例與測試留在倉庫。安裝後從 `shared/scripts/` 使用工具。
 
 以下命令安裝市場來源提供的版本。若使用尚未發佈的原始碼，先核對本機插件版本；七個停點及審核指令從 2.15.0 開始提供。
 
@@ -177,18 +178,17 @@ codex plugin add novel-to-storyboard@novel-to-storyboard
 .agents/plugins/      Codex 市場清單
 plugin/               發佈目錄
   .codex-plugin/      插件設定
-  skills/             五個技能入口及各自專項規則
+  skills/             六個技能與各自的專項規格
   shared/             共用流程、導演、審查、規格、媒體製作與腳本
-  patterns/           創作主示例與六份專項
   hooks/              codex-hooks.json、check-storyboard.cjs
 examples/             完整劇本、表演稿、分鏡來源及預期輸出
 tests/                腳本的測試（node --test）
 .github/workflows/    GitHub Actions：每個 PR 自動跑測試
 ```
 
-五個技能共用同一套腳本。從倉庫根目錄使用 `plugin/shared/scripts/`，從安裝目錄使用 `shared/scripts/`。先前直接呼叫 `skills/novel-to-storyboard/scripts/` 的自訂命令請一併更新；製作專案的 `storyboard/shared/` 不用搬。
+各入口共用同一套腳本。從倉庫根目錄使用 `plugin/shared/scripts/`，從安裝目錄使用 `shared/scripts/`。先前直接呼叫 `skills/novel-to-storyboard/scripts/` 的自訂命令請一併更新；製作專案的 `storyboard/shared/` 不用搬。
 
-從一句話到影片的順序：`story-to-script`（劇本）→ `script-to-treatment`（導演闡述）→ `script-to-performance`（表演稿）→ `novel-to-storyboard`（分鏡與媒體）→ `storyboard-fix`（返修）。從哪一步進來都可以：已有劇本就接導演闡述。已有採用的闡述則直接帶進表演稿。
+[六個主要技能](#六個主要技能)按本次委託接手。已有劇本可直接排演，已有片段可直接剪輯。返修從最早受影響的決定回查。
 
 ## 空間與關鍵幀連戲
 
@@ -211,6 +211,6 @@ node plugin/shared/scripts/build_storyboard.mjs <bible.json> [<EPxx.json> | <ser
 
 ## 範例與維護
 
-從[範例導覽](examples/README.md)選擇《午夜當鋪》標準專案、雙人對話技術基礎例或專項。插件安裝後可直接查閱[完整創作示例](plugin/patterns/master-example.md)。
+從[範例導覽](examples/README.md)選擇完整案例。[回歸案例](examples/lessons/README.md)只供開發及驗證。
 
 修改插件時先看[開發導覽](PROJECT_MAP.md)，再按範圍[重建範例](PROJECT_MAP.md#重建範例)、[執行測試](PROJECT_MAP.md#測試)或[安排盲審](PROJECT_MAP.md#分鏡盲審)。
