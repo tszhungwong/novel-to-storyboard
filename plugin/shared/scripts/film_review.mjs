@@ -10,7 +10,7 @@ const owns = (v,k) => Object.prototype.hasOwnProperty.call(v,k);
 const audio = ['dialogue','breath','foley','effect','ambience','special','music'];
 const tracks = ['performance','movement','camera','read','light','vfx','edit',...audio];
 const fields = ['id','shot','end_shot','track','cue','purpose','after','anchor','take','subject','from','to',
-  'alternate','cost','check','source','audience','mask','result','proof','basis','story_id','cue_after','sample_point'];
+  'alternate','cost','check','source','audience','mask','result','proof','basis','story_id','cue_after','sample_point','post_anchor'];
 const numbers = ['obscured','at','until','minimum','distance','speed','level'];
 const statuses = ['verified','review','trial','conflict','na'];
 const levels = ['劇本及表演','文字預演','空間走位','動態試剪','實片'];
@@ -32,7 +32,22 @@ function hasAnchor(body,anchor) {
   return false;
 }
 
-// Only an explicit cue_after turns a text reminder into a delivery constraint.
+// An optional literal belongs to one shot's post handoff, never to a
+// neighbouring clip, a model prompt or the reviewer's own explanation.
+function postText(s,lang) {
+  return typeof s?.post==='string'?s.post:s?.post?.[lang]??'';
+}
+export function checkPostDelivery(plan,lang) {
+  for (const row of plan.filmReview?.rows??[]) {
+    if (!row.post_anchor) continue;
+    const body=postText(plan.shots.find(s=>s.id===row.shot),lang);
+    if (!word(row.post_anchor) || !word(body) || !hasAnchor(body,row.post_anchor) ||
+        row.status==='conflict' || (row.end_shot && row.end_shot!==row.shot))
+      throw new Error(row.shot+' '+row.id+' · 請核對後製交付與本鏡依據「'+row.post_anchor+'」 '+(row.problems??[]).join('、'));
+  }
+}
+
+// Only an explicit cue_after turns a dialogue cue into a delivery constraint.
 function lockCue(row, context, prompts, requireRule) {
   const {id,shot,anchor,cue_after} = row;
   const check = (ok,reason) => requireRule(ok,id,shot+' line.cues · '+reason);
@@ -152,6 +167,12 @@ export function filmReview(input, shots, plan, {partial=false, storyTimes, docum
     const span = shots.slice(a,b+1);
     const ids = new Set(span.map(s=>s.id));
     const linked = trace(plan,ids,tasks,mergedByVideo);
+    if (raw.post_anchor) {
+      requireRule(a===b,id,'post_anchor 需單鏡事件，跨切請分別核對兩側');
+      const post=postText(plan.shots[a],plan.languages[0]);
+      if (!word(post) || !hasAnchor(post,raw.post_anchor)) flag(row,'後製交付缺原文「'+raw.post_anchor+'」');
+      linked.post=post;
+    }
     const videos = [...span.map((s,j)=>plan.shots[a+j].video),...linked.groups.map(g=>g.video)];
     row.videos = videos.filter(Boolean);
     if (raw.cue_after || raw.anchor) {
@@ -309,6 +330,7 @@ export function filmMarkdown(review,lang='zh') {
         r.after && (en?'After ':'接續 ')+r.after,r.mask,r.alternate && r.alternate+' ／ '+r.cost,r.check,
         r.story_id, r.visibleSeconds!=null && (en?'Visible ':'可辨 ')+r.visibleSeconds+'s',
         r.cue_after ? (en?'Cue after ':'卡字 ')+r.cue_after+' → '+r.anchor : r.anchor,
+        r.post_anchor && (en?'Post · ':'後製 · ')+r.post_anchor,
         r.take,r.audience,...r.problems,r.basisDeferred && (en?'Compare against the full cut':'指紋待整集核對'),
         r.proof && [r.stale||r.basisDeferred?(en?'Previous':'舊記錄'):'',level,r.proof].filter(Boolean).join(' · '),
         r.fingerprint].filter(Boolean).map(t=>'- '+clean(t)));

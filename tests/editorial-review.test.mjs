@@ -312,6 +312,49 @@ test('水平距離和實際手到物的直線分開，移動中仍驗各個樣�
   checks[1].points[1].via='glass';
   assert.throws(run,/鏡面/);
 });
+
+test('朝向的左右距離與機位無關，能識別等距的反側及跨步中間一拍',async()=>{
+  const {frameChecks}=await projection();
+  const f=(at,y,eye=[0,-5,1])=>({at,eye,look:[0,0,1],points:[
+    {name:'內扣',xyz:[.31,y,1.2]},{name:'中縫',xyz:[0,0,1]}]});
+  const checks=[f(0,.24),f(.4,-.24),f(1,.24,[0,5,1])];
+  const rule={a:'內扣',b:'中縫',facing_xy:[2,0],side:'left',min_m:.23,max_m:.25,until:1};
+  checks[0].distances=[{a:'內扣',b:'中縫',min_m:.43,max_m:.45,until:1}];
+  const run=()=>frameChecks({duration:1,frame_checks:checks},'16:9',35);
+  assert.equal(run().length,3);
+  checks[0].distances.push(rule);
+  assert.throws(run,/0\.4 秒.*左側.*內扣.*中縫.*-0\.2400/);
+  checks[1].points[0].xyz[1]=.24;
+  for(const r of run())assert.equal(r.distances[1].meters,.24);
+  rule.side='right';rule.facing_xy=[-3,0];assert.equal(run()[1].distances[1].meters,.24);
+  rule.facing_xy=[0,1];rule.min_m=.30;rule.max_m=.32;assert.equal(run()[0].distances[1].meters,.31);
+  rule.facing_xy=[3,4];rule.min_m=.103;rule.max_m=.105;
+  assert.ok(Math.abs(run()[0].distances[1].meters-.104)<1e-9);
+  rule.side='left';
+  assert.throws(run,/左側/);
+});
+
+test('朝向的左右距離不接受缺軸、混合量法、無方向或無餘量',async()=>{
+  const {frameChecks}=await projection();
+  const f={at:0,eye:[0,-4,1],look:[0,0,1],points:[
+    {name:'腳尖',xyz:[.2,0,.8]},{name:'髖',xyz:[0,0,1]}]};
+  const base={a:'腳尖',b:'髖',facing_xy:[0,1],side:'right',min_m:.1};
+  const run=patch=>{
+    f.distances=[{...base,...patch}];
+    return frameChecks({duration:1,frame_checks:[f]},'16:9',35,null,{partial:true});
+  };
+  assert.equal(run({})[0].distances[0].meters,.2);
+  for(const patch of [{side:undefined},{side:'front'},{side:null},{facing_xy:undefined},{facing_xy:[0,0]},
+    {facing_xy:[0,1,0]},{facing_xy:[1,NaN]},{facing_xy:[1,'0']},{plane:'xy'},{segment_end:'第三點'},
+    {prev:'EP01-009'},{min_m:0},{min_m:undefined,max_m:.3}])
+    assert.throws(()=>run(patch),/側向|左右距離/);
+  assert.throws(()=>run({facing_xy:[1,0]}),/右側/);
+  assert.throws(()=>run({max_m:.19}),/右側/);
+  assert.throws(()=>run({until:2}),/until/);
+  f.mirrors=[{id:'玻璃',center:[0,1,1],normal:[0,-1,0],size:[2,2],mask:'移除攝影機'}];
+  f.points[0].via='玻璃';
+  assert.throws(()=>run({}),/側向量距只用實體/);
+});
 test('銀幕間距要用投影，邊緣都入框也可能在同一行',async()=>{
   const {frameChecks}=await projection();
   const f=(at,z)=>({at,eye:[0,-4,1],look:[0,0,1],points:[

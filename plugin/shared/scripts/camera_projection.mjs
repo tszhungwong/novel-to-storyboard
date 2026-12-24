@@ -85,6 +85,18 @@ export function heightMeters(height) {
   return Number(match[1])/(match[2].toLowerCase()==='cm'?100:1);
 }
 
+// Positive projection onto the requested body side. A fixed floor heading
+// belongs to this interval alone, independent of camera and gaze.
+function lateralAxis(rule) {
+  const {side,facing_xy:heading,min_m:lo}=rule;
+  if (side===undefined && heading===undefined) return null;
+  if (!['left','right'].includes(side) || !vector(heading,2) || !positive(lo) ||
+      rule.prev!==undefined || rule.plane!==undefined || rule.segment_end!==undefined)
+    fail('左右距離需 side、facing_xy 和正的 min_m，只限同格兩個實體點，不能併用 plane、segment_end 或 prev');
+  const [x,y]=unit(heading,'側向量距的朝向');
+  return side==='left' ? [-y,x] : [y,-x];
+}
+
 // Distances are between physical points, even if one is seen through glass.
 // The director chooses the interval and tolerances, never inferred from a label.
 function sampleDistances(checks, reports, prev, partial) {
@@ -92,15 +104,16 @@ function sampleDistances(checks, reports, prev, partial) {
   const point=(c,name,solid=false)=>{
     const p=c?.points?.find?.(q=>q?.name===name);
     if (!vector(p?.xyz,3)) fail('距離找不到有效取樣點 '+name+'，請核實名稱與時點');
-    if (solid && p.via!==undefined) fail(c.at+' 秒 線段量距只用實體取樣點，請另標 '+name);
+    if (solid && p.via!==undefined) fail(c.at+' 秒 '+(solid==='side'?'側向':'線段')+'量距只用實體取樣點，請另標 '+name);
     return p.xyz;
   };
   for (const [i,c] of checks.entries()) {
     if (c.distances===undefined) continue;
     if (!Array.isArray(c.distances)||!c.distances.length) fail('距離 distances 應為非空陣列');
     for (const rule of c.distances) {
-      fields(rule,['a','b','segment_end','plane','min_m','max_m','until','prev'],'距離');
+      fields(rule,['a','b','segment_end','plane','min_m','max_m','until','prev','side','facing_xy'],'距離');
       const {a,b,segment_end:tip,min_m:lo,max_m:hi,until,prev:id}=rule;
+      const lateral=lateralAxis(rule);
       const line=tip!==undefined, flat=rule.plane!==undefined;
       if(flat&&(rule.plane!=='xy'||line)) fail('距離 plane 只限兩點量水平投影 xy，線段接觸另量三維距離');
       if (line && (!text(tip)||tip===a||tip===b||a===b||id!==undefined))
@@ -123,7 +136,7 @@ function sampleDistances(checks, reports, prev, partial) {
           fail('跨切距離請核對相鄰前鏡 '+id+' 與確切鏡尾取樣');
       }
       for(let j=i;j<=end;j++) {
-        const t=checks[j], p=point(t,a,line), base=point(prior??t,b,line);
+        const t=checks[j], solid=lateral?'side':line, p=point(t,a,solid), base=point(prior??t,b,solid);
         let closest=base, fraction;
         if (line) {
           const endPoint=point(t,tip,true), axis=delta(endPoint,base), square=dot(axis,axis);
@@ -133,9 +146,11 @@ function sampleDistances(checks, reports, prev, partial) {
           closest=fraction===1?endPoint:base.map((v,k)=>v+fraction*axis[k]);
         }
         const difference=delta(p,closest);
-        const meters=flat ? Math.hypot(difference[0],difference[1]) : Math.hypot(...difference);
-        if (!finite(meters)||meters+eps<lo||meters-eps>hi)
-          fail(t.at+' 秒 '+(flat?'水平':'')+'距離 '+a+' 至 '+(id?id+' ':'')+b+(line?' 至 '+tip+' 線段':'')+' 為 '+meters.toFixed(4)+'m，需 '+(lo??0)+' 至 '+(hi??'不限')+'m');
+        const meters=lateral ? dot(lateral,difference) : flat ? Math.hypot(difference[0],difference[1]) : Math.hypot(...difference);
+        if (!finite(meters)||(lateral&&meters<=0)||meters+eps<lo||meters-eps>hi) {
+          const kind=lateral?(rule.side==='left'?'左側':'右側'):(flat?'水平':'');
+          fail(t.at+' 秒 '+kind+'距離 '+a+' 至 '+(id?id+' ':'')+b+(line?' 至 '+tip+' 線段':'')+' 為 '+meters.toFixed(4)+'m，需 '+(lo??0)+' 至 '+(hi??'不限')+'m');
+        }
         (reports[j].distances??=[]).push(line?{...rule,meters,fraction}:{...rule,meters});
       }
     }

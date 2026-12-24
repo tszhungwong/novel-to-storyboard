@@ -192,6 +192,23 @@ test('參考模式可推導全段不重複的資產和各鏡用途；離散秒�
   assert.deepEqual(v.negativePrompts, {});
 });
 
+test('共用造型跟著段內最寬的有效取景，只有較近的鏡頭時不把鞋寫回去',t=>{
+  const {bible,ep,p,plan,build}=project(t);
+  p.video_mode='t2v';p.video_ref_mode='混合';
+  bible.characters[0].variants[0].outfit='米白色高領毛衣，深灰色長裙，棕色短靴';
+  for (const s of ep.shots.slice(1,3)) {
+    s.video_inputs={mode:'reference',references:[{asset:'C01-a 設定圖',use:'人物衣著'}]};
+  }
+  const prompt=size=>{
+    Object.assign(ep.shots[1],{size,frame:'人物面向鏡頭，櫃子在左'});
+    const r=build();assert.equal(r.status,0,r.text);
+    const data=plan();return data.tasks.find(v=>v.id===data.merges[0].video).prompts.zh;
+  };
+  const knee=prompt('中全景');assert.match(knee,/深灰色長裙/);assert.doesNotMatch(knee,/棕色短靴/);
+  assert.doesNotMatch(prompt('近景'),/深灰色長裙|棕色短靴/);
+  assert.match(prompt('全景'),/深灰色長裙，棕色短靴/);
+});
+
 test('全能參考合併保留逐鏡素材，組級清單只補充，同檔合併用途後才核對上限', (t) => {
   const { ep, p, build, plan } = project(t);
   const [a, b] = ep.shots.slice(1, 3);
@@ -640,6 +657,241 @@ test('取景實算原機位的數字高度與借用格不同，單獨或合併�
     assert.equal(task.prompts.zh.includes('以本鏡機位為準'),mismatch,task.prompts.zh);
    }
  }
+});
+
+test('交接複核給出本鏡的實際證據，保留作者的等待和刻意提前',t=>{
+  const {ep,p,scan}=scanMerges(t),s=ep.shots[4];
+  p.audio_plan='原生音訊';
+  s.line={type:'對白',who:'C01',text:'等一下。放下。',tone:'沿用剛才的語氣'};
+  s.cast[1].face='低頭欲言';
+  s.camera='跟拍';
+  delete s.motion;
+  s.video_beats=[{at:0,text:'男子望門邊，等她說該去哪裡。'},{at:s.duration-.25,text:'她收手。他轉開臉。'}];
+  s.sound='接上鏡未完的一聲長嘆';
+  const flags=()=>scan().staging.handoff.filter(x=>x.shot===s.id);
+  const rows=flags();
+  for(const key of ['speech','tone','camera','response','sound','cut']) assert.ok(rows.some(x=>x.kind===key),key);
+  assert.equal(rows.find(x=>x.kind==='cut').seconds,.25);
+  assert.equal(s.line.text,'等一下。放下。');
+  s.video_beats=[{at:0,text:'攝影機跟拍男子到門口，他停下。'}];
+  s.line.text='等一下。';s.line.tone='尾音落低';
+  s.sound='門軸響了一聲';
+  assert.deepEqual(flags(),[]);
+  s.line.text='等一下。放下。';
+  s.line.cues=[{after:'等一下。',action:'1s | 他停口。'}];
+  assert.ok(flags().some(x=>x.kind==='resume' && x.after[0]==='等一下。'));
+  s.line.cues[0].after='放下。';
+  assert.ok(!flags().some(x=>x.kind==='resume'));
+});
+
+test('逐人檢查裁線外的衣著參考，有意拍鞋的插入鏡保留原詞',t=>{
+  const {ep,scan}=scanMerges(t),s=ep.shots[2];
+  const ref=s.video_inputs.references[0];
+  ref.use='髮型、臉頰和棕色短靴';
+  const flags=()=>scan().staging.handoff.filter(h=>h.kind==='refCrop' && h.shot===s.id);
+  assert.deepEqual(flags().map(h=>[h.asset,h.evidence]),[[ref.asset,ref.use]]);
+  s.frame='側臉與抬到臉旁的鞋尖同框';
+  assert.deepEqual(flags(),[]);
+  s.frame='前景壓著畫面下沿';
+  s.type='插入';
+  assert.deepEqual(flags(),[]);
+});
+
+test('視線只填物件或人物時，單鏡與合併起幅都明說在看什麼，保留原有動詞',t=>{
+  const {ep,p,build,plan}=project(t),s=ep.shots[1];
+  p.video_mode='t2v';p.video_ref_mode='混合';p.video_ref_max=12;
+  s.video_inputs={mode:'reference',references:[{asset:'C01-a 設定圖',use:'衣領和髮型'}]};
+  const compile=(gaze)=>{
+    s.cast[0].gaze=gaze;
+    const r=build();assert.equal(r.status,0,r.text);
+    const p=plan();
+    return [p.shots[1].video,p.merges[0].video].map(id=>p.tasks.find(t=>t.id===id).prompts.zh);
+  };
+  for(const target of ['前排的船員','窗沿的紙角','畫右框外的來客','手中的印泥'])
+    for(const text of compile(target)) assert.ok(text.includes('目光投向'+target),text);
+  for(const fragment of ['銅釦','傳送帶末端','玻璃後小林','自动售票机','怔住'])
+    for(const text of compile(fragment)){
+      assert.ok(text.includes('視線：'+fragment),text);
+      assert.ok(!text.includes('目光投向'+fragment),text);
+    }
+  for(const phrase of ['望著前排的人','閉著眼睛','臉埋在手臂裡','視線越過桌沿','頭低著，望向信封','朝向門口','雙眼失焦','右移半寸','低頭避開對方','向右找出口','眉心擰緊，低頭','上挑一下','左顧右盼','前方一片模糊，隨即閉眼'])
+    for(const text of compile(phrase)){
+      assert.ok(text.includes(phrase),text);
+      assert.ok(!text.includes('目光投向'+phrase),text);
+      assert.ok(!text.includes('視線：'+phrase),text);
+    }
+});
+
+test('方位指代有多位候選才列出原詞與站位，衣著點名、對側和畫外分開看', t=>{
+  const {ep,bible,scan}=scanMerges(t),s=ep.shots[4];
+  const [guest,owner]=s.cast;
+  const other=structuredClone(bible.characters[1]);
+  bible.characters.push({...other,id:'C03',name:'來客',tag:'灰衣男子',variants:[{...other.variants[0],id:'C03-a'}]});
+  guest.pos='畫面中間前景';owner.pos='畫面最左側';
+  const far={...guest,char:'C03-a',pos:'畫右偏後'};s.cast.push(far);
+  const rows=()=>scan().staging.handoff.filter(h=>h.kind==='gazeChoice' && h.shot===s.id);
+  owner.gaze='看向右側的男子';
+  const [first]=rows();
+  assert.deepEqual(first?.candidates,[{char:guest.char,pos:guest.pos},{char:far.char,pos:far.pos}]);
+  assert.equal(first.from,owner.char);assert.equal(first.evidence,owner.gaze);
+  owner.gaze='右边男子';assert.equal(rows().length,1);
+  owner.gaze='畫右的灰衣男子';assert.deepEqual(rows(),[]);
+  owner.gaze='看右邊框外的男子';assert.deepEqual(rows(),[]);
+  owner.gaze='右邊的男子';owner.pos='畫面中央';guest.pos='畫左前景';
+  assert.deepEqual(rows(),[]);
+});
+
+test('聲畫落點要分辨雙側，單側清楚或整組齊落不拆成兩次',t=>{
+  const {ep,p,scan}=scanMerges(t),s=ep.shots[1];p.audio_plan='原生音訊';
+  delete s.motion;
+  s.video_beats=[{at:0,text:'她把右手移到桌沿。'},{at:1.4,text:'左掌按住信封。'}];
+  const rows=()=>scan().staging.handoff.filter(h=>h.kind==='impactSide' && h.shot===s.id);
+  s.sound='手掌拍桌一聲，水杯輕響。';
+  assert.deepEqual(rows().map(r=>[r.field,r.evidence,r.cues]),[['sound',s.sound,s.video_beats]]);
+  s.sound='右手掌拍桌一聲，水杯輕響。';assert.deepEqual(rows(),[]);
+  s.sound='雙手掌同時拍桌。';assert.deepEqual(rows(),[]);
+  s.sound='手掌拍桌一聲。';s.video_beats[0].text='她收起右腳。';assert.deepEqual(rows(),[]);
+  s.sound=false;s.video_beats[0].text='她踩下右腳。';s.video_beats[1].text='左腳踏在踏板上。';
+  s.post='皮靴重落一下。';assert.equal(rows()[0]?.field,'post');
+  s.post='右皮靴重落一下。';assert.deepEqual(rows(),[]);
+});
+
+test('交替拍點按上一鏡的首側和數量接續，明示換手、停拍、全片時碼不推斷',t=>{
+  const {ep,scan}=scanMerges(t),a=ep.shots[1],b=ep.shots[2];
+  a.post='本鏡 0.3、0.9、1.5 秒左手起交替敲桌。';
+  b.post='接上鏡節拍，0.1、0.7 秒兩響。之後空拍，讓它靜下來。';
+  delete b.motion;
+  b.video_beats=[{at:0,text:'她抬手。'},{at:.1,text:'左手輕敲桌面。'},{at:.7,text:'右手落下。'}];
+  const rows=()=>scan().staging.handoff.filter(h=>h.kind==='cadence' && h.shot===b.id);
+  assert.deepEqual(rows().map(r=>[r.prior,r.at,r.expected,r.observed,r.evidence]),[
+    [a.id,.1,'右','左',b.video_beats[1].text],[a.id,.7,'左','右',b.video_beats[2].text]]);
+  b.video_beats[1].text='右手輕敲桌面。';b.video_beats[2].text='左手落下。';assert.deepEqual(rows(),[]);
+  b.video_beats[1].text='左手沒有落下。';assert.deepEqual(rows(),[]);
+  b.video_beats[1].text='左手落下。';b.post='接上鏡節拍，刻意換手，0.1、0.7 秒左起交替敲桌。';
+  b.video_beats[2].text='右手落下。';assert.deepEqual(rows(),[]);
+  b.post='另起一輪，0.1、0.7 秒。';assert.deepEqual(rows(),[]);
+  b.post='接上鏡節拍，全片 0.1、0.7 秒。';assert.deepEqual(rows(),[]);
+});
+
+test('同鏡明寫交替起腳，核對同時刻的接觸側，跳步處不自動指定落腳',t=>{
+  const {ep,scan}=scanMerges(t),s=ep.shots[1];
+  delete s.motion;
+  s.video_beats=[{at:0,text:'她停步。'},{at:.6,text:'左靴落地。'},{at:1,text:'近側左靴踩實。'}];
+  s.post='0.6、1、1.4秒左脚起轮流踩地。';
+  const rows=()=>scan().staging.handoff.filter(h=>h.kind==='cadence');
+  assert.deepEqual(rows().map(r=>[r.at,r.expected,r.observed]),[[1,'右','左']]);
+  s.video_beats[2].text='近側右靴踩實。';assert.deepEqual(rows(),[]);
+  s.video_beats[2].text='近側左靴踩實。';s.post='0.6、1、1.4秒左起交替踏步，中途跳拍。';
+  assert.deepEqual(rows(),[]);
+});
+
+test('視線命名未入鏡者時提示畫外，已交代畫外或真的同框不追問', t=>{
+  const {ep,scan}=scanMerges(t);
+  const solo=ep.shots[3],pair=ep.shots[4];
+  solo.cast[0].gaze='看向畫面左側的林晚';
+  pair.cast[0].gaze='看向林晚的手';
+  const find=()=>scan().staging.handoff.filter(h=>h.kind==='gaze');
+  assert.deepEqual(find().map(h=>[h.shot,h.evidence,h.target]),[[solo.id,solo.cast[0].gaze,'C01']]);
+  solo.cast[0].gaze='看向畫左框外的林晚';
+  assert.deepEqual(find(),[]);
+});
+
+test('觀眾聲軌說中途歇氣，生成詞也要有可核對的續聲，不能用句末動作代替',t=>{
+  const {ep,p,scan}=scanMerges(t),s=ep.shots[4];
+  p.audio_plan='原生音訊';
+  s.cast[1].face='低頭欲言';
+  s.line={type:'對白',who:'C01',text:'先坐。慢慢聊。',tone:'低聲',
+    cues:[{after:'慢慢聊。',action:'他抬手'}]};
+  const view={shot:s.id,picture:'他抬手。',sound:'他說「先坐。」頓了頓又說「慢慢聊。」'};
+  ep.director_supervision={version:'1',blueprint:{theme:'等風',priority:'指尖'},
+    beats:[{shot:s.id,focus:'停手',purpose:'讓開枕面'}],screen:[view]};
+  const read=()=>scan().staging.handoff.filter(r=>r.kind==='resume' && r.shot===s.id);
+  assert.deepEqual(read().map(r=>[r.field,r.after,r.evidence]),[['screen.sound',['先坐。'],view.sound]]);
+  view.sound='他說“先坐。”等了片刻，“慢慢聊。”';
+  assert.deepEqual(read().map(r=>r.after),[['先坐。']]);
+  delete s.line.cues;
+  view.sound='他說“先坐。”停了停，“慢慢聊。”';
+  assert.deepEqual(read().map(r=>r.after),[['先坐。']]);
+  view.sound='風停了一拍。他說「先坐。慢慢聊。」';
+  assert.deepEqual(read(),[]);
+  view.sound='他說「先坐。」窗外下起雨，又說「慢慢聊。」';
+  assert.deepEqual(read(),[]);
+});
+
+test('原生台詞與後配交付分流，聲音的數字時點要說明從哪裡起算',t=>{
+  const {ep,p,scan}=scanMerges(t),s=ep.shots[4];
+  p.audio_plan='原生音訊';
+  s.line={type:'對白',who:'C01',text:'借過。',tone:'小聲'};
+  s.cast[1].face='低頭欲言';
+  s.post='後配 22.5 秒起，尾字輕收。';
+  s.sound='門鈴在 1.5 秒響一次。';
+  const check=()=>scan().staging.handoff.filter(x=>x.shot===s.id);
+  const rows=check();
+  assert.ok(rows.some(x=>x.kind==='voiceRoute' && x.evidence===s.post && x.speech===s.line.text));
+  assert.ok(rows.some(x=>x.kind==='soundClock' && x.evidence===s.sound));
+  s.post='必要時整句同人後配。';
+  s.sound='本鏡起算 1.5 秒門鈴響一次。';
+  assert.ok(!check().some(x=>['voiceRoute','soundClock'].includes(x.kind)));
+  s.post='配音取代原生人聲，不疊放。';
+  s.sound='全片 22.5 秒一聲門鈴。';
+  assert.ok(!check().some(x=>['voiceRoute','soundClock'].includes(x.kind)));
+  p.audio_plan='原生音效';
+  s.post='後配 22.5 秒起。';
+  assert.ok(!check().some(x=>x.kind==='voiceRoute'));
+});
+
+test('後配的聲音條件若只指向別鏡，交接標出原句，另核畫外來源',t=>{
+  const {ep,p,scan}=scanMerges(t),s=ep.shots[4];
+  p.audio_plan='原生音訊';
+  s.line={type:'畫外音',who:'C01',text:'十點關門。',tone:'從容說完'};
+  s.cast=s.cast.filter(c=>!c.char.startsWith('C01-'));
+  const collect=()=>scan().staging.handoff.filter(x=>x.shot===s.id&&x.kind==='voiceContext');
+  for (const text of ['沿用第六鏡的音量與方位。','声场照上一镜处理。','同 EP02-031 的距離和響度。','Voice level as in shot 4.']){
+    s.post=text;
+    assert.deepEqual(collect().map(x=>[x.field,x.evidence,x.speech]),[['post',text,s.line.text]]);
+  }
+  s.post='本鏡畫外右側樓梯裡傳來，近處正常音量。沿用上一鏡的藍灰反光。';
+  assert.deepEqual(collect(),[]);
+  s.line.tone='照上一句的語氣';
+  assert.deepEqual(collect().map(x=>x.field),['line.tone']);
+  for(const text of ['音量和先前的低語一樣','重音与刚才那句相同','音高和前一次一样','Pitch as before.']){
+    s.line.tone=text;
+    assert.deepEqual(collect().map(x=>x.evidence),[text]);
+  }
+  s.line.tone='起音輕，最後一個字和窗外的雨聲一樣輕';
+  assert.deepEqual(collect(),[]);
+  s.line.tone='半聲招呼，尾字輕收';
+  s.post='門後的短促咳聲於第二鏡結束，不再延長。';
+  assert.deepEqual(collect(),[]);
+  s.line.native_audio={entry:'門縫傳來店員的畫外聲。'};
+  s.post='聲量照上一句，另取現場門聲。';
+  assert.deepEqual(collect(),[]);
+});
+
+test('交接的拍擊提示同列對白卡點，不省略卡點才有的發力側',t=>{
+  const {ep,p,scan}=scanMerges(t),s=ep.shots[4];p.audio_plan='原生音訊';
+  s.line={type:'對白',who:'C01',text:'等等。',tone:'急促',cues:[{after:'等等。',action:'1.1s | 左掌拍在扶手上。'}]};
+  s.cast[1].face='低頭不語';
+  delete s.motion;
+  s.video_beats=[{at:0,text:'左手鬆開。'},{at:1.4,text:'右手仍握住杯子。'}];
+  s.sound='手掌拍扶手一聲。';
+  const flags=()=>scan().staging.handoff.filter(x=>x.shot===s.id&&x.kind==='impactSide');
+  assert.deepEqual(flags().map(x=>x.lineCues),[[{after:'等等。',text:'1.1s | 左掌拍在扶手上。'}]]);
+  s.line.cues[0].action='1.1s | 右腳點地。';
+  assert.deepEqual(flags().map(x=>x.lineCues),[[]]);
+});
+
+test('後製效果須連片尾共用詞一起看，保留可見的接觸位置，不能改寫指令',t=>{
+  const {ep,p,bible,scan}=scanMerges(t);
+  const s=ep.shots[4];
+  bible.effects=[{id:'F03',name:'星光',desc:'白星',make:'後製'}];
+  s.fx=[{id:'F03',pos:'袖口'}];
+  p.video_suffix='星光由後製合成';
+  const take=()=>scan().staging.handoff.filter(x=>x.shot===s.id);
+  assert.ok(take().some(x=>x.kind==='effect' && x.id==='F03' && x.position==='袖口'));
+  assert.ok(take().some(x=>x.kind==='shared' && x.field==='project.video_suffix' && x.evidence===p.video_suffix));
+  p.video_suffix='衣料紋理清楚';
+  assert.ok(!take().some(x=>x.kind==='shared'));
 });
 
 test('全片合併複核另列多人動作的取景空白與未拆揭詞，不讓已編組遮掉',t=>{

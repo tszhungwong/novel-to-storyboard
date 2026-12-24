@@ -249,8 +249,8 @@ test('video uses authored time ranges and keeps the sentences within each range 
   const result = run();
   assert.equal(result.status, 0, result.output);
   const { prompts } = JSON.parse(fs.readFileSync(plan)).tasks.find(task => task.id === shot.id + ':video');
-  assert.match(prompts.zh, /0–1\.2 秒｜許曼拿起玻璃杯。她握穩杯身。\n\n1\.2–2 秒｜她把杯子放到門旁。/u);
-  assert.match(prompts.en, /0–1\.2 s \| Xu Man picks up the glass\. She steadies her grip\.\n\n1\.2–2 s \| She sets it beside the door\./u);
+  assert.match(prompts.zh, /0–1\.2s \| 許曼拿起玻璃杯。她握穩杯身。\n\n1\.2–2s \| 她把杯子放到門旁。/u);
+  assert.match(prompts.en, /0–1\.2s \| Xu Man picks up the glass\. She steadies her grip\.\n\n1\.2–2s \| She sets it beside the door\./u);
 });
 
 test('visible start facts are emitted only where needed and moving hands can change shape', t => {

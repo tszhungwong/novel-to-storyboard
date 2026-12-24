@@ -143,6 +143,26 @@ test('午夜當鋪：從標準目錄重建共用表、單集成品及含導演�
     assert.throws(()=>verifyUnmentioned(t,plan,forecast,record,text),/版本不符/);
   }
   const previous=JSON.parse(fs.readFileSync(earlierPlan,'utf8')),current=JSON.parse(fs.readFileSync(plan,'utf8'));
+  // The archived reader file stays byte-identical. Construct the three new
+  // asset references from that edition's exact prompts and their sole input.
+  const studyPrefix='只用於辨認同一角色與造型，構圖、姿勢及分格依下文。';
+  for(const id of ['asset:C01 頭像','asset:C01 表情組圖','asset:C02 表情組圖']){
+    const old=previous.tasks.find(t=>t.id===id);
+    const base=id.split(' ')[0]+'-a 設定圖';
+    assert.deepEqual(old.inputs,[{role:'reference',taskId:base}]);
+    assert.equal(previous.referenceTemplates[id],undefined);
+    const zh=studyPrefix+old.prompts.zh;
+    old.prompts.zh='圖1'+zh;
+    previous.referenceTemplates[id]={inputs:[base],prompts:{zh:'{{ref:1}}'+zh}};
+    assert.deepEqual(current.referenceTemplates[id],previous.referenceTemplates[id]);
+  }
+  // Every view of the woman in this group cuts above her shoes. Derive the
+  // expected guide in each of the three copies without changing the archive.
+  const mergedId='G01:merged-video', olderGroup=previous.tasks.find(t=>t.id===mergedId);
+  for(const field of [olderGroup.prompts,olderGroup.referenceTemplates,previous.referenceTemplates[mergedId].prompts]){
+    assert.equal(field.zh.split('長及小腿，黑布鞋。金眼胖黑貓').length,2);
+    field.zh=field.zh.replace('長及小腿，黑布鞋。金眼胖黑貓','長及小腿。金眼胖黑貓');
+  }
   const stripScope=s=>s.replaceAll('整句時窗，','').replaceAll('整句含停頓，','');
   const clean=(a,b)=>{
     assert.equal(a.length,b.length);
@@ -154,12 +174,16 @@ test('午夜當鋪：從標準目錄重建共用表、單集成品及含導演�
   };
   assert.match(current.tasks.find(t=>t.id==='G01:merged-video').prompts.zh,/整句時窗，合併段起算 0\.3–2\.6 秒[\s\S]+整句含停頓，合併段起算 3\.4–5\.6 秒[\s\S]+整句時窗，合併段起算 8\.5–11\.2 秒/);
   clean(previous.tasks,current.tasks);
-  clean(Object.values(previous.referenceTemplates),Object.values(current.referenceTemplates));
+  assert.deepEqual(Object.keys(current.referenceTemplates).sort(),Object.keys(previous.referenceTemplates).sort());
+  clean(Object.values(previous.referenceTemplates),Object.keys(previous.referenceTemplates).map(id=>current.referenceTemplates[id]));
   const oldPaper=previous.directorSupervision.paper;
+  // The insert also depends on the group guide. Pin both sides of that change.
+  assert.equal(oldPaper[2].screen.dependencies,'70324c3cc08c0254970fb1baf31633261812a250f870c55323d6852705fb4db5');
+  assert.equal(current.directorSupervision.paper[2].screen.dependencies,'e8d7bf861c6471a28c658fde9b5e2c028357c45bccefa980157fcd63d6436ca3');
   for(const [i,r] of current.directorSupervision.paper.entries()){
     assert.equal(r.screen.status,'reviewed');
     assert.equal(r.screen.fingerprint,r.screen.reviewed);
-    if([0,1,3].includes(i))for(const field of ['fingerprint','reviewed','dependencies']){
+    for(const field of ['fingerprint','reviewed','dependencies']){
       assert.notEqual(r.screen[field],oldPaper[i].screen[field]);
       assert.match(r.screen[field],/^[a-f0-9]{64}$/);
       delete r.screen[field];delete oldPaper[i].screen[field];

@@ -57,7 +57,7 @@ test('H1：頭像與表情組圖保留髮型、只拿掉長度；手、腰帶、
   assert.match(c01, /灰藍色立領短衫/);
   assert.doesNotMatch(c01, /圍裙|手肘|指節/);
   // 器物的狀態組圖不是半身像，描述照原樣（「巴掌大」不是手）
-  assert.match(assetOf(s, 'C03　表情組圖'), /^一把巴掌大的紫砂茶壺/);
+  assert.match(assetOf(s, 'C03　表情組圖'), /^圖1只用於辨認同一角色與造型，構圖、姿勢及分格依下文。一把巴掌大的紫砂茶壺/);
 
   const zh = run(t, {
     editBible: (b) => {

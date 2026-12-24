@@ -165,7 +165,7 @@ function footVisible(source) {
 
 // An explicit opening crop cannot both cut off and include the whole person.
 // A later pull-back, another image in the scene or an off-camera direction is different.
-const fullFigure = /全身(?:清[楚晰])?(?:入[畫画鏡镜]|可[見见])|(?:看清|看[見见]|拍到|收全)(?:楚)?(?:了)?(?:[一兩两三四二個个他她們们人男女的]{0,6})全身(?![照像鏡镜發发抖用])|\bfull[- ]body in frame\b/iu;
+export const fullFigure = /(?:全|整)身(?:都|清[楚晰])?(?:入[畫画鏡镜]|可[見见])|(?:看清|看[見见]|拍到|收全)(?:楚)?(?:了)?(?:[一兩两三四二個个他她們们人男女的]{0,6})全身(?![照像鏡镜發发抖用])|\bfull[- ]body in frame\b/iu;
 const indirect = /[鏡镜畫画]中|倒影|影子|照片|海報|海报|[螢荧屏]幕|投影|[說说喊聽听]|(?:不|未|無|无|別|别)(?:讓|让|再|能|要|會|会|曾|必|需|見|见)?[^，。；,;]{0,4}全身|\b(?:no|not|without|photo|reflection|screen|poster|shadow)\b/iu;
 const widen = /拉[遠远開开]|退[開开後后]|[後后]退|[後后]移|退至|移至|移到|pull[- ]?(?:back|out)|zoom out/iu;
 function startShowsBody(s,read) {

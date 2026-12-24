@@ -193,8 +193,8 @@ test('故事話窗與卡字動作：逐鏡從本鏡起算，合併從組首起�
   s.line.cues=[{after:'你還',action:{zh:'1–1.2 秒｜他抬眼',en:'1–1.2s | he looks up'},
     dub_action:{zh:'1 秒｜他轉頭',en:'1s | he turns'}}];
   const {single,group,plan}=build();
-  assert.match(single.zh,/0\.2s \| 男子低頭[\s\S]*本鏡起算 0\.5–1\.75 秒，輕聲：“你還”[\s\S]*1–1\.2 秒｜他抬眼[\s\S]*“沒拆？”/);
-  assert.match(group.zh,/2\.7s \| 男子低頭[\s\S]*合併段起算 3–4\.25 秒，輕聲：“你還”[\s\S]*3\.5–3\.7 秒｜他抬眼[\s\S]*“沒拆？”/);
+  assert.match(single.zh,/0\.2s \| 男子低頭[\s\S]*本鏡起算 0\.5–1\.75 秒，輕聲：“你還”[\s\S]*1–1\.2s \| 他抬眼[\s\S]*“沒拆？”/);
+  assert.match(group.zh,/2\.7s \| 男子低頭[\s\S]*合併段起算 3–4\.25 秒，輕聲：“你還”[\s\S]*3\.5–3\.7s \| 他抬眼[\s\S]*“沒拆？”/);
   assert.match(single.en,/shot-local 0\.5–1\.75s, softly: "你還"[\s\S]*1–1\.2s \| he looks up/);
   assert.match(group.en,/group-local 3–4\.25s, softly: "你還"[\s\S]*3\.5–3\.7s \| he looks up/);
   for (const version of [single,group]) {
@@ -207,14 +207,37 @@ test('故事話窗與卡字動作：逐鏡從本鏡起算，合併從組首起�
   assert.ok(out('-storyboard.md').includes(group.zh));
   p.audio_plan='原生音效';
   const dub=build();
-  assert.match(dub.single.zh,/1 秒｜他轉頭/);
+  assert.match(dub.single.zh,/1s \| 他轉頭/);
   assert.match(dub.group.en,/3\.5s \| he turns/);
   for(const prompts of [dub.single,dub.group]) for(const text of Object.values(prompts))
     assert.doesNotMatch(text,/你還|沒拆|他抬眼|he looks up|起算|(?:shot|group)-local/);
   assert.deepEqual(dub.plan.shots[4].subtitles,plan.shots[4].subtitles);
 });
 
-test('組首的整句對白沿用組內時鐘；未指定原生發聲的畫外音只入字幕',t=>{
+test('後配單帶出人名、話窗、語氣、續說和卡字語氣，與字幕和原生生成各自獨立',t=>{
+  const {doc,s,p,build,out}=timedPrompts(t);
+  s.post='聲音從左門來';
+  const off=build();
+  const note=off.plan.shots[4].dub;
+  assert.match(note,/後配.*畫外音 .+「你還沒拆？」.*本鏡起算 0\.5–1\.75 秒.*輕聲/);
+  assert.equal(off.plan.shots[4].post,s.post);
+  assert.ok(out('-storyboard_final.md').includes(note));
+  assert.doesNotMatch(off.single.zh,/你還沒拆|輕聲/);
+  s.line.type='對白';
+  s.cast=doc.shots[3].cast;
+  s.line.cues=[{after:'你還',action:{zh:'1 秒｜他閉嘴',en:'1s | lips close'},tone:{zh:'壓低',en:'lower'},resume_at:1.4}];
+  const native=build();
+  assert.equal(native.plan.shots[4].post,s.post);
+  assert.equal(native.plan.shots[4].dub,undefined);
+  assert.match(native.single.zh,/1s \| 他閉嘴/);
+  p.audio_plan='原生音效';
+  const dub=build();
+  assert.match(dub.plan.shots[4].dub,/後配.*「你還沒拆？」.*輕聲.*你還.*壓低.*1\.4/);
+  assert.doesNotMatch(dub.group.zh,/你還|壓低|輕聲/);
+  assert.deepEqual(dub.plan.shots[4].subtitles,native.plan.shots[4].subtitles);
+});
+
+test('組首的整句對白沿用組內時鐘，未指定原生發聲的畫外音交給後配及字幕',t=>{
   const {doc,s,build}=timedPrompts(t);
   const next=doc.shots[5];
   next.link='切';
@@ -236,7 +259,7 @@ test('原生畫外音沿用對時，逐鏡與合併的上限均按含時窗、�
   const {doc,s,p,build}=timedPrompts(t);
   s.line.native_audio={entry:{zh:'0.5 秒｜門邊傳來問話',en:'0.5s | a voice at the door'}};
   const {single,group}=build();
-  assert.match(single.zh,/0\.5 秒｜門邊傳來問話.*本鏡起算 0\.5–1\.75 秒，輕聲：“你還沒拆？”/);
+  assert.match(single.zh,/0\.5s \| 門邊傳來問話.*本鏡起算 0\.5–1\.75 秒，輕聲：“你還沒拆？”/);
   assert.match(group.en,/3s \| a voice at the door.*group-local 3–4\.25s, softly: "你還沒拆？"/);
   const words=text=>text.replace(/ --ar .+$/,'').match(/\S+/g).length;
   const n=[...single.zh.replace(/ --ar .+$/,'')].length;
@@ -279,15 +302,15 @@ test('按話窗穿插動作與卡字，保留同拍開口、組內偏移、尾�
   s.line.cues=[{after:'你還',action:{zh:'1–1.2 秒｜他看腕錶',en:'1–1.2s | he checks the clock'},
     dub_action:{zh:'1 秒｜他轉手腕',en:'1s | his wrist turns'}}];
   const {single,group,plan}=build();
-  inOrder(single.zh,['0s | 他收起地址條','0.5s | 他朝門外抬頭','手指鬆開衣角','本鏡起算 0.5–1.75 秒','“你還”','0.8s | 肩膀壓低','1–1.2 秒｜他看腕錶','“沒拆？”','1.75s | 她合上信封','1.95s | 她藏起信封']);
-  inOrder(group.zh,['3s | 他朝門外抬頭','合併段起算 3–4.25 秒','“你還”','3.3s | 肩膀壓低','3.5–3.7 秒｜他看腕錶','“沒拆？”','4.25s | 她合上信封']);
+  inOrder(single.zh,['0s | 他收起地址條','0.5s | 他朝門外抬頭','手指鬆開衣角','本鏡起算 0.5–1.75 秒','“你還”','0.8s | 肩膀壓低','1–1.2s | 他看腕錶','“沒拆？”','1.75s | 她合上信封','1.95s | 她藏起信封']);
+  inOrder(group.zh,['3s | 他朝門外抬頭','合併段起算 3–4.25 秒','“你還”','3.3s | 肩膀壓低','3.5–3.7s | 他看腕錶','“沒拆？”','4.25s | 她合上信封']);
   inOrder(single.en,['Fingers open','shot-local 0.5–1.75s','"你還"','0.8s | shoulders lower','1–1.2s | he checks the clock','"沒拆？"','1.75s | she closes the envelope']);
   inOrder(group.en,['3s | his chin lifts','group-local 3–4.25s','"你還"','3.3s | shoulders lower','3.5–3.7s | he checks the clock','"沒拆？"','4.45s | she hides the envelope']);
   assert.deepEqual(plan.shots[4].subtitles,[{start:.5,end:1.75,text:'你還沒拆？'}]);
   assert.ok(out('-storyboard.md').includes(group.zh));
   p.audio_plan='原生音效';
   const dub=build();
-  inOrder(dub.single.zh,['0.8s | 肩膀壓低','1 秒｜他轉手腕','1.75s | 她合上信封']);
+  inOrder(dub.single.zh,['0.8s | 肩膀壓低','1s | 他轉手腕','1.75s | 她合上信封']);
   inOrder(dub.group.en,['3.3s | shoulders lower','3.5s | his wrist turns','4.25s | she closes the envelope']);
   for(const v of [dub.single,dub.group]) for(const text of Object.values(v)) assert.doesNotMatch(text,/你還|沒拆|腕錶|checks the clock|起算|local /u);
 });
@@ -299,7 +322,7 @@ test('原生畫外音進入反應之前，後配不洩詞，整句與未定秒�
   assert.doesNotMatch(post.single.zh+post.group.en,/你還沒拆|起算|group-local/);
   s.line.native_audio={entry:{zh:'0.5 秒｜門邊傳來問話',en:'0.5s | a voice at the door'}};
   const off=build();
-  inOrder(off.single.zh,['手指鬆開衣角','0.5 秒｜門邊傳來問話','“你還沒拆？”','0.8s | 肩膀壓低','1.75s | 她合上信封']);
+  inOrder(off.single.zh,['手指鬆開衣角','0.5s | 門邊傳來問話','“你還沒拆？”','0.8s | 肩膀壓低','1.75s | 她合上信封']);
   inOrder(off.group.en,['3s | his chin lifts','3s | a voice at the door','"你還沒拆？"','3.3s | shoulders lower','4.25s | she closes the envelope']);
   delete s.line.native_audio;
   s.line.type='對白';
@@ -321,8 +344,8 @@ test('明寫本鏡起算的卡字按段首換鐘，保留台詞及段內數值',
   s.line.cues=[{after:'你還',action:{zh:'本镜起算1.00至1.20秒，他抬起標著 2 秒的錶',en:'shot-local 1.00–1.20s, he raises a watch marked 2 seconds'},
     dub_action:{zh:'本鏡起算 1 秒，右手離桌',en:'shot-local 1s, his hand lifts'}}];
   const {single,group,plan}=build();
-  inOrder(single.zh,['“你還”','0.8s | 肩膀壓低','1–1.2 秒｜他抬起標著 2 秒的錶','“沒拆？”','1.75s | 她合上信封']);
-  inOrder(group.zh,['“你還”','3.3s | 肩膀壓低','3.5–3.7 秒｜他抬起標著 2 秒的錶','“沒拆？”','4.25s | 她合上信封']);
+  inOrder(single.zh,['“你還”','0.8s | 肩膀壓低','1–1.2s | 他抬起標著 2 秒的錶','“沒拆？”','1.75s | 她合上信封']);
+  inOrder(group.zh,['“你還”','3.3s | 肩膀壓低','3.5–3.7s | 他抬起標著 2 秒的錶','“沒拆？”','4.25s | 她合上信封']);
   inOrder(group.en,['"你還"','3.3s | shoulders lower','3.5–3.7s | he raises a watch marked 2 seconds','"沒拆？"']);
   assert.doesNotMatch(group.zh,/本[鏡镜]起算/);
   assert.doesNotMatch(group.en,/shot-local/iu);
@@ -331,7 +354,7 @@ test('明寫本鏡起算的卡字按段首換鐘，保留台詞及段內數值',
   assert.ok(out('-storyboard.md').includes(group.zh));
   p.audio_plan='原生音效';
   const dub=build();
-  inOrder(dub.group.zh,['3.3s | 肩膀壓低','3.5 秒｜右手離桌','4.25s | 她合上信封']);
+  inOrder(dub.group.zh,['3.3s | 肩膀壓低','3.5s | 右手離桌','4.25s | 她合上信封']);
   assert.match(dub.group.en,/3\.5s \| his hand lifts/);
   assert.doesNotMatch(dub.group.zh,/你還|沒拆|起算|標著/);
 });
@@ -342,9 +365,9 @@ test('畫外進聲及非結構動作按鏡頭起點換算，句中的秒數不�
   s.motion={zh:'0 秒｜她看門邊\n本鏡起算 1 至 1.3 秒，手離門框',en:'0s | she looks at the door\nshot-local 1–1.3s, her hand leaves the jamb'};
   s.line.native_audio={entry:{zh:'本镜起算0.5秒，門縫傳來問話',en:'shot-local 0.5s, a voice from the door'}};
   const {group}=build();
-  assert.match(group.zh,/2\.5 秒｜她看門邊/);
-  assert.match(group.zh,/3\.5–3\.8 秒｜手離門框/);
-  assert.match(group.zh,/3 秒｜門縫傳來問話/);
+  assert.match(group.zh,/2\.5s \| 她看門邊/);
+  assert.match(group.zh,/3\.5–3\.8s \| 手離門框/);
+  assert.match(group.zh,/3s \| 門縫傳來問話/);
   assert.match(group.en,/3s \| a voice from the door/);
   assert.match(group.en,/3\.5–3\.8s \| her hand leaves the jamb/);
   s.motion={zh:'她讀著紙上的「本鏡起算 1 秒，停住」',en:'she reads “shot-local 1s, stop”'};
@@ -732,7 +755,7 @@ const staggeredReply=t=>{
 test('續聲時點安排停頓內的反應，兩個時鐘分開算，後配不輸出人聲',t=>{
   const {s,p,build}=staggeredReply(t);
   const {single,group,plan}=build();
-  inOrder(single.zh,['“你還”','1 秒｜他閉嘴','1.1s | 門軸一晃','1.26s | 他望向門軸','1.46s | 他收回目光','1.5s | 他抬頷','本鏡起算 1.5 秒續說','“沒拆？”','1.75s | 她合上信封']);
+  inOrder(single.zh,['“你還”','1s | 他閉嘴','1.1s | 門軸一晃','1.26s | 他望向門軸','1.46s | 他收回目光','1.5s | 他抬頷','本鏡起算 1.5 秒續說','“沒拆？”','1.75s | 她合上信封']);
   inOrder(group.en,['"你還"','3.5s | his lips close','3.6s | the hinge shifts','3.96s | he looks back','4s | his chin rises','group-local 4s','"沒拆？"','4.25s | she closes the envelope']);
   for(const msg of [single.zh,single.en,group.zh,group.en]) for(const tok of ['你還','沒拆？']) assert.equal(msg.split(tok).length,2);
   assert.deepEqual(plan.shots[4].subtitles,[{start:.5,end:1.2,text:'你還'},{start:1.2,end:1.75,text:'沒拆？'}]);
@@ -742,7 +765,7 @@ test('續聲時點安排停頓內的反應，兩個時鐘分開算，後配不�
   s.line.cues[0].resume_at=1.5;
   p.audio_plan='原生音效';
   const dub=build();
-  inOrder(dub.group.zh,['3.5 秒｜他咬唇','3.6s | 門軸一晃','4s | 他抬頷']);
+  inOrder(dub.group.zh,['3.5s | 他咬唇','3.6s | 門軸一晃','4s | 他抬頷']);
   for(const v of [dub.single,dub.group]) for(const text of Object.values(v)) assert.doesNotMatch(text,/你還|沒拆|續說|起算|local /u);
 });
 test('續聲時點拒絕越窗、倒序、無下句、跨語言或內文時間矛盾',t=>{
@@ -825,6 +848,20 @@ test('水平距離及銀幕間距會進製作清單，逐鏡合併詞不洩漏',
   assert.doesNotMatch(JSON.stringify({single,group,tasks:plan.tasks}),/驗證足|驗證邊|screen_spans|screenSpans/);
 });
 
+test('朝向的左右距離在建置核對，反向擋下，驗證座標不混入送件詞',t=>{
+  const {s,p,build}=timedPrompts(t);
+  p.aspect='16:9';s.lens='35mm';
+  const c={at:0,eye:[0,-5,1],look:[0,0,1],points:[
+    {name:'布邊結',xyz:[.22,0,1.12]},{name:'衣襟中線',xyz:[0,0,1]}],
+    distances:[{a:'布邊結',b:'衣襟中線',facing_xy:[0,-1],side:'left',min_m:.20}]};
+  s.frame_checks=[c];
+  const {single,group,plan}=build();
+  assert.equal(plan.shots[4].frameChecks[0].distances[0].meters,.22);
+  assert.doesNotMatch(JSON.stringify({single,group,tasks:plan.tasks}),/布邊結|衣襟中線|facing_xy/);
+  c.points[0].xyz[0]=-.22;
+  assert.throws(()=>build(true),/frame_checks.*左側.*布邊結.*衣襟中線/);
+});
+
 test('有限線段量距實際建置會攔離手，單鏡及合併詞不混入技術量點',t=>{
   const {s,p,build}=timedPrompts(t);
   p.aspect='16:9';s.lens='35mm';
@@ -903,8 +940,8 @@ test('明示續聲夾著下一個字時不可同時收聲',t=>{
 test('帶停頓的整句時窗不讓首段佔滿，逐鏡和合併、兩種語言都覆核',t=>{
   const {s,build}=staggeredReply(t);
   const {single,group}=build();
-  inOrder(single.zh,['整句含停頓','本鏡起算 0.5–1.75 秒','“你還”','1 秒｜他閉嘴','本鏡起算 1.5 秒續說','“沒拆？”']);
-  inOrder(group.zh,['整句含停頓','合併段起算 3–4.25 秒','“你還”','3.5 秒｜他閉嘴','合併段起算 4 秒續說','“沒拆？”']);
+  inOrder(single.zh,['整句含停頓','本鏡起算 0.5–1.75 秒','“你還”','1s | 他閉嘴','本鏡起算 1.5 秒續說','“沒拆？”']);
+  inOrder(group.zh,['整句含停頓','合併段起算 3–4.25 秒','“你還”','3.5s | 他閉嘴','合併段起算 4 秒續說','“沒拆？”']);
   inOrder(single.en,['whole line including pauses','shot-local 0.5–1.75s','"你還"','shot-local 1.5s','"沒拆？"']);
   inOrder(group.en,['whole line including pauses','group-local 3–4.25s','"你還"','group-local 4s','"沒拆？"']);
   delete s.line.cues[0].resume_at;

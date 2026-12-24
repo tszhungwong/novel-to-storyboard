@@ -430,6 +430,22 @@ function sheetCommand(t,fixture,extra=[],lang='zh',setup){
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'models.json'))),fixture.snapshots);
   return r;
 }
+test('採用稿核對後製原文，合併與逐鏡都只認本鏡交付欄',t=>{
+  const fixture=sheetFixture(),{plan}=fixture;
+  const row={id:'mark',shot:'a',post_anchor:'投影淡入',status:'review'};
+  plan.filmReview={rows:[row]};
+  plan.shots[1].post='投影淡入';
+  for(const args of [[],['--no-merges']]){
+    const bad=sheetCommand(t,fixture,args);
+    assert.notEqual(bad.status,0);
+    assert.match(bad.stderr,/mark.*後製.*投影淡入/);
+  }
+  plan.shots[0].post='投影淡入';
+  assert.match(sheetCommand(t,fixture).stdout,/a · 投影淡入/);
+  row.status='conflict';
+  assert.notEqual(sheetCommand(t,fixture).status,0);
+});
+
 test('採用稿按剪輯順序只給一套提示詞，排除備案，保留裁點、上游次序、參考與負面詞',t=>{
   const fixture=sheetFixture(),{plan,contract}=fixture;
   plan.tasks[0].inputs[0].taskId='other';
@@ -613,6 +629,34 @@ test('單筆重拍上限可同時拆兩個等長組，不得漏算既有獨立�
   assert.equal(query().suggestion,null);
   assert.deepEqual(query().retryTiers,[]);
 });
+test('自訂參考圖上限重排整條路線，單鏡超額不截圖也不把首尾幀計入',t=>{
+  const fx=sheetFixture(),{plan,contract}=fx;
+  const add=id=>{
+    plan.tasks.find(x=>x.id===id).inputs.push({role:'reference',taskId:'other'});
+    plan.referenceTemplates[id]={inputs:['wall','other'],prompts:{zh:'{{ref:1}} {{ref:2}}'}};
+  };
+  add('g');
+  const copy=structuredClone(fx);
+  const report=planning.comparePlans(plan,contract,'zh',{refCap:1}).models[0];
+  assert.deepEqual(report.suggestion.groups,[]);
+  assert.equal(report.merged.blocked,1);
+  assert.deepEqual(fx,copy);
+  const solo=sheetCommand(t,fx,['--ref-cap','1']);
+  assert.equal(solo.status,0,solo.stderr);
+  assert.match(solo.stdout,/自訂.*1 張/);
+  assert.doesNotMatch(solo.stdout,/指定詞 g/);
+  assert.match(solo.stdout,/指定詞 c/);
+  add('a');
+  for(const extra of [[],['--no-merges']]){
+    const bad=sheetCommand(t,fx,['--ref-cap','1',...extra]);
+    assert.notEqual(bad.status,0);
+    assert.match(bad.stderr,/a.*2.*1.*重新編譯/);
+  }
+  for(const value of ['0','-1','1.1','foo','1e3']) assert.notEqual(sheetCommand(t,fx,['--ref-cap',value]).status,0);
+  contract.parameterSchemas.reference.properties.referenceImageNodes={type:'array',maxItems:1};
+  assert.notEqual(sheetCommand(t,fx,['--ref-cap','9']).status,0);
+});
+
 test('採用稿按重拍上限一次交付一條可行路線，超標或非數字則停下',t=>{
   const fixture=jointFixture();
   for(const [cap,ids] of [[9,['g','h']],[7,['g','c','d']],[6,['a','b','c','d']]]){

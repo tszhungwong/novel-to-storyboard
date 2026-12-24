@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { eventText } from './take_review.mjs';
-import { filmMarkdown } from './film_review.mjs';
+import { filmMarkdown, checkPostDelivery } from './film_review.mjs';
 import { directionMarkdown } from './action_direction.mjs';
 import { sceneMarkdown } from './scene_direction.mjs';
 import { directorMarkdown } from './director_supervision.mjs';
@@ -37,7 +37,8 @@ function formatMediaNote(label, fragment, languages) {
 
 // Resolve the existing model once. Never use the first compatible alternative
 // from a multi-model list or accept a recommendation from a different revision.
-async function selectedRoute(plan,snapshot,language,cap,noMerges=false) {
+async function selectedRoute(plan,snapshot,language,cap,noMerges=false,refCap) {
+  checkPostDelivery(plan,language||plan.languages?.[0]);
   const {comparePlans}=await import('./prepare_libtv_prompt.mjs');
   const name=x=>typeof x==='string'?x.trim().toLowerCase():'';
   const chosen=name(plan.models?.video_tool);
@@ -47,12 +48,13 @@ async function selectedRoute(plan,snapshot,language,cap,noMerges=false) {
   const found=list.filter(x=>contract(x)?.modality==='video'&&matches(x).includes(chosen));
   if(found.length!==1) throw new Error('請核對製作清單的影片模型與快照，須唯一對應。');
   const model=found[0];
-  const [report]=comparePlans(plan,[model],language).models;
+  const [report]=comparePlans(plan,[model],language,{refCap}).models;
   const solo=report.individualOnly;
   const blocked=[...new Set([...report.individual.missing,...report.individual.tasks.filter(t=>t.errors.length).map(t=>t.id)])];
-  const unavailable=blocked.length?blocked.join(', '):'--compare';
+  const limits=report.individual.tasks.map(t=>t.refOverflow).filter(Boolean);
+  const unavailable=blocked.length?[...blocked,...limits].join(', '):'--compare';
   if(noMerges&&!solo) throw new Error('逐鏡備案不可用，請核對缺件、依賴與模型限制 '+unavailable);
-  if(!noMerges&&!report.suggestion) throw new Error('沒有可採用的完整路線，請先用 --compare 核對違規項和缺件。');
+  if(!noMerges&&!report.suggestion) throw new Error('沒有可採用的完整路線，請先用 --compare 核對違規項和缺件。'+limits.join(' '));
   const take=noMerges ? solo : cap===undefined?report.suggestion:
     [report.suggestion,...report.retryTiers].find(x=>x.maxRetrySeconds<=cap);
   if(!take || (cap!==undefined && take.maxRetrySeconds>cap)) throw new Error('既有鏡頭和合併段無法滿足單筆重拍上限，請重查最長任務。');
@@ -68,7 +70,7 @@ async function selectedRoute(plan,snapshot,language,cap,noMerges=false) {
     if([t.videoTool,t.model].some(v=>v&&!matches(model).includes(name(v))))
       throw new Error('任務使用不同影片模型，請分開核對：'+t.id);
   }
-  return {model:report.model,take,clips,subjects,info,selected,cap,solo,noMerges,unavailable};
+  return {model:report.model,take,clips,subjects,info,selected,cap,solo,noMerges,unavailable,refCap};
 }
 
 function mergeNotice(plan,zh) {
@@ -80,6 +82,8 @@ function renderSelection(plan,selection,lang,sections,getTask,addTask,seconds){
   const zh=lang===labels.zh;
   const unit=zh?'項':'tasks';
   const backup=[],solo=selection.solo;
+  if(selection.refCap) backup.push(zh?'- 自訂試排上限 · 每項最多 '+selection.refCap+' 張參考圖，模型限制另核。':
+    '- Planning cap · '+selection.refCap+' reference images per clip. Check model limits separately.');
   if(selection.noMerges) backup.push(zh?'- 已指定逐鏡，保留原有切點。':'- Individual shots only. Original cuts retained.');
   if(take.groups.length){
     if(plan.mergeAssumption) backup.push(mergeNotice(plan,zh));
@@ -154,6 +158,7 @@ function renderSelection(plan,selection,lang,sections,getTask,addTask,seconds){
       for(const [a,b,gap] of review.before??[]) lines.push('- '+a+' → '+b+(gap?' ≥ '+gap+'s':''));
     }
     for(const shot of members){
+      if(shot.dub) lines.push('- '+shot.id+' · '+shot.dub);
       const post=typeof shot.post==='string'?shot.post:shot.post?.[zh?'zh':'en'];
       if(post) lines.push('- '+(zh?'後配與後製':'Post')+' · '+shot.id+' · '+post);
       let last=0;
@@ -265,6 +270,9 @@ function render(plan,language,selection) {
       for (const [a,b,gap] of shot.takeReview.before || []) notes.push(a+' → '+b+(gap?' ≥ '+gap+'s':''));
       sections.push(notes.map(s=>'- '+s.replace(/[\r\n]+/g,' ').replaceAll('<','&lt;').replaceAll('>','&gt;')).join('\n'));
     }
+    if(shot.dub) sections.push('- '+shot.id+' · '+shot.dub);
+    const post=typeof shot.post==='string'?shot.post:shot.post?.[languages[0]];
+    if(post) sections.push('- '+(lang===labels.zh?'後配與後製':'Post')+' · '+shot.id+' · '+post);
     addTask(video);
   }
 
@@ -283,7 +291,7 @@ function render(plan,language,selection) {
 }
 
 async function cli() {
-  const usage = '用法：node export_storyboard_final.mjs <plan.json> [--out storyboard_final.md] [--lang zh|en] [--libtv models.json [--retry-cap seconds] [--no-merges]]';
+  const usage = '用法：node export_storyboard_final.mjs <plan.json> [--out storyboard_final.md] [--lang zh|en] [--libtv models.json [--retry-cap seconds] [--ref-cap images] [--no-merges]]';
   const [planPath, ...args] = process.argv.slice(2);
   if (planPath === '--help' && !args.length) {
     console.log(usage);
@@ -295,7 +303,7 @@ async function cli() {
     const flag = args[i++];
     if(flag==='--no-merges'&&!options.has(flag)){options.set(flag,true);continue;}
     const value=args[i++];
-    if (!['--out', '--lang', '--libtv', '--retry-cap'].includes(flag) || !value || value.startsWith('--') || options.has(flag)) throw new Error(usage);
+    if (!['--out', '--lang', '--libtv', '--retry-cap', '--ref-cap'].includes(flag) || !value || value.startsWith('--') || options.has(flag)) throw new Error(usage);
     options.set(flag, value);
   }
   const out = options.get('--out');
@@ -309,9 +317,16 @@ async function cli() {
     if (!table || !/^\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(cap) || cap<=0)
       throw new Error('重拍上限只用於 --libtv，請填正數秒。');
   }
+  let refCap;
+  if(options.has('--ref-cap')){
+    const value=options.get('--ref-cap');
+    refCap=Number(value);
+    if(!table || !/^[1-9]\d*$/u.test(value) || !Number.isSafeInteger(refCap))
+      throw new Error('自訂參考圖上限只用於 --libtv，請填正整數。');
+  }
   const plan=load(planPath);
   const lang=options.get('--lang') || (table ? plan.languages?.[0] : undefined);
-  const route=table ? await selectedRoute(plan,load(table),lang,cap,noMerges) : undefined;
+  const route=table ? await selectedRoute(plan,load(table),lang,cap,noMerges,refCap) : undefined;
   const markdown=render(plan,lang,route);
   if (!out) {
     process.stdout.write(markdown);

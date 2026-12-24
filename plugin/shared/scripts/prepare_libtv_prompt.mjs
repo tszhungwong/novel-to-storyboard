@@ -206,7 +206,9 @@ function inspect(task, plan, contract, language, bound, verified) {
   return row;
 }
 
-export function comparePlans(plan, snapshots, selectedLanguage) {
+export function comparePlans(plan, snapshots, selectedLanguage, {refCap}={}) {
+  if (refCap!==undefined && (!Number.isSafeInteger(refCap) || refCap<1))
+    throw new Error('自訂參考圖上限須填正整數。');
   const language = selectedLanguage || plan.languages?.[0];
   const list = Array.isArray(snapshots) ? snapshots : snapshots?.models ?? [snapshots];
   const models = list.map(x => x?.inputContract ?? x).filter(x => x?.modality === 'video' && x.model);
@@ -269,6 +271,13 @@ export function comparePlans(plan, snapshots, selectedLanguage) {
     const rows = Array.from(roots,id=>{
       if (!checks.has(id)) checks.set(id,inspect(tasks.get(id),plan,contract,language));
       const check=checks.get(id), row={...check,errors:[...check.errors],pending:[...check.pending]},group=groups.get(id);
+      // A planning limit may tighten, never relax a model constraint. Count only
+      // bound reference images. Start/end frames belong to a separate mode.
+      if (refCap!==undefined && row.references?.referenceImageNodes>refCap) {
+        const subject=group?.id??byVideo.get(id).id;
+        row.refOverflow=subject+' 參考圖 '+row.references.referenceImageNodes+' 張超過自訂 '+refCap+' 張，請回源稿選必要參考並重新編譯。';
+        row.errors.push(row.refOverflow);
+      }
       if (group) row.pending.push(language==='en' ?
         'Check support for cuts within a multi-shot reference clip. References alone do not confirm this.' :
         '多鏡參考能否在段內按詞切鏡，需按當前模式核實。');
@@ -419,12 +428,18 @@ export function prepare(plan, target, bindings, selectedLanguage) {
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   try {
     const [planPath, target, bindingsPath, ...args] = process.argv.slice(2);
-    if (!planPath || !target || !bindingsPath || (args.length && !(args.length === 2 && args[0] === '--lang' && ['en', 'zh'].includes(args[1])))) {
-      throw new Error('用法：node prepare_libtv_prompt.mjs <plan.json> <任務ID或合併組號> <bindings.json> 或 <plan.json> --compare <models.json> [--lang en|zh]');
+    const usage='用法：node prepare_libtv_prompt.mjs <plan.json> <任務ID或合併組號> <bindings.json> 或 <plan.json> --compare <models.json> [--lang en|zh] [--ref-cap images]';
+    if (!planPath || !target || !bindingsPath) throw new Error(usage);
+    let language,refCap;
+    for(let i=0;i<args.length;i+=2){
+      const flag=args[i],value=args[i+1];
+      if(flag==='--lang' && !language && ['en','zh'].includes(value)) language=value;
+      else if(target==='--compare' && flag==='--ref-cap' && refCap===undefined && /^[1-9]\d*$/u.test(value)) refCap=Number(value);
+      else throw new Error(usage);
     }
     const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
     const plan = read(planPath), data = read(bindingsPath);
-    const result = target === '--compare' ? comparePlans(plan, data, args[1]) : prepare(plan, target, data, args[1]);
+    const result = target === '--compare' ? comparePlans(plan, data, language,{refCap}) : prepare(plan, target, data, language);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error(error.message);

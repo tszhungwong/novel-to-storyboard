@@ -4,7 +4,9 @@
 
 此插件適用於 Codex。尚未安裝可先看[安裝](#安裝)。
 
-**v2.45.0**　[全流程與六個獨立專項](plugin/patterns/README.md) · [整場對話試讀](plugin/skills/story-to-script/references/script-format.md#劇本自查) · [條件與動機回放](plugin/skills/story-to-script/references/development.md#條件與動機回放) · [核對初讀落差](plugin/shared/review/review-audience.md#核對初讀落差) · [卡字與反應順序](plugin/shared/review/film-review.md) · [原速雙版試剪](plugin/shared/production/animatic.md) · [實剪時碼](plugin/shared/production/media-production.md#實剪時碼) · [剪輯回連與後期交接](plugin/shared/production/editorial-handoff.md)
+**v2.46.0**　[全流程與六個獨立專項](plugin/patterns/README.md) · [整場對話試讀](plugin/skills/story-to-script/references/script-format.md#劇本自查) · [條件與動機回放](plugin/skills/story-to-script/references/development.md#條件與動機回放) · [核對初讀落差](plugin/shared/review/review-audience.md#核對初讀落差) · [卡字與反應順序](plugin/shared/review/film-review.md) · [原速雙版試剪](plugin/shared/production/animatic.md) · [實剪時碼](plugin/shared/production/media-production.md#實剪時碼) · [剪輯回連與後期交接](plugin/shared/production/editorial-handoff.md)
+
+後配單帶出台詞、聲線、實說時窗和語氣。匯出前[逐鏡複核交接](plugin/shared/production/prompt-writing.md#逐鏡複核交接)，核對同側多人視線、交替動作的接觸時刻，以及每段能用的參考圖數量。[取景複算](plugin/shared/specifications/fields-shots.md#取景複算)可按指定朝向核對實體點位於人物哪一側。原始劇本、外置字幕和送件提示詞分開核對。頭像與表情組圖會引用首個造型。可用 `post_anchor` 核對本鏡的後製原文。舊案需重建製作清單並重讀變動處。
 
 多人共持道具可在原場記並列角色編號。建置時核對明確的握持、雙語名單和交接，用當鏡造型寫進提示詞。先驗提出規則的人為何這樣做。遇到主動退讓，分開核對可行的另一條路與實際放棄的那一刻。有明確話窗的原生台詞跟著鏡內節拍出現，逐鏡與合併共用排序。時碼或文字位置改變時，按下方流程重讀受影響的鏡頭。在編劇、試讀與表演審查分開核對每個人的舊判斷、獲知時刻與改變的行動。設定返修後連同共用表和分集交付一起重建。保留對跨切可見秒數、機位參考高度、後製讀字與劇本指南異體的檢查。合併鏡頭的初讀依據納入共用段、素材次序和兩處模板，換版須重核有關摘錄。舊案請先看[聲畫重建與核對](plugin/shared/directing/director-supervision.md#逐鏡清理與核對)。
 

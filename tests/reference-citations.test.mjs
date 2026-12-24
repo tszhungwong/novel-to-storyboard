@@ -110,6 +110,37 @@ test('製作清單為每個掛圖任務列出圖號對照與 {{ref:N}} 模板，
   assert.match(taskOf(plan, plate).prompts.en, /^Use the approved image 1 \(S\d+ scene master\)/);
 });
 
+test('頭像與表情組圖的第一造型可從資產表一路離線綁定，文字模式不加圖號', (t) => {
+  const { bible, build, bind } = project(t);
+  Object.assign(bible.project,{ref_mode:'混合',ref_syntax:'@參考{n}',ref_max:10});
+  const actor=bible.characters.find(c=>c.id==='C01');
+  actor.marks='下巴小痣，指节粗，脚踝有疤，身板瘦';
+  const r=build();
+  assert.equal(r.status,0,r.text);
+  const p=r.plan(),nodes=fakeNodes(p);
+  const ids=['asset:C01 頭像','asset:C01 表情組圖'];
+  for (const t of p.tasks.filter(x=>['image','image_edit'].includes(x.kind)&&x.inputs.length))
+    assert.deepEqual(p.referenceTemplates[t.id]?.inputs,t.inputs.map(x=>x.taskId),t.id);
+  for(const id of ids){
+    const source='asset:C01-a 設定圖';
+    assert.deepEqual(p.referenceTemplates[id]?.inputs,[source],id);
+    assert.match(taskOf(p,id).prompts.zh,/@參考1/);
+    assert.match(taskOf(p,id).prompts.zh,/下巴小痣/);
+    assert.doesNotMatch(taskOf(p,id).prompts.zh,/指节粗|脚踝|身板瘦/);
+    const out=bind(id,nodes,'zh');
+    assert.equal(out.status,0,out.err);
+    assert.deepEqual(out.out.referenceImageNodes,[nodes[source]]);
+    assert.ok(out.out.prompt.includes('{{Node '+nodes[source]+'}}'));
+    assert.doesNotMatch(out.out.prompt,/參考1|\{\{ref:/);
+  }
+  bible.project.ref_mode='文字';
+  const text=build();assert.equal(text.status,0,text.text);
+  for(const id of ids){
+    assert.equal(text.plan().referenceTemplates?.[id],undefined);
+    assert.doesNotMatch(taskOf(text.plan(),id).prompts.zh,/@參考1|undefined/);
+  }
+});
+
 test('文字模式的資產改圖不標圖號', (t) => {
   const { bible, build } = project(t, 'live-action');
   bible.project.ref_mode = '文字';

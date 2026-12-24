@@ -404,7 +404,8 @@ export function workbenchData({ outDir, episodeOut = outDir, episode, project, s
       angle: value(raw.angle), size: value(raw.size), camera: value(raw.camera), action: value(raw.action),
       line: value(raw.line?.text), startFrame: shot.firstFrame ? value(raw.frame) : '', endFrame: shot.tailFrame ? value(raw.end) : '',
       videoInputs: video?.inputs, videoInstructions: video?.instructions,
-      post: shot.post, acceptance: displayFocus ? displayFocus(raw, index) : shot.acceptance, review: shot.takeReview ?? null,
+      post: shot.dub ? [shot.dub,shot.post].filter(Boolean).join('；') : shot.post,
+      acceptance: displayFocus ? displayFocus(raw, index) : shot.acceptance, review: shot.takeReview ?? null,
       ...(shot.takeReview ? {eventNotes:shot.takeReview.events.map(e=>eventText(e))} : {}),
       frameAssets: [
         ...frames,

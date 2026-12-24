@@ -100,6 +100,28 @@ test('24 格跨切點不借格：畫外移動連續計時，末段只剩本段�
   assert.throws(()=>filmReview([{...arrive,until:2*f}],cuts,p,{}),/超出成片/);
 });
 
+test('後製原文和送件動作分軌鎖定，不能用鄰鏡、否定句或模型詞代答',()=>{
+  const p=structuredClone(plan);
+  p.merges=[];
+  const hold={...event,anchor:'抬眼',post_anchor:'投影淡入'};
+  const one=()=>build([hold],p).rows[0];
+  p.shots[1].post='投影淡入';
+  p.tasks[0].prompts.zh='抬眼。投影淡入。';
+  assert.match(one().problems.join(),/後製.*投影淡入/);
+  p.shots[0].post='沒有投影淡入';
+  assert.equal(one().status,'conflict');
+  p.shots[0].post='投影淡入，保留輪廓。';
+  p.tasks[0].prompts.zh='抬眼';
+  const accepted=one();
+  assert.deepEqual(accepted.problems,[]);
+  assert.match(filmMarkdown({rows:[accepted]}),/後製.*投影淡入/);
+  p.shots[0].post='投影淡入，保留原曝光。';
+  assert.notEqual(accepted.fingerprint,one().fingerprint);
+  p.tasks[0].prompts.zh='轉身';
+  assert.match(one().problems.join(),/送件詞缺原文/);
+  assert.throws(()=>build([{...hold,end_shot:'b'}],p),/post_anchor.*單鏡/);
+});
+
 test('逐鏡與合併原文、時限、指紋及證據不能代簽或跨版沿用',()=>{
   const [r]=build([{...event,take:'eyes',anchor:'抬眼'}]).rows;
   assert.match(r.problems.join(),/缺原文.*g/);

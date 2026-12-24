@@ -1,5 +1,7 @@
 # 小說轉分鏡開發導覽
 
+2.46 [人物自身的左右](plugin/shared/specifications/fields-shots.md#取景複算)在 camera_projection 的兩點量距以 `facing_xy` 和 `side` 核對，試排、逐鏡及組段的分界見 editorial-review 和 creative-decisions。後配條件回指及卡字動作原句在 build_storyboard 的交接檢查，測試見 merges。
+
 2.45 [畫幅間距和水平距離](plugin/shared/specifications/fields-shots.md#取景複算)沿用 camera_projection。對白分段的整句提示與外置字幕核對在 build_storyboard，測試見 editorial-review 和 creative-decisions。
 
 2.44 的[多鏡文字試排](plugin/shared/specifications/tool-capabilities.md#合併生成前的工具核對)由 build_storyboard 記上限和跳時邊界，prepare_libtv_prompt 對照逐鏡費量，export_storyboard_final 匯出選路。兩個綁定入口與 run_production 攔下試排組。film_review 區分局部暫緩與整集時序核對。
@@ -12,7 +14,7 @@
 
 - [人物選擇](plugin/skills/story-to-script/references/development.md#各人先走一遍)由 [story_choices.mjs](plugin/shared/scripts/story_choices.mjs) 核對故事原文及事件區間，review_stages.mjs 可選擇在故事送審前執行。故事與選擇原稿由 connectStory 連結鏡號及字幕，導演總覽按人物和證據狀態呈現。測試見 tests/story-choices.test.mjs 和 tests/creative-decisions.test.mjs。
 
-- [影片複核](plugin/shared/review/film-review.md)以 [film_review.mjs](plugin/shared/scripts/film_review.mjs) 串起事件、任務、時序和證據。初讀與試片分別見 tests/audience-isolation.test.mjs 和 tests/motion-timing.test.mjs，整合測試見 tests/film-review.test.mjs。
+- [影片複核](plugin/shared/review/film-review.md)以 [film_review.mjs](plugin/shared/scripts/film_review.mjs) 串起事件、任務、時序和證據。`post_anchor` 核對成片的後製欄，採用稿以 checkPostDelivery 再查。頭像與表情組圖的引用見 tests/reference-citations.test.mjs。初讀與試片分別見 tests/audience-isolation.test.mjs 和 tests/motion-timing.test.mjs，整合測試見 tests/film-review.test.mjs。
 
 - [創作決定歸屬](plugin/shared/workflow/film-workflow.md#決定寫在哪裡)、[專業審查分工](plugin/shared/review/paper-edit.md#專業審查分工)與[八項闡述](plugin/shared/directing/director-treatment.md#八項決定)各自維護一份。共用規則和雙 README 由 [一致性測試](tests/editorial-contract.test.mjs) 核對。
 - [全片統籌](plugin/shared/directing/director-supervision.md)由 [director_supervision.mjs](plugin/shared/scripts/director_supervision.mjs)從鏡頭和合併段產生，供正式表、最終稿、製作清單與離線工作台共用。[預演與版本比對](plugin/shared/scripts/export_director_review.mjs)只讀清單。創作驗證用[八組新題](tests/fixtures/director-craft/README.md)。
@@ -28,6 +30,8 @@
 - [電影序列與劇集大綱](plugin/skills/story-to-script/references/forms.md)用 `check_script.mjs` 驗專案，場號沿 `script_parse.mjs` 交到表演、估時與正式分鏡。`script_continuity.mjs` 只核[敘事接續](plugin/skills/story-to-script/references/episodes.md#敘事接續的核對表)已登記的場與狀態。對應 `tests/script-tools.test.mjs`、`tests/script-continuity.test.mjs`、`tests/workflow-checks.test.mjs`。是否值得保留或退回仍看[創作取捨](plugin/shared/workflow/film-workflow.md#創作取捨與退回)。
 
 - [狀態與動機](plugin/skills/story-to-script/references/development.md#條件與動機回放)由 story_choices.mjs 依事件順序重播，沿用導演總覽與工作台。[初讀落差](plugin/shared/review/review-audience.md#核對初讀落差)用 [audience_check.mjs](plugin/shared/scripts/audience_check.mjs) 封存及比對，review_stages.mjs 可在 board 送審時複查。三份原例與改錯回歸見 tests/story-understanding.test.mjs。
+
+交付前按[逐鏡複核交接](plugin/shared/production/prompt-writing.md#逐鏡複核交接)對讀。`build_storyboard.mjs` 統一組裝聲音、時鐘及構圖，`staging.handoff` 列出待核原句，包括同側視線的候選人和交替接觸的時點。`prepare_libtv_prompt.mjs` 用 `comparePlans` 重算參考圖上限，`export_storyboard_final.mjs` 沿用同一路線。回歸在 `creative-decisions`、`prompt-assembly`、`merges`、`libtv-merge` 及 `physical-continuity-cli`。
 
 ## 故事盲審與同題對照
 

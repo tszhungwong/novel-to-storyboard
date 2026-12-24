@@ -89,7 +89,7 @@ Edit image 1 (the C01-a character reference sheet): keep the face and build unch
 - 驗收重點：清楚看得出臉型、五官與入畫記號，和 C01-a 設定圖對得上
 
 ```text
-A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, an oversized brick-red hooded sweatshirt, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape. Head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+Use image 1 for character identity and design only. Follow the framing, pose and layout below. A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, an oversized brick-red hooded sweatshirt, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape. Head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### C01　表情組圖（畫幅 16:9）
@@ -97,7 +97,7 @@ A girl of about sixteen, round face, chin-length black bob with blunt bangs, lar
 - 驗收重點：共 4 格，各格是同一個主體，情緒或狀態按指定次序有清楚差別
 
 ```text
-A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, an oversized brick-red hooded sweatshirt, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape. Expression sheet of the same character, bust view, 4 panels in 2 rows of 2, same angle, expressions in order from left to right and top to bottom: calm, frightened, out of breath, relieved, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+Use image 1 for character identity and design only. Follow the framing, pose and layout below. A girl of about sixteen, round face, chin-length black bob with blunt bangs, large dark eyes, an oversized brick-red hooded sweatshirt, a small adhesive bandage on her left cheek, fine strands of hair escaping the bob at the nape. Expression sheet of the same character, bust view, 4 panels in 2 rows of 2, same angle, expressions in order from left to right and top to bottom: calm, frightened, out of breath, relieved, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### C02-a　設定圖（畫幅 16:9）
@@ -113,7 +113,7 @@ A man in his forties, square jaw, short grey-flecked stubble, heavy brows, tall 
 - 驗收重點：清楚看得出臉型、五官與入畫記號，和 C02-a 設定圖對得上
 
 ```text
-A man in his forties, square jaw, short grey-flecked stubble, heavy brows, a long dark green rubber raincoat with the hood up, weathered skin creased deeply at the eyes, coarse uneven stubble. Head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
+Use image 1 for character identity and design only. Follow the framing, pose and layout below. A man in his forties, square jaw, short grey-flecked stubble, heavy brows, a long dark green rubber raincoat with the hood up, weathered skin creased deeply at the eyes, coarse uneven stubble. Head close-up reference of the same character, front and three-quarter views side by side, neutral expression, plain light grey background, soft even lighting. Hand-painted anime film style, clean ink outlines, cel shading with a single shadow tone, high saturation with strong contrast, soft film grain.
 ```
 
 ### S01　場景定稿圖（畫幅 16:9）

@@ -120,11 +120,11 @@ Edit image 1 (the C01-a costume test photos): keep the face, hairstyle and build
 - 驗收重點：清楚看得出臉型、五官與入畫記號，和 C01-a 設定圖對得上
 
 ```text
-二十八歲左右的女性，鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，白色羊毛西裝外套，裡面是黑色絲質上衣，右眉尾有一顆小痣，皮膚白而略乾，看得到細小的毛孔，眼角有很淡的細紋。同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+圖1只用於辨認同一角色與造型，構圖、姿勢及分格依下文。二十八歲左右的女性，鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，白色羊毛西裝外套，裡面是黑色絲質上衣，右眉尾有一顆小痣，皮膚白而略乾，看得到細小的毛孔，眼角有很淡的細紋。同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 ```text
-A woman of about twenty-eight, oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, a white wool suit jacket over a black silk top, a small mole at the tail of her right eyebrow, pale, slightly dry skin with visible fine pores, faint lines at the corners of her eyes. Headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Use image 1 for character identity and design only. Follow the framing, pose and layout below. A woman of about twenty-eight, oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, a white wool suit jacket over a black silk top, a small mole at the tail of her right eyebrow, pale, slightly dry skin with visible fine pores, faint lines at the corners of her eyes. Headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 ### C01　表情組圖（畫幅 16:9）
@@ -132,11 +132,11 @@ A woman of about twenty-eight, oval face, straight shoulder-length black hair tu
 - 驗收重點：共 4 格，各格是同一個主體，情緒或狀態按指定次序有清楚差別
 
 ```text
-二十八歲左右的女性，鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，白色羊毛西裝外套，裡面是黑色絲質上衣，右眉尾有一顆小痣，皮膚白而略乾，看得到細小的毛孔，眼角有很淡的細紋。同一位演員的胸像表情測試照，共四格，排成兩排、每排兩格，相同角度，表情由左到右、由上到下依序是：平靜、眼神不閃躲的冷淡、嘴角微微上揚的不露聲色、眉頭微皺的審視，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+圖1只用於辨認同一角色與造型，構圖、姿勢及分格依下文。二十八歲左右的女性，鵝蛋臉，黑色及肩直髮別在耳後，眉形平直，眼睛細長，白色羊毛西裝外套，裡面是黑色絲質上衣，右眉尾有一顆小痣，皮膚白而略乾，看得到細小的毛孔，眼角有很淡的細紋。同一位演員的胸像表情測試照，共四格，排成兩排、每排兩格，相同角度，表情由左到右、由上到下依序是：平靜、眼神不閃躲的冷淡、嘴角微微上揚的不露聲色、眉頭微皺的審視，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 ```text
-A woman of about twenty-eight, oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, a white wool suit jacket over a black silk top, a small mole at the tail of her right eyebrow, pale, slightly dry skin with visible fine pores, faint lines at the corners of her eyes. Expression test photos of the same actor, head and shoulders, 4 panels in 2 rows of 2, same angle, expressions in order from left to right and top to bottom: calm, a cool unflinching gaze, a barely lifted corner of the mouth, a slight frown of appraisal, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Use image 1 for character identity and design only. Follow the framing, pose and layout below. A woman of about twenty-eight, oval face, straight shoulder-length black hair tucked behind her ears, level brows, long narrow eyes, a white wool suit jacket over a black silk top, a small mole at the tail of her right eyebrow, pale, slightly dry skin with visible fine pores, faint lines at the corners of her eyes. Expression test photos of the same actor, head and shoulders, 4 panels in 2 rows of 2, same angle, expressions in order from left to right and top to bottom: calm, a cool unflinching gaze, a barely lifted corner of the mouth, a slight frown of appraisal, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 ### C02-a　設定圖（畫幅 16:9）
@@ -156,11 +156,11 @@ A woman of about twenty-five, pointed chin, long chestnut waves falling down her
 - 驗收重點：清楚看得出臉型、五官與入畫記號，和 C02-a 設定圖對得上
 
 ```text
-二十五歲左右的女性，尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，香檳色緞面露肩禮服，一對大顆的珍珠耳環，妝很完整，粉底略厚，正紅色的唇膏，睫毛刷得很長。同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+圖1只用於辨認同一角色與造型，構圖、姿勢及分格依下文。二十五歲左右的女性，尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，香檳色緞面露肩禮服，一對大顆的珍珠耳環，妝很完整，粉底略厚，正紅色的唇膏，睫毛刷得很長。同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 ```text
-A woman of about twenty-five, pointed chin, long chestnut waves, thick brows, upswept eyes, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, full makeup with slightly heavy foundation, true-red lipstick, long mascaraed lashes. Headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Use image 1 for character identity and design only. Follow the framing, pose and layout below. A woman of about twenty-five, pointed chin, long chestnut waves, thick brows, upswept eyes, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, full makeup with slightly heavy foundation, true-red lipstick, long mascaraed lashes. Headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 ### C02　表情組圖（畫幅 16:9）
@@ -168,11 +168,11 @@ A woman of about twenty-five, pointed chin, long chestnut waves, thick brows, up
 - 驗收重點：共 4 格，各格是同一個主體，情緒或狀態按指定次序有清楚差別
 
 ```text
-二十五歲左右的女性，尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，香檳色緞面露肩禮服，一對大顆的珍珠耳環，妝很完整，粉底略厚，正紅色的唇膏，睫毛刷得很長。同一位演員的胸像表情測試照，共四格，排成兩排、每排兩格，相同角度，表情由左到右、由上到下依序是：一邊嘴角上揚而眼睛微瞇、咬著下唇眼神發狠、下巴揚起同一邊嘴角翹高、笑容僵住嘴唇微張，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+圖1只用於辨認同一角色與造型，構圖、姿勢及分格依下文。二十五歲左右的女性，尖下巴，栗色大波浪長髮披在背後，濃眉，眼尾上挑，香檳色緞面露肩禮服，一對大顆的珍珠耳環，妝很完整，粉底略厚，正紅色的唇膏，睫毛刷得很長。同一位演員的胸像表情測試照，共四格，排成兩排、每排兩格，相同角度，表情由左到右、由上到下依序是：一邊嘴角上揚而眼睛微瞇、咬著下唇眼神發狠、下巴揚起同一邊嘴角翹高、笑容僵住嘴唇微張，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 ```text
-A woman of about twenty-five, pointed chin, long chestnut waves, thick brows, upswept eyes, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, full makeup with slightly heavy foundation, true-red lipstick, long mascaraed lashes. Expression test photos of the same actor, head and shoulders, 4 panels in 2 rows of 2, same angle, expressions in order from left to right and top to bottom: one corner of the mouth raised and eyes slightly narrowed, lower lip caught between the teeth and eyes hard, chin up with the same corner of the mouth lifted higher, a frozen smile with lips parted, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Use image 1 for character identity and design only. Follow the framing, pose and layout below. A woman of about twenty-five, pointed chin, long chestnut waves, thick brows, upswept eyes, a champagne satin off-the-shoulder gown, a pair of large pearl earrings, full makeup with slightly heavy foundation, true-red lipstick, long mascaraed lashes. Expression test photos of the same actor, head and shoulders, 4 panels in 2 rows of 2, same angle, expressions in order from left to right and top to bottom: one corner of the mouth raised and eyes slightly narrowed, lower lip caught between the teeth and eyes hard, chin up with the same corner of the mouth lifted higher, a frozen smile with lips parted, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 ### C03-a　設定圖（畫幅 16:9）
@@ -192,11 +192,11 @@ A man of about fifty, square face, neatly combed short grey hair, thin-framed gl
 - 驗收重點：清楚看得出臉型、五官與入畫記號，和 C03-a 設定圖對得上
 
 ```text
-五十歲左右的男性，國字臉，灰白短髮梳得整齊，細框眼鏡，深灰色西裝外套與背心，白襯衫，深藍色領帶。同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
+圖1只用於辨認同一角色與造型，構圖、姿勢及分格依下文。五十歲左右的男性，國字臉，灰白短髮梳得整齊，細框眼鏡，深灰色西裝外套與背心，白襯衫，深藍色領帶。同一位演員的頭像特寫照，正面與四分之三側面並排，表情平靜，純灰色攝影棚背景，柔和均勻的棚拍光。寫實攝影，數位電影機質感，清晰銳利，中等飽和，輕微顆粒。
 ```
 
 ```text
-A man of about fifty, square face, neatly combed short grey hair, thin-framed glasses, a dark grey suit jacket and waistcoat, white shirt, navy tie. Headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
+Use image 1 for character identity and design only. Follow the framing, pose and layout below. A man of about fifty, square face, neatly combed short grey hair, thin-framed glasses, a dark grey suit jacket and waistcoat, white shirt, navy tie. Headshots of the same actor, front and three-quarter views side by side, neutral expression, plain grey studio backdrop, soft even studio lighting. Photorealistic, digital cinema camera look, crisp detail, moderate saturation, subtle grain.
 ```
 
 ### S01　場景定稿圖（畫幅 16:9）

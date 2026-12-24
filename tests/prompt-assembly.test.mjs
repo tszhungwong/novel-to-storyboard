@@ -70,6 +70,56 @@ test('#47：過肩鏡頭先寫景別與鏡頭類型，正面的主體排在前�
   assert.ok(p.indexOf('二十歲出頭的女性') >= 0 && p.indexOf('二十歲出頭的女性') < p.indexOf('短髮戴眼鏡的高個男子'), p);
 });
 
+test('有明寫人物取景下沿時保留景別，別再按預設身高裁第二次',t=>{
+  const r=run(t,{editEp:ep=>{
+    const s=shot(ep,'EP01-005');
+    s.frame={zh:'主體下沿裁在腰帶，右邊露出前景的肩',en:'Lower edge at the belt, shoulder at right'};
+  }});
+  const p=promptOf(r.file('EP01-storyboard.md'),'EP01-005','首幀圖像提示詞');
+  assert.match(p,/^近景，過肩鏡頭.*下沿裁在腰帶/);
+  assert.doesNotMatch(p,/胸部以上/);
+});
+
+test('固定膝上鏡不帶孤立鞋襪，保留其他衣物、混合子句和有意亮出的鞋',t=>{
+  const first=frame=>{
+    const r=run(t,{editBible:b=>{
+      b.characters[0].variants[0].outfit='細絨上衣，繡著鞋印的背心，灰色長裙，白袜和深色帆布鞋，右手戴銅戒';
+    },editEp:ep=>Object.assign(shot(ep,'EP01-002'),{size:'中全景',frame})});
+    return promptOf(r.file('EP01-storyboard.md'),'EP01-002','首幀圖像提示詞');
+  };
+  const p=first('下沿在膝下，左手靠著桌角');
+  assert.match(p,/下沿在膝下/);
+  assert.match(p,/細絨上衣，繡著鞋印的背心，灰色長裙，右手戴銅戒/);
+  assert.doesNotMatch(p,/膝蓋以上|白袜|帆布鞋/);
+  assert.match(first('坐在椅子上，抬腳露出鞋尖'),/白袜和深色帆布鞋/);
+});
+
+test('膝上取景中全身的反應不等於拍到全身，真正露出鞋時仍保留',t=>{
+  const view=(motion,frame='人物下沿裁到膝上')=>{
+    const r=run(t,{editBible:b=>{
+      b.characters[0].variants[0].outfit='米白毛衣，灰長裙，黑襪，棕色短靴';
+    },editEp:ep=>Object.assign(shot(ep,'EP01-002'),{size:'中全景',frame,motion})});
+    return promptOf(r.file('EP01-storyboard.md'),'EP01-002','首幀圖像提示詞');
+  };
+  for(const text of ['她全身顫抖，目光抬起','她用全身的力氣提起箱子','她整身往前一傾']){
+    const p=view(text);
+    assert.match(p,/米白毛衣，灰長裙/);
+    assert.doesNotMatch(p,/黑襪|棕色短靴/);
+  }
+  assert.match(view('她全身顫抖，抬腳露出靴尖'),/黑襪，棕色短靴/);
+  assert.match(view('她退到門口，全身入畫'),/黑襪，棕色短靴/);
+  assert.match(view('她轉身','人物全身，背景留白'),/黑襪，棕色短靴/);
+});
+
+test('鞋類描述後面還有獨立配件時，不能只刪掉前半個名詞',t=>{
+  const r=run(t,{editBible:b=>{
+    b.characters[0].variants[0].outfit='米白毛衣，黑長裙，深棕低跟短靴，左靴側面一排銀扣';
+  },editEp:ep=>Object.assign(shot(ep,'EP01-002'),{size:'中全景',frame:'膝上入畫，雙手放在腿上'})});
+  const p=promptOf(r.file('EP01-storyboard.md'),'EP01-002','首幀圖像提示詞');
+  assert.match(p,/米白毛衣，黑長裙/);
+  assert.doesNotMatch(p,/低跟短靴|左靴側面/);
+});
+
 test('#50：推近的尾幀先裁切、拉遠先擴圖、搖先往那一側擴圖', (t) => {
   const r = run(t, {
     editEp: (e) => {

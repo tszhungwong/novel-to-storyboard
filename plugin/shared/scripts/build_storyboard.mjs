@@ -52,7 +52,7 @@ import { renderStoryboardFinal } from './export_storyboard_final.mjs';
 import { connectStory } from './story_choices.mjs';
 import { filmReview, filmMarkdown, travelIntervals } from './film_review.mjs';
 import { actionDirection, directionMarkdown } from './action_direction.mjs';
-import { reviewPoints, reviewDelivery, editorialHints } from './editorial_review.mjs';
+import { reviewPoints, reviewDelivery, editorialHints, fullFigure } from './editorial_review.mjs';
 import { sceneDirection, sceneMarkdown } from './scene_direction.mjs';
 import { directorSupervision, directorMarkdown, creativeReview } from './director_supervision.mjs';
 
@@ -1060,6 +1060,56 @@ const hasFullCast = (shot) => (shot.cast || []).some((e) => !e.partial && e.ente
 /** 有完整入鏡、而且是人的身體（人或半人）的角色。 */
 const hasBodyCast = (shot) => (shot.cast || []).some((e) => !e.partial && e.enter_at === undefined && isPerson(e));
 const bodySize = (shot, sp = spec(shot)) => sp.type !== '插入' && hasBodyCast(shot) ? sp.size : '';
+// 景別不是每個人的裁線。明寫了取景界線，或站、坐、蹲各佔一層，就沿用作者的構圖。
+// 前景只露一角不應取消主體原有的景別提示。
+function authoredCrop(shot) {
+  const people=shot.cast.filter(e=>!e.partial && e.enter_at===undefined && isPerson(e));
+  return langs.some(l=>{
+    const frame=rawPick(shot.frame,l);
+    if (/(?:下沿|下[緣缘]|下框)(?:在|到|止於|止于)(?:兩人|两人|人物|主[體体])?[膝胸腰肩腿]|(?:取到|取至|[從从])膝(?:[頭头蓋盖])?(?:下|上|向上)/u.test(frame)) return true;
+    if (/(?:下沿|下[緣缘]|底[邊边框]|下框)[^。，；\n]{0,6}(?:裁|切|截|收在|[落停卡]在|到[膝胸腰肩])|(?:裁|切|截)(?:到|至|在)(?:[^。，；\n]{0,5})[腰胸膝肩腹腿]|(?:上半身|上身|半身)(?:入[鏡镜]|[構构][圖图]|[，。；]|$)|(?:[腰胸膝肩](?:部|[蓋盖])?以上)(?:入[鏡镜]|[，。；]|$)|\b(?:lower (?:edge|border) at|crop(?:ped)? (?:at|above|below)|framed from the|upper body only)\b/iu.test(frame)) return true;
+    if (people.length<2) return false;
+    const prose=[frame,...people.map(e=>rawPick(e.pos,l))].join('\n');
+    return /(?:站[在着著立]|直立|立在|\bstanding\b)/iu.test(prose) &&
+      /(?:坐[在着著]|蹲|[跪躺臥卧]在|\b(?:seated|sitting|crouching|kneeling|lying down)\b)/iu.test(prose);
+  });
+}
+// 只略去可分離的鞋襪子句。連身衣物、過膝靴、手上拿的鞋與鞋印圖案仍照原文。
+const footwear = /[鞋靴襪袜]|\b(?:shoes?|boots?|sneakers?|socks?|sandals?|heels?|slippers?)\b/iu;
+function feetOutside(shot,entry) {
+  const {size,type}=spec(shot);
+  if ((!UPPER_BODY.has(size) && size!=='中全景') || type==='插入' || !isPerson(entry)) return false;
+  const cam=parseCam(shot);
+  if (cam.custom || FRAMING_MOVES.has(cam.base) || ['下搖','上搖'].includes(cam.base)) return false;
+  // 構圖或人物位置能簡寫「全身」。動作裡的全身反應不表示看得到鞋腳。
+  const visible=(x,layout=false)=>langs.some(lang=>{
+    const s=rawPick(x,lang);
+    return footwear.test(s) || fullFigure.test(s) || (layout && /[全整]身|\bfull[- ]body\b/iu.test(s)) ||
+      /[腳脚](?:尖|跟|底|掌|背)|抬[腳脚]|[赤光]足|[頭头]到[腳脚]|\b(?:feet|foot|ankles?|toes?|head to toe)\b/iu.test(s);
+  });
+  if (visible(entry.pos,true) || visible(entry.partial,true)) return false;
+  if ([entry.hands,shot.motion,...videoBeats(shot).map(t=>t.text)].some(v=>visible(v))) return false;
+  // 構圖內另有明確的鞋腳局部時，不把那雙腳套到全體人物。
+  const other=(shot.cast??[]).some(e=>e!==entry && isPartialText(e) && visible(e.partial,true));
+  return other || !(visible(shot.frame,true) || visible(shot.end));
+}
+function framedOutfit(v, entry, shot, l) {
+  const size=spec(shot).size, full=pick(v.outfit,l);
+  if (UPPER_BODY.has(size) && pick(v.outfit_top,l)) return pick(v.outfit_top,l);
+  if (size!=='中全景' || !footwear.test(full) || !feetOutside(shot,entry)) return full;
+  const parts=full.split(l==='en'?/,\s*/u:/，/u);
+  const onlyShoes=part=>/(?:[鞋靴襪袜]|\b(?:shoes?|boots?|sneakers?|socks?|sandals?|heels?|slippers?))$/iu.test(part.trim()) &&
+    !/[手腿膝腰袖裙衣衫褲裤肩領领背胸帽兜袋巾袍衬襯外套拿抱提捧握拎掛挂披印繪绘、；]|(?<![系繫])[帶带]|\b(?:hand|held|holds?|carrying|wearing|knee|thigh|shirt|skirt|trousers|pants|coat|jacket|dress|belt|vest|scarf|hat|printed|embroidered)\b/iu.test(part);
+  const kept=[];
+  let omitted=false;
+  for(const part of parts){
+    const detail=omitted && /^(?:(?:每|左右|左|右|雙|双|兩|两|各)?[隻只雙双]?[鞋靴襪袜]|(?:(?:each|left|right|both|the) )?(?:shoes?|boots?|socks?)\b)/iu.test(part.trim()) &&
+      !/[手袖腰膝褲裤衣帽袋、；]|印花|[圖图]案|\b(?:hands?|shirt|pattern|pocket|print)\b/iu.test(part);
+    omitted=detail || onlyShoes(part);
+    if(!omitted) kept.push(part);
+  }
+  return kept.length && kept.length!==parts.length ? kept.join(T[l].sep) : full;
+}
 /** 「平視」配上眼睛高度以外的機位高度：提示詞裡的 eye-level 會被讀成眼睛的高度，和「貼近地面」打架，所以不寫。 */
 const levelWithHeight = (angle, height) => angle === '平視' && !!height && height !== '眼睛高度';
 /** 景別＋取景範圍＋鏡頭類型＋角度＋構圖，組成提示詞裡的「怎麼拍」那一段。 */
@@ -1071,7 +1121,7 @@ function framing(shot, l, withFrame = true) {
     parts.push(l === 'en' ? def.en : sp.size);
     // 「腰部以上入鏡」這類範圍是照人的身體說的：畫面裡只有器物、動物或異獸時不寫
     const body = def[`${l}Body`];
-    if (body && bodySize(shot, sp)) {
+    if (body && bodySize(shot, sp) && !authoredCrop(shot)) {
       // Local foreground occluders and characters revealed later must not inherit this crop.
       const mixed = shot.cast.some(e => e.partial || e.enter_at !== undefined);
       parts.push(!mixed ? body : l === 'en' ? 'main subject only: ' + body :
@@ -1735,6 +1785,22 @@ const isShadow = (entry) => langs.some((l) => {
   const parts = clauses(strip(pick(entry.partial, l)), l);
   return SHADOW_RE.test(parts.slice(0, subjectEnd(parts, l) + 1).join(' '));
 });
+// gaze 在場記有欄名，併入人物描述後，裸露的目標會被讀成另一個主體或道具。
+// 保留來源的動詞、閉眼、朝向與不可見狀態，只替單獨的中文落點補動詞。
+function gazePrompt(entry,l,tok) {
+  const text=pick(entry.gaze,l,tok);
+  if (!text || l!=='zh' || entry.partial) return text;
+  const raw=strip(rawPick(entry.gaze,l));
+  if (!raw || /[，,。；;：:！？\n]|視|视|目光|眼|瞳|眸|看|望|盯|瞥|瞟|瞧|瞪|瞄|凝|掃|扫|追|找|搜尋|搜寻|失焦|聚焦|放空|[閉闭]合|睜|睁|[沒没無无不未別别勿]|[臉脸]埋|抬頭|抬头|低頭|低头|轉頭|转头/u.test(raw)) return text;
+  if (/^(?:仍|稍|略|正|背|側|侧|垂)?(?:向|朝|迎|斜向|落在|落到|指向|移向|轉向|转向)|^(?:[臉脸頭头]|下巴|鼻尖|背部).{0,5}[向朝]/u.test(raw)) return text;
+  if (/^(?:[左右上下][移轉转偏斜翻]|[左右]顧|[左右]顾|[遠远近]眺|[側侧]身|背[對对]|[轉转]身|[正微略]?[仰俯]|停在|定在|對準|对准|游移|遊移|避開|避开|移開|移开)|[躲閃闪]|茫然|渙散|涣散|呆滯|呆滞/u.test(raw)) return text;
+  const target=/^(?:[畫画]面?|[鏡镜框場场][內内外]|[左右上下]|[遠远近]方|面前|身[旁前後后]|[手懷怀][中裡里]|前[景排方]|中[景間间央]|[後后][景排方])|的[\p{Script=Han}]{1,6}$|(?:同伴|同事|男子|女子|男人|女人|老人|孩子|[隊队]友|[對对]手|[門门]口|空[處处位]|[側侧方邊边]|[內内裡里]|之[間间]|掌心|胸口|肩頭|肩头|[左右]肩|手腕|[檯台]面)$|^\{[CPF]\d+/u;
+  if (/^[左右上下](?:挑|抬|揚|扬|滑|垂|收|落|壓|压|挪|浮|沉)|^(?:垂下|垂著|垂着|斂下|敛下|上翻|下垂)/u.test(raw)) return text;
+  if (target.test(raw)) return '目光投向'+text;
+  // 短語既可能是未識別的物件，也可能是靜止狀態。保留視線欄的語義，不補一個轉眼動作。
+  return /^[\p{Script=Han}]{1,12}$/u.test(raw)?'視線：'+text:text;
+}
+
 /**
  * 一個入鏡角色：外貌與造型 ＋ 走位。
  * 參考圖模式（tok 有這個造型的設定圖）：外貌改成「圖1中的＋短稱」，長相交給參考圖，文字不再重複，免得兩邊互相拉扯。
@@ -1743,8 +1809,7 @@ function subject(entry, shot, l, withBlocking = true, tok = null, fit = null, id
   const hit = chars.get(entry.char);
   if (!hit) return '';
   const { c, v } = hit;
-  // 中景以內（腰部以上）看不到下半身：有填 outfit_top 就用它，免得提示詞裡的褲子鞋子把鏡頭拉遠
-  const outfit = UPPER_BODY.has(spec(shot).size) && pick(v.outfit_top, l) ? pick(v.outfit_top, l) : pick(v.outfit, l);
+  const outfit = framedOutfit(v, entry, shot, l);
   const t = tok && tok.get(v.id);
   // 兩個人以上同框、而且看得到身體時才寫身高，生成工具才不會把所有人畫得一樣高
   const tall = bodyShown(entry, shot) && showStature(shot) ? statureOf(c, v, l) : '';
@@ -1770,8 +1835,8 @@ function subject(entry, shot, l, withBlocking = true, tok = null, fit = null, id
   const faceFirst = UPPER_BODY.has(spec(shot).size);
   const block = withBlocking
     ? (faceFirst
-      ? [facing, face, pick(entry.pos, l, tok), pick(entry.gaze, l, tok), pick(entry.hands, l, tok)]
-      : [facing, pick(entry.pos, l, tok), pick(entry.gaze, l, tok), pick(entry.hands, l, tok), face])
+      ? [facing, face, pick(entry.pos, l, tok), gazePrompt(entry, l, tok), pick(entry.hands, l, tok)]
+      : [facing, pick(entry.pos, l, tok), gazePrompt(entry, l, tok), pick(entry.hands, l, tok), face])
     : [];
   return joinC([...base, ...block], l);
 }
@@ -3049,7 +3114,7 @@ function asTextRefs(fn) {
 }
 
 const videoTimeLabel = /^[^\S\r\n]*(\d+(?:\.\d+)?)[^\S\r\n]*(?:[-–—][^\S\r\n]*(\d+(?:\.\d+)?)[^\S\r\n]*)?(?:秒|s)[^\S\r\n]*[｜|]/iu;
-const cueTimeLabels = new RegExp(videoTimeLabel, 'gimu');
+const cueTimeLabels = new RegExp(videoTimeLabel.source+String.raw`[^\S\r\n]*`, 'gimu');
 
 // Only a paragraph-leading local clock is a label. Durations, signs and speech
 // elsewhere in the paragraph are content. Normalise before validation, ordering
@@ -3057,7 +3122,7 @@ const cueTimeLabels = new RegExp(videoTimeLabel, 'gimu');
 const writtenShotClock = /^([^\S\r\n]*)(本[鏡镜]起算|shot-local)[^\S\r\n]*(\d+(?:\.\d+)?)[^\S\r\n]*(?:[-–—至到][^\S\r\n]*(\d+(?:\.\d+)?)[^\S\r\n]*)?(?:秒|s)[^\S\r\n]*[，,｜|][^\S\r\n]*/gimu;
 function normaliseShotClock(text) {
   return text.replace(writtenShotClock, (_, space, prefix, from, to) =>
-    space + Number(from) + (to == null ? '' : '–' + Number(to)) + (prefix.startsWith('本') ? ' 秒｜' : 's | '));
+    space + from + (to == null ? '' : '–' + to) + 's | ');
 }
 const videoSentences = new Map(langs.map(l => [l, new Intl.Segmenter(l, { granularity: 'sentence' })]));
 const openingQuotes = /[「『“‘（(【《]+$/u;
@@ -3069,9 +3134,9 @@ const longerThan = (seconds, limit) => seconds > limit + 1e-9;
 function cueText(value, l, tok, segment) {
   const text = pick(value, l, tok);
   const local = normaliseShotClock(text);
-  if (!segment?.start) return local;
-  return local.replace(cueTimeLabels, label =>
-    label.replace(/\d+(?:\.\d+)?/gu, n => roundVideoSeconds(segment.start + Number(n))));
+  const stamp=n=>roundVideoSeconds((segment?.start??0)+Number(n));
+  return local.replace(cueTimeLabels,
+    (_,from,to)=>stamp(from)+(to==null?'':'–'+stamp(to))+'s | ');
 }
 
 // A speech window belongs to the whole line. Only an explicit cue can split its
@@ -3393,7 +3458,7 @@ const assets = []; // {id, kind, lang, ar, prompt, focus}
 // 角色的 detail 寫的是第一個形態的身體；有自己 look 的形態（原形）長得不一樣，只用形態自己的 detail
 const charDetail = (c, v, l) => (pick(v?.look, l) ? '' : pick(c.detail, l));
 // 頭像與表情組圖用不到的身體描述：手、指甲、腳、腰、身形、身高、頭身比（「約七頭身」，全身設定圖照寫）
-const BODY_ONLY_RE = /手|指甲|手指|指節|(?<!巴)掌|腕|肘|腳|腿|腰|臀|膝|身形|身材|體型|身高|個子|胸|手臂|頭身|\b(hands?|fingers?|fingertips?|thumbs?|nails?|knuckles?|palms?|wrists?|elbows?|arms?|legs?|feet|waist|hips?|build|tall|height|chest|head[- ]to[- ]body)\b/i;
+const BODY_ONLY_RE = /手|指甲|手指|指[節节]|(?<!巴)掌|腕|肘|[腳脚]|腿|腰|臀|膝|身形|身材|身板|[體体]型|身高|[個个]子|胸|手臂|[頭头]身|\b(hands?|fingers?|fingertips?|thumbs?|nails?|knuckles?|palms?|wrists?|elbows?|arms?|legs?|feet|waist|hips?|build|tall|height|chest|head[- ]to[- ]body)\b/i;
 // 服裝裡畫在胸部以下的東西：頭像與表情組圖只畫到胸口，寫了腰帶、圍裙、褲子、鞋，工具會把畫面拉遠
 const OUTFIT_LOW_RE = /腰帶|皮帶|圍裙|褲|鞋|靴|襪|\b(belts?|aprons?|trousers|pants|jeans|shorts|shoes|boots|sneakers|socks|sandals|heels)\b/i;
 // 頭髮：寫了「及腰」也要留著，只拿掉長度，否則整句髮型都不見了
@@ -3554,11 +3619,20 @@ for (const { c, vs } of charList) {
   if (!c.minor && !n && !NONHUMAN.has(kind) && !c.expressions) {
     hint(c.id, `${c.name || c.id} 沒有寫 expressions，表情組圖會用預設的「平靜、微笑、難過、生氣」，不一定是這個角色會有的表情。照原文寫三四個這個角色會出現的表情，寫成看得見的眉、眼、嘴（「眉頭微皺、嘴唇抿緊」），表情之間用「；」分開，見 shared/production/prompt-writing.md 的情緒對照表`);
   }
+  // Only the first look is attached. Cite that input in both the visible
+  // prompt and the binding template, without inheriting its panel layout.
+  const study = (l, sheet) => assetPrompt(() => {
+    const src=srcTok(l);
+    const guide=src && (l==='zh'
+      ? src+'只用於辨認同一角色與造型，構圖、姿勢及分格依下文'
+      : 'Use '+src+' for character identity and design only. Follow the framing, pose and layout below');
+    return joinS([guide,bust(l),sheet,pick(P.style_lock,l)],l);
+  });
   if (hasFace(c, v0)) {
     for (const l of langs) assets.push({
       id: c.id, kind: '頭像', lang: l, ar: AR.face,
       reference: `${v0.id} 設定圖`,
-      prompt: joinS([bust(l), T[l].face, pick(P.style_lock, l)], l),
+      ...study(l,T[l].face),
       focus: `清楚看得出臉型、五官與入畫記號，和 ${v0.id} 設定圖對得上`,
     });
   }
@@ -3572,7 +3646,7 @@ for (const { c, vs } of charList) {
       assets.push({
         id: c.id, kind: '表情組圖', lang: l, ar: AR.set,
         reference: `${v0.id} 設定圖`,
-        prompt: joinS([bust(l), sheet, pick(P.style_lock, l)], l),
+        ...study(l,sheet),
         focus: `共 ${cells} 格，各格是同一個主體，情緒或狀態按指定次序有清楚差別`,
       });
     }
@@ -5257,7 +5331,11 @@ function mergedCastIdentities(members, references, l) {
     // a character sheet in the task, or an identity already identical in every shot.
     if (!boundSubjects.has(v.id) && !repeatsIdentically && !boundSheets.has(v.id + ' 設定圖')) continue;
     const scale = views.some(({ shot, entry }) => showStature(shot) && bodyShown(entry, shot)) && statureOf(c, v, l);
-    const description = joinC([lookOf(c, v, l), scale, pick(v.outfit, l)], l);
+    // 同一人全段都在較近的景別時，共用造型也只寫實際取到的範圍。
+    const full = pick(v.outfit, l), top = pick(v.outfit_top, l);
+    const outfits = views.map(({shot, entry})=>framedOutfit(v, entry, shot, l));
+    const outfit = outfits.includes(full) ? full : outfits.find(x=>x!==top) || top;
+    const description = joinC([lookOf(c, v, l), scale, outfit], l);
     if (description) identities.set(v.id, { tag, description });
   }
   return identities;
@@ -5488,6 +5566,233 @@ function buildMergeGroups(entries = ep?.merges) {
 }
 const mergeGroups = buildMergeGroups();
 
+// 只比對能逐字拼回同一句的引語。句末動作、句外聲響和字幕時間都不是續聲。
+function readingPauses(s) {
+  const screens=ep?.director_supervision?.screen;
+  const sound=Array.isArray(screens) && screens.find(v=>v?.shot===s.id)?.sound;
+  if(typeof sound!=='string') return;
+  const clips=[...sound.matchAll(/“([^”]+)”|「([^」]+)」|"([^"]+)"/gu)];
+  const words=clips.map(m=>m[1]??m[2]??m[3]);
+  if(words.length<2 || words.join('')!==spokenText(s.line)) return;
+  const cues=lineCues(s),parts=cues.length?splitDialogue(s.line).parts:[];
+  const known=new Set();
+  let end=0;
+  for(const [i,p] of (parts??[]).entries()){
+    end+=p.text.length;
+    if(cues[i] && Number.isFinite(resumeInfo(cues[i]).at)) known.add(end);
+  }
+  const after=[];
+  let at=0;
+  for(let i=0;i<clips.length-1;i++){
+    at+=words[i].length;
+    const gap=sound.slice(clips[i].index+clips[i][0].length,clips[i+1].index);
+    if(!known.has(at) && /(?:[停頓顿]了[停頓顿]|[停歇等隔空斷断頓顿]了?(?:片刻|[一半](?:小)?(?:下|會|会|拍|口|秒|晌))|[一又]停[。；，]|停[頓顿口]|[換换]了?一?(?:小)?口?[氣气]|\b(?:pauses?|paused|takes? a breath)\b)/iu.test(gap))
+      after.push(words[i]);
+  }
+  if(after.length) return {sound,after};
+}
+
+// 只找角色標記本身支持的候選。站位是首幀的粗略區域，不據此推測誰在看誰。
+function gazeChoices(s,actor,gaze,l) {
+  if (s.cast.length<3) return [];
+  const match=gaze.match(/(?<!最)([左右])(?:[邊边側侧方]|[手][側侧])?(?:的)?(?:那[位個个])?([\p{Script=Han}]{1,8})[。，、；！]?$/u);
+  if (!match) return [];
+  const [,side,role]=match;
+  const rank=pos=>{
+    const edge=pos.match(/(?:[畫画]面?|^)(最)?([左右])/u);
+    if (edge) return (edge[2]==='右'?1:-1)*(edge[1]?2:1);
+    if (/中(?:部|[間间央])|正中|[畫画]中/u.test(pos)) return 0;
+  };
+  const origin=rank(rawPick(actor.pos,l)),candidates=new Map();
+  for (const target of s.cast) {
+    const h=chars.get(target.char);
+    if (!h || h.c.id===chars.get(actor.char)?.c.id) continue;
+    const tag=tagOf(h.c,h.v,l),pos=rawPick(target.pos,l);
+    if (!tag || !tag.endsWith(role)) continue;
+    const at=rank(pos);
+    if (at!==undefined && origin!==undefined && (side==='右'?at<origin:at>origin)) continue;
+    candidates.set(h.c.id,{char:target.char,pos});
+  }
+  return [...candidates.values()];
+}
+
+// 只讀明列的鏡內接觸時點。無主體、換拍、多組時碼與故意中斷留給走戲。
+function alternatingContacts(s,prev,raw,note) {
+  const schedule=shot=>{
+    if (!shot || shot.cast.length!==1) return;
+    const text=raw(shot.post);
+    if (!text || /全片|全[場场]|累[計计]|[組组][內内]|中途|其[間间]/u.test(text)) return;
+    const times=[...text.matchAll(/((?:\d+(?:\.\d+)?\s*[、，,]\s*)+\d+(?:\.\d+)?)\s*秒/gu)];
+    if (times.length!==1) return;
+    // 前一句的時點已落完，後一句才等候漏拍時，仍核對剛才的左右。
+    const phrase=text.slice(0,times[0].index)+text.slice(times[0].index).split(/[。；;]/u,1)[0];
+    if (/跳拍|[換换][手腳脚拍]|[漏空停休錯错]拍|重[起來来]|同[時时]/u.test(phrase)) return;
+    const at=times[0][1].split(/[、，,]/u).map(Number);
+    if (at.some((v,i)=>v>=shot.duration || i && v<=at[i-1])) return;
+    const side=phrase.match(/([左右])(?:手|[腳脚]|掌|足)?起[，, ]*(?:交替|[輪轮](?:流|走|替))/u)?.[1];
+    return {text,at,side,phrase};
+  };
+  const current=schedule(s);
+  if (!current) return;
+  let {side}=current, prior;
+  const flip=side=>side==='左'?'右':'左';
+  if (!side && /接[著着續续]?[上前]一?[鏡镜]的?(?:步速|步伐|拍[點点]|[節节]拍|[節节]奏)/u.test(current.phrase)) {
+    const last=schedule(prev);
+    if (!last?.side || s.scene!==prev.scene || s.cast[0].char!==prev.cast[0].char) return;
+    prior=prev.id;
+    side=last.at.length%2?flip(last.side):last.side;
+  }
+  if (!side) return;
+  for (const b of videoBeats(s)) {
+    const i=current.at.indexOf(b.at);
+    if (i<0) continue;
+    const text=raw(b.text),first=text.split(/[，,。；;]/u,1)[0];
+    const contact=first.match(/(?<![左右])([左右])(?:手|掌|拳|[腳脚]|足|[黑白紅红藍蓝]?鞋|靴)(?:跟|底|心|尖)?(?:先|再|又|重重|輕輕|轻轻|[輕轻重]|慢慢)?(?:[擊击敲拍叩踏]|落|踩|[壓压][實实])/u);
+    if (!contact || /不|未|[沒没]|[無无]|避免|差[點点]|才要|準備|准备/u.test(first)) continue;
+    const expected=i%2?flip(side):side;
+    if (expected!==contact[1])
+      note('cadence','video_beats',text,{prior,at:b.at,expected,observed:contact[1],post:current.text,...(prior?{priorPost:raw(prev.post)}:{})});
+  }
+}
+
+// 若左右都在動，單獨的一聲是否有對應動作？只提問，不要求每個環境音都指定一側。
+function reviewImpactSides(s,raw,note) {
+  const beats=videoBeats(s);
+  if (beats.length<2) return;
+  for (const [field,content] of [['post',s.post],['sound',NATIVE_SOUND && s.sound]]) {
+    const text=raw(content);
+    if (!text) continue;
+    for (const [limb,impact] of [
+      [/[左右](?:手(?![機机錶表])|掌|腕|拳)/gu, /(?:手掌|掌心|拳頭|拳头)(?:重|輕|轻)?(?:拍|敲|撞|砸|捶)[^。，；]{0,6}一[聲声下記记]/u],
+      [/[左右](?:[黑白紅红藍蓝皮布]?[靴鞋]|[腳脚]|足)/gu, /(?:鞋|靴|[腳脚]跟)(?:底|跟)?(?:重落|落地|踏下|踩下|撞|敲)[^。，；]{0,6}一[聲声下記记重]/u],
+    ]) {
+      const uncertain=text.split(/[。，,；;]/u).find(part=>impact.test(part) &&
+        !/[左右兩两雙双齊齐]|同[時时]|[沒没]有|不[要許许]|[無无]聲/u.test(part));
+      if (!uncertain) continue;
+      const cues=[],sides=new Set();
+      for (const b of beats) {
+        const motion=raw(b.text),parts=motion.match(limb);
+        if (!parts) continue;
+        cues.push({at:b.at,text:motion});
+        for (const part of parts) sides.add(part[0]);
+      }
+      if (sides.size===2) {
+        // 卡字動作有自己的時點，不能併進 video_beats 或只看落幅就判定缺少接觸。
+        const marks=lineCues(s).flatMap(cue=>[cue.action,cue.dub_action]
+          .map(raw).filter(m=>m && m.match(limb)).map(m=>({after:cue.after,text:m})));
+        note('impactSide',field,text,{cues,lineCues:marks});
+      }
+    }
+  }
+}
+
+function needsDub(s) {
+  return !!s.line?.text && !(NATIVE_AUDIO && generatesVideo(s) &&
+    (onScreenSpeaker(s) || (s.line.type!=='對白' && s.line.native_audio)));
+}
+
+// 只找聲音條件回指別鏡的字句。沿用一段實際底軌、相接的切點和美術延續有各自的用途。
+function reviewVoiceContext(s,raw,note) {
+  const line=s.line;
+  if (!needsDub(s)) return;
+  const pointer=/(?:沿用|[參参]照|照|按|同|跟|比照|依)[ \t]*(?:[前上](?:一|個|个)?[鏡镜句段]|[剛刚]才|先前|第[零一二三四五六七八九十百兩两\d]+[鏡镜句段]|EP\d+-\d+)|\b(?:same as|as in|match(?:es)?|like)\s+(?:the\s+)?(?:(?:previous|prior|last)\s+(?:shot|line|clip)|shot\s*\d+|EP\d+-\d+)\b/iu;
+  const comparison=/(?:和|[與与])[ \t]*(?:先前|[剛刚]才|[上前]一?次|[上前]一[句段鏡镜])[^。，,;；\n]{0,16}(?:一[樣样]|相同|一致|相等)|\bas before\b/iu;
+  const voice=/(?:[聲声][位源道像場场線线量調调色腔壓压]|音[量高色調调質质]|[響响]度|[語语][速氣气調调]|口吻|重音|遠近|远近|方位|距離|距离|混響|混响|\b(?:voice|level|gain|pitch|volume|pan(?:ning)?|tone|distance|reverb|stress|delivery)\b)/iu;
+  const check=(field,v)=>{
+    const text=raw(v);
+    if (text && text.split(/[。；;!！?？\n]|(?<!\d)\.\s+/u).some(part=>
+        (pointer.test(part)||comparison.test(part)) && (field==='line.tone'||voice.test(part))))
+      note('voiceContext',field,text,{speech:spokenText(line)});
+  };
+  check('line.tone',line.tone);
+  check('post',s.post);
+}
+
+// 這些是交接時值得並讀的原句，不能據此改寫表演、推算開口、裁掉人物或認定穿幫。
+// 同時核對逐鏡的退路，所以編過組的鏡頭也要讀。
+function handoffReview(s,index) {
+  const rows=[], beats=videoBeats(s), cues=lineCues(s), line=s.line;
+  const add=(kind,field,evidence,extra={})=>rows.push({shot:s.id,kind,field,evidence,...extra});
+  if(line?.text && !line.subtitle_breaks?.length && /(?:[。！？!?]|…{2,}|\.\s+)\s*[「“"']?[\p{L}\p{N}]/u.test(spokenText(line)))
+    add('speech','line.text',spokenText(line));
+  if(!generatesVideo(s)) return rows;
+  const native=NATIVE_AUDIO && onScreenSpeaker(s);
+  const pauses=native && readingPauses(s);
+  if(pauses) add('resume','screen.sound',pauses.sound,{after:pauses.after,breaks:line.subtitle_breaks??[]});
+  const present=new Set(s.cast.map(e=>chars.get(e.char)?.c.id));
+  const last=beats.findLast(b=>Number.isFinite(b.at));
+  const seconds=last?roundVideoSeconds(s.duration-last.at):null;
+  const facts=(physicalByShot.get(s)??[]).filter(r=>r.visible.end.length)
+    .map(r=>({subject:r.subject,keys:r.visible.end}));
+  for(const {e,d} of fxIn(s)) if(isPost(d))
+    add('effect','fx',d.name||d.id,{id:d.id,position:e.pos});
+  for(const l of langs) {
+    const raw=v=>rawPick(v,l), motion=beats.length?beats.map(b=>raw(b.text)).join('\n'):raw(s.motion);
+    const note=(kind,field,evidence,extra)=>add(kind,field,evidence,{language:l,...extra});
+    alternatingContacts(s,shots[index-1],raw,note);
+    reviewImpactSides(s,raw,note);
+    reviewVoiceContext(s,raw,note);
+    for(const ref of videoReferenceEntries(s)){
+      const use=raw(ref.use);
+      if(!footwear.test(use)) continue;
+      const person=s.cast.find(e=>ref.asset===e.char+' 設定圖');
+      if(person && feetOutside(s,person)) note('refCrop','references.use',use,{asset:ref.asset,from:person.char});
+    }
+    for(const actor of s.cast){
+      const gaze=raw(actor.gaze);
+      if(!gaze || /(?:[畫画框鏡镜場场]外|[畫画]面[之以]?外|出[框畫画]|\boff[- ]?(?:screen|camera|frame)|out of (?:the )?frame\b)/iu.test(gaze)) continue;
+      const candidates=gazeChoices(s,actor,gaze,l);
+      if(candidates.length>1) note('gazeChoice','cast.gaze',gaze,{from:actor.char,candidates});
+      for(const target of bible.characters??[]){
+        const name=target.name;
+        if(!name || name.length<2 || present.has(target.id) || !gaze.includes(name)) continue;
+        if(/^[a-z]+$/iu.test(name) && !gaze.split(/[^a-z]+/iu).includes(name)) continue;
+        note('gaze','cast.gaze',gaze,{from:actor.char,target:target.id});
+      }
+    }
+    for (const key of ['video_suffix','style_lock']) {
+      const text=raw(P[key]);
+      if (!text) continue;
+      const named=[...fxDefs.values()].some(d=>isPost(d) && raw(d.name).length>=2 && text.includes(raw(d.name)));
+      if (named || /[後后]製|后制|合成效果|\b(?:post-production|composited? in post)\b/iu.test(text))
+        note('shared','project.'+key,text);
+    }
+    if (facts.length && /(?:(?<!未|沒|没|不)被[^。；，\n]{0,12}[遮擋挡]|(?<!未|沒|没|不)[遮擋挡]住|消失|(?:全部|完全|都)出[畫画框]|\b(?:occluded|hidden|out of frame)\b)/iu.test(raw(s.end)))
+      note('visibility','end',raw(s.end),{facts});
+    if (beats.length && !isStatic(s) && !/(?:[鏡镜][頭头]|[機机]位|[攝摄]影[機机]|[運运][鏡镜]|跟拍|[搖摇]向|[推拉]近|拉[遠远]|[左右上下][搖摇移]|移焦|焦[點点][^。，\n]{0,12}移|[變变]焦|\b(?:camera|pan|dolly|tracks?|zoom|tilt|rack focus)\b)/iu.test(motion))
+      note('camera','camera',raw(s.camera),{opening:raw(beats[0].text)});
+    if (/(?:等|盼)(?:著|着)?[他她對对].{0,6}(?:[說说](?!完)|回答|答[應应])|\bwaits? for .{1,18} to (?:say|answer)\b/iu.test(motion))
+      note('response',beats.length?'video_beats':'motion',motion);
+    if (native && /(?:沿用|照[剛刚]才|跟上|和先前|same (?:tone|pitch) as|as before)/iu.test(raw(line.tone)))
+      note('tone','line.tone',raw(line.tone));
+    if (native && (cues.length || line.subtitle_breaks?.length)) {
+      const window=storyLink?.speech.get(s.id);
+      const during=beats.filter(b=>!window || b.at===undefined || (b.at>=window.at && b.at<window.until));
+      const pause=/(?:停口|[閉闭]嘴|[換换]一?口?[氣气]|[斷断]半口|(?:停|等|歇)了?一(?:小)?口|接(?:下半|下一句)|才[說说]下去|[續续][說说]|\b(?:resumes?|pauses? speaking)\b)/iu;
+      const parts=cues.length?splitDialogue(line).parts:[];
+      const missing=cues.filter((c,i)=>parts?.[i+1]?.text && !Number.isFinite(resumeInfo(c).at) &&
+        (pause.test(raw(c.action)) || /等[著着]/u.test(raw(c.action))));
+      if(missing.length || (!cues.length && [raw(line.tone),...during.map(b=>raw(b.text)),raw(s.motion)].some(t=>pause.test(t))))
+        note('resume','line.cues',spokenText(line),{after:missing.map(c=>c.after),breaks:line.subtitle_breaks??[]});
+    }
+    if (NATIVE_SOUND && /(?:[接跨延連连].{0,5}(?:上|下|前|後|后)(?:一)?[鏡镜]|同一口|隔一拍|[復复]用|same breath|previous shot|into the next shot)/iu.test(raw(s.sound)))
+      note('sound','sound',raw(s.sound),{post:raw(s.post)});
+    // Free-text timings have no implicit origin in a new group. Never add the
+    // group offset to a sound that might already be timed against the edit.
+    const fxText=raw(s.sound), post=raw(s.post);
+    if (NATIVE_SOUND && /\d(?:\.\d+)?\s*(?:秒|s(?:ec(?:onds?)?)?\b)/iu.test(fxText) &&
+        !/(?:本[鏡镜段組组]|[鏡镜段組组]內|[镜段组]内|全片|起算|from (?:the )?(?:shot|clip|cut|film) start|shot[- ]local|global time)/iu.test(fxText))
+      note('soundClock','sound',fxText);
+    if (native && /(?:[後后]配|配音|補錄|补录|\b(?:adr|dub(?:bed|bing)?)\b)/iu.test(post) &&
+        !/(?:必要[時时]|備案|备选|備選|备用|取代|替[掉換换]|改用|僅作|仅作|fallback|if needed|replac(?:e|ing))/iu.test(post))
+      note('voiceRoute','post',post,{speech:spokenText(line)});
+    // A short tail alone can be an intended cut on action. Surface compound
+    // beats for playback, never enforce a minimum hold or stretch the shot.
+    if (last && seconds<.5 && /[。！？!?]|[.]\s/u.test(raw(last.text).trim().slice(0,-1)))
+      note('cut','video_beats',raw(last.text),{at:last.at,seconds});
+  }
+  return rows;
+}
 // Evidence inventory for a director, not a sign-off. Include adopted groups, even
 // when no alternative merge is legal. Ordinary coverage does not require a survey.
 function stagingReview() {
@@ -5529,7 +5834,8 @@ function stagingReview() {
       unboundSpeed.push({shot:event.shot,id:event.id,limit:event.speed,...leg});
   }
   const visibility=visibilityReview(shots,AR.plate,frameReports);
-  return {shots:rows,missingHeight,missingSamples,subtitleTiming,entryTiming,reorient,returnProps:propReturns,unboundSpeed,visibility};
+  return {shots:rows,missingHeight,missingSamples,subtitleTiming,entryTiming,reorient,returnProps:propReturns,unboundSpeed,visibility,
+    handoff:shots.flatMap(handoffReview)};
 }
 // A read-only alternative cut sheet. The normal compiler remains authoritative.
 // Trial group diagnostics are local. Never swallow an issue from the actual board.
@@ -5683,15 +5989,37 @@ if (staging?.reorient.length)
   hint('換場','多人換場 '+staging.reorient.join('、')+'。先認出上一鏡在跟的人落在哪裡，再核對視線被新動作或運鏡帶走的時點。');
 if (staging?.subtitleTiming.length)
   hint('揭詞','有卡字動作但字幕整句先顯，核對是否提前洩露 '+staging.subtitleTiming.join('、')+'。按實際話窗填 subtitle_breaks 或保留有意的領先。');
+if (staging?.handoff.length) {
+  const labels={speech:'分句揭詞',resume:'續說時刻',tone:'跨鏡口吻',camera:'運鏡主體',response:'預想回答',gaze:'視線對象是否在框外',
+    effect:'後製底片',shared:'共用詞提到後製',visibility:'落幅遮擋',cut:'切前多動作',sound:'跨鏡或重複聲',
+    gazeChoice:'同側視線有多個人選',cadence:'交替動作的左右拍點',impactSide:'撞擊由哪一側發出',
+    soundClock:'聲音時碼起點',voiceRoute:'原生人聲與後配取捨',voiceContext:'後配條件引用別鏡',refCrop:'人物參考超出裁線'};
+  const notes=Object.entries(labels).flatMap(([kind,label])=>{
+    const ids=new Set(staging.handoff.filter(r=>r.kind===kind).map(r=>r.shot));
+    return ids.size?[label+' '+[...ids].join('、')]:[];
+  });
+  hint('交接','用 --merge-review 查 staging.handoff 原句，按實際採用稿及逐鏡備案對讀。'+notes.join('。'));
+}
 if (second && EP_ID && ep && !checkOnly && !partial
     && (projectWorkbench || fs.existsSync(workbenchManifest(second, EP_ID)))) workbench = true;
 // 即使只檢查或只輸出表格，也確認實際 DAG 中存在這些參考，且不必先生成組內影片。
+// 後製的特效不進提示詞，要提醒剪接的人加；生成加後製的要提醒加強
+const fxLabel = ({ e, d }) => `${d.name || d.id}${e.state ? `（${e.state}）` : ''}${zhOf(e.pos) ? `，${zhOf(e.pos)}` : ''}`;
+// 剪接時要做的事：靜幀的推拉、變速與定格、後製的字與漫劇效果、後製的特效
+const postNote = (s) => [
+  isStill(s) ? stillNote(s) : '',
+  !isStill(s) && speedOf(s)?.post ? speedOf(s).post : '',
+  zhOf(s.post),
+  ...fxIn(s).filter((x) => isPost(x.d)).map((x) => `後製加特效：${fxLabel(x)}`),
+  ...fxIn(s).filter((x) => x.d.make === '生成加後製').map((x) => `後製加強：${x.d.name || x.d.id}`),
+].filter(Boolean).join('；');
+
 let preparedMergedPlan, checkedUsage;
 // productionPlan 核對每個任務的提示詞是否指到全部編號素材，缺漏收在這裡，每次建置都報
 const citationGaps = [];
 if (!issues.some((x) => x.level === '錯誤') &&
     (mergeGroups.length || workbench || ep?.director_supervision !== undefined || ep?.film_review !== undefined || ep?.review_points?.some(p => p.prompt))) {
-  try { preparedMergedPlan = productionPlan(EP_ID, () => [], () => ''); }
+  try { preparedMergedPlan = productionPlan(EP_ID, () => [], postNote); }
   catch (e) { err(mergeGroups.length ? 'merges' : EP_ID, e.message); }
 } else if (ep && shots.length && !issues.some((x) => x.level === '錯誤')) {
   // 只為了核對引用；製作清單本身的其他問題在匯出 --production-plan 時回報
@@ -6030,7 +6358,7 @@ function writeProductionPlan(plan) {
 }
 
 // 任務 ID 與語言無關，供執行端綁定已定稿的圖與已完成的片段。
-function productionPlan(episode, focusOf, postNote) {
+function productionPlan(episode, focusOf, postNote, dubNote = () => '') {
   const aspect = P.aspect || AR.plate;
   const tasks = new Map();
   const languageMap = (fn) => Object.fromEntries(langs.map((l) => [l, fn(l)]));
@@ -6068,7 +6396,10 @@ function productionPlan(episode, focusOf, postNote) {
     const task = tasks.get(id);
     if (task.kind !== kind || (a.lang in task.prompts)) throw new Error(`資產定義或不同語言的底圖不一致：${label}`);
     task.prompts[a.lang] = a.prompt;
-    if (a.template && task.inputs.length) assetTemplates.set(id, { ...assetTemplates.get(id), [a.lang]: a.template });
+    // A missing template must enter the citation audit too. Otherwise the
+    // task advertises an attachment that is impossible to bind by number.
+    if (task.inputs.length && (REF_NUM || a.template))
+      assetTemplates.set(id, { ...assetTemplates.get(id), [a.lang]: a.template ?? '' });
   }
   for (const [id, prompts] of assetTemplates) promptRefs[id] = { inputs: tasks.get(id).inputs.map((x) => x.taskId), prompts };
   for (const [scene, labels] of independentGrids) {
@@ -6215,7 +6546,7 @@ function productionPlan(episode, focusOf, postNote) {
       ...(s.take_review ? { takeReview: s.take_review } : {}),
       ...(v ? { videoInputMode: v.mode } : {}),
       video, ...(s.tail_reason ? { tailReason: languageMap((l) => pick(s.tail_reason, l)) } : {}),
-      post: postNote(s), acceptance: focusOf(s, i) };
+      post: postNote(s), dub: dubNote(s)||undefined, acceptance: focusOf(s, i) };
   });
   const mergeList = mergeGroups.map((g) => {
     const id = g.id + ':merged-video';
@@ -7056,16 +7387,19 @@ if (ep && !epBlocked) {
   // 聲音欄：場景的環境聲＋這一鏡的音效。給人看的欄位用中文（只出英文提示詞時用英文）
   const HL = langs.includes('zh') ? 'zh' : langs[0];
   const soundText = (s) => soundOf(s, HL);
-  // 後製的特效不進提示詞，要提醒剪接的人加；生成加後製的要提醒加強
-  const fxLabel = ({ e, d }) => `${d.name || d.id}${e.state ? `（${e.state}）` : ''}${zhOf(e.pos) ? `，${zhOf(e.pos)}` : ''}`;
-  // 剪接時要做的事：靜幀的推拉、變速與定格、後製的字與漫劇效果、後製的特效
-  const postNote = (s) => [
-    isStill(s) ? stillNote(s) : '',
-    !isStill(s) && speedOf(s)?.post ? speedOf(s).post : '',
-    zhOf(s.post),
-    ...fxIn(s).filter((x) => isPost(x.d)).map((x) => `後製加特效：${fxLabel(x)}`),
-    ...fxIn(s).filter((x) => x.d.make === '生成加後製').map((x) => `後製加強：${x.d.name || x.d.id}`),
-  ].filter(Boolean).join('；');
+  // 逐鏡後配可獨立交接。聲音用實說時窗，字幕的分行或估時不替演員決定停口。
+  const dubNote = s => {
+    if (!needsDub(s)) return '';
+    const zh=HL==='zh',voice=speakerVoice(s);
+    const cues=lineCues(s).map(cue=>{
+      const tone=pick(cue.tone,HL), at=resumeInfo(cue).at;
+      if(!tone && !Number.isFinite(at)) return '';
+      return [(zh?'至「':'Through “')+cue.after+(zh?'」':'”'),tone,
+        Number.isFinite(at)?(zh?'本鏡起算 '+at+' 秒續說':'resume at shot-local '+at+'s'):''].filter(Boolean).join(zh?'，':', ');
+    });
+    return [(zh?'後配 ':'Dub ')+lineText(s),deliveryTone(s,HL),...cues,
+      voice&&(zh?'聲線 ':'Voice ')+voice].filter(Boolean).join(' · ');
+  };
   // 導演表的運鏡欄：「固定・升格」「緩慢推近（靜幀運鏡）」
   // 驗收重點：這一鏡生成出來先看哪幾件事。通用的項目（臉像不像設定圖、頭尾變形）見 shared/production/generation-qa.md
   const earlierSetup = (s, i) => (s.setup ? shots.slice(0, i).filter((x) => x.setup === s.setup && !reusesLast(x)).pop() : null);
@@ -7161,7 +7495,7 @@ if (ep && !epBlocked) {
   if (preparedMergedPlan) {
     const cues = new Map(subCues.map(c => [c.id, subtitleParts.get(c.id) ?? [c]]));
     preparedMergedPlan.shots.forEach((s, i) => {
-      s.post = postNote(shots[i]);
+      s.dub = dubNote(shots[i])||undefined;
       s.acceptance = focusOf(shots[i], i);
       s.subtitles = (cues.get(s.id) ?? []).map(c => ({
         start:roundVideoSeconds(c.a - startOf(i)), end:roundVideoSeconds(c.b - startOf(i)), text:c.text
@@ -7499,7 +7833,7 @@ if (ep && !epBlocked) {
     let writing = planPath || epId + ' 工作台';
     try {
       if (issues.some((x) => x.level === '錯誤')) throw new Error('請先修正分鏡檢查中的錯誤');
-      const plan = preparedMergedPlan || productionPlan(epId, focusOf, postNote);
+      const plan = preparedMergedPlan || productionPlan(epId, focusOf, postNote, dubNote);
       let finalText;
       if (finalPath) {
         writing = finalPath;
