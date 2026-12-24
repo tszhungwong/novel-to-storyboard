@@ -9,7 +9,7 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 
 若問題是轉向或持物跳接，按[空間交接](../../patterns/space.md)找出第一個不連續的畫面。若是反應重演，核對[跨鏡切點](../../patterns/motion.md)。
 
-先保留原稿，從最早的錯因改起，重建當集文件。用 `node shared/scripts/export_director_review.mjs 新清單.json --compare 舊清單.json` 查受影響的鏡頭、合併段、依賴素材與相鄰切點。未變的保留原有成果。另列必改與可沿用項，逐鏡詞與合併詞都對照驗收。一次完成文字稿可自行修到一致，不要求使用者逐鏡重置，不代送生成。
+已委託返修時保留原稿，從最早的錯因改起。依[版本比對](../../shared/directing/director-supervision.md#版本比對)判斷能否比對新舊清單。查受影響的鏡頭、合併段、依賴素材與相鄰切點，逐鏡詞與合併詞都要驗收。分列必改與可沿用項，保留未變的成果。一次完成文字稿可自行修到一致，不要求使用者逐鏡重置，不代送生成。
 
 這個技能處理分鏡做好之後的三件事：工具定了之後的適配、修改既有分鏡、生成結果不對時怎麼改。三件事的原則一樣：**改設定檔或分鏡檔的欄位，再重跑腳本。** 不要只改組合好的提示詞，也不要改 CSV 裡的提示詞欄位，下次重跑都會被蓋掉。
 
@@ -35,15 +35,15 @@ description: 已經用 novel-to-storyboard 做好的分鏡（storyboard 資料�
 先查[創作取捨與退回](../../shared/workflow/film-workflow.md#創作取捨與退回)。若人物在原稿就不可能得知消息，改眼神或提示詞不能補因果。依[敘事接續](../story-to-script/references/episodes.md#跨集要記住的事)指出漏掉的傳遞與受影響場次；未獲准改戲就停在診斷。以下步驟用於已委託的實際返修。
 
 1. 找到 `storyboard/shared/bible.json`（舊專案為 `storyboard/bible.json`）和要改的那幾集 `EPxx.json`。多集專案的分鏡檔在 `episodes/EPxx/source/`。找不到就問使用者放在哪裡。使用者只貼了提示詞時，照 [generation-qa.md](../../shared/production/generation-qa.md) 給改法，並說明有分鏡檔才能一起改、重跑。
-2. 先跑一次腳本，看現在的檢查結果，改完才分得出哪些是新出現的問題：
+2. 依[接續專案](../../shared/workflow/intake.md#接續專案)讀回版本、鎖定項及本次授權。保留舊清單、輸出與人工紀錄，先用 `--check-only` 記下原有錯誤和警告，供改後對照。
 
 ```bash
-node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json
+node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/shared/bible.json storyboard/episodes/EP01/source/EP01.json --check-only
 ```
 
 3. 參數不重問。形式、媒材、聲音方案都在 `project` 裡；這次要改的正是其中一項時，才照使用者說的改。
    已有定稿圖或工具畫布時，逐鏡核對 `video_inputs` 記錄與實際掛圖。採用新的首尾幀或其他影片參考圖時，回寫圖檔、順序和用途，再重跑分鏡與製作清單。建置報「提示詞沒有指到第 N 張素材」時，替那張圖寫出用途（`ref_roles`、`video_inputs.references` 的 `use`），或把不需要的圖拿掉，不要只掛不提。
-4. 讀取這次返修的交付目標與授權範圍。只要求調整分鏡、提示詞或診斷問題時，交付修訂與影響清單。若製作仍在進行，或使用者明確要求重出媒體，沿用獲准的目標、集／鏡號、工具及用量限制。
+4. 只委託診斷就交診斷與影響範圍。調整分鏡或提示詞時，在工作稿修訂並[重建受影響的輸出](../../shared/workflow/project-layout.md#建置與重建)，保留已送審版本。製作仍在進行或明確要求重出媒體時，沿用獲准的目標、集／鏡號、工具及用量限制。
 
 ## 工具定了之後
 
@@ -51,14 +51,17 @@ node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/share
 
 **跨集換工具。** 沿用使用者指定的集界。保留 `bible.json.project` 作原有集數的預設，在改用新工具的 `EPxx.json` 寫完整的 `tool_profile`（欄位見 [fields-shots.md](../../shared/specifications/fields-shots.md)）。同一工具的後續集複用該份設定。舊集已有快照時沿用快照，所有集數都能在同一共用角色設定上獨立重建。舊專案若曾直接覆寫 `project`，先用保存的設定或產出核實舊參數，缺少的參數標為待確認。
 
-1. 查 [tool-capabilities.md](../../shared/specifications/tool-capabilities.md)。使用者說的工具或版本不在表裡，或今天距離表上的查證日期超過三個月，而且能上網搜尋：先查那個工具的官方文件。然後照表裡「對應到 `bible.json`」一節填本次適用的 `project` 或 `tool_profile` 工具欄位：`image_tool`、`video_tool`、`prompt_langs`、`use_last_frame`、`clip_range` 或 `clip_lengths`、`prompt_limits`、`ref_mode` 與 `ref_syntax`、`ref_max`、`video_mode`（全能參考這類只吃文字加參考素材的模式填 `t2v`，不收任何圖的端點填 `text`）、加掛參考影片或聲音時的 `video_ref_video_syntax`、`video_ref_audio_syntax` 與張數上限、`speech_lang`（原生音訊時台詞語言和提示詞語言不同才填）、要接在提示詞最後的 `image_suffix`、`asset_suffix`（Midjourney 這類把參數寫在提示詞裡的工具）、`video_suffix`、`audio_suffix`，以及 `tool_limits`（這個工具做不好的事）。工具沒有負面詞欄位就清空 `negative_global` 與 `negative_video`。工具會生成聲音、但使用者要自己配台詞時，`audio_plan` 改成「原生音效」。查不到、或表裡寫「未查證」的項目先不填，照 [generation-qa.md](../../shared/production/generation-qa.md) 的「量產前的測試回合」請使用者測兩三鏡，做壞了再補上；不能上網時照表填，交付時請使用者確認三件事：單次可生成幾秒、有沒有負面詞欄位、支不支援首尾幀。同一個模型在不同平台（官方 API、LibTV、WaveSpeed 這類）可能欄位名稱不同、少了某些功能，照使用者實際送件的平台填。
+1. 按[工具能力表](../../shared/specifications/tool-capabilities.md)的查證期限、離線和未查證規則，核對實際平台、帳戶及版本。將適用設定寫回 `project` 或本集完整的 `tool_profile`。
+   - 核對 `image_tool`、`video_tool`、`prompt_langs`、`use_last_frame`、`clip_range` 或 `clip_lengths`、`prompt_limits`、`tool_limits` 和各種提示詞後綴（`image_suffix`、`asset_suffix`、`video_suffix`、`audio_suffix`）。沒有負面詞欄位就清空 `negative_global` 和 `negative_video`。
+   - `video_mode` 在全能參考等只吃文字加參考素材的模式用 `t2v`，不收圖的端點用 `text`。核對 `ref_mode`、`ref_syntax`、`ref_max`，另掛影音時核對 `video_ref_video_syntax`、`video_ref_audio_syntax` 及各類上限。
+   - 原生音訊的台詞語言和提示詞語言不同時才填 `speech_lang`。工具生成聲音但台詞由使用者後配時，`audio_plan` 選「原生音效」。
 2. 重建受換工具影響的集數。依 [tool-capabilities.md](../../shared/specifications/tool-capabilities.md)「秒數與裁頭尾」核對生成檔位及受保護的首尾、動作與台詞。目標超過工具上限才因超長拆鏡。若較長檔位留不出可調停頓，也要重排動作。提示詞超過長度上限時照 [prompt-writing.md](../../shared/production/prompt-writing.md) 縮減，參考圖超過張數時減少引用。
 3. `tool_limits` 裡是 `false` 的項目，照 [anti-ai-rules.md](../../shared/production/anti-ai-rules.md) 的「替代拍法」換拍法：快速動作先簡化運鏡，保留可辨的起因與結果；字改成後製；甩鏡改成轉場、環繞改成推近。`risk` 寫了備案的鏡頭，先看備案是不是就是答案。
 4. 提示詞語言變了（中文改英文），片段要重寫成新語言，不是逐字翻譯，見 [prompt-writing.md](../../shared/production/prompt-writing.md) 的「英文片段」。
-5. 整集量產之前，照 [generation-qa.md](../../shared/production/generation-qa.md) 的「量產前的測試回合」挑兩三鏡代表鏡頭，固定參數跑基線，再做每次只改一件事的變體，定案的寫法寫回分鏡檔或設定檔。
+5. 量產前按[測試回合](../../shared/production/generation-qa.md#量產前的測試回合)挑兩三鏡。取得本次試製授權才固定參數跑基線，每個變體只改一件事，定案後寫回分鏡檔或設定檔。未授權時交測試方案，未知能力保持待核。
 6. 依 [prompt-writing.md](../../shared/production/prompt-writing.md)「生成前審稿」對照將要上傳的實圖與組合提示詞。改為只掛首幀時，按[單首幀的修改方式](../../shared/specifications/fields-shots.md#從首尾幀改用單首幀)調整 `video_inputs` 或舊鏡頭的 `last_frame`，重組後確認影片正文含關鍵 `end`。換聲音方案時核對動作觸發與字尾分工。交付時列出改了哪些鏡頭及原因。
 
-選定或更換工具時，逐場依[相鄰鏡頭預設合併規則](../novel-to-storyboard/SKILL.md#5-拆鏡)重查相鄰切點，將符合新工具條件的鏡頭合成一次多參考影片生成，保留每筆 `shots`，把起訖鏡號、理由與掛圖用途寫進本集的 [merges](../../shared/specifications/fields-shots.md#merges)。多參考模式若有獨立張數、秒數限制，在本集工具設定填 `video_ref_max`、`merge_clip_range` 或 `merge_clip_lengths`。換工具後重新核對組內總時長、可選生成秒數、掛圖數量與參考模式。成片若漏切、兩種構圖混在同一格或收尾動作太晚，先對照時間碼、參考圖及用途。需要單獨重拍時，選原鏡號按逐鏡提示詞生成，再用實際可用區間接回去。
+選定或更換工具後，逐場依 [merges](../../shared/specifications/fields-shots.md#merges) 重查每個切點。核對新模式的可選秒數、組內總時長、附件類別與上限，保留原 `shots`，更新本集組別、理由和掛圖用途後重建。成片漏切、兩種構圖混在同一格或收尾動作太晚時，先查時間碼、參考圖及用途。需要單獨重拍時，按[合併驗收與逐鏡替補](../../shared/production/media-production.md#合併生成驗收與逐鏡替補)用原鏡號、逐鏡詞及實際可用區間接回去。
 
 ## 修改既有分鏡
 

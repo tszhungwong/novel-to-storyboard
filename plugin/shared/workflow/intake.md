@@ -60,11 +60,15 @@ node "<插件安裝目錄>/shared/scripts/production_preflight.mjs" --models-onl
 
 ## 分集前置稿
 
-拆第一鏡前備齊全劇導演方案，以及本次各目標集採用的導演闡述與表演稿。舊專案先登記實際的導演方案路徑。寫第一份分鏡 JSON 前，可用 `node "<插件安裝目錄>/shared/scripts/production_preflight.mjs" <bible.json> EP01 EP02` 一次核對兩集。[拆鏡前置稿](../../skills/novel-to-storyboard/SKILL.md#分鏡的前置稿件)
+正式拆鏡前依[分鏡的前置稿件](../../skills/novel-to-storyboard/SKILL.md#分鏡的前置稿件)登記舊案實際路徑，逐份核對全劇導演方案及各目標集的闡述和表演稿。上方的 `--models-only` 只查模型，不能代替完整核對。
 
 ## 接續專案
 
-先看已完成的鏡號與節拍，沿用已定的外貌、場地與聲線。依 `series.json` 的 `source_type`，大綱專案先補本集劇本，小說或既有劇本按原文範圍接續。自動製作可代決一般創作選項；模型核對時機與新案相同。
+先看已完成的鏡號與節拍，沿用已定的外貌、場地與聲線。自動製作可代決一般創作選項，核對模型的時機與新案相同。已有 `series.json` 時按 `source_type` 接續。
+
+- `大綱` 先補本集劇本。舊平面專案沿用 `storyboard/series.json` 旁的 `EPxx-script.md`，一集一檔，照[單集劇本檔](../../skills/story-to-script/references/script-format.md)核對格式與長度後再拆該集。
+- `小說` 或 `劇本` 依本集 `source` 找採用的原文章段或劇本，直接接前期，不另寫分集劇本。
+- 舊表缺 `source_type`，前幾集已有 `EPxx-script.md` 時沿用大綱流程。否則先查已有原稿與委託，仍不明才詢問使用者，確認後補回來源種類。
 
 ## 形式
 

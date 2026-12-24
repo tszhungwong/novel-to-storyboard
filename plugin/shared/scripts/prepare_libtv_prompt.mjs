@@ -91,6 +91,67 @@ export function checkPromptLength(contract, prompt) {
   return length;
 }
 
+// The offline comparison and both binding paths share the same contract checks.
+// Prompt length is still checked again after real node IDs have been substituted.
+function acceptsParameter(rule, value) {
+  return Boolean(rule && (!rule.enum || rule.enum.includes(value))
+    && (rule.const === undefined || rule.const === value)
+    && (typeof value !== 'number' || (Number.isFinite(value)
+      && !(value < rule.minimum || value > rule.maximum)
+      && (rule.type !== 'integer' || Number.isInteger(value)))));
+}
+
+// Compare the same values the binder will use. Count and the default
+// resolution affect feasibility but are not extra overrides in the request.
+export function videoParameters(task, plan, language, props, mode) {
+  const errors = [], pending = [];
+  const frames = mode === 'first_frame' || mode === 'interpolate';
+  const aspect = task.aspect || plan.aspect;
+  const ratioField = frames && props.frameRatio ? 'frameRatio' : frames && props.ratio_auto ? 'ratio_auto' : 'ratio';
+  const follow = ratioField !== 'ratio' && ['adaptive', 'auto'].find(value =>
+    props[ratioField].enum?.includes(value) || props[ratioField].const === value);
+  const ratio = follow || aspect;
+  const resolution = props.resolution?.default ?? null;
+  const details = { ratioField, ratio, resolution };
+  const params = { duration: task.duration, [ratioField]: ratio };
+  if (!Number.isFinite(task.duration) || task.duration <= 0) errors.push('缺少有效的生成秒數 duration。');
+  if (typeof aspect !== 'string' || !aspect.trim()) errors.push('缺少畫幅。');
+  if (follow || ratio === 'adaptive') pending.push('從實際首幀核對畫幅 ' + aspect + '。');
+  if (resolution == null) pending.push('未列預設解析度。');
+
+  // Legacy merged requests used "off" when nativeAudio was absent.
+  const merged = mode === 'reference' && plan.merges?.some(group => group.video === task.id);
+  if (props.enableSound && (typeof task.nativeAudio === 'boolean' || merged)) {
+    details.enableSound = params.enableSound = task.nativeAudio ? 'on' : 'off';
+  } else if (typeof task.nativeAudio === 'boolean') pending.push('聲音設定須另核對。');
+  const negative = task.negativePrompts?.[language]?.trim();
+  if (negative) {
+    const field = ['negativePrompt', 'negative_prompt'].find(key => props[key]);
+    if (field) params[field] = negative;
+    else errors.push('缺少負面詞欄位。請將必要限制寫成畫面要求，依工具規格調整負面詞後重建清單。');
+  }
+  const check = (key, value) => {
+    if (!acceptsParameter(props[key], value)) errors.push(key + '=' + value + ' 不符合 ' + mode + '。');
+  };
+  for (const [key, value] of Object.entries(params)) check(key, value);
+  if (props.count) check('count', 1);
+  if (resolution != null) check('resolution', resolution);
+  return { params, details, errors, pending };
+}
+
+// Some older plans only carry a template on the merged task. Callers still
+// decide which source is mandatory. When both exist neither may silently win.
+export function checkReferenceTemplate(entry, inputs, task, language) {
+  if (!entry) return;
+  if (!Array.isArray(entry.inputs) || entry.inputs.length !== inputs.length
+      || inputs.some((input, i) => entry.inputs[i] !== input.taskId)) {
+    throw new Error(task.id + ' 的圖號對照與素材順序不一致，請重建製作清單。');
+  }
+  if (task.referenceTemplates && entry.prompts?.[language] !== task.referenceTemplates[language]) {
+    throw new Error(task.id + ' 的合併段與製作清單提示詞模板不一致，請重建製作清單。');
+  }
+}
+
 function modeOf(inputs) {
   const refs = inputs.filter(x => x.role === 'reference');
   const frames = inputs.filter(x => FRAME_ROLES.includes(x.role));
@@ -150,32 +211,10 @@ function inspect(task, plan, contract, language, bound, verified) {
     if (!props || (frames && (!frame.properties.startFrameNode || (mode === 'interpolate' && !frame.properties.endFrameNode)
         || (frame.properties.intent?.const && frame.properties.intent.const !== intent))))
       throw new Error('未提供 ' + mode + ' 的 inputContract。');
-    const okay = (key, value) => {
-      const r = props[key];
-      if (!r || (r.enum && !r.enum.includes(value)) || (r.const !== undefined && r.const !== value)
-          || (typeof value === 'number' && (!Number.isFinite(value) || value < r.minimum || value > r.maximum
-            || (r.type === 'integer' && !Number.isInteger(value))))) errors.push(key + '=' + value + ' 不符合 ' + mode + '。');
-    };
-    if (!(typeof task.duration === 'number' && task.duration > 0)) errors.push('缺少 duration。');
-    else okay('duration', task.duration);
-    const aspect = task.aspect || plan.aspect;
-    const key = frames && props.frameRatio ? 'frameRatio' : frames && props.ratio_auto ? 'ratio_auto' : 'ratio';
-    row.ratioField = key;
-    const follow = key !== 'ratio' && ['adaptive','auto'].find(v=>props[key].enum?.includes(v) || props[key].const===v);
-    row.ratio = follow || aspect;
-    if (!aspect) errors.push('缺少畫幅。');
-    okay(key, row.ratio);
-    if (follow || row.ratio === 'adaptive') pending.push('從實際首幀核對畫幅 ' + aspect + '。');
-    if (props.count) okay('count', 1);
-    row.resolution = props.resolution?.default ?? null;
-    if (row.resolution != null) okay('resolution', row.resolution);
-    else pending.push('未列預設解析度。');
-    if (props.enableSound && typeof task.nativeAudio === 'boolean') {
-      row.enableSound=task.nativeAudio?'on':'off';
-      okay('enableSound',row.enableSound);
-    }
-    else if (typeof task.nativeAudio === 'boolean') pending.push('聲音設定須另核對。');
-    if (task.negativePrompts?.[language]?.trim() && !(props.negative_prompt || props.negativePrompt)) errors.push('缺少負面詞欄位。');
+    const checked = videoParameters(task, plan, language, props, mode);
+    Object.assign(row, checked.details);
+    errors.push(...checked.errors);
+    pending.push(...checked.pending);
     const entry = plan.referenceTemplates?.[task.id];
     const template = entry?.prompts?.[language] ?? task.referenceTemplates?.[language] ?? task.prompts?.[language];
     if (mode === 'reference') {
@@ -189,8 +228,7 @@ function inspect(task, plan, contract, language, bound, verified) {
         if (props[k]?.maxItems === undefined && verified?.[k] === undefined) pending.push('另核 ' + k + ' 支援和上限。');
       }
       checkReferenceNodes(schema, fields, contract.model, verified);
-      if (entry && (entry.inputs?.length !== task.inputs.length || task.inputs.some((x,i)=>entry.inputs[i]!==x.taskId)))
-        errors.push('參考順序與模板不一致。');
+      checkReferenceTemplate(entry, task.inputs, task, language);
       if (!bound) {
         const numbers = new Set(Array.from((template ?? '').matchAll(/\{\{ref:(\d+)\}\}/g), m=>m[1]));
         if ((!entry && !task.referenceTemplates) || numbers.size !== task.inputs.length || task.inputs.some((_,i)=>!numbers.has(String(i+1))))
@@ -392,9 +430,7 @@ export function prepare(plan, target, bindings, selectedLanguage) {
   if (numberedInputs.length && !entry) {
     throw new Error(taskId + ' 的提示詞沒有圖號（參考圖模式是「文字」）。LibTV 要用節點指名每張圖，請把 ref_mode／video_ref_mode 改成「混合」或「參考圖」後重建清單');
   }
-  if (entry && (entry.inputs.length !== numberedInputs.length || entry.inputs.some((id, i) => id !== numberedInputs[i].taskId))) {
-    throw new Error(taskId + ' 的圖號對照和任務輸入不一致，請重建製作清單');
-  }
+  checkReferenceTemplate(entry, numberedInputs, task, language);
   const prompts = entry ? entry.prompts : task.prompts;
   const template = prompts?.[language];
   if (typeof template !== 'string' || !template.trim()) throw new Error(taskId + ' 缺少指定語言的提示詞：' + language);
