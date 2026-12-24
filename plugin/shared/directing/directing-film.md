@@ -42,7 +42,7 @@
 
 ## 用同一段戲協調各部門
 
-沿用[人物選擇](../../skills/story-to-script/references/development.md#各人先走一遍)。人物改變目標時，把觸發和第一個新行為寫入既有 arcs.turn、beats.guide 或場次節拍。實際時間由 film_review 承接，早期估秒不能取代成片時間。
+沿用[人物選擇](../../skills/develop-story/references/development.md#各人先走一遍)。人物改變目標時，把觸發和第一個新行為寫入既有 arcs.turn、beats.guide 或場次節拍。實際時間由 film_review 承接，早期估秒不能取代成片時間。
 
 | 決定 | 拆鏡前試排 | 跨場反查 |
 |---|---|---|

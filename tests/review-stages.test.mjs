@@ -1,17 +1,18 @@
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { reviewCommand, productionReview, stages } from '../plugin/shared/scripts/review_stages.mjs';
 
-test('五個技能共用審核規則，全自動無跳過條款',()=>{
+test('所有技能共用審核規則，全自動無跳過條款',()=>{
   const dir=new URL('../plugin/skills/',import.meta.url);
   const rules=fs.readFileSync(new URL('../shared/workflow/user-review.md',dir),'utf8');
   assert.deepEqual([...rules.matchAll(/^\| [1-7] \S+ (\w+) \|/gm)].map(m=>m[1]),stages);
-  for(const name of ['story-to-script','script-to-treatment','script-to-performance','novel-to-storyboard','storyboard-fix']){
+  for(const name of fs.readdirSync(dir,{withFileTypes:true}).filter(e=>e.isDirectory()).map(e=>e.name)){
     const skill=new URL(name+'/SKILL.md',dir), text=fs.readFileSync(skill,'utf8');
     assert.equal(fs.readFileSync(new URL(text.match(/\(([^)]+user-review\.md)\)/)[1],skill),'utf8'),rules);
     assert.doesNotMatch(text,/創作確認點改由你審查|就不停|不再停/);
@@ -121,4 +122,40 @@ test('不得跳過分鏡或試製，試製名單改動需重新批准',t=>{
   write('plan.json','{}');
   assert.equal(gate().allowed('B'),false);
   assert.equal(call('status').current.state,'changed');
+});
+
+test('兩個程序共用最後一筆預算，結算超過單次上限就暫停同版',async t=>{
+  const {plan,send,approve,write,call,gate}=setup(t,'--scoped','board','trial','final');
+  const tasks=['A','B'].map(id=>({id,provider:'demo',maxCost:8,maxAttempts:2}));
+  const terms=cap=>'limits='+write('limits.json',JSON.stringify({unit:'點',cap,tasks}));
+  const args=['board','plan='+plan,'sample=A','sample=B'];
+  const version=send(...args,terms(8));
+  approve('board',version,'plan','limits');
+  const planHash=createHash('sha256').update(fs.readFileSync(plan)).digest('hex');
+  const lib=new URL('../plugin/shared/scripts/review_stages.mjs',import.meta.url).href;
+  const invoke=id=>new Promise((resolve,reject)=>{
+    const code='import { reserveProduction } from '+JSON.stringify(lib)+';'+
+      'reserveProduction(process.argv[1],JSON.parse(process.argv[2]))';
+    const child=spawn(process.execPath,['--input-type=module','-e',code,plan,
+      JSON.stringify({id,version,planHash,provider:'demo',attemptId:'try-'+id})]);
+    let error='';
+    child.stderr.on('data',chunk=>{error+=chunk;});
+    child.on('error',reject);
+    child.on('close',status=>resolve({status,error}));
+  });
+  const results=await Promise.all(tasks.map(t=>invoke(t.id)));
+  assert.equal(results.filter(r=>r.status===0).length,1,JSON.stringify(results));
+  assert.match(results.find(r=>r.status!==0).error,/EEXIST|額度不足/);
+  const {spending}=call('status');
+  assert.equal(spending.length,1);
+  const next=send(...args,terms(25));
+  approve('board',next,'plan','limits');
+  assert.equal(gate().summary.available,17);
+  call('settle',spending[0].attemptId,'9','供應商收據');
+  assert.equal(gate().summary.available,16);
+  assert.equal(gate().summary.overrun,true);
+  assert.ok(tasks.every(t=>!gate().allowed(t.id)));
+  approve('board',send(...args,terms(26)),'plan','limits');
+  assert.equal(gate().summary.used,9);
+  assert.ok(tasks.every(t=>gate().allowed(t.id)));
 });

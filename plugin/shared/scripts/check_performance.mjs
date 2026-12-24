@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 檢查表演稿（script-to-performance 的產出）有沒有守住規矩。
+ * 檢查表演稿（導演與排演的逐場交稿）有沒有守住規矩。
  *
  *   node check_performance.mjs <劇本檔> <表演稿檔> [--episode EP01] [--scene 1-3]
  *

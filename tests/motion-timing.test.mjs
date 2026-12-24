@@ -83,6 +83,10 @@ test('聲畫窗含端點，最短時間只量至指定動作結束或實際剪�
   assert.equal(audit(.2,.61).events[1].observedDuration,.19);
   assert.equal(audit(.2,.61).status,'fail');
   assert.equal(audit(.2,.8).events[1].afterCut,true);
+  assert.equal(audit(.2,.9).events[1].observedDuration,0);
+  assert.equal(audit(.2,.9).status,'fail');
+  assert.equal(audit(.2,.1).events[0].observedDuration,0);
+  assert.equal(audit(.2,.1).status,'fail');
   assert.equal(evaluateTake(spec,.74,{lift:.2,rest:.6},.8).status,'fail');
   assert.equal(evaluateTake(spec,2,{lift:.2},.8).status,'unreviewed');
 });

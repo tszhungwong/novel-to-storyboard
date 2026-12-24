@@ -9,8 +9,9 @@ const skills = 'plugin/skills/';
 const shared = 'plugin/shared/';
 const read = name => fs.readFileSync(new URL(name, root), 'utf8').replace(/\r\n/g, '\n');
 const panel = read(shared + 'scripts/workbench/workbench.js');
+const entries = fs.readdirSync(new URL(skills, root), {withFileTypes:true}).filter(e => e.isDirectory()).map(e => e.name);
 const docs = {};
-for (const dir of [skills + 'novel-to-storyboard/references/', ...['workflow', 'directing', 'production', 'review', 'specifications'].map(d => shared + d + '/')]) {
+for (const dir of [skills + 'novel-to-storyboard/references/', skills + 'direct-scenes/references/', skills + 'develop-story/references/', ...['workflow', 'directing', 'production', 'review', 'specifications'].map(d => shared + d + '/')]) {
   for (const file of fs.readdirSync(new URL(dir, root)).filter(f => f.endsWith('.md'))) {
     assert.ok(!Object.hasOwn(docs, file), '重複規格：' + file);
     docs[file] = read(dir + file);
@@ -39,8 +40,8 @@ test('倉庫與安裝版入門、停點、操作和驗證限制一致，工作�
 });
 
 test('獨立入口保留必要限制，闡述、分審與命令各有唯一規格', () => {
-  for (const name of ['novel-to-storyboard','script-to-performance','script-to-treatment','story-to-script','storyboard-fix']) {
-    const s = read(skills + name + '/SKILL.md').split('---')[2];
+  for (const name of entries) {
+    const s = read(skills + name + '/SKILL.md').replace(/^---\n[\s\S]*?\n---\n/, '');
     for (const target of ['user-review.md','intake.md','film-workflow.md']) assert.ok(s.includes('../../shared/workflow/' + target + ')'), name + target);
     assert.match(s,/全自動.*批准.*文字.*不啟動媒體/);
   }
@@ -76,7 +77,7 @@ test('一個故事可直達成套文字稿，分段送審和媒體權限仍分�
   for(const k of ['一次完成文字稿','分段送審','不代簽','不寫入畫布','費用']) assert.ok(rules.includes(k),k);
   assert.match(flow,/一次完成文字稿.*故事.*劇本.*表演.*分鏡.*提示詞/);
   assert.match(docs['intake.md'],/文字規劃.*暫選.*get_model/);
-  for (const name of ['novel-to-storyboard','script-to-performance','script-to-treatment','story-to-script','storyboard-fix']){
+  for (const name of entries){
     const skill=read(skills+name+'/SKILL.md');
     assert.ok(skill.includes('user-review.md#一次完成文字稿'),name);
     assert.doesNotMatch(skill,/全自動也依.*逐站等本版批准/);
@@ -85,16 +86,16 @@ test('一個故事可直達成套文字稿，分段送審和媒體權限仍分�
     assert.ok(read(file).includes('一次完成文字稿'));
     assert.doesNotMatch(read(file),/全自動也要等你回覆/);
   }
-  assert.match(read(skills+'storyboard-fix/SKILL.md'),/受影響.*合併段.*未變/);
+  assert.match(read(shared+'workflow/revision.md'),/受影響.*合併段.*未變/);
 });
 
 test('原稿交接保留小說直拆、採用劇本及三份前置稿的不同查法', () => {
   const board = read(skills + 'novel-to-storyboard/SKILL.md');
-  const performance = read(skills + 'script-to-performance/SKILL.md');
+  const performance = read(skills + 'direct-scenes/references/performance.md');
   const flow = docs['film-workflow.md'];
   assert.match(flow, /一句話與大綱.*小說.*指定章段.*採用劇本/);
   assert.match(board, /小說直拆[\s\S]*導演方案[\s\S]*當集導演闡述[\s\S]*當集表演稿[\s\S]*production_preflight\.mjs/);
-  assert.ok(board.includes('script-to-performance/SKILL.md#5-驗收'));
+  assert.ok(board.includes('direct-scenes/references/performance.md#5-驗收'));
   assert.match(performance, /check_performance\.mjs.*<劇本檔>.*<表演稿檔>/);
   assert.match(performance, /小說直拆且沒有劇本檔.*逐拍人工核對.*不改走小說路線/);
 });
@@ -103,10 +104,10 @@ test('分鏡與返修引用同一套合併條件，試排及離線綁定各有�
   assert.deepEqual(owners(/^### merges$/m), ['fields-shots.md']);
   assert.deepEqual(owners(/^### 合併生成前的工具核對$/m), ['tool-capabilities.md']);
   assert.deepEqual(owners(/^### 在 LibTV 綁定參考圖$/m), ['prompt-writing.md']);
-  for (const name of ['novel-to-storyboard', 'storyboard-fix']) {
-    assert.ok(read(skills + name + '/SKILL.md').includes('fields-shots.md#merges'), name);
+  for (const file of [skills + 'novel-to-storyboard/SKILL.md', shared + 'workflow/revision.md']) {
+    assert.ok(read(file).includes('fields-shots.md#merges'), file);
   }
   assert.ok(docs['fields-shots.md'].includes('tool-capabilities.md#合併生成前的工具核對'));
   assert.match(docs['tool-capabilities.md'], /multi_shot_reference.*false.*未填.*"plan".*不可綁定或投入製作/);
-  assert.match(read(skills + 'storyboard-fix/SKILL.md'), /build_storyboard\.mjs.*--check-only/);
+  assert.match(read(shared + 'workflow/revision.md'), /build_storyboard\.mjs.*--check-only/);
 });

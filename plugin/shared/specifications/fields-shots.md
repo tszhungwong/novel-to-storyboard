@@ -1,6 +1,6 @@
 # 欄位：分鏡檔
 
-一集的分鏡 `EPxx.json` 的欄位。設定檔與分集表的欄位在 [fields-bible.md](fields-bible.md)，「片段」的寫法規則（語言、`false`、`{P01}` 引用）也在那裡的「提示詞片段與語言」；景別、運鏡這類用詞在 [vocab.md](vocab.md)。局部寫法見[創作片段](../../patterns/README.md)。
+一集的分鏡 `EPxx.json` 的欄位。設定檔與分集表的欄位在 [fields-bible.md](fields-bible.md)，「片段」的寫法規則（語言、`false`、`{P01}` 引用）也在那裡的「提示詞片段與語言」；景別、運鏡這類用詞在 [vocab.md](vocab.md)。
 
 目錄：EPxx.json → plan → setups → shots → cast → motion 的寫法。
 

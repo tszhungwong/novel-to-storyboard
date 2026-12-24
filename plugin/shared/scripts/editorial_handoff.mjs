@@ -55,7 +55,7 @@ function postInfo(postFile, timelineSha256, frames) {
     }) };
 }
 
-function conform(timeline, root, rate) {
+export function conform(timeline, root, rate, io = {digest, checkDeliveryClip}) {
   const { shots, episode, subtitles } = timeline;
   requireValue(named(episode) && Array.isArray(shots) && shots.length && Array.isArray(subtitles),
     '時間線缺少集號、鏡頭或字幕陣列');
@@ -64,8 +64,8 @@ function conform(timeline, root, rate) {
     requireValue(named(name) && typeof sha === 'string' && /^[a-f0-9]{64}$/.test(sha), '缺少來源或摘要，請重建時間線');
     const file = path.resolve(root, name);
     if (!media.has(file)) {
-      requireValue(digest(file) === sha, '影片摘要不符：' + file);
-      const { frameEdges, videoOffset } = checkDeliveryClip(file, { includeFrameEdges: true });
+      requireValue(io.digest(file) === sha, '影片摘要不符：' + file);
+      const { frameEdges, videoOffset } = io.checkDeliveryClip(file, { includeFrameEdges: true });
       requireValue(!videoOffset, '影片首幀有偏移，請先對齊聲畫：' + file);
       requireValue(frameEdges.every((edge, i) => Math.abs(edge - i / rate) <= 0.0000011),
         '影片非指定固定幀率：' + file);
@@ -76,7 +76,8 @@ function conform(timeline, root, rate) {
   }
   let at = 0, frames = 0;
   const edits = shots.map(shot => {
-    requireValue(named(shot?.id) && !byId.has(shot.id), '缺少鏡號或鏡號重複');
+    const use = shot?.useId === undefined ? shot?.id : shot.useId;
+    requireValue(named(shot?.id) && named(use) && !byId.has(use), '缺少鏡號或鏡號重複，重放請指定唯一 useId');
     const { id, start, end, duration } = shot;
     requireValue(start === at && Number.isFinite(end) && Number.isFinite(duration) &&
       end > start && duration > 0 && Math.abs(end - start - duration) < 1e-7, id + ' 成片剪點或長度錯誤');
@@ -87,24 +88,31 @@ function conform(timeline, root, rate) {
       Number.isFinite(shot.sourceEnd) && shot.sourceStart >= 0 && shot.sourceEnd > shot.sourceStart &&
       Math.abs(shot.sourceEnd - shot.sourceStart - duration) < 1e-7, id + ' 合併來源剪點錯誤');
     const clip = readVideo(shot.file, shot.digest);
-    const source = merged ? readVideo(shot.sourceFile, shot.sourceDigest) : clip;
-    const from = merged ? shot.sourceStart : 0, to = merged ? shot.sourceEnd : duration;
+    const { original } = shot;
+    if (original !== undefined) requireValue(!merged && original &&
+      Number.isSafeInteger(original.startFrame) && Number.isSafeInteger(original.endFrame) &&
+      original.startFrame >= 0 && original.startFrame < original.endFrame, id + ' 逐鏡來源幀界錯誤或與合併來源衝突');
+    const source = original ? readVideo(original.file, original.digest) :
+      merged ? readVideo(shot.sourceFile, shot.sourceDigest) : clip;
+    const from = original ? original.startFrame / rate : merged ? shot.sourceStart : 0;
+    const to = original ? original.endFrame / rate : merged ? shot.sourceEnd : duration;
     const sourceIn = Math.round(from * rate), sourceOut = Math.round(to * rate);
     const recordIn = frames, recordOut = frames + clip.frames;
     requireValue(Math.abs(sourceIn / rate - from) <= 0.0000011 && Math.abs(sourceOut / rate - to) <= 0.0000011 &&
       sourceOut <= source.frames && sourceOut - sourceIn === clip.frames && Math.round(end * rate) === recordOut,
       id + ' 原片幀界、分切檔或成片幀數不符');
-    byId.set(id, shot);
+    byId.set(use, shot);
     at = end;
     frames = recordOut;
-    return { id, mergeId: shot.mergeId, clip, source, sourceIn, sourceOut, recordIn, recordOut,
+    return { id, ...(shot.useId ? {useId: use} : {}), mergeId: shot.mergeId, clip, source, sourceIn, sourceOut, recordIn, recordOut,
       headFrames: sourceIn, tailFrames: source.frames - sourceOut };
   });
   requireValue(at === timeline.duration, '時間線總長錯誤');
   const cues = subtitles.map(cue => {
     const shot = byId.get(cue?.shotId);
-    requireValue(shot && named(cue.text) && Number.isFinite(cue.start) && Number.isFinite(cue.end) &&
-      cue.start >= shot.start && cue.start < cue.end && cue.end <= shot.end &&
+    const last = cue?.endShotId === undefined ? shot : byId.get(cue.endShotId);
+    requireValue(shot && last && named(cue.text) && Number.isFinite(cue.start) && Number.isFinite(cue.end) &&
+      cue.start >= shot.start && cue.start < shot.end && cue.start < cue.end && cue.end > last.start && cue.end <= last.end &&
       (cue.estimated === undefined || typeof cue.estimated === 'boolean'), '字幕缺欄或超出鏡頭');
     return { ...cue, estimated: cue.estimated ?? true };
   });
@@ -116,8 +124,8 @@ function otio(cut, rate, timelineSha256) {
   const range = (start, length) => ({ OTIO_SCHEMA: 'TimeRange.1', start_time: time(start), duration: time(length) });
   const item = (schema, name, source_range = null, metadata = {}) => ({
     OTIO_SCHEMA: schema, name, metadata, source_range, effects: [], markers: [], enabled: true });
-  const clips = cut.edits.map(({id, source, sourceIn, sourceOut}) => ({
-    ...item('Clip.2', id, range(sourceIn, sourceOut - sourceIn)),
+  const clips = cut.edits.map(({id, useId, source, sourceIn, sourceOut}) => ({
+    ...item('Clip.2', useId ?? id, range(sourceIn, sourceOut - sourceIn), useId ? {shotId: id} : {}),
     active_media_reference_key: 'DEFAULT_MEDIA',
     media_references: { DEFAULT_MEDIA: { OTIO_SCHEMA: 'ExternalReference.1', name: path.basename(source.file),
       metadata: { sha256: source.digest }, target_url: pathToFileURL(source.file).href,
@@ -154,5 +162,7 @@ function main(args) {
   console.log(JSON.stringify({ manifest, edit, frames: cut.frames, timelineSha256, action: verify ? 'verified' : 'exported' }));
 }
 
-try { main(process.argv.slice(2)); }
-catch (error) { console.error(error.message); process.exitCode = 1; }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try { main(process.argv.slice(2)); }
+  catch (error) { console.error(error.message); process.exitCode = 1; }
+}

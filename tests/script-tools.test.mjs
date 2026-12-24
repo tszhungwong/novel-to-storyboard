@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPTS = path.join(ROOT, 'plugin', 'shared', 'scripts');
 const PROJECT = path.join(ROOT, 'examples', 'story-to-script', 'midnight-pawnshop-script');
 const LEGACY_SCRIPT = path.join(ROOT, 'examples', 'story-to-script', 'EP01-script.md');
-const PERF = path.join(ROOT, 'examples', 'script-to-performance', 'EP01-scene-2-performance.md');
+const PERF = path.join(ROOT, 'examples', 'direct-scenes', 'EP01-scene-2-performance.md');
 
 import {parseScript,SCENE_HEADER} from '../plugin/shared/scripts/script_parse.mjs';
 

@@ -2,7 +2,7 @@
 // The host chooses the configured generation tool. This CLI owns the durable hand-off.
 import { checkObservations } from './scene_blockout.mjs';
 import { sceneOverlay } from './scene_overlay.mjs';
-import { productionReview } from './review_stages.mjs';
+import { productionReview, reserveProduction } from './review_stages.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { previewImageInputs } from './reference_preview.mjs';
@@ -491,7 +491,7 @@ function main() {
         const inFlight = t => ['submitted', 'started', 'failed', 'changed_during_job', 'needs_validation'].includes(t.status);
         // A trial can require manual comparisons that do not exist in the submitted task list.
         // Follow only review edges, never grant permission to generate a dependency.
-        if (review?.summary.stage === 'trial' && graph.keyframes.gates.size) {
+        if ((review?.summary.stage === 'trial' || review?.limits) && graph.keyframes.gates.size) {
           function showReview(gateId, blockedId) {
             if (!needed.has(gateId)) return;
             const item = view.get(gateId);
@@ -510,7 +510,8 @@ function main() {
             }
           }
         }
-        const pending = tasks.filter(t => needed.has(t.id) && (!review || review.allowed(t.id) || t.keyframeReview?.blocks || inFlight(t)));
+        const pending = tasks.filter(t => needed.has(t.id) && (!review || review.allowed(t.id) || t.keyframeReview?.blocks || inFlight(t) ||
+          (review.limits?.has(t.id) && ['needs_review','needs_clip_review','needs_scene_view_review'].includes(t.status))));
         const active = pending.find(inFlight);
         let next = active || pending.find(t => t.status === 'needs_keyframe_repair' ||
           (t.status === 'needs_keyframe_review' && !t.keyframeReview.missingPrevious)) ||
@@ -652,8 +653,13 @@ function main() {
           if (args.length) fail('多餘參數：' + args.join(' '));
           return previewImageInputs(runDir, current.task, imageRequest);
         }
-        records.set(id, { signature: generationSignature(current.inputSignature, adoptedReferences),
-          status: 'started', attemptId: crypto.randomUUID(), provider, model: attemptModel, adoptedReferences, startedAt: now(),
+        if (args.length) fail('多餘參數：' + args.join(' '));
+        const generated = generationSignature(current.inputSignature, adoptedReferences);
+        const started = crypto.randomUUID();
+        if (review?.limits) reserveProduction(planPath, { id, attemptId: started, provider, model: attemptModel,
+          signature: generated, version: review.version, planHash: hash(planRaw) });
+        records.set(id, { signature: generated,
+          status: 'started', attemptId: started, provider, model: attemptModel, adoptedReferences, startedAt: now(),
           ...(imageRequest ? { imageRequest } : {}) });
         break;
       }

@@ -95,7 +95,7 @@ export function evaluateTake(spec, duration, observed, cut = duration) {
     if (e.window) event.inWindow = value >= e.window[0] && value <= e.window[1];
     if (e.min_duration !== undefined) {
       const stop = e.until === undefined ? end : observation(e.until);
-      const span = seconds(stop) ? Math.min(stop, end) - value : null;
+      const span = seconds(stop) ? Math.max(0, Math.min(stop, end) - value) : null;
       event.observedDuration = span === null ? null : round(span);
       event.durationMet = span === null ? null : span + 1e-9 >= e.min_duration;
     }

@@ -1,6 +1,6 @@
 # 動作審查
 
-依[劇情與分鏡反查](editorial-review.md)核對。按[人物選擇](../../skills/story-to-script/references/development.md#各人先走一遍)追蹤各人從察覺到反應的全段，含畫外。比對各回合第一個非零節拍與真正改變局勢的拍點，核實停頓的原因和下一次行動能否趕上。遇等時提示，說明有意呼應或提出變化。
+依[劇情與分鏡反查](editorial-review.md)核對。按[人物選擇](../../skills/develop-story/references/development.md#各人先走一遍)追蹤各人從察覺到反應的全段，含畫外。比對各回合第一個非零節拍與真正改變局勢的拍點，核實停頓的原因和下一次行動能否趕上。遇等時提示，說明有意呼應或提出變化。
 
 同場連續至少三回合的起鏡首個非零節拍，最早和最晚相差不超過 0.02 秒就會提示。另查[動作指導](../../skills/novel-to-storyboard/references/action-direction.md#連看身體風格與重複)列出的鏡號對，指出兩次表演的差別在哪一拍看得見。即使寫了 `echo`，也要覆核逐拍相同的部分。單靠時間相近無法判定重演。
 

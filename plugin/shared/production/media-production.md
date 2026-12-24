@@ -1,6 +1,6 @@
 # 從製作清單交付關鍵幀與影片
 
-使用者要求實際媒體時，主技能先依[使用者分階段審核](../workflow/user-review.md)建立或讀回記錄。分鏡、實際清單與試製範圍獲准後才啟動。批量製作另等試製審核與授權。儲存 JSON 觸發的校驗 hook 只做檢查。
+使用者要求實際媒體時，主技能先依[使用者分階段審核](../workflow/user-review.md)建立或讀回記錄。分鏡、實際清單與試製範圍獲准後才啟動。新案按[任務及預留額度](../workflow/user-review.md#按任務控制新製作)送審。批量製作另等試製審核與授權。儲存 JSON 觸發的校驗 hook 只做檢查。
 
 ## 產生清單及選定範圍
 
@@ -19,7 +19,7 @@ node "<插件安裝目錄>/shared/scripts/review_stages.mjs" storyboard/episodes
 node "<插件安裝目錄>/shared/scripts/run_production.mjs" storyboard/episodes/EP01/out/production/EP01.json next --goal clips --shots EP01-001,EP01-002
 ```
 
-`--goal frames` 交付選定鏡頭實際規劃的獨立關鍵幀及專用起止幀。續接前段尚缺的影片時，先尋找已完成片段綁定；新增影片生成需要在委託範圍內。`--goal clips` 交付逐鏡影片，省略 `--shots` 會涵蓋本集。根據現有授權決定服務、模型和用量。依[使用者分階段審核](../workflow/user-review.md)先查進度。自動模式只在核准範圍呼叫工具，試製與終審都要停下。在途任務可查詢、收件。
+`--goal frames` 交付選定鏡頭實際規劃的獨立關鍵幀及專用起止幀。續接前段尚缺的影片時，先尋找已完成片段綁定；新增影片生成需要在委託範圍內。`--goal clips` 交付逐鏡影片，省略 `--shots` 會涵蓋本集。根據現有授權決定服務、模型和用量。依[使用者分階段審核](../workflow/user-review.md)先查進度。自動模式只在核准範圍呼叫工具，試製與終審都要停下。在途任務可查詢、收件。受限案每次 `start` 帶 `--provider`，保留 `attemptId` 供結算。`userReview.used` 含預留，`available` 是本版剩餘額。
 
 ## 選素材、執行與續跑
 

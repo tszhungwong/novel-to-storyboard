@@ -22,7 +22,7 @@ function* files(dir) {
   }
 }
 
-test('市場發佈目錄自足，五個入口均能離線找到創作片段，不帶整案或預期輸出', () => {
+test('市場發佈目錄自足，六個技能均能離線交接，不帶整案或預期輸出', () => {
   assert.equal(plugin, path.join(repo, 'plugin'));
   const links = new Map();
   const headings = new Map();
@@ -42,7 +42,7 @@ test('市場發佈目錄自足，五個入口均能離線找到創作片段，�
   }
   for (const file of files(plugin)) {
     const rel = path.relative(plugin, file).split(path.sep).join('/');
-    assert.doesNotMatch(rel, /(^|\/)(examples|tests|fixtures|out|backups|node_modules|\.git)(\/|$)|(^|\/)(bible|series|EP\d+)\.json$|\.(csv|srt)$/i);
+    assert.doesNotMatch(rel, /(^|\/)(patterns|examples|tests|fixtures|out|backups|node_modules|\.git)(\/|$)|(^|\/)(bible|series|EP\d+)\.json$|\.(csv|srt)$/i);
     if (!file.endsWith('.md')) continue;
     const md = read(file);
     assert.doesNotMatch(md, /\bexamples[\\/]/i, rel);
@@ -59,17 +59,63 @@ test('市場發佈目錄自足，五個入口均能離線找到創作片段，�
     }
     links.set(file, targets);
   }
-  const index = path.join(plugin, 'patterns/README.md');
-  const patterns = links.get(index).filter(p => path.dirname(p) === path.dirname(index));
-  assert.deepEqual(patterns.map(f => path.basename(f)).sort(),
-    ['acting.md', 'delivery.md', 'effects.md', 'master-example.md', 'motion.md', 'space.md', 'story.md']);
-  for (const name of ['story-to-script','script-to-treatment','script-to-performance','novel-to-storyboard','storyboard-fix']) {
-    const file = path.join(plugin, 'skills', name, 'SKILL.md');
-    assert.ok(links.get(file).some(f => f === index || patterns.includes(f)), name);
+  const skills = ['develop-story','story-to-script','direct-scenes','novel-to-storyboard','produce-shots','edit-and-deliver'];
+  const installed = [...links.keys()].filter(f => path.basename(f)==='SKILL.md');
+  assert.deepEqual(installed.sort(), skills.map(name => path.join(plugin,'skills',name,'SKILL.md')).sort());
+  const workflow = path.join(plugin,'shared/workflow/film-workflow.md');
+  const index = path.join(plugin,'README.md');
+  for (const name of skills) {
+    const file = path.join(plugin,'skills',name,'SKILL.md');
+    assert.ok(links.get(index).includes(file), name);
+    assert.ok(links.get(file).includes(workflow), name);
   }
-  for (const file of patterns) {
-    for (const [, json] of read(file).matchAll(/\x60{3}json\r?\n([\s\S]+?)\x60{3}/g)) JSON.parse(json);
+});
+
+test('三種單項交稿與修改可直接從責任技能取得，安裝版不留失聯規格', () => {
+  const skill = name => path.join(plugin, 'skills', name, 'SKILL.md');
+  const seen = new Set();
+  function walk(file) {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const [, raw] of read(file).matchAll(/\]\(([^)#\n]+)/g)) {
+      if (!raw.endsWith('.md') || /^https?:/.test(raw)) continue;
+      walk(path.resolve(path.dirname(file), decodeURIComponent(raw)));
+    }
   }
+  walk(path.join(plugin, 'README.md'));
+  for (const f of files(plugin)) if (f.endsWith('.md')) assert.ok(seen.has(f), f);
+  const director = read(skill('direct-scenes'));
+  assert.ok(director.includes('shared/directing/director-treatment.md'));
+  assert.ok(director.includes('references/performance.md'));
+  for (const name of ['novel-to-storyboard', 'produce-shots', 'edit-and-deliver']) {
+    assert.ok(read(skill(name)).includes('shared/workflow/revision.md'), name);
+  }
+});
+
+test('故事單項委託只複製 develop-story 就能讀完整創作與修訂規格', t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'story-solo-'));
+  t.after(() => fs.rmSync(temp, {recursive:true, force:true}));
+  const solo = path.join(temp, 'develop-story');
+  fs.cpSync(path.join(plugin, 'skills', 'develop-story'), solo, {recursive:true});
+  const entry = path.join(solo, 'SKILL.md');
+  const [core, handoff] = read(entry).split(/^## 接續專案時才讀\r?$/m);
+  assert.ok(handoff?.includes('story-choices.md'));
+  const reached = new Set();
+  function visit(file) {
+    if (reached.has(file)) return;
+    reached.add(file);
+    const text = file === entry ? core : read(file);
+    for (const [, ref] of text.matchAll(/\]\(([^#)\s]+)/g)) {
+      const target = path.resolve(path.dirname(file), decodeURIComponent(ref));
+      assert.ok(target.startsWith(solo + path.sep), file + ' → ' + ref);
+      visit(target);
+    }
+  }
+  visit(entry);
+  for (const name of ['development', 'adaptation', 'character-and-conflict', 'story-architecture', 'genre-and-experience', 'story-review']) {
+    assert.ok(reached.has(path.join(solo, 'references', name + '.md')), name);
+  }
+  assert.deepEqual([...reached].sort(), [...files(solo)].filter(file => file.endsWith('.md')).sort());
 });
 
 test('只複製市場實際安裝的目錄，也能從專案來源建置分鏡、工作台及製作清單', t => {

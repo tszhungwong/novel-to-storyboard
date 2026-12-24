@@ -1,6 +1,6 @@
 # 欄位：設定檔與分集表
 
-`bible.json`（設定，整個專案共用）、`series.json`（分集表）與分集劇本 `EPxx-script.md` 的欄位。分鏡檔 `EPxx.json` 的欄位在 [fields-shots.md](fields-shots.md)，景別、運鏡這類用詞在 [vocab.md](vocab.md)。局部寫法見[創作片段](../../patterns/README.md)。
+`bible.json`（設定，整個專案共用）、`series.json`（分集表）與分集劇本 `EPxx-script.md` 的欄位。分鏡檔 `EPxx.json` 的欄位在 [fields-shots.md](fields-shots.md)，景別、運鏡這類用詞在 [vocab.md](vocab.md)。
 
 所有檔案都存成 UTF-8。記事本或 Excel 在中文 Windows 上另存的 Big5、GBK，或記事本的「Unicode」（UTF-16），讀出來是亂碼，會原樣進提示詞；腳本遇到時報錯停下，並說出看起來是哪一種編碼，另存成 UTF-8 再跑。
 
@@ -176,7 +176,7 @@
 
 ## series.json
 
-分集表：輸入是大綱，或要切成固定長度的短集時，先排好每一集演什麼。怎麼排見 `story-to-script` 技能（從這個資料夾算是 `../../story-to-script/SKILL.md`），參照[分集交接](../../patterns/story.md)。這些欄位都給人看，不進提示詞。
+分集表：輸入是大綱，或要切成固定長度的短集時，先排好每一集演什麼。怎麼排見 `story-to-script` 技能（從這個資料夾算是 `../../skills/story-to-script/SKILL.md`）。這些欄位都給人看，不進提示詞。
 
 執行 `build_storyboard.mjs bible.json series.json` 會產出 `series.md` 並檢查分集表。拆某一集時，`bible.json` 旁邊有 `series.json` 的話，腳本會把那一集的鉤子、爽點與卡點列在分鏡表最上面。
 

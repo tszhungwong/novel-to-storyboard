@@ -7,7 +7,7 @@ import {storyChoices} from '../plugin/shared/scripts/story_choices.mjs';
 import {reviewCommand} from '../plugin/shared/scripts/review_stages.mjs';
 
 const text='車長打開車門。旅客抱起孩子。旅客跨進車廂。車長說「抓緊」。警鈴響。旅客回頭。';
-const doc=fs.readFileSync(new URL('../plugin/skills/story-to-script/references/development.md',import.meta.url),'utf8');
+const doc=fs.readFileSync(new URL('../plugin/shared/specifications/story-choices.md',import.meta.url),'utf8');
 const fixture=()=>JSON.parse(doc.split('```json')[1].split('```')[0]);
 test('僅有否定、引用、回憶或假設的截句需要回查，保留原定反話和另有肯定依據',()=>{
   const doc=fixture();
