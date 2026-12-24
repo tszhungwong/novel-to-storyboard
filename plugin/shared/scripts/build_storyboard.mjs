@@ -5720,7 +5720,7 @@ function handoffReview(s,index) {
   const pauses=native && readingPauses(s);
   if(pauses) add('resume','screen.sound',pauses.sound,{after:pauses.after,breaks:line.subtitle_breaks??[]});
   const present=new Set(s.cast.map(e=>chars.get(e.char)?.c.id));
-  const last=beats.findLast(b=>Number.isFinite(b.at));
+  const last=beats.reduce((prev,b)=>Number.isFinite(b.at)?b:prev,undefined);
   const seconds=last?roundVideoSeconds(s.duration-last.at):null;
   const facts=(physicalByShot.get(s)??[]).filter(r=>r.visible.end.length)
     .map(r=>({subject:r.subject,keys:r.visible.end}));
