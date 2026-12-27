@@ -3,6 +3,7 @@
  * 保留原文與行號供劇本、表演稿、分鏡和字幕核對。
  */
 const ACT_EP = /^##\s*第\s*(\d+)\s*集\s*(?:[｜|]\s*(.*))?$/;
+const ACT_NOTE = /^(?:本幕在演|[結结]尾的[轉转]折|本幕[規规][則则])\s*[：:]/u;
 const SINGLE_EP = /^#\s*EP(\d+)\s*(.*)$/i;
 const ACT_SCENE = /^(\d+)-(\d+)[\s　]+(\S.*)$/;
 const FILM_SCENE = /^第\s*([1-9]\d*)\s*[場场]\s+(\S.*)$/;
@@ -182,6 +183,7 @@ function tagType(tag) {
 /** 解析一份劇本，格式未知時仍保留可讀的試算片段。 */
 export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
   const rows = visibleRows(text);
+  const firstAct = rows.findIndex(row => ACT_EP.test(row.trim()));
   const known = speakerDeclarations(rows, speakers);
   const episodes = [], loose = [], unclassified = [];
   let format = 'unknown', ep = null, scene = null, continuing = false;
@@ -194,6 +196,8 @@ export function parseScript(text, { speakers = [], defaultEpisode = 1 } = {}) {
     const lineNo = i + 1;
     const line = raw.trim();
     if (!line) { continuing = false; return; }
+    // 只排除分集稿幕前的說明欄，保留原行號及場外發話檢查。
+    if (!ep && i < firstAct && ACT_NOTE.test(line)) { continuing = false; return; }
     const item = { raw: line, lineNo, episode: ep?.num ?? null };
     const act = ACT_EP.exec(line), single = SINGLE_EP.exec(line);
     const film = FILM_SCENE.exec(line);

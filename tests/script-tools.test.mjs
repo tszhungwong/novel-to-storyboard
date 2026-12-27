@@ -225,6 +225,22 @@ function longForm(t, plan, ...acts) {
   return runNode('check_script.mjs', [writeLongForm(t, plan, ...acts)]);
 }
 
+test('分集幕前說明不混入連讀和估時，仍攔截場外台詞', t => {
+  for (const view of ['dialogue', 'timing']) {
+    const result = runNode('check_script.mjs', [PROJECT, '--view', view]);
+    assert.equal(result.code, 0, result.out);
+    assert.doesNotMatch(result.out, /一個想封箱的人|七歲的自己|午夜收記憶/);
+    assert.match(result.out, view === 'dialogue' ? /新掌櫃/ : /第 1-1 場/);
+  }
+  const file = path.join(tmp(t), 'act.md');
+  const text = '本幕在演：開張\n结尾的转折：關門\n本幕规则：限時\n## 第 1 集\n1-1　日．內．店裡\n**甲**：晚了。';
+  fs.writeFileSync(file, text);
+  const read = () => runNode('check_script.mjs', [file, '--view', 'dialogue']);
+  assert.equal(read().out, '晚了。\n');
+  fs.writeFileSync(file, '**甲**：還沒開始。\n' + text);
+  assert.match(read().out, /第 1 行.*場次外/);
+});
+
 test('連讀只取現場台詞，保留畫外和重問，跨幕不洩漏身分或作者資料', t => {
   const file = path.join(tmp(t), '01_act.md');
   const opening = `${station}

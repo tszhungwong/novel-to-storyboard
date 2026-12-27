@@ -41,6 +41,8 @@
 
 [開張短戲](tests/fixtures/story-craft/counter/prompt.md)、[十二集大綱](tests/fixtures/story-craft/debt/prompt.md)、[電影序列](tests/fixtures/story-craft/ferry/prompt.md)、[三集喜劇](tests/fixtures/story-craft/button/prompt.md)沿用[離線核對](tests/fixtures/storyboard-craft/README.md)，題名依次為 `story-counter`、`story-debt`、`story-ferry`、`story-button`。答題者只收一題和指定編劇規則，不讀示例、原作、判準及往次答案。凍結原答後才把一稿、原題與該題 `graders/` 交另一個乾淨上下文。以 `node --test tests/craft-eval.test.mjs` 核對[原答位置、規則版本、判讀與引文](tests/fixtures/story-craft/results.json)，不把及格率設成建置門檻。
 
+02 的[隱瞞戲](tests/fixtures/story-craft/first-call/prompt.md)與[無對白喜劇](tests/fixtures/story-craft/dry-ground/prompt.md)用同一工具，題名 `story-first-call`、`story-dry-ground`。每稿依序合併電影與劇集正文，分別核首個依據、電影轉折與跨集後果。保留原場號；只給答題者題目和本版 02 所需規格。
+
 - 《午夜當鋪》現稿直接讀[大綱](examples/story-to-script/outline.md)及[短戲](examples/novel-to-storyboard/pawnshop/script/EP01-script.md)，各自隔離評審。測試題的盲答與複測用來驗證判讀，不作教學稿。改稿後須重評。
 - 短戲[首答](tests/fixtures/story-craft/counter/first.md)少了被叫停的行為。補入「遮住末句」的創作自查後[單次複測](tests/fixtures/story-craft/counter/retest.md)，腳步停了，但抬眼時能否趕上說話仍需排演。複測不是未見題。渡輪題與開發指引有相近場地，不當作完全陌生的情境。
 - [當鋪同稿兩份初讀](tests/fixtures/story-craft/gaze.json)與[專項原答](tests/fixtures/lessons/)由 audience_check 核對發稿、預測與判讀。見[專項重建](examples/lessons/README.md)與 tests/lessons.test.mjs。
