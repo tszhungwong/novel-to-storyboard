@@ -102,7 +102,7 @@ description: 將點子、故事或大綱寫成電影劇本、分集大綱和分�
 
 本版劇本依委託完成內審或正式核准後，按以下次序交接。
 
-1. [03 導演與排演](../direct-scenes/SKILL.md)沿用原場號與關鍵行動、反應，交 04 拆鏡。
+1. [03 導演與排演](../direct-scenes/SKILL.md)沿用原場號、關鍵行動與反應。交片段先接第一拍：各人從哪來、正做什麼、知道多少？只補片內缺而會改變演法的依據與限制，未定留白。排妥交 04 拆鏡。
 2. 進入正式分鏡前依[製作前確認](../../shared/workflow/intake.md#核對模型)核對模型，按[專案目錄](../../shared/workflow/project-layout.md)連到原稿。電影不建分集表；劇集沿用每集大綱。需交付短集表時才另寫 [series.json](../../shared/specifications/fields-bible.md#seriesjson)，`source_type` 填 `劇本`，逐集註明實際檔案與集數。新案用 `node "<插件安裝目錄>/shared/scripts/build_storyboard.mjs" storyboard/shared/bible.json storyboard/shared/series.json` 檢查；舊案沿用原路徑。
 3. 角色外貌、聲線、場景在 `bible.json` 由 [05](../produce-shots/SKILL.md) 與 04 核對；劇本說明的角色速查與固定視覺提示是它的來源，外貌寫得越具體，設定檔越少暫定。
 

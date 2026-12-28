@@ -386,6 +386,34 @@ test('單人估算只在採用組可行時沿用，不讓失去上游、個別�
   plan.tasks.push({id:'fromA',kind:'extract_last_frame',inputs:[{role:'source',taskId:'a'}]});
   assert.equal(report().suggestion,null);
 });
+test('綁定與選路同守逐鏡驗收，其他合併段和單鏡仍可用',()=>{
+  const {plan}=comparisonFixture();
+  const bindings={nodes:{wall:'w'}};
+  plan.merges.push({id:'G02',video:'h',shots:[{id:'c'},{id:'d'}]});
+  plan.tasks.push({...structuredClone(plan.tasks[4]),id:'h'});
+  plan.referenceTemplates.h=structuredClone(plan.referenceTemplates.g);
+  plan.shots[1].takeReview={events:[]};
+  for(const id of ['G01','g']) assert.throws(()=>planning.prepare(plan,id,bindings),/逐鏡/);
+  assert.doesNotThrow(()=>planning.prepare(plan,'G02',bindings));
+  assert.doesNotThrow(()=>planning.prepare(plan,'a',bindings));
+  delete plan.shots[1].takeReview;
+  plan.shots[1].keyframeReview={};
+  plan.shots[1].firstFrame='fromA';
+  plan.tasks.push({id:'fromA',kind:'extract_last_frame',inputs:[{role:'source',taskId:'a'}]});
+  const original=structuredClone(plan);
+  assert.throws(()=>planning.prepare(plan,'G01',bindings),/逐鏡/);
+  assert.doesNotThrow(()=>planning.prepare(plan,'G02',bindings));
+  assert.deepEqual(plan,original);
+});
+test('合併專用入口不為逐鏡驗收組建立請求',t=>{
+  const result=run(t,({plan})=>{
+    plan.shots=[{id:'a'},{id:'b',takeReview:{events:[]}}];
+    plan.merges[0].shots=[{id:'a'},{id:'b'}];
+  });
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/逐鏡/);
+  assert.equal(result.stdout,'');
+});
 test('單人估算保留有效組並拆回另一組，空鏡號、缺任務和相依成環不得少算',()=>{
   const {plan,contract}=comparisonFixture();
   contract.parameterSchemas.reference.properties.duration.maximum=8;

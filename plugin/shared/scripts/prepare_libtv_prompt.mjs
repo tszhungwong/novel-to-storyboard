@@ -244,6 +244,20 @@ function inspect(task, plan, contract, language, bound, verified) {
   return row;
 }
 
+// Binding and route comparison must agree even when only one group needs individual takes.
+const individualReason = '樣片驗收或關鍵幀依賴要求逐鏡製作。';
+function individualOnlyGroups(plan) {
+  const shots = plan.shots ?? [];
+  const individual = shots.some(s=>s.keyframeReview)
+    ? keyframeGates(plan, new Map(plan.tasks.map(t=>[t.id,t])), new Map()).individual
+    : new Set();
+  const reviewed = new Set(shots.filter(s=>s.takeReview).map(s=>s.id));
+  for (const group of plan.merges ?? []) {
+    if (Array.isArray(group.shots) && group.shots.some(s=>reviewed.has(s.id))) individual.add(group.video);
+  }
+  return individual;
+}
+
 export function comparePlans(plan, snapshots, selectedLanguage, {refCap}={}) {
   if (refCap!==undefined && (!Number.isSafeInteger(refCap) || refCap<1))
     throw new Error('自訂參考圖上限須填正整數。');
@@ -259,7 +273,7 @@ export function comparePlans(plan, snapshots, selectedLanguage, {refCap}={}) {
     throw new Error('任務或鏡號重複或缺失。');
   const generated = t=>['video_i2v','video_t2v'].includes(t?.kind);
   const byVideo = new Map(), groups = new Map(), covered = new Map();
-  const gates = plan.shots.some(s=>s.keyframeReview) ? keyframeGates(plan,new Map(tasks),new Map()) : null;
+  const individualGroups = individualOnlyGroups(plan);
   for (const shot of plan.shots) {
     const task = tasks.get(shot.video);
     if ((!generated(task) && task?.kind!=='still_post') || byVideo.has(shot.video))
@@ -320,8 +334,7 @@ export function comparePlans(plan, snapshots, selectedLanguage, {refCap}={}) {
         'Check support for cuts within a multi-shot reference clip. References alone do not confirm this.' :
         '多鏡參考能否在段內按詞切鏡，需按當前模式核實。');
       if (!seen.get(id)) row.errors.push('缺少上游素材任務。');
-      if (group && (gates?.individual.has(id) || group.shots.some(s=>plan.shots[shots.get(s.id)].takeReview)))
-        row.errors.push('樣片驗收或關鍵幀依賴要求逐鏡製作。');
+      if (group && individualGroups.has(id)) row.errors.push(individualReason);
       return row;
     });
     return {required:[...seen.keys()],seconds:rows.every(x=>Number.isFinite(x.seconds) && x.seconds>0) ? rows.reduce((s,x)=>s+x.seconds,0) : null,
@@ -410,8 +423,10 @@ export function comparePlans(plan, snapshots, selectedLanguage, {refCap}={}) {
 }
 
 export function checkMergeBinding(plan, taskId) {
-  if (plan.mergeAssumption && plan.merges?.some(g=>g.video===taskId))
+  if (!plan.merges?.some(g=>g.video===taskId)) return;
+  if (plan.mergeAssumption)
     throw new Error('多鏡試排不能綁定。請改用逐鏡，或核實參考上限和切鏡支援後重建。');
+  if (individualOnlyGroups(plan).has(taskId)) throw new Error(individualReason);
 }
 
 export function prepare(plan, target, bindings, selectedLanguage) {
